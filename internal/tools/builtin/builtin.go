@@ -16,6 +16,7 @@ import (
 	"toolbox/internal/tools/builtin/lanipscan"
 	"toolbox/internal/tools/builtin/netip"
 	"toolbox/internal/tools/builtin/sysinfo"
+	"toolbox/internal/tools/builtin/timestampconv"
 )
 
 // RegisterAll 把所有内置工具模块注册到注册中心。
@@ -25,4 +26,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(hj212.New())
 	r.Register(lanipscan.New())
 	r.Register(sysinfo.New())
+	r.Register(timestampconv.New())
 }
