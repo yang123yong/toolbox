@@ -1,16 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 4dd7ba36182559f7d262dc291ac7c8b7_d9ecd510b01311f18874525400287e28
-    ReservedCode1: eMV1oN+nPbssaIQYaf1bCvbFvxOLOPgnw7kB1U+xw/NAaRaHaDxDdOfYihyJuIiUU2b/FsIbQsk2/DgNMwO2GZ6RjTEjSZdf5XGylG+i+o4zf8acYqRsmEWp2nGlEZX/zU9osSJOEI1DUyeOp1BAQs8fF0Pcwt8DvRbGa0EoUa4qehyG4ymDY2t659s=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 4dd7ba36182559f7d262dc291ac7c8b7_d9ecd510b01311f18874525400287e28
-    ReservedCode2: eMV1oN+nPbssaIQYaf1bCvbFvxOLOPgnw7kB1U+xw/NAaRaHaDxDdOfYihyJuIiUU2b/FsIbQsk2/DgNMwO2GZ6RjTEjSZdf5XGylG+i+o4zf8acYqRsmEWp2nGlEZX/zU9osSJOEI1DUyeOp1BAQs8fF0Pcwt8DvRbGa0EoUa4qehyG4ymDY2t659s=
----
-
-
-
 # Toolbox 工具箱
 
 基于 **Go + Wails v2 + Vite + Vue 3** 的本地桌面工具箱框架，用于把日常小工具（JSON 处理、编码转换、文本对比、
@@ -150,5 +137,3 @@ go test ./...
   5. 分批落地路线与验收要点。
 
 > 新增工具模块前，建议先阅读该文档的第 4 章（元数据规范）与第 5 章（职责边界）。
-*（内容由AI生成，仅供参考）*
-*（内容由AI生成，仅供参考）*
