@@ -1,39 +1,154 @@
-# toolbox
-
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
-
-#### 软件架构
-软件架构说明
-
-
-#### 安装教程
-
-1.  xxxx
-2.  xxxx
-3.  xxxx
-
-#### 使用说明
-
-1.  xxxx
-2.  xxxx
-3.  xxxx
-
-#### 参与贡献
-
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 4dd7ba36182559f7d262dc291ac7c8b7_d9ecd510b01311f18874525400287e28
+    ReservedCode1: eMV1oN+nPbssaIQYaf1bCvbFvxOLOPgnw7kB1U+xw/NAaRaHaDxDdOfYihyJuIiUU2b/FsIbQsk2/DgNMwO2GZ6RjTEjSZdf5XGylG+i+o4zf8acYqRsmEWp2nGlEZX/zU9osSJOEI1DUyeOp1BAQs8fF0Pcwt8DvRbGa0EoUa4qehyG4ymDY2t659s=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 4dd7ba36182559f7d262dc291ac7c8b7_d9ecd510b01311f18874525400287e28
+    ReservedCode2: eMV1oN+nPbssaIQYaf1bCvbFvxOLOPgnw7kB1U+xw/NAaRaHaDxDdOfYihyJuIiUU2b/FsIbQsk2/DgNMwO2GZ6RjTEjSZdf5XGylG+i+o4zf8acYqRsmEWp2nGlEZX/zU9osSJOEI1DUyeOp1BAQs8fF0Pcwt8DvRbGa0EoUa4qehyG4ymDY2t659s=
+---
 
 
-#### 特技
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+# Toolbox 工具箱
+
+基于 **Go + Wails v2 + Vite + Vue 3** 的本地桌面工具箱框架，用于把日常小工具（JSON 处理、编码转换、文本对比、
+系统信息查询等）统一集成到一个桌面应用里。
+
+- **后端**：Go + Wails v2，负责业务逻辑与工具模块的注册、调度
+- **前端**：Vue 3 + Vite，负责界面渲染
+- **扩展方式**：新增一个工具 = 一个 Go 包 + 一个 Vue 组件，前后端通过统一的 `ID` 关联
+
+---
+
+## 一、目录结构
+
+```
+toolbox/
+├── main.go                      # 应用入口：窗口配置 + Wails 启动
+├── app.go                       # App 结构体：暴露给前端的绑定方法（ListTools / RunTool）
+├── go.mod / go.sum              # Go 依赖
+├── wails.json                   # Wails 项目配置（前端安装/构建/开发命令）
+├── build/                       # 打包资源目录
+│   ├── appicon.png              #   应用图标（png）
+│   ├── windows/                 #   Windows 平台资源
+│   │   ├── icon.ico             #     可执行文件图标
+│   │   ├── info.json            #     版本 / 公司 / 版权等元信息
+│   │   ├── wails.exe.manifest   #     清单文件（高 DPI 适配等）
+│   │   └── installer/           #     NSIS 安装包脚本
+│   └── darwin/                  #   macOS 平台资源
+├── docs/                        # ★ 设计文档与各工具使用说明
+│   ├── 工具箱设计方案.md        #   分类 / 交互 / 元数据 / 职责边界 / 路线（设计基线）
+│   └── 工具箱开发指引.md        #   新增工具的步骤 / 注册方式 / 前后端约定 / 调试与发布
+├── internal/
+│   └── tools/                   # ★ 工具模块目录（后端）
+│       ├── tool.go              #   Tool 接口 + Info 元信息定义
+│       ├── registry.go          #   工具注册中心（注册 / 查找 / 列表 / 调度）
+│       └── builtin/
+│           ├── builtin.go       #   内置工具统一注册入口
+│           └── jsonfmt/         #   示例工具：JSON 格式化 / 压缩
+│               ├── jsonfmt.go
+│               └── jsonfmt_test.go
+└── frontend/                    # ★ 前端（Vite + Vue 3）
+    ├── index.html
+    ├── package.json
+    ├── vite.config.js           #   含 @ 与 @wailsjs 路径别名
+    ├── wailsjs/                 #   Wails 自动生成的 Go 绑定（勿手改）
+    └── src/
+        ├── main.js
+        ├── App.vue              #   整体布局：侧边栏 + 内容区
+        ├── style.css            #   全局样式
+        ├── components/
+        │   ├── SideBar.vue      #   工具导航侧边栏
+        │   └── WelcomeView.vue  #   默认欢迎页
+        └── tools/               # ★ 工具模块目录（前端）
+            ├── index.js         #   工具 ID -> 页面组件 的登记表
+            └── json-formatter/
+                └── JSONFormatter.vue   # 示例工具页
+```
+
+---
+
+## 二、环境要求
+
+| 组件      | 建议版本   | 说明                                                      |
+|-----------|-----------|-----------------------------------------------------------|
+| Go        | ≥ 1.21    | 本机为 1.22.6                                             |
+| Node.js   | ≥ 18      | 本机为 v24.11.0                                           |
+| npm       | 随 Node   | 本机为 11.6.1                                             |
+| Wails CLI | v2.x      | 本机为 v2.10.2，安装：`go install github.com/wailsapp/wails/v2/cmd/wails@latest` |
+
+---
+
+## 三、运行与构建
+
+```powershell
+cd D:\encode\GO\toolbox
+
+# 1) 安装前端依赖（wails dev 在检测到 node_modules 缺失时会自动执行）
+cd frontend; npm install; cd ..
+
+# 2) 开发模式：前端热更新 + 后端自动重编译，并自动重新生成 wailsjs 绑定
+wails dev
+
+# 3) 生产构建：产物位于 build\bin\toolbox.exe
+wails build
+
+# 4) 单元测试
+go test ./...
+```
+
+> 浏览器调试：`wails dev` 会同时提供一个调试服务（默认 http://localhost:34115），
+> 可直接在浏览器中打开并通过 devtools 调用 Go 方法。
+
+---
+
+## 四、如何新增一个工具模块
+
+以「Base64 编解码」为例：
+
+1. **后端实现**：新建 `internal/tools/base64/base64.go`，实现 `tools.Tool` 接口（`Info()` + `Run()`）。
+2. **后端注册**：在 `internal/tools/builtin/builtin.go` 的 `RegisterAll` 中追加 `r.Register(base64.New())`。
+3. **前端页面**：新建 `frontend/src/tools/base64/Base64Tool.vue`，
+   通过 `RunTool('base64', JSON.stringify({ ... }))` 调用后端逻辑。
+4. **前端登记**：在 `frontend/src/tools/index.js` 的 `toolComponents` 中补一行映射：
+   `'base64': defineAsyncComponent(() => import('./base64/Base64Tool.vue'))`。
+
+完成后重新执行 `wails dev`，侧边栏会自动出现新工具入口（工具列表由后端注册中心下发，无需改动 App.vue）。
+
+> 完整步骤（元数据字段说明、注册期校验、前端容器用法、调试与发布）见
+> **[工具箱开发指引](docs/工具箱开发指引.md)**。
+
+### 开发约定
+
+- `tools.Info.ID` 是前后端唯一关联键，两侧必须完全一致。
+- `Tool.Run(ctx, payload)` 的 `payload` 统一约定为 **JSON 字符串**；返回值会被序列化为 JSON 回传前端。
+- 工具内部错误通过 `error` 返回，前端会以 Promise reject 的形式捕获，直接展示给用户即可。
+- 新增或修改带参方法后，`wails dev` / `wails build` 会自动重新生成 `frontend/wailsjs/` 下的绑定文件，
+  手工编辑的内容会被覆盖，请勿在该目录内做业务改动。
+
+---
+
+## 五、设计与规划
+
+- **[工具箱开发指引](docs/工具箱开发指引.md)**：面向开发者的扩展指引，内容包括：
+  1. 扩展模型总览：新增一个工具 = 一个 Go 包 + 一个 Vue 组件，前后端以 `Info.ID` 关联；
+  2. 新增工具的后端步骤、`tools.Info` 全字段说明与 `Registry` 注册期校验规则；
+  3. 新增工具的前端步骤：`ToolLayout` 五段式容器用法、`useToolRunner` 状态机、`index.js` 登记；
+  4. 前后端约定（payload 为 JSON 字符串、错误返回、`wailsjs` 绑定勿手改、前端体量阈值）；
+  5. 开发调试（`wails dev`）、打包发布（`wails build`）、完整示例与常见问题排查表。
+
+- **[工具箱设计方案](docs/工具箱设计方案.md)**：本工具箱的设计基线文档，内容包括：
+  1. 信息架构：13 个一级分类（编码转换、代码格式化、加密与哈希、数据转换、生成器、文本处理、日期时间、
+     网络工具、图片工具、PDF 与文件、开发辅助，以及桌面端特有的「协议调试」「本地系统」）与 104 项工具的
+     P0/P1/P2 分级清单；
+  2. 界面布局与交互：顶部全局搜索与最近使用、左侧分类导航、卡片网格、工具页统一容器、收藏机制（含 ASCII 布局图）；
+  3. `tools.Info` 元数据扩展规范（`Category` / `Keywords` / `Icon` / `Order` / `Runtime` / `Stage` 等新增字段）
+     与 `Registry` 注册校验、分类注册表设计；
+  4. 前端处理与下发 Go 后端处理的边界划分原则（大文件、本地文件系统、内网请求）；
+  5. 分批落地路线与验收要点。
+
+> 新增工具模块前，建议先阅读该文档的第 4 章（元数据规范）与第 5 章（职责边界）。
+*（内容由AI生成，仅供参考）*
+*（内容由AI生成，仅供参考）*

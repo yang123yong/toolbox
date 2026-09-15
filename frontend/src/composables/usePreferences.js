@@ -1,0 +1,105 @@
+// 用户偏好（收藏 / 最近使用 / 导航折叠）的本地持久化。
+//
+// 采用模块级单例：TopBar、SideBar、ToolLayout 等多个组件调用 usePreferences()
+// 拿到的是同一份响应式数据，任一处修改会立刻同步到其它组件。
+// 存储介质为 localStorage；不可用时静默降级为内存态，不影响功能。
+import {ref, watch} from 'vue'
+
+const KEY_FAVORITES = 'toolbox.preferences.favorites'
+const KEY_RECENT = 'toolbox.preferences.recent'
+const KEY_COLLAPSED = 'toolbox.nav.collapsed'
+
+// 最近使用最多保留的条数
+const RECENT_LIMIT = 12
+
+function readList(key) {
+    try {
+        const raw = window.localStorage.getItem(key)
+        if (!raw) {
+            return []
+        }
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : []
+    } catch (e) {
+        return []
+    }
+}
+
+function writeList(key, list) {
+    try {
+        window.localStorage.setItem(key, JSON.stringify(list))
+    } catch (e) {
+        // 忽略：隐私模式或存储额度不足时降级为仅内存
+    }
+}
+
+const favorites = ref(readList(KEY_FAVORITES))
+const recent = ref(readList(KEY_RECENT))
+const collapsed = ref(window.localStorage.getItem(KEY_COLLAPSED) === '1')
+
+watch(favorites, (value) => writeList(KEY_FAVORITES, value), {deep: true})
+watch(recent, (value) => writeList(KEY_RECENT, value), {deep: true})
+watch(collapsed, (value) => {
+    try {
+        window.localStorage.setItem(KEY_COLLAPSED, value ? '1' : '0')
+    } catch (e) {
+        // 同上，忽略
+    }
+})
+
+export function usePreferences() {
+    function isFavorite(id) {
+        return favorites.value.includes(id)
+    }
+
+    // 收藏 / 取消收藏；新增的收藏放在最前
+    function toggleFavorite(id) {
+        if (!id) {
+            return
+        }
+        const index = favorites.value.indexOf(id)
+        if (index >= 0) {
+            favorites.value.splice(index, 1)
+            return
+        }
+        favorites.value.unshift(id)
+    }
+
+    // 记录最近使用：去重后置顶，超出上限截断
+    function pushRecent(id) {
+        if (!id) {
+            return
+        }
+        const next = recent.value.filter((item) => item !== id)
+        next.unshift(id)
+        recent.value = next.slice(0, RECENT_LIMIT)
+    }
+
+    function clearRecent() {
+        recent.value = []
+    }
+
+    // 清理已下线的工具 ID（工具被移除后遗留的收藏 / 最近记录）
+    function prune(validIds) {
+        const valid = new Set(validIds || [])
+        favorites.value = favorites.value.filter((id) => valid.has(id))
+        recent.value = recent.value.filter((id) => valid.has(id))
+    }
+
+    function toggleCollapsed() {
+        collapsed.value = !collapsed.value
+    }
+
+    return {
+        favorites,
+        recent,
+        collapsed,
+        limit: RECENT_LIMIT,
+        isFavorite,
+        toggleFavorite,
+        pushRecent,
+        clearRecent,
+        prune,
+        toggleCollapsed,
+    }
+}

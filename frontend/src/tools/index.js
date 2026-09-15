@@ -1,0 +1,15 @@
+// 前端「工具模块」组件登记表。
+//
+// 约定：key 必须与后端 tools.Info.ID 完全一致；value 为该工具对应的 Vue 页面组件。
+// 新增工具时只需在这里补一行映射，侧边栏入口由后端 ListTools 自动下发。
+import {defineAsyncComponent} from 'vue'
+
+export const toolComponents = {
+    'json-formatter': defineAsyncComponent(() => import('./json-formatter/JSONFormatter.vue')),
+    'hj212': defineAsyncComponent(() => import('./hj212/HJ212Tool.vue')),
+}
+
+// resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。
+export function resolveToolComponent(id) {
+    return toolComponents[id] || null
+}

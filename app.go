@@ -1,0 +1,52 @@
+package main
+
+import (
+	"context"
+	"fmt"
+
+	"toolbox/internal/tools"
+	"toolbox/internal/tools/builtin"
+)
+
+// App struct
+type App struct {
+	ctx      context.Context
+	registry *tools.Registry
+}
+
+// NewApp creates a new App application struct
+func NewApp() *App {
+	// 初始化工具模块注册中心，并注册全部内置工具模块
+	registry := tools.NewRegistry()
+	builtin.RegisterAll(registry)
+
+	return &App{registry: registry}
+}
+
+// startup is called when the app starts. The context is saved
+// so we can call the runtime methods
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+}
+
+// Greet returns a greeting for the given name
+func (a *App) Greet(name string) string {
+	return fmt.Sprintf("Hello %s, It's show time!", name)
+}
+
+// ListTools 返回全部已注册工具模块的元信息，前端据此渲染侧边栏导航。
+func (a *App) ListTools() []tools.Info {
+	return a.registry.List()
+}
+
+// ListCategories 返回工具分类注册表，前端据此渲染侧边栏导航骨架。
+// 分类 key 只在 Go 侧定义一次，避免前端写错 key 导致工具从导航中消失。
+func (a *App) ListCategories() []tools.CategoryMeta {
+	return a.registry.ListCategories()
+}
+
+// RunTool 执行指定工具模块。
+// id 为工具唯一标识（见 tools.Info.ID），payload 为 JSON 字符串形式的参数。
+func (a *App) RunTool(id string, payload string) (any, error) {
+	return a.registry.Run(a.ctx, id, payload)
+}

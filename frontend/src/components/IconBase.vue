@@ -1,0 +1,72 @@
+<script setup>
+import {computed} from 'vue'
+
+// 内置图标集。
+//
+// Info.Icon / CategoryMeta.Icon 中只存"图标标识"（key），具体路径由前端维护，
+// 这样后端元数据不依赖任何图标库，缺失或写错时统一回落到 box 图标。
+const ICONS = {
+    box: ['M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z', 'M4 7.5l8 4.5 8-4.5M12 12v9'],
+    braces: ['M9 4H8a3 3 0 0 0-3 3v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a3 3 0 0 0 3 3h1',
+        'M15 4h1a3 3 0 0 1 3 3v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a3 3 0 0 1-3 3h-1'],
+    binary: ['M7 5l2-1v11', 'M7 15h4', 'M14 9h3.5a1.5 1.5 0 0 1 0 3H15l3.5 4H14'],
+    lock: ['M6 10h12v10H6z', 'M9 10V7a3 3 0 0 1 6 0v3'],
+    shuffle: ['M4 7h3l10 10h3', 'M4 17h3l3-3M14 7h6M17 4l3 3-3 3M17 14l3 3-3 3'],
+    sparkle: ['M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z',
+        'M18 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z'],
+    text: ['M5 6h14M5 12h9M5 18h12'],
+    clock: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 7v5.4l3.4 2'],
+    history: ['M12 4a8 8 0 1 0 7.4 5', 'M12 8v4.4l3 1.8', 'M19.5 4.5V9H15'],
+    globe: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M3 12h18',
+        'M12 3c2.5 2.4 3.8 5.5 3.8 9s-1.3 6.6-3.8 9c-2.5-2.4-3.8-5.5-3.8-9S9.5 5.4 12 3z'],
+    image: ['M4 5h16v14H4z', 'M4 15l4.5-4.5L12 14l3-3 5 5',
+        'M9.5 8a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8z'],
+    file: ['M6 3h8l4 4v14H6z', 'M14 3v4h4'],
+    code: ['M9 7l-5 5 5 5', 'M15 7l5 5-5 5'],
+    monitor: ['M3 5h18v11H3z', 'M9 20h6M12 16v4'],
+    plug: ['M9 3v6M15 3v6', 'M6 9h12v3a6 6 0 0 1-12 0V9z', 'M12 18v3'],
+    search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z', 'M16.2 16.2L21 21'],
+    star: ['M12 4l2.5 5.2 5.5.8-4 3.9.95 5.5L12 16.8 7.05 19.4 8 13.9 4 10l5.5-.8L12 4z'],
+    'star-on': ['M12 4l2.5 5.2 5.5.8-4 3.9.95 5.5L12 16.8 7.05 19.4 8 13.9 4 10l5.5-.8L12 4z'],
+    grid: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
+    chevron: ['M9 6l6 6-6 6'],
+    'chevron-down': ['M6 9l6 6 6-6'],
+    back: ['M19 12H5', 'M11 6l-6 6 6 6'],
+    copy: ['M8 8h12v12H8z', 'M16 4H5a1 1 0 0 0-1 1v11h3'],
+    check: ['M5 12.5l4.5 4.5L19 6.5'],
+    close: ['M6 6l12 12M18 6L6 18'],
+    trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 14h10l1-14'],
+}
+
+const FILLED = new Set(['star-on'])
+
+const props = defineProps({
+    name: {
+        type: String,
+        default: 'box',
+    },
+    size: {
+        type: [Number, String],
+        default: 16,
+    },
+})
+
+const paths = computed(() => ICONS[props.name] || ICONS.box)
+const filled = computed(() => FILLED.has(props.name))
+</script>
+
+<template>
+  <svg
+      :width="size"
+      :height="size"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+  >
+    <path v-for="(d, i) in paths" :key="i" :d="d" :fill="filled ? 'currentColor' : 'none'"/>
+  </svg>
+</template>

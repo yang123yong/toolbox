@@ -1,0 +1,181 @@
+<script setup>
+import IconBase from '@/components/IconBase.vue'
+
+// 左侧分类导航：快捷视图（全部 / 收藏 / 最近）+ 收藏列表 + 分类分组。
+// 分类骨架完全来自后端 tools.Categories，前端不硬编码任何分类信息。
+defineProps({
+    navGroups: {
+        type: Object,
+        default: () => ({general: [], desktop: [], total: 0}),
+    },
+    favorites: {
+        type: Array,
+        default: () => [],
+    },
+    recent: {
+        type: Array,
+        default: () => [],
+    },
+    collapsed: {
+        type: Boolean,
+        default: false,
+    },
+    mode: {
+        type: String,
+        default: 'home',       // home | list
+    },
+    listMode: {
+        type: String,
+        default: 'all',        // all | favorites | recent | category
+    },
+    activeCategory: {
+        type: String,
+        default: '',
+    },
+    activeId: {
+        type: String,
+        default: '',
+    },
+})
+
+const emit = defineEmits(['select', 'toggle-collapse'])
+</script>
+
+<template>
+  <aside :class="['sidebar', {collapsed}]">
+    <header class="brand">
+      <span class="brand-mark">TB</span>
+      <span v-if="!collapsed" class="brand-text">
+        <strong>Toolbox</strong>
+      </span>
+      <button
+          class="brand-toggle"
+          type="button"
+          :title="collapsed ? '展开导航' : '收起导航'"
+          @click="emit('toggle-collapse')"
+      >
+        <IconBase :name="collapsed ? 'chevron' : 'back'" :size="14"/>
+      </button>
+    </header>
+
+    <nav class="nav">
+      <!-- 快捷视图 -->
+      <div class="nav-group">
+        <button
+            :class="['nav-item', {active: mode === 'list' && listMode === 'all'}]"
+            type="button"
+            @click="emit('select', {mode: 'all'})"
+        >
+          <IconBase name="grid" :size="15"/>
+          <span class="nav-name">全部工具</span>
+          <span class="count">{{ navGroups.total }}</span>
+        </button>
+
+        <button
+            :class="['nav-item', {active: mode === 'list' && listMode === 'favorites'}]"
+            type="button"
+            @click="emit('select', {mode: 'favorites'})"
+        >
+          <IconBase name="star" :size="15"/>
+          <span class="nav-name">收藏</span>
+          <span class="count">{{ favorites.length }}</span>
+        </button>
+
+        <button
+            :class="['nav-item', {active: mode === 'list' && listMode === 'recent'}]"
+            type="button"
+            @click="emit('select', {mode: 'recent'})"
+        >
+          <IconBase name="history" :size="15"/>
+          <span class="nav-name">最近使用</span>
+          <span class="count">{{ recent.length }}</span>
+        </button>
+      </div>
+
+      <!-- 已收藏的工具 -->
+      <div v-if="favorites.length" class="nav-group">
+        <p class="nav-group-title">已收藏</p>
+        <button
+            v-for="tool in favorites"
+            :key="'fav-' + tool.id"
+            :class="['nav-item', 'sub', {active: tool.id === activeId}]"
+            type="button"
+            @click="emit('select', {mode: 'tool', key: tool.id})"
+        >
+          <IconBase :name="tool.icon" :size="14"/>
+          <span class="nav-name">{{ tool.name }}</span>
+        </button>
+      </div>
+
+      <!-- 通用分类 -->
+      <div v-if="navGroups.general.length" class="nav-group">
+        <p class="nav-group-title">通用工具</p>
+        <button
+            v-for="cat in navGroups.general"
+            :key="cat.key"
+            :class="['nav-item', {active: mode === 'list' && listMode === 'category' && activeCategory === cat.key}]"
+            type="button"
+            @click="emit('select', {mode: 'category', key: cat.key})"
+        >
+          <IconBase :name="cat.icon" :size="15"/>
+          <span class="nav-name">{{ cat.name }}</span>
+          <span class="count">{{ cat.count }}</span>
+        </button>
+      </div>
+
+      <!-- 桌面端特有分类 -->
+      <div v-if="navGroups.desktop.length" class="nav-group">
+        <p class="nav-group-title">桌面端特有</p>
+        <button
+            v-for="cat in navGroups.desktop"
+            :key="cat.key"
+            :class="['nav-item', {active: mode === 'list' && listMode === 'category' && activeCategory === cat.key}]"
+            type="button"
+            @click="emit('select', {mode: 'category', key: cat.key})"
+        >
+          <IconBase :name="cat.icon" :size="15"/>
+          <span class="nav-name">{{ cat.name }}</span>
+          <span class="count">{{ cat.count }}</span>
+        </button>
+      </div>
+    </nav>
+
+    <footer class="sidebar-footer">v0.1.0</footer>
+  </aside>
+</template>
+
+<style scoped>
+.brand-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+.brand-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+  opacity: 1;
+}
+
+.sidebar.collapsed .nav-name,
+.sidebar.collapsed .count,
+.sidebar.collapsed .nav-group-title {
+  display: none;
+}
+
+.sidebar.collapsed .nav-item {
+  justify-content: center;
+}
+
+.nav-item.sub {
+  padding-left: 26px;
+}
+</style>

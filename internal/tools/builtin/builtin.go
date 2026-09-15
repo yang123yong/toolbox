@@ -1,0 +1,22 @@
+// Package builtin 汇总注册所有内置工具模块。
+//
+// 【新增一个工具模块的完整步骤】
+//  1. 后端：在 internal/tools/<your-tool>/ 下新建包，实现 tools.Tool 接口；
+//  2. 后端：在本文件 RegisterAll 中追加一行 r.Register(yourtool.New())；
+//  3. 前端：在 frontend/src/tools/<your-tool>/ 下新建 Vue 页面组件；
+//  4. 前端：在 frontend/src/tools/index.js 中登记「ID -> 组件」映射。
+//
+// 前后端以 tools.Info.ID 关联，全程无需修改框架代码。
+package builtin
+
+import (
+	"toolbox/internal/tools"
+	"toolbox/internal/tools/builtin/hj212"
+	"toolbox/internal/tools/builtin/jsonfmt"
+)
+
+// RegisterAll 把所有内置工具模块注册到注册中心。
+func RegisterAll(r *tools.Registry) {
+	r.Register(jsonfmt.New())
+	r.Register(hj212.New())
+}

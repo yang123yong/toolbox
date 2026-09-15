@@ -1,0 +1,240 @@
+<script setup>
+import {computed, onMounted, onUnmounted, ref} from 'vue'
+import SideBar from '@/components/SideBar.vue'
+import TopBar from '@/components/TopBar.vue'
+import ToolGrid from '@/components/ToolGrid.vue'
+import WelcomeView from '@/components/WelcomeView.vue'
+import {resolveToolComponent} from '@/tools/index.js'
+import {useCatalog} from '@/composables/useCatalog.js'
+import {usePreferences} from '@/composables/usePreferences.js'
+
+// 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
+const {catalog, navGroups, byId, error, load, search} = useCatalog()
+const {favorites, recent, collapsed, toggleFavorite, pushRecent, prune, toggleCollapsed} = usePreferences()
+
+// 视图状态机：activeId 非空 -> 工具页；否则 home（欢迎页）| list（工具列表）
+const activeId = ref('')
+const view = ref('home')
+const listMode = ref('all')          // all | favorites | recent | category
+const activeCategory = ref('')
+const paletteOpen = ref(false)
+const paletteQuery = ref('')
+const notice = ref('')
+
+// 工具列表由后端注册中心统一下发，前端只负责渲染与检索
+onMounted(async () => {
+    await load()
+    // 清理已下线工具遗留的收藏 / 最近记录
+    prune(catalog.value.map((item) => item.id))
+})
+
+const activeTool = computed(() => (activeId.value ? byId.value[activeId.value] || null : null))
+const activeComponent = computed(() => resolveToolComponent(activeId.value))
+const searchResults = computed(() => search(paletteQuery.value))
+
+const favoriteTools = computed(() => favorites.value.map((id) => byId.value[id]).filter(Boolean))
+const recentTools = computed(() => recent.value.map((id) => byId.value[id]).filter(Boolean))
+
+const allCategories = computed(() => [...navGroups.value.general, ...navGroups.value.desktop])
+const currentCategory = computed(() => allCategories.value.find((item) => item.key === activeCategory.value) || null)
+
+const listTools = computed(() => {
+    if (listMode.value === 'favorites') {
+        return favoriteTools.value
+    }
+    if (listMode.value === 'recent') {
+        return recentTools.value
+    }
+    if (listMode.value === 'category') {
+        return currentCategory.value?.tools || []
+    }
+    return catalog.value
+})
+
+const listTitle = computed(() => {
+    if (listMode.value === 'favorites') {
+        return '收藏'
+    }
+    if (listMode.value === 'recent') {
+        return '最近使用'
+    }
+    if (listMode.value === 'category') {
+        return currentCategory.value?.name || '分类'
+    }
+    return '全部工具'
+})
+
+const listSubtitle = computed(() => {
+    if (listMode.value === 'favorites') {
+        return '在卡片右上角点击星标即可收藏常用工具'
+    }
+    if (listMode.value === 'recent') {
+        return '按最近打开时间排序，最多保留 12 条'
+    }
+    if (listMode.value === 'category') {
+        return currentCategory.value?.isDesktop ? '桌面端特有分类' : '通用分类'
+    }
+    return '点击卡片进入工具页'
+})
+
+const listEmptyText = computed(() => {
+    if (listMode.value === 'favorites') {
+        return '还没有收藏任何工具，点击卡片右上角的星标即可添加。'
+    }
+    if (listMode.value === 'recent') {
+        return '暂无使用记录，打开任意工具后会自动记录。'
+    }
+    if (listMode.value === 'category') {
+        return '该分类下暂无已注册的工具。'
+    }
+    return '暂无已注册的工具模块。'
+})
+
+function openTool(id) {
+    if (!id || !byId.value[id]) {
+        return
+    }
+    activeId.value = id
+    pushRecent(id)
+    paletteOpen.value = false
+    paletteQuery.value = ''
+    notice.value = ''
+}
+
+function openList(mode, key = '') {
+    activeId.value = ''
+    view.value = 'list'
+    listMode.value = mode
+    activeCategory.value = key
+    paletteOpen.value = false
+    notice.value = ''
+}
+
+function goHome() {
+    activeId.value = ''
+    view.value = 'home'
+    listMode.value = 'all'
+    activeCategory.value = ''
+    notice.value = ''
+}
+
+// SideBar 统一向上抛 {mode, key}，其中 mode 为 tool / all / favorites / recent / category
+function handleSidebarSelect(payload) {
+    if (!payload) {
+        return
+    }
+    if (payload.mode === 'tool') {
+        openTool(payload.key)
+        return
+    }
+    openList(payload.mode, payload.key || '')
+}
+
+// 使用说明文档打开能力（后端绑定）尚未接入，先给出路径提示，避免出现无响应的按钮
+function handleOpenDoc(path) {
+    notice.value = `使用说明文档：${path}（文档打开能力将在后续批次接入）`
+}
+
+// 全局快捷键：Ctrl/Cmd + K 聚焦搜索；Esc 依次收起搜索 / 返回上一级
+function onKeydown(event) {
+    const accel = event.ctrlKey || event.metaKey
+    if (accel && String(event.key).toLowerCase() === 'k') {
+        event.preventDefault()
+        paletteOpen.value = true
+        return
+    }
+    if (event.key !== 'Escape') {
+        return
+    }
+    if (paletteOpen.value) {
+        paletteOpen.value = false
+        paletteQuery.value = ''
+        return
+    }
+    if (activeId.value) {
+        activeId.value = ''
+        return
+    }
+    if (view.value === 'list') {
+        goHome()
+    }
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+</script>
+
+<template>
+  <div class="layout">
+    <SideBar
+        :active-category="activeCategory"
+        :active-id="activeId"
+        :collapsed="collapsed"
+        :favorites="favoriteTools"
+        :list-mode="listMode"
+        :mode="view === 'list' ? 'list' : 'home'"
+        :nav-groups="navGroups"
+        :recent="recentTools"
+        @select="handleSidebarSelect"
+        @toggle-collapse="toggleCollapsed"
+    />
+
+    <div class="main">
+      <TopBar
+          :favorite-count="favorites.length"
+          :open="paletteOpen"
+          :query="paletteQuery"
+          :recent-count="recent.length"
+          :results="searchResults"
+          :total-count="catalog.length"
+          @open-mode="openList($event)"
+          @select-tool="openTool"
+          @update:open="paletteOpen = $event"
+          @update:query="paletteQuery = $event"
+      />
+
+      <main class="content">
+        <p v-if="error" class="tip tip-error">{{ error }}</p>
+        <p v-else-if="notice" class="tip">{{ notice }}</p>
+
+        <component
+            :is="activeComponent"
+            v-if="activeComponent"
+            :tool="activeTool"
+            @back="goHome"
+            @open-doc="handleOpenDoc"
+        />
+
+        <section v-else-if="activeTool" class="tool-missing">
+          <h2>{{ activeTool.name }}</h2>
+          <p>后端工具模块（ID：<code>{{ activeTool.id }}</code>）已注册，但前端尚未登记对应的页面组件。</p>
+          <p>请在 <code>frontend/src/tools/index.js</code> 中补充该 ID 的组件映射。</p>
+          <button class="ghost" type="button" @click="goHome">返回首页</button>
+        </section>
+
+        <ToolGrid
+            v-else-if="view === 'list'"
+            :empty-text="listEmptyText"
+            :favorites="favorites"
+            :subtitle="listSubtitle"
+            :title="listTitle"
+            :tools="listTools"
+            @select="openTool"
+            @toggle-favorite="toggleFavorite"
+        />
+
+        <WelcomeView
+            v-else
+            :favorites="favoriteTools"
+            :nav-groups="navGroups"
+            :recent="recentTools"
+            :tools="catalog"
+            @open-category="openList('category', $event)"
+            @open-mode="openList($event)"
+            @select-tool="openTool"
+        />
+      </main>
+    </div>
+  </div>
+</template>
+

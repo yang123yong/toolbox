@@ -1,0 +1,176 @@
+<script setup>
+import {computed, onMounted, onUnmounted, useSlots} from 'vue'
+import IconBase from '@/components/IconBase.vue'
+import StatusBar from '@/components/StatusBar.vue'
+import {useClipboard} from '@/composables/useClipboard.js'
+import {usePreferences} from '@/composables/usePreferences.js'
+
+// 工具页五段式容器：A 标题栏 / B 输入区 / C 操作栏 / D 输出区 / E 状态栏。
+//
+// 两种用法：
+//  1. 结构化模式：提供 #input / #output 插槽，B、C、D 三段垂直排列，
+//     D 段自带「复制 / 清空」，工具无需重复实现；
+//  2. 自定义模式：只提供默认插槽（多面板工具，如 HJ212），容器只保证
+//     A 段（含返回 / 收藏）、C 段位置与 E 段一致。
+const props = defineProps({
+    tool: {
+        type: Object,
+        required: true,
+    },
+    status: {
+        type: String,
+        default: '就绪',
+    },
+    statusLevel: {
+        type: String,
+        default: 'idle',
+    },
+    elapsed: {
+        type: Number,
+        default: 0,
+    },
+    outputText: {
+        type: String,
+        default: '',
+    },
+    outputLabel: {
+        type: String,
+        default: '输出',
+    },
+})
+
+const emit = defineEmits(['back', 'run', 'clear', 'open-doc'])
+
+const slots = useSlots()
+const {favorites, toggleFavorite} = usePreferences()
+const {copied, copy} = useClipboard()
+
+const isFavorite = computed(() => favorites.value.includes(props.tool?.id))
+const structured = computed(() => !!slots.input || !!slots.output)
+const stageText = computed(() => {
+    if (props.tool?.stage === 'beta') {
+        return '实验'
+    }
+    if (props.tool?.stage === 'planned') {
+        return '规划中'
+    }
+    return ''
+})
+const runtimeText = computed(() => {
+    const map = {frontend: '前端执行', backend: '后端执行', hybrid: '混合执行'}
+    return map[props.tool?.runtime] || ''
+})
+
+// 统一快捷键：Ctrl/Cmd + Enter 执行；Ctrl/Cmd + Shift + C 复制输出
+function onKeydown(event) {
+    const accel = event.ctrlKey || event.metaKey
+    if (accel && event.key === 'Enter') {
+        event.preventDefault()
+        emit('run')
+        return
+    }
+    if (accel && event.shiftKey && String(event.key).toLowerCase() === 'c' && props.outputText) {
+        event.preventDefault()
+        copy(props.outputText)
+    }
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+</script>
+
+<template>
+  <section class="tool-page">
+    <!-- A 标题栏 -->
+    <header class="tool-head">
+      <button class="icon-btn" type="button" title="返回" @click="$emit('back')">
+        <IconBase name="back" :size="16"/>
+      </button>
+
+      <span class="tool-head-icon"><IconBase :name="tool.icon" :size="18"/></span>
+
+      <div class="tool-head-text">
+        <h2>
+          {{ tool.name }}
+          <span v-if="stageText" :class="['badge', tool.stage === 'beta' ? 'badge-beta' : 'badge-plain']">
+            {{ stageText }}
+          </span>
+        </h2>
+        <p>{{ tool.description }}</p>
+      </div>
+
+      <div class="tool-head-meta">
+        <span class="chip">{{ tool.categoryName }}</span>
+        <span v-if="runtimeText" class="chip">{{ runtimeText }}</span>
+        <span v-if="tool.version" class="chip chip-mono">v{{ tool.version }}</span>
+        <button
+            v-if="tool.docPath"
+            class="ghost small"
+            type="button"
+            @click="$emit('open-doc', tool.docPath)"
+        >
+          使用说明
+        </button>
+        <button
+            :class="['icon-btn', {on: isFavorite}]"
+            type="button"
+            :title="isFavorite ? '取消收藏' : '收藏'"
+            @click="toggleFavorite(tool.id)"
+        >
+          <IconBase :name="isFavorite ? 'star-on' : 'star'" :size="16"/>
+        </button>
+      </div>
+    </header>
+
+    <!-- 结构化模式：B 输入区 -> C 操作栏 -> D 输出区 -->
+    <template v-if="structured">
+      <section class="tool-section">
+        <header class="section-head"><span>输入</span></header>
+        <div class="section-body"><slot name="input"/></div>
+      </section>
+
+      <footer class="tool-actions">
+        <slot name="toolbar"/>
+        <span class="hint">Ctrl + Enter 执行</span>
+      </footer>
+
+      <section class="tool-section">
+        <header class="section-head">
+          <span>{{ outputLabel }}</span>
+          <span class="section-actions">
+            <button
+                class="ghost small"
+                type="button"
+                :disabled="!outputText"
+                @click="copy(outputText)"
+            >
+              <IconBase :name="copied ? 'check' : 'copy'" :size="13"/>
+              {{ copied ? '已复制' : '复制' }}
+            </button>
+            <button
+                class="ghost small"
+                type="button"
+                :disabled="!outputText"
+                @click="$emit('clear')"
+            >
+              <IconBase name="trash" :size="13"/>清空
+            </button>
+          </span>
+        </header>
+        <div class="section-body"><slot name="output"/></div>
+      </section>
+    </template>
+
+    <!-- 自定义模式：C 操作栏 + 自由内容 -->
+    <template v-else>
+      <footer class="tool-actions">
+        <slot name="toolbar"/>
+        <span class="hint">Ctrl + Enter 执行</span>
+      </footer>
+      <div class="tool-body"><slot/></div>
+    </template>
+
+    <!-- E 状态栏 -->
+    <StatusBar :status="status" :level="statusLevel" :elapsed="elapsed"/>
+  </section>
+</template>
