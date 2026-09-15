@@ -7,6 +7,7 @@ import {defineAsyncComponent} from 'vue'
 export const toolComponents = {
     'json-formatter': defineAsyncComponent(() => import('./json-formatter/JSONFormatter.vue')),
     'hj212': defineAsyncComponent(() => import('./hj212/HJ212Tool.vue')),
+    'net-ip': defineAsyncComponent(() => import('./net-ip/NetIPTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

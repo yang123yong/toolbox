@@ -13,10 +13,12 @@ import (
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin/hj212"
 	"toolbox/internal/tools/builtin/jsonfmt"
+	"toolbox/internal/tools/builtin/netip"
 )
 
 // RegisterAll 把所有内置工具模块注册到注册中心。
 func RegisterAll(r *tools.Registry) {
 	r.Register(jsonfmt.New())
+	r.Register(netip.New())
 	r.Register(hj212.New())
 }
