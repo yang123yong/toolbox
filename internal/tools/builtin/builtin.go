@@ -11,6 +11,7 @@ package builtin
 
 import (
 	"toolbox/internal/tools"
+	"toolbox/internal/tools/builtin/cryptohash"
 	"toolbox/internal/tools/builtin/hj212"
 	"toolbox/internal/tools/builtin/jsonfmt"
 	"toolbox/internal/tools/builtin/lanipscan"
@@ -27,4 +28,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(lanipscan.New())
 	r.Register(sysinfo.New())
 	r.Register(timestampconv.New())
+	r.Register(cryptohash.New())
 }

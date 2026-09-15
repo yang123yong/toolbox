@@ -11,6 +11,7 @@ export const toolComponents = {
     'lan-ip-scan': defineAsyncComponent(() => import('./lan-ip-scan/LanIPScanTool.vue')),
     'sys-info': defineAsyncComponent(() => import('./sys-info/SysInfoTool.vue')),
     'timestamp-conv': defineAsyncComponent(() => import('./timestamp-conv/TimestampConvTool.vue')),
+    'crypto-hash': defineAsyncComponent(() => import('./crypto-hash/CryptoHashTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

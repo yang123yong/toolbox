@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 6 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 6", len(list))
+	if len(list) != 7 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 7", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -80,5 +80,13 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(tsConv.Category).Key; got != tools.CatDatetime {
 		t.Fatalf("timestamp-conv 分类应为 %q，实际 %q", tools.CatDatetime, got)
+	}
+
+	cryptoHash, ok := byID["crypto-hash"]
+	if !ok {
+		t.Fatal("未找到 crypto-hash 工具")
+	}
+	if got := tools.CategoryOf(cryptoHash.Category).Key; got != tools.CatCrypto {
+		t.Fatalf("crypto-hash 分类应为 %q，实际 %q", tools.CatCrypto, got)
 	}
 }
