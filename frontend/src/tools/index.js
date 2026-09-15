@@ -12,6 +12,7 @@ export const toolComponents = {
     'sys-info': defineAsyncComponent(() => import('./sys-info/SysInfoTool.vue')),
     'timestamp-conv': defineAsyncComponent(() => import('./timestamp-conv/TimestampConvTool.vue')),
     'crypto-hash': defineAsyncComponent(() => import('./crypto-hash/CryptoHashTool.vue')),
+    'image-base64': defineAsyncComponent(() => import('./image-base64/ImageBase64Tool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。
