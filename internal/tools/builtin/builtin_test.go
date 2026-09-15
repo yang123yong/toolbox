@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 4 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 4", len(list))
+	if len(list) != 5 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 5", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -66,7 +66,15 @@ func TestRegisterAllMetadata(t *testing.T) {
 		t.Fatalf("lan-ip-scan 分类应为 %q，实际 %q", tools.CatNetwork, got)
 	}
 
-	if list[0].ID != "json-formatter" || list[1].ID != "net-ip" || list[2].ID != "lan-ip-scan" || list[3].ID != "hj212" {
-		t.Fatalf("内置工具排序异常: %s, %s, %s, %s", list[0].ID, list[1].ID, list[2].ID, list[3].ID)
+	sysInfo, ok := byID["sys-info"]
+	if !ok {
+		t.Fatal("未找到 sys-info 工具")
+	}
+	if got := tools.CategoryOf(sysInfo.Category).Key; got != tools.CatSystem {
+		t.Fatalf("sys-info 分类应为 %q，实际 %q", tools.CatSystem, got)
+	}
+
+	if list[0].ID != "json-formatter" || list[1].ID != "net-ip" || list[2].ID != "lan-ip-scan" || list[3].ID != "hj212" || list[4].ID != "sys-info" {
+		t.Fatalf("内置工具排序异常: %s, %s, %s, %s, %s", list[0].ID, list[1].ID, list[2].ID, list[3].ID, list[4].ID)
 	}
 }

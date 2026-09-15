@@ -15,6 +15,7 @@ import (
 	"toolbox/internal/tools/builtin/jsonfmt"
 	"toolbox/internal/tools/builtin/lanipscan"
 	"toolbox/internal/tools/builtin/netip"
+	"toolbox/internal/tools/builtin/sysinfo"
 )
 
 // RegisterAll 把所有内置工具模块注册到注册中心。
@@ -23,4 +24,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(netip.New())
 	r.Register(hj212.New())
 	r.Register(lanipscan.New())
+	r.Register(sysinfo.New())
 }
