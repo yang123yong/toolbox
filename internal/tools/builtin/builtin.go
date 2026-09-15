@@ -13,6 +13,7 @@ import (
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin/hj212"
 	"toolbox/internal/tools/builtin/jsonfmt"
+	"toolbox/internal/tools/builtin/lanipscan"
 	"toolbox/internal/tools/builtin/netip"
 )
 
@@ -21,4 +22,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(jsonfmt.New())
 	r.Register(netip.New())
 	r.Register(hj212.New())
+	r.Register(lanipscan.New())
 }
