@@ -19,6 +19,7 @@ import (
 	"toolbox/internal/tools/builtin/netip"
 	"toolbox/internal/tools/builtin/sysinfo"
 	"toolbox/internal/tools/builtin/timestampconv"
+	"toolbox/internal/tools/builtin/w200pwatch"
 )
 
 // RegisterAll 把所有内置工具模块注册到注册中心。
@@ -31,4 +32,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(timestampconv.New())
 	r.Register(cryptohash.New())
 	r.Register(imagebase64.New())
+	r.Register(w200pwatch.New())
 }

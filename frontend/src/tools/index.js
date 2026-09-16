@@ -13,6 +13,7 @@ export const toolComponents = {
     'timestamp-conv': defineAsyncComponent(() => import('./timestamp-conv/TimestampConvTool.vue')),
     'crypto-hash': defineAsyncComponent(() => import('./crypto-hash/CryptoHashTool.vue')),
     'image-base64': defineAsyncComponent(() => import('./image-base64/ImageBase64Tool.vue')),
+    'w200p-watch': defineAsyncComponent(() => import('./w200p-watch/W200PWatchTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。
