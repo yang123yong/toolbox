@@ -2,6 +2,7 @@
 import {computed, onMounted, onUnmounted, provide, ref} from 'vue'
 import SideBar from '@/components/SideBar.vue'
 import TopBar from '@/components/TopBar.vue'
+import TabBar from '@/components/TabBar.vue'
 import ToolGrid from '@/components/ToolGrid.vue'
 import WelcomeView from '@/components/WelcomeView.vue'
 import {resolveToolComponent} from '@/tools/index.js'
@@ -22,6 +23,10 @@ const activeCategory = ref('')
 const paletteOpen = ref(false)
 const paletteQuery = ref('')
 const notice = ref('')
+
+// 多标签页（Multi-Tabs）状态模型
+const openTabs = ref([]) // 各项格式: { id, name, icon }
+const activeTabId = ref('home') // 'home' | toolId
 
 // 独立窗口模式状态，注入给下游组件（如 ToolLayout）使用
 const isStandalone = ref(false)
@@ -115,6 +120,15 @@ function openTool(id) {
     if (!id || !byId.value[id]) {
         return
     }
+    const tool = byId.value[id]
+    if (!openTabs.value.some((t) => t.id === id)) {
+        openTabs.value.push({
+            id: tool.id,
+            name: tool.name,
+            icon: tool.icon || 'box',
+        })
+    }
+    activeTabId.value = id
     activeId.value = id
     pushRecent(id)
     paletteOpen.value = false
@@ -122,7 +136,50 @@ function openTool(id) {
     notice.value = ''
 }
 
+function selectTab(id) {
+    if (id === 'home') {
+        activeTabId.value = 'home'
+        activeId.value = ''
+    } else {
+        activeTabId.value = id
+        activeId.value = id
+    }
+}
+
+function closeTab(id) {
+    const idx = openTabs.value.findIndex((t) => t.id === id)
+    if (idx === -1) return
+
+    openTabs.value.splice(idx, 1)
+
+    // 如果关闭的是当前活动标签，自动切换到相邻标签或主页
+    if (activeTabId.value === id) {
+        if (openTabs.value.length > 0) {
+            const nextIdx = Math.min(idx, openTabs.value.length - 1)
+            const nextTab = openTabs.value[nextIdx]
+            activeTabId.value = nextTab.id
+            activeId.value = nextTab.id
+        } else {
+            activeTabId.value = 'home'
+            activeId.value = ''
+        }
+    }
+}
+
+function closeOthers(id) {
+    openTabs.value = openTabs.value.filter((t) => t.id === id)
+    activeTabId.value = id
+    activeId.value = id
+}
+
+function closeAll() {
+    openTabs.value = []
+    activeTabId.value = 'home'
+    activeId.value = ''
+}
+
 function openList(mode, key = '') {
+    activeTabId.value = 'home'
     activeId.value = ''
     view.value = 'list'
     listMode.value = mode
@@ -135,6 +192,7 @@ function goHome() {
     if (isStandalone.value) {
         return
     }
+    activeTabId.value = 'home'
     activeId.value = ''
     view.value = 'home'
     listMode.value = 'all'
@@ -159,7 +217,7 @@ function handleOpenDoc(path) {
     notice.value = `使用说明文档：${path}（文档打开能力将在后续批次接入）`
 }
 
-// 全局快捷键：Ctrl/Cmd + K 聚焦搜索；Esc 依次收起搜索 / 返回上一级
+// 全局快捷键：Ctrl/Cmd + K 聚焦搜索；Ctrl/Cmd + W 关闭当前标签；Esc 返回或关闭标签
 function onKeydown(event) {
     if (isStandalone.value) {
         return
@@ -170,6 +228,13 @@ function onKeydown(event) {
         paletteOpen.value = true
         return
     }
+    if (accel && String(event.key).toLowerCase() === 'w') {
+        if (activeTabId.value !== 'home') {
+            event.preventDefault()
+            closeTab(activeTabId.value)
+            return
+        }
+    }
     if (event.key !== 'Escape') {
         return
     }
@@ -178,8 +243,8 @@ function onKeydown(event) {
         paletteQuery.value = ''
         return
     }
-    if (activeId.value) {
-        activeId.value = ''
+    if (activeTabId.value !== 'home') {
+        closeTab(activeTabId.value)
         return
     }
     if (view.value === 'list') {
@@ -222,46 +287,78 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           @update:query="paletteQuery = $event"
       />
 
+      <TabBar
+          v-if="!isStandalone"
+          :tabs="openTabs"
+          :active-id="activeTabId"
+          @select="selectTab"
+          @close="closeTab"
+          @close-others="closeOthers"
+          @close-all="closeAll"
+      />
+
       <main class="content">
         <p v-if="error" class="tip tip-error">{{ error }}</p>
         <p v-else-if="notice" class="tip">{{ notice }}</p>
 
-        <component
-            :is="activeComponent"
-            v-if="activeComponent"
-            :tool="activeTool"
-            @back="goHome"
-            @open-doc="handleOpenDoc"
-        />
+        <!-- 独立窗口模式：直接全屏渲染单一工具 -->
+        <template v-if="isStandalone">
+          <component
+              :is="activeComponent"
+              v-if="activeComponent"
+              :tool="activeTool"
+              @back="goHome"
+              @open-doc="handleOpenDoc"
+          />
+        </template>
 
-        <section v-else-if="activeTool" class="tool-missing">
-          <h2>{{ activeTool.name }}</h2>
-          <p>后端工具模块（ID：<code>{{ activeTool.id }}</code>）已注册，但前端尚未登记对应的页面组件。</p>
-          <p>请在 <code>frontend/src/tools/index.js</code> 中补充该 ID 的组件映射。</p>
-          <button class="ghost" type="button" @click="goHome">返回首页</button>
-        </section>
+        <!-- 主窗口模式：主页与各打开工具通过 v-show 保活 -->
+        <template v-else>
+          <!-- 1. 主页/列表页 -->
+          <div v-show="activeTabId === 'home'" class="tab-pane-home">
+            <ToolGrid
+                v-if="view === 'list'"
+                :empty-text="listEmptyText"
+                :favorites="favorites"
+                :subtitle="listSubtitle"
+                :title="listTitle"
+                :tools="listTools"
+                @select="openTool"
+                @toggle-favorite="toggleFavorite"
+            />
+            <WelcomeView
+                v-else
+                :favorites="favoriteTools"
+                :nav-groups="navGroups"
+                :recent="recentTools"
+                :tools="catalog"
+                @open-category="openList('category', $event)"
+                @open-mode="openList($event)"
+                @select-tool="openTool"
+            />
+          </div>
 
-        <ToolGrid
-            v-else-if="view === 'list'"
-            :empty-text="listEmptyText"
-            :favorites="favorites"
-            :subtitle="listSubtitle"
-            :title="listTitle"
-            :tools="listTools"
-            @select="openTool"
-            @toggle-favorite="toggleFavorite"
-        />
-
-        <WelcomeView
-            v-else
-            :favorites="favoriteTools"
-            :nav-groups="navGroups"
-            :recent="recentTools"
-            :tools="catalog"
-            @open-category="openList('category', $event)"
-            @open-mode="openList($event)"
-            @select-tool="openTool"
-        />
+          <!-- 2. 工具标签多实例保活 -->
+          <div
+              v-for="tab in openTabs"
+              :key="tab.id"
+              v-show="activeTabId === tab.id"
+              class="tool-tab-pane"
+          >
+            <component
+                :is="resolveToolComponent(tab.id)"
+                v-if="resolveToolComponent(tab.id)"
+                :tool="byId[tab.id]"
+                @back="closeTab(tab.id)"
+                @open-doc="handleOpenDoc"
+            />
+            <section v-else class="tool-missing">
+              <h2>{{ tab.name }}</h2>
+              <p>后端工具模块（ID：<code>{{ tab.id }}</code>）已注册，但前端尚未登记对应的页面组件。</p>
+              <button class="ghost" type="button" @click="closeTab(tab.id)">关闭标签</button>
+            </section>
+          </div>
+        </template>
       </main>
     </div>
   </div>

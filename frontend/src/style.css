@@ -108,6 +108,23 @@ button.ghost {
     height: 100%;
 }
 
+.content {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.tool-tab-pane,
+.tab-pane-home {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+}
+
 .sidebar {
     display: flex;
     flex-direction: column;
