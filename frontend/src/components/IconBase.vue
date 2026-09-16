@@ -36,6 +36,7 @@ const ICONS = {
     check: ['M5 12.5l4.5 4.5L19 6.5'],
     close: ['M6 6l12 12M18 6L6 18'],
     trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 14h10l1-14'],
+    popout: ['M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6', 'M15 3h6v6', 'M10 14L21 3'],
 }
 
 const FILLED = new Set(['star-on'])

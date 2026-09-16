@@ -1,9 +1,10 @@
 <script setup>
-import {computed, onMounted, onUnmounted, useSlots} from 'vue'
+import {computed, inject, onMounted, onUnmounted, ref, useSlots} from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import StatusBar from '@/components/StatusBar.vue'
 import {useClipboard} from '@/composables/useClipboard.js'
 import {usePreferences} from '@/composables/usePreferences.js'
+import {OpenToolInNewWindow} from '@wailsjs/go/main/App'
 
 // 工具页五段式容器：A 标题栏 / B 输入区 / C 操作栏 / D 输出区 / E 状态栏。
 //
@@ -45,6 +46,17 @@ const slots = useSlots()
 const {favorites, toggleFavorite} = usePreferences()
 const {copied, copy} = useClipboard()
 
+const isStandalone = inject('isStandalone', ref(false))
+
+async function popOutWindow() {
+    if (!props.tool?.id) return
+    try {
+        await OpenToolInNewWindow(props.tool.id)
+    } catch (err) {
+        console.error('打开独立窗口失败:', err)
+    }
+}
+
 const isFavorite = computed(() => favorites.value.includes(props.tool?.id))
 const hasToolbar = computed(() => !!slots.toolbar)
 const structured = computed(() => !!slots.input || !!slots.output)
@@ -84,7 +96,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   <section class="tool-page">
     <!-- A 标题栏 -->
     <header class="tool-head">
-      <button class="icon-btn" type="button" title="返回" @click="$emit('back')">
+      <button v-if="!isStandalone" class="icon-btn" type="button" title="返回" @click="$emit('back')">
         <IconBase name="back" :size="16"/>
       </button>
 
@@ -111,6 +123,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             @click="$emit('open-doc', tool.docPath)"
         >
           使用说明
+        </button>
+        <button
+            v-if="!isStandalone"
+            class="icon-btn"
+            type="button"
+            title="在独立窗口中打开"
+            @click="popOutWindow"
+        >
+          <IconBase name="popout" :size="16"/>
         </button>
         <button
             :class="['icon-btn', {on: isFavorite}]"

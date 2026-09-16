@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/exec"
 
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin"
@@ -10,23 +12,42 @@ import (
 
 // App struct
 type App struct {
-	ctx      context.Context
-	registry *tools.Registry
+	ctx         context.Context
+	registry    *tools.Registry
+	startupTool string
 }
 
 // NewApp creates a new App application struct
-func NewApp() *App {
+func NewApp(startupTool string) *App {
 	// 初始化工具模块注册中心，并注册全部内置工具模块
 	registry := tools.NewRegistry()
 	builtin.RegisterAll(registry)
 
-	return &App{registry: registry}
+	return &App{
+		registry:    registry,
+		startupTool: startupTool,
+	}
 }
 
 // startup is called when the app starts. The context is saved
 // so we can call the runtime methods
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+}
+
+// GetStartupTool 返回启动时指定的工具ID，若为空字符串则表示默认主窗口
+func (a *App) GetStartupTool() string {
+	return a.startupTool
+}
+
+// OpenToolInNewWindow 启动自身的一个独立进程，以独立窗口模式打开指定工具。
+func (a *App) OpenToolInNewWindow(id string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("获取可执行文件路径失败: %w", err)
+	}
+	cmd := exec.Command(exe, "--tool="+id)
+	return cmd.Start()
 }
 
 // Greet returns a greeting for the given name

@@ -1,5 +1,5 @@
 <script setup>
-import {computed, onMounted, onUnmounted, ref} from 'vue'
+import {computed, onMounted, onUnmounted, provide, ref} from 'vue'
 import SideBar from '@/components/SideBar.vue'
 import TopBar from '@/components/TopBar.vue'
 import ToolGrid from '@/components/ToolGrid.vue'
@@ -7,6 +7,8 @@ import WelcomeView from '@/components/WelcomeView.vue'
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
+import {GetStartupTool} from '@wailsjs/go/main/App'
+import {WindowSetTitle} from '@wailsjs/runtime/runtime'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
 const {catalog, navGroups, byId, error, load, search} = useCatalog()
@@ -21,11 +23,30 @@ const paletteOpen = ref(false)
 const paletteQuery = ref('')
 const notice = ref('')
 
+// 独立窗口模式状态，注入给下游组件（如 ToolLayout）使用
+const isStandalone = ref(false)
+provide('isStandalone', isStandalone)
+
 // 工具列表由后端注册中心统一下发，前端只负责渲染与检索
 onMounted(async () => {
     await load()
     // 清理已下线工具遗留的收藏 / 最近记录
     prune(catalog.value.map((item) => item.id))
+
+    // 检查是否为独立窗口模式启动
+    try {
+        const startupToolId = await GetStartupTool()
+        if (startupToolId && byId.value[startupToolId]) {
+            isStandalone.value = true
+            openTool(startupToolId)
+            const toolMeta = byId.value[startupToolId]
+            if (toolMeta?.name) {
+                WindowSetTitle(`${toolMeta.name} - Toolbox`)
+            }
+        }
+    } catch (e) {
+        console.error('获取启动工具参数失败:', e)
+    }
 })
 
 const activeTool = computed(() => (activeId.value ? byId.value[activeId.value] || null : null))
@@ -111,6 +132,9 @@ function openList(mode, key = '') {
 }
 
 function goHome() {
+    if (isStandalone.value) {
+        return
+    }
     activeId.value = ''
     view.value = 'home'
     listMode.value = 'all'
@@ -137,6 +161,9 @@ function handleOpenDoc(path) {
 
 // 全局快捷键：Ctrl/Cmd + K 聚焦搜索；Esc 依次收起搜索 / 返回上一级
 function onKeydown(event) {
+    if (isStandalone.value) {
+        return
+    }
     const accel = event.ctrlKey || event.metaKey
     if (accel && String(event.key).toLowerCase() === 'k') {
         event.preventDefault()
@@ -165,8 +192,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div class="layout">
+  <div class="layout" :class="{ 'layout-standalone': isStandalone }">
     <SideBar
+        v-if="!isStandalone"
         :active-category="activeCategory"
         :active-id="activeId"
         :collapsed="collapsed"
@@ -181,6 +209,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
     <div class="main">
       <TopBar
+          v-if="!isStandalone"
           :favorite-count="favorites.length"
           :open="paletteOpen"
           :query="paletteQuery"
