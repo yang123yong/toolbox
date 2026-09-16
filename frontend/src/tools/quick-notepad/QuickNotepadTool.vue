@@ -28,6 +28,16 @@ const state = reactive({
     visible: false,
     nodeId: '',
     name: '',
+    error: '',
+  },
+
+  // 新建文件/目录模态框 (先命名再真正创建)
+  createModal: {
+    visible: false,
+    type: 'file',
+    parentId: '',
+    name: '',
+    error: '',
   },
 
   // 移动文件夹模态框
@@ -166,7 +176,13 @@ function selectFile(node) {
   }
 }
 
-// 递归获取子节点，优先显示随手笔记居顶
+function parseTime(str) {
+  if (!str) return 0
+  const t = new Date(String(str).replace(/-/g, '/')).getTime()
+  return isNaN(t) ? 0 : t
+}
+
+// 递归获取子节点，按创建时间倒序排列（最新在前），置顶「随手笔记」
 function getChildren(parentId) {
   const list = state.nodes.filter((n) => {
     if (state.searchQuery.trim()) {
@@ -184,6 +200,12 @@ function getChildren(parentId) {
     if (aIsNote && !bIsNote) return -1
     if (!aIsNote && bIsNote) return 1
 
+    const timeA = parseTime(a.createdAt || a.updatedAt)
+    const timeB = parseTime(b.createdAt || b.updatedAt)
+    if (timeA !== timeB) {
+      return timeB - timeA // 倒序：创建时间最新的排在前面
+    }
+
     if (a.type !== b.type) {
       return a.type === 'file' ? -1 : 1
     }
@@ -191,40 +213,54 @@ function getChildren(parentId) {
   })
 }
 
-// 新建文件
-function createNewFile(parentId = '') {
-  const newId = 'file-' + Date.now()
-  const now = new Date().toLocaleString('zh-CN', { hour12: false })
-  const newNode = {
-    id: newId,
-    parentId: parentId,
-    type: 'file',
-    name: '新建笔记.txt',
-    content: '',
-    createdAt: now,
-    updatedAt: now,
-  }
-
-  if (parentId) {
-    const parent = state.nodes.find((n) => n.id === parentId)
-    if (parent) parent.expanded = true
-  }
-
-  state.nodes.push(newNode)
-  state.activeId = newId
-  openRenameModal(newId, '新建笔记')
-  triggerSave()
+// 打开新建模态框（先命名，确认后再真正创建）
+function openCreateModal(type = 'file', parentId = '') {
+  state.createModal.type = type
+  state.createModal.parentId = parentId
+  state.createModal.name = type === 'folder' ? '新建目录' : '新建笔记'
+  state.createModal.error = ''
+  state.createModal.visible = true
 }
 
-// 新建目录
-function createNewFolder(parentId = '') {
-  const newId = 'folder-' + Date.now()
+// 确认新建节点并同步保存至磁盘
+async function confirmCreate() {
+  const nameInput = state.createModal.name.trim()
+  if (!nameInput) {
+    state.createModal.error = '名称不能为空'
+    return
+  }
+
+  const type = state.createModal.type
+  const parentId = state.createModal.parentId
+
+  let finalName = nameInput
+  if (type === 'file' && !/\.[^/.]+$/.test(finalName)) {
+    finalName = finalName + '.txt'
+  }
+
+  const invalidPattern = /[\\/:*?"<>|]/
+  if (invalidPattern.test(finalName)) {
+    state.createModal.error = '名称包含非法字符: \\ / : * ? " < > |'
+    return
+  }
+
+  // 重名校验
+  const duplicate = state.nodes.find(
+    (n) => n.parentId === parentId && n.name.toLowerCase() === finalName.toLowerCase()
+  )
+  if (duplicate) {
+    state.createModal.error = `该位置已存在同名的${type === 'folder' ? '目录' : '文件'}`
+    return
+  }
+
+  const newId = (type === 'folder' ? 'folder-' : 'file-') + Date.now()
   const now = new Date().toLocaleString('zh-CN', { hour12: false })
   const newNode = {
     id: newId,
     parentId: parentId,
-    type: 'folder',
-    name: '新建目录',
+    type: type,
+    name: finalName,
+    content: '',
     expanded: true,
     createdAt: now,
     updatedAt: now,
@@ -235,9 +271,27 @@ function createNewFolder(parentId = '') {
     if (parent) parent.expanded = true
   }
 
-  state.nodes.push(newNode)
-  openRenameModal(newId, '新建目录')
-  triggerSave()
+  const candidateNodes = [...state.nodes, newNode]
+  const targetActive = type === 'file' ? newId : state.activeId
+
+  try {
+    const res = await run({
+      action: 'save-all',
+      activeId: targetActive,
+      nodes: candidateNodes,
+    })
+
+    if (res && res.nodes) {
+      state.nodes = res.nodes
+      state.activeId = res.activeId || targetActive
+      state.createModal.visible = false
+      state.createModal.error = ''
+    } else {
+      state.createModal.error = '创建失败，磁盘写入未成功'
+    }
+  } catch (err) {
+    state.createModal.error = `创建失败: ${err.message || err}`
+  }
 }
 
 // 重命名节点模态框
@@ -246,24 +300,66 @@ function openRenameModal(nodeId, defaultName = '') {
   if (!node) return
   state.renameModal.nodeId = nodeId
   state.renameModal.name = defaultName || getNodeDisplayName(node)
+  state.renameModal.error = ''
   state.renameModal.visible = true
 }
 
-function saveRename() {
+async function saveRename() {
   const node = state.nodes.find((n) => n.id === state.renameModal.nodeId)
-  if (node && state.renameModal.name.trim()) {
-    let newName = state.renameModal.name.trim()
-    if (node.type === 'file') {
-      const extMatch = (node.name || '').match(/\.[^/.]+$/)
-      const ext = extMatch ? extMatch[0] : '.txt'
-      if (!/\.[^/.]+$/.test(newName)) {
-        newName = newName + ext
-      }
-    }
-    node.name = newName
-    triggerSave()
+  if (!node) return
+
+  const inputName = state.renameModal.name.trim()
+  if (!inputName) {
+    state.renameModal.error = '名称不能为空'
+    return
   }
-  state.renameModal.visible = false
+
+  let finalName = inputName
+  if (node.type === 'file') {
+    const extMatch = (node.name || '').match(/\.[^/.]+$/)
+    const ext = extMatch ? extMatch[0] : '.txt'
+    if (!/\.[^/.]+$/.test(finalName)) {
+      finalName = finalName + ext
+    }
+  }
+
+  const invalidPattern = /[\\/:*?"<>|]/
+  if (invalidPattern.test(finalName)) {
+    state.renameModal.error = '名称包含非法字符: \\ / : * ? " < > |'
+    return
+  }
+
+  const duplicate = state.nodes.find(
+    (n) => n.id !== node.id && n.parentId === node.parentId && n.name.toLowerCase() === finalName.toLowerCase()
+  )
+  if (duplicate) {
+    state.renameModal.error = `该位置已存在同名的${node.type === 'folder' ? '目录' : '文件'}`
+    return
+  }
+
+  const oldName = node.name
+  node.name = finalName
+
+  try {
+    const res = await run({
+      action: 'save-all',
+      activeId: state.activeId,
+      nodes: state.nodes,
+    })
+
+    if (res && res.nodes) {
+      state.nodes = res.nodes
+      state.activeId = res.activeId || state.activeId
+      state.renameModal.visible = false
+      state.renameModal.error = ''
+    } else {
+      node.name = oldName
+      state.renameModal.error = '重命名保存失败'
+    }
+  } catch (err) {
+    node.name = oldName
+    state.renameModal.error = `重命名失败: ${err.message || err}`
+  }
 }
 
 // 打开删除确认模态框
@@ -413,8 +509,8 @@ const folderOptions = computed(() => {
     @open-doc="emit('open-doc', $event)"
   >
     <template #toolbar>
-      <button type="button" @click="createNewFolder('')">+ 新建目录</button>
-      <button class="ghost" type="button" @click="createNewFile('')">+ 新建文件</button>
+      <button type="button" @click="openCreateModal('folder', '')">+ 新建目录</button>
+      <button class="ghost" type="button" @click="openCreateModal('file', '')">+ 新建文件</button>
       <button class="ghost" type="button" @click="insertTimestamp">⏱️ 插入时间戳</button>
       <button class="ghost" type="button" @click="copyContent">{{ copied ? '已复制' : '复制全文' }}</button>
     </template>
@@ -555,7 +651,7 @@ const folderOptions = computed(() => {
 
       <main v-else class="editor-empty">
         <p class="empty-tip">请在左侧目录选择或右键新建笔记文件</p>
-        <button type="button" @click="createNewFile('')">+ 新建笔记</button>
+        <button type="button" @click="openCreateModal('file', '')">+ 新建笔记</button>
       </main>
     </div>
 
@@ -567,13 +663,13 @@ const folderOptions = computed(() => {
     >
       <div
         class="menu-item"
-        @click="createNewFile(state.contextMenu.node?.type === 'folder' ? state.contextMenu.node.id : state.contextMenu.node?.parentId || '')"
+        @click="openCreateModal('file', state.contextMenu.node?.type === 'folder' ? state.contextMenu.node.id : state.contextMenu.node?.parentId || '')"
       >
         📄 新建文件
       </div>
       <div
         class="menu-item"
-        @click="createNewFolder(state.contextMenu.node?.type === 'folder' ? state.contextMenu.node.id : state.contextMenu.node?.parentId || '')"
+        @click="openCreateModal('folder', state.contextMenu.node?.type === 'folder' ? state.contextMenu.node.id : state.contextMenu.node?.parentId || '')"
       >
         📁 新建目录
       </div>
@@ -587,6 +683,25 @@ const folderOptions = computed(() => {
         <div class="menu-divider"></div>
         <div class="menu-item danger-text" @click="openDeleteModal(state.contextMenu.node.id)">🗑️ 删除</div>
       </template>
+    </div>
+
+    <!-- 新建文件/目录 弹窗 (先命名后创建) -->
+    <div v-if="state.createModal.visible" class="modal-backdrop" @click.self="state.createModal.visible = false">
+      <div class="modal-card">
+        <h3>{{ state.createModal.type === 'folder' ? '📁 新建目录' : '📄 新建笔记文件' }}</h3>
+        <input
+          v-model="state.createModal.name"
+          class="modal-input"
+          :placeholder="state.createModal.type === 'folder' ? '请输入目录名称' : '请输入笔记文件名称'"
+          autofocus
+          @keyup.enter="confirmCreate"
+        />
+        <p v-if="state.createModal.error" class="modal-error-text">{{ state.createModal.error }}</p>
+        <div class="modal-actions">
+          <button class="ghost" type="button" @click="state.createModal.visible = false">取消</button>
+          <button type="button" @click="confirmCreate">确定创建</button>
+        </div>
+      </div>
     </div>
 
     <!-- 删除确认弹窗 -->
@@ -604,8 +719,9 @@ const folderOptions = computed(() => {
     <!-- 重命名弹窗 -->
     <div v-if="state.renameModal.visible" class="modal-backdrop" @click.self="state.renameModal.visible = false">
       <div class="modal-card">
-        <h3>重命名</h3>
+        <h3>✏️ 重命名</h3>
         <input v-model="state.renameModal.name" class="modal-input" autofocus @keyup.enter="saveRename" />
+        <p v-if="state.renameModal.error" class="modal-error-text">{{ state.renameModal.error }}</p>
         <div class="modal-actions">
           <button class="ghost" type="button" @click="state.renameModal.visible = false">取消</button>
           <button type="button" @click="saveRename">确定</button>
@@ -950,6 +1066,13 @@ const folderOptions = computed(() => {
   font-size: 13px;
   color: var(--text-secondary, #a0aec0);
   line-height: 1.5;
+}
+
+.modal-error-text {
+  color: #ff6b6b;
+  font-size: 12px;
+  margin: -8px 0 14px 0;
+  line-height: 1.4;
 }
 
 .danger-confirm-btn {

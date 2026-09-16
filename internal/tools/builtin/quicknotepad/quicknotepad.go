@@ -1,10 +1,10 @@
 // Package quicknotepad 提供「随手记 / 开发者笔记本」工具模块：
 //
-//   - 以当前程序所在路径为根目录，在 quicknotepad 文件夹下真实创建所有目录与文件
+//   - 以当前程序所在路径为根目录，在 data/quicknotepad 文件夹下真实创建所有目录与文件
 //   - 支持树状文件夹与笔记文件层级管理
 //   - 支持新建文件/新建文件夹/重命名/删除/副本创建与右键上下文菜单
+//   - 优先展开当前新建的目标目录，精确记忆并保持所有文件夹的展开/收起状态
 //   - 支持在资源管理器中直接定位并打开文件/文件夹存储位置（右键「打开文件位置」）
-//   - 支持带行号的代码/文本编辑器、搜索过滤与导出
 //   - 磁盘文件与 UI 实时双向同步，软件重启或外部修改文件后自动加载
 package quicknotepad
 
@@ -50,9 +50,10 @@ type StorageData struct {
 	Nodes    []Node `json:"nodes"`    // 节点列表（含文件夹与文件）
 }
 
-// StateData 描述保存当前激活文件的辅助状态文件。
+// StateData 描述保存当前激活文件与文件夹展开状态的辅助文件。
 type StateData struct {
-	ActiveID string `json:"activeId"`
+	ActiveID       string          `json:"activeId"`
+	ExpandedStates map[string]bool `json:"expandedStates"`
 }
 
 // Payload 是前端传入的参数。
@@ -65,16 +66,18 @@ type Payload struct {
 
 // Tool 实现 tools.Tool 接口。
 type Tool struct {
-	mu        sync.Mutex
-	baseDir   string
-	stateFile string
+	mu             sync.Mutex
+	baseDir        string
+	stateFile      string
+	expandedStates map[string]bool
 }
 
 // New 创建一个「随手记」工具。
 func New() *Tool {
 	return &Tool{
-		baseDir:   filepath.Join("data", "quicknotepad"),
-		stateFile: filepath.Join("data", "quicknotepad_state.json"),
+		baseDir:        filepath.Join("data", "quicknotepad"),
+		stateFile:      filepath.Join("data", "quicknotepad_state.json"),
+		expandedStates: make(map[string]bool),
 	}
 }
 
@@ -94,7 +97,7 @@ func (t *Tool) Info() tools.Info {
 		Order:    5,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
-		Version:  "1.4.0",
+		Version:  "1.5.0",
 		DocPath:  "",
 		Degraded: "本工具所有笔记与目录均真实创建在程序所在目录下的 data/quicknotepad 文件夹中",
 	}
@@ -155,6 +158,9 @@ func (t *Tool) scanAndBuildTree(preferredActiveID string) (StorageData, error) {
 		t.initDefaultOnDisk()
 	}
 
+	// 恢复已保存的状态数据
+	stateActiveID := t.readStateData()
+
 	nodes := make([]Node, 0)
 	err := filepath.WalkDir(t.baseDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -197,12 +203,25 @@ func (t *Tool) scanAndBuildTree(preferredActiveID string) (StorageData, error) {
 		}
 
 		if d.IsDir() {
+			if t.expandedStates == nil {
+				t.expandedStates = make(map[string]bool)
+			}
+			// 精准保持文件夹展开/收起状态，默认非明确收起的则保持展开
+			isExpanded := true
+			if val, ok := t.expandedStates[relSlash]; ok {
+				isExpanded = val
+			} else if val, ok := t.expandedStates[baseName]; ok {
+				isExpanded = val
+			} else {
+				t.expandedStates[relSlash] = true
+			}
+
 			nodes = append(nodes, Node{
 				ID:        relSlash,
 				ParentID:  parentRel,
 				Type:      "folder",
 				Name:      baseName,
-				Expanded:  true,
+				Expanded:  isExpanded,
 				CreatedAt: modTime,
 				UpdatedAt: modTime,
 			})
@@ -228,7 +247,7 @@ func (t *Tool) scanAndBuildTree(preferredActiveID string) (StorageData, error) {
 
 	activeID := preferredActiveID
 	if activeID == "" {
-		activeID = t.readStateActiveID()
+		activeID = stateActiveID
 	}
 
 	validActive := false
@@ -265,9 +284,17 @@ func (t *Tool) saveData(activeID string, nodes []Node) (StorageData, error) {
 		return t.scanAndBuildTree(activeID)
 	}
 
+	// 记录并更新所有文件夹的 Expanded 状态
+	if t.expandedStates == nil {
+		t.expandedStates = make(map[string]bool)
+	}
 	nodeMap := make(map[string]Node)
 	for _, n := range nodes {
 		nodeMap[n.ID] = n
+		if n.Type == "folder" {
+			t.expandedStates[n.ID] = n.Expanded
+			t.expandedStates[n.Name] = n.Expanded
+		}
 	}
 
 	// 计算每个节点在磁盘上的真实相对路径
@@ -298,6 +325,14 @@ func (t *Tool) saveData(activeID string, nodes []Node) (StorageData, error) {
 
 	for _, n := range nodes {
 		buildRelPath(n.ID)
+	}
+
+	// 更新相对路径下的 Expanded 状态
+	for id, relPath := range relPathMap {
+		node := nodeMap[id]
+		if node.Type == "folder" {
+			t.expandedStates[relPath] = node.Expanded
+		}
 	}
 
 	// 收集预期的磁盘绝对路径集合
@@ -340,7 +375,7 @@ func (t *Tool) saveData(activeID string, nodes []Node) (StorageData, error) {
 	if activeID != "" {
 		newActiveRel = relPathMap[activeID]
 	}
-	t.writeStateActiveID(newActiveRel)
+	t.writeStateData(newActiveRel)
 
 	return t.scanAndBuildTree(newActiveRel)
 }
@@ -399,22 +434,35 @@ func (t *Tool) isDirEmpty(dir string) bool {
 	return true
 }
 
-// readStateActiveID 读取记住的 activeID 状态。
-func (t *Tool) readStateActiveID() string {
+// readStateData 读取记住的 activeID 与文件夹展开状态。
+func (t *Tool) readStateData() string {
 	raw, err := os.ReadFile(t.stateFile)
 	if err != nil {
 		return ""
 	}
 	var s StateData
-	_ = json.Unmarshal(raw, &s)
-	return s.ActiveID
+	if err := json.Unmarshal(raw, &s); err == nil {
+		if s.ExpandedStates != nil {
+			if t.expandedStates == nil {
+				t.expandedStates = make(map[string]bool)
+			}
+			for k, v := range s.ExpandedStates {
+				t.expandedStates[k] = v
+			}
+		}
+		return s.ActiveID
+	}
+	return ""
 }
 
-// writeStateActiveID 写入 activeID 状态。
-func (t *Tool) writeStateActiveID(activeID string) {
+// writeStateData 写入 activeID 与文件夹展开状态。
+func (t *Tool) writeStateData(activeID string) {
 	dir := filepath.Dir(t.stateFile)
 	_ = os.MkdirAll(dir, 0755)
-	raw, _ := json.Marshal(StateData{ActiveID: activeID})
+	raw, _ := json.Marshal(StateData{
+		ActiveID:       activeID,
+		ExpandedStates: t.expandedStates,
+	})
 	_ = os.WriteFile(t.stateFile, raw, 0644)
 }
 
