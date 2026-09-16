@@ -13,7 +13,7 @@ defineProps({
 
 const emit = defineEmits(['back', 'open-doc'])
 
-const { state: runner, run } = useToolRunner('static-server')
+const { state: runner, run, silentRun } = useToolRunner('static-server')
 const { copied, copy } = useClipboard()
 
 const state = reactive({
@@ -44,17 +44,25 @@ onUnmounted(() => {
 })
 
 async function fetchStatus() {
-  const res = await run({ action: 'status' })
+  const res = await silentRun({ action: 'status' })
   if (res) {
     state.running = res.running
-    state.dir = res.dir
+    if (state.running || !state.dir) {
+      state.dir = res.dir
+    }
     state.port = res.port
     state.enableCors = res.enableCors
     state.enableDirList = res.enableDirList
     state.enableSpa = res.enableSpa
-    state.urls = res.urls || []
+    const newUrls = res.urls || []
+    if (newUrls.length !== state.urls.length || JSON.stringify(newUrls) !== JSON.stringify(state.urls)) {
+      state.urls = newUrls
+    }
     state.reqCount = res.reqCount || 0
-    state.logs = res.logs || []
+    const newLogs = res.logs || []
+    if (newLogs.length !== state.logs.length) {
+      state.logs = newLogs
+    }
   }
 }
 

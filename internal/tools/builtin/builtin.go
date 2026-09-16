@@ -21,6 +21,7 @@ import (
 	"toolbox/internal/tools/builtin/regextester"
 	"toolbox/internal/tools/builtin/staticserver"
 	"toolbox/internal/tools/builtin/sysinfo"
+	"toolbox/internal/tools/builtin/tcpdebugger"
 	"toolbox/internal/tools/builtin/timestampconv"
 	"toolbox/internal/tools/builtin/urlencoder"
 	"toolbox/internal/tools/builtin/w200pwatch"
@@ -41,4 +42,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(urlencoder.New())
 	r.Register(quicknotepad.New())
 	r.Register(staticserver.New())
+	r.Register(tcpdebugger.New())
 }

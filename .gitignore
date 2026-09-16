@@ -5,3 +5,4 @@ frontend/dist
 data/*
 data
 *.syso
+*.txt

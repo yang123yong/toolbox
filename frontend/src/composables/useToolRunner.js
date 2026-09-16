@@ -53,5 +53,14 @@ export function useToolRunner(toolId) {
         return state.result
     }
 
-    return {state, run, reset}
+    // silentRun 静默调用：供定时轮询等后台任务调用，不污染 running/status/statusText
+    async function silentRun(payload = {}) {
+        try {
+            return await RunTool(toolId, JSON.stringify(payload))
+        } catch (e) {
+            return null
+        }
+    }
+
+    return {state, run, reset, silentRun}
 }
