@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 9 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 9", len(list))
+	if len(list) != 12 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 12", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -104,5 +104,21 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(watchPkt.Category).Key; got != tools.CatProtocol {
 		t.Fatalf("w200p-watch 分类应为 %q，实际 %q", tools.CatProtocol, got)
+	}
+
+	regexInfo, ok := byID["regex-tester"]
+	if !ok {
+		t.Fatal("未找到 regex-tester 工具")
+	}
+	if got := tools.CategoryOf(regexInfo.Category).Key; got != tools.CatDev {
+		t.Fatalf("regex-tester 分类应为 %q，实际 %q", tools.CatDev, got)
+	}
+
+	urlInfo, ok := byID["url-encoder"]
+	if !ok {
+		t.Fatal("未找到 url-encoder 工具")
+	}
+	if got := tools.CategoryOf(urlInfo.Category).Key; got != tools.CatEncoding {
+		t.Fatalf("url-encoder 分类应为 %q，实际 %q", tools.CatEncoding, got)
 	}
 }

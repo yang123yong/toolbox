@@ -144,26 +144,15 @@ func isUniqueLocalIPv6(ip net.IP) bool {
 	return len(ip) == net.IPv6len && ip[0]&0xfe == 0xfc
 }
 
-// formatLocalList 把地址明细排版成等宽文本，前端直接放进输出框展示。
+// formatLocalList 把地址明细排版成纯 IP 列表，按行分隔。
 func formatLocalList(family string, items []LocalAddr, collectedAt string) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "本机 %s 列表（共 %d 个地址，采集时间 %s）", family, len(items), collectedAt)
 	if len(items) == 0 {
-		b.WriteString("\n未发现 " + family + " 地址，请检查网卡是否已启用。")
-		return b.String()
+		return "未发现 " + family + " 地址"
 	}
 
-	for i, item := range items {
-		mac := item.MAC
-		if mac == "" {
-			mac = "—"
-		}
-		fmt.Fprintf(&b, "\n\n[%d] %s（网卡序号 %d，状态：%s）", i+1, item.Interface, item.Index, item.Status)
-		fmt.Fprintf(&b, "\n    地址：%s/%d", item.Address, item.PrefixLen)
-		if item.Mask != "" {
-			fmt.Fprintf(&b, "    掩码：%s", item.Mask)
-		}
-		fmt.Fprintf(&b, "\n    类型：%s    MAC：%s", item.Scope, mac)
+	lines := make([]string, 0, len(items))
+	for _, item := range items {
+		lines = append(lines, item.Address)
 	}
-	return b.String()
+	return strings.Join(lines, "\n")
 }

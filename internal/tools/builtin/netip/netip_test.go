@@ -309,8 +309,8 @@ func TestListLocalAddrs(t *testing.T) {
 		if result.Count != len(result.Items) {
 			t.Fatalf("ListLocalAddrs(%s) 计数与明细不一致：%d / %d", family, result.Count, len(result.Items))
 		}
-		if !strings.Contains(result.Text, "本机 "+family+" 列表") {
-			t.Fatalf("ListLocalAddrs(%s) 文本缺少标题：%s", family, result.Text)
+		if result.Count > 0 && result.Text == "" {
+			t.Fatalf("ListLocalAddrs(%s) 结果文本为空", family)
 		}
 		if result.CollectedAt == "" {
 			t.Fatalf("ListLocalAddrs(%s) 缺少采集时间", family)
@@ -343,6 +343,20 @@ func TestRunDispatchInvalidAction(t *testing.T) {
 	}
 	if _, err := runIPConfig(context.Background(), "weird"); err == nil {
 		t.Fatal("非法 ipconfig 模式应报错")
+	}
+}
+
+func TestFormatPublicIPResult(t *testing.T) {
+	res := PublicIPResult{
+		IP:        "1.2.3.4",
+		Location:  "中国 广东省 深圳市",
+		ISP:       "中国电信",
+		Provider:  "ip-api.com",
+		QueryTime: "2026-09-16 09:35:00",
+	}
+	formatted := formatPublicIPResult(res)
+	if !strings.Contains(formatted, "1.2.3.4") || !strings.Contains(formatted, "中国电信") {
+		t.Fatalf("formatPublicIPResult 格式化异常: %s", formatted)
 	}
 }
 

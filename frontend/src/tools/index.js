@@ -14,6 +14,9 @@ export const toolComponents = {
     'crypto-hash': defineAsyncComponent(() => import('./crypto-hash/CryptoHashTool.vue')),
     'image-base64': defineAsyncComponent(() => import('./image-base64/ImageBase64Tool.vue')),
     'w200p-watch': defineAsyncComponent(() => import('./w200p-watch/W200PWatchTool.vue')),
+    'regex-tester': defineAsyncComponent(() => import('./regex-tester/RegexTesterTool.vue')),
+    'url-encoder': defineAsyncComponent(() => import('./url-encoder/URLEncoderTool.vue')),
+    'quick-notepad': defineAsyncComponent(() => import('./quick-notepad/QuickNotepadTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

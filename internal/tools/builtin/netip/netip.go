@@ -29,6 +29,8 @@ import (
 // 工具支持的操作类型（与前端 payload.action 一一对应）。
 const (
 	ActionIPConfig  = "ipconfig"     // 读取本机网络配置（basic / all）
+	ActionMyIP      = "my-ip"        // 查询我的公网 IP
+	ActionPublicIP  = "public-ip"    // 别名兼容：查询公网 IP
 	ActionIPToLong  = "ipv4-to-long" // IPv4 -> Long
 	ActionLongToIP  = "long-to-ipv4" // Long -> IPv4
 	ActionPing      = "ping"         // Ping 连通性测试
@@ -67,13 +69,13 @@ func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          ToolID, // "net-ip"
 		Name:        "网络 / IP",
-		Description: "本机网络诊断与 IP 工具：ipconfig 刷新、IPv4 与 Long 互转、Ping、刷新 DNS 缓存、本机 IPv4/IPv6 列表、域名解析、WHOIS 查询",
+		Description: "本机网络诊断与 IP 工具：ipconfig 刷新、查询我的公网 IP、IPv4 与 Long 互转、Ping、刷新 DNS 缓存、本机 IPv4/IPv6 列表、域名解析、WHOIS 查询",
 		Category:    tools.CatNetwork, // 注册过的分类 key
-		Tags:        []string{"网络", "ip", "ipconfig", "ping", "dns", "whois", "ipv4", "ipv6"},
+		Tags:        []string{"网络", "ip", "ipconfig", "公网ip", "我的ip", "ping", "dns", "whois", "ipv4", "ipv6"},
 		Keywords: []string{
 			"ipconfig", "ip", "ipv4", "ipv6", "long", "ip转long", "long转ip", "整数转ip",
 			"ping", "连通性", "dns", "刷新dns缓存", "flushdns", "域名解析", "nslookup",
-			"whois", "本机ip", "本机地址", "网卡", "网络诊断", "子网掩码", "适配器",
+			"whois", "本机ip", "本机地址", "公网ip", "外网ip", "我的ip", "网卡", "网络诊断", "子网掩码", "适配器",
 		},
 		Icon:     "globe",
 		Order:    10,
@@ -81,7 +83,7 @@ func (t *Tool) Info() tools.Info {
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",
 		DocPath:  "", // 本工具不附带使用说明文档，工具页自动隐藏「使用说明」按钮
-		Degraded: "域名解析与 WHOIS 需要联网（DNS / WHOIS TCP 43）；离线时仅 ipconfig、IP 互转、本机 IP 列表可用",
+		Degraded: "查询公网 IP、域名解析与 WHOIS 需要联网；离线时仅 ipconfig、IP 互转、本机 IP 列表可用",
 	}
 }
 
@@ -95,6 +97,8 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	switch p.Action {
 	case ActionIPConfig:
 		return runIPConfig(ctx, p.Mode)
+	case ActionMyIP, ActionPublicIP:
+		return GetPublicIP(ctx)
 	case ActionIPToLong:
 		return IPv4ToLong(p.IPv4)
 	case ActionLongToIP:

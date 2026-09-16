@@ -23,6 +23,7 @@ const DEFAULT_IP = '127.0.0.1'
 // 各执行动作在统一输出面板中的区块标题（与附图区块名一致）
 const OUTPUT_TITLES = {
     ipconfig: 'Windows IP 配置',
+    'my-ip': '我的公网 IP 查询',
     ping: 'PING',
     flushdns: 'DNS',
     'local-ipv4': '获取本机ipv4列表',
@@ -121,6 +122,19 @@ function refreshIPConfig(mode) {
     })
 }
 
+// 查询我的公网 IP
+function queryMyIP() {
+    return call({action: 'my-ip'}, '已获取公网 IP', (result) => {
+        setOutput('my-ip', {
+            message: result.location
+                ? `公网 IP: ${result.ip}（${result.location} / ${result.isp}）`
+                : `公网 IP: ${result.ip}`,
+            level: 'ok',
+            text: result.text || '',
+        })
+    })
+}
+
 // 两个方向的转换都回填对方输入框，便于连续核对
 function ipv4ToLong() {
     return call({action: 'ipv4-to-long', ipv4: state.ipv4}, 'IPv4 转 Long 完成', (result) => {
@@ -211,7 +225,7 @@ const hasOutput = computed(() => !!state.output.text || state.output.blocks.leng
 const outputLevelClass = computed(() => (state.output.level === 'error' ? 'tip-error' : 'tip-ok'))
 
 const idleHint = computed(() => {
-    return '统一输出面板：点击上方「刷新 (ipconfig)」，或右侧 PING / DNS / 获取本机ipv4列表 / '
+    return '统一输出面板：点击上方「刷新 (ipconfig)」、「查询我的IP (公网)」，或右侧 PING / DNS / 获取本机ipv4列表 / '
         + '获取本机ipv6列表 / 通过域名获取IP / WHOIS 查询 的按钮，执行结果都会显示在这里（按动作更新，不各自独立成块）。'
 })
 
@@ -300,6 +314,7 @@ function copyOutput() {
     <template #toolbar>
       <button :disabled="state.loading" type="button" @click="refreshIPConfig('basic')">刷新 (ipconfig)</button>
       <button :disabled="state.loading" class="ghost" type="button" @click="refreshIPConfig('all')">刷新 (ipconfig /all)</button>
+      <button :disabled="state.loading" class="ghost" type="button" @click="queryMyIP">查询我的IP (公网)</button>
     </template>
 
     <p v-if="state.error" class="tip tip-error">{{ state.error }}</p>
