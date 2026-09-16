@@ -19,6 +19,7 @@ import (
 	"toolbox/internal/tools/builtin/netip"
 	"toolbox/internal/tools/builtin/quicknotepad"
 	"toolbox/internal/tools/builtin/regextester"
+	"toolbox/internal/tools/builtin/staticserver"
 	"toolbox/internal/tools/builtin/sysinfo"
 	"toolbox/internal/tools/builtin/timestampconv"
 	"toolbox/internal/tools/builtin/urlencoder"
@@ -39,4 +40,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(regextester.New())
 	r.Register(urlencoder.New())
 	r.Register(quicknotepad.New())
+	r.Register(staticserver.New())
 }

@@ -46,6 +46,7 @@ const {favorites, toggleFavorite} = usePreferences()
 const {copied, copy} = useClipboard()
 
 const isFavorite = computed(() => favorites.value.includes(props.tool?.id))
+const hasToolbar = computed(() => !!slots.toolbar)
 const structured = computed(() => !!slots.input || !!slots.output)
 const stageText = computed(() => {
     if (props.tool?.stage === 'beta') {
@@ -163,7 +164,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
     <!-- 自定义模式：C 操作栏 + 自由内容 -->
     <template v-else>
-      <footer class="tool-actions">
+      <footer v-if="hasToolbar" class="tool-actions">
         <slot name="toolbar"/>
         <span class="hint">Ctrl + Enter 执行</span>
       </footer>
