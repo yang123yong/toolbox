@@ -74,14 +74,9 @@ const runtimeText = computed(() => {
     return map[props.tool?.runtime] || ''
 })
 
-// 统一快捷键：Ctrl/Cmd + Enter 执行；Ctrl/Cmd + Shift + C 复制输出
+// 统一快捷键：Ctrl/Cmd + Shift + C 复制输出
 function onKeydown(event) {
     const accel = event.ctrlKey || event.metaKey
-    if (accel && event.key === 'Enter') {
-        event.preventDefault()
-        emit('run')
-        return
-    }
     if (accel && event.shiftKey && String(event.key).toLowerCase() === 'c' && props.outputText) {
         event.preventDefault()
         copy(props.outputText)
@@ -153,7 +148,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
       <footer class="tool-actions">
         <slot name="toolbar"/>
-        <span class="hint">Ctrl + Enter 执行</span>
       </footer>
 
       <section class="tool-section">
@@ -187,7 +181,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     <template v-else>
       <footer v-if="hasToolbar" class="tool-actions">
         <slot name="toolbar"/>
-        <span class="hint">Ctrl + Enter 执行</span>
       </footer>
       <div class="tool-body"><slot/></div>
     </template>

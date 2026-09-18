@@ -11,14 +11,12 @@ export const toolComponents = {
     'lan-ip-scan': defineAsyncComponent(() => import('./lan-ip-scan/LanIPScanTool.vue')),
     'sys-info': defineAsyncComponent(() => import('./sys-info/SysInfoTool.vue')),
     'timestamp-conv': defineAsyncComponent(() => import('./timestamp-conv/TimestampConvTool.vue')),
-    'crypto-hash': defineAsyncComponent(() => import('./crypto-hash/CryptoHashTool.vue')),
     'image-base64': defineAsyncComponent(() => import('./image-base64/ImageBase64Tool.vue')),
     'w200p-watch': defineAsyncComponent(() => import('./w200p-watch/W200PWatchTool.vue')),
-    'regex-tester': defineAsyncComponent(() => import('./regex-tester/RegexTesterTool.vue')),
-    'url-encoder': defineAsyncComponent(() => import('./url-encoder/URLEncoderTool.vue')),
     'quick-notepad': defineAsyncComponent(() => import('./quick-notepad/QuickNotepadTool.vue')),
     'static-server': defineAsyncComponent(() => import('./static-server/StaticServerTool.vue')),
     'tcp-debugger': defineAsyncComponent(() => import('./tcp-debugger/TCPDebuggerTool.vue')),
+    'serial-debugger': defineAsyncComponent(() => import('./serial-debugger/SerialDebuggerTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

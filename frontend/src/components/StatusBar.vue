@@ -19,7 +19,7 @@ const props = defineProps({
     },
     hint: {
         type: String,
-        default: 'Ctrl + Enter 执行 · Esc 返回',
+        default: 'Esc 返回',
     },
 })
 

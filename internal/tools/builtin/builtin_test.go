@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 14 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 14", len(list))
+	if len(list) != 12 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 12", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -82,14 +82,6 @@ func TestRegisterAllMetadata(t *testing.T) {
 		t.Fatalf("timestamp-conv 分类应为 %q，实际 %q", tools.CatDatetime, got)
 	}
 
-	cryptoHash, ok := byID["crypto-hash"]
-	if !ok {
-		t.Fatal("未找到 crypto-hash 工具")
-	}
-	if got := tools.CategoryOf(cryptoHash.Category).Key; got != tools.CatCrypto {
-		t.Fatalf("crypto-hash 分类应为 %q，实际 %q", tools.CatCrypto, got)
-	}
-
 	imgB64, ok := byID["image-base64"]
 	if !ok {
 		t.Fatal("未找到 image-base64 工具")
@@ -106,19 +98,19 @@ func TestRegisterAllMetadata(t *testing.T) {
 		t.Fatalf("w200p-watch 分类应为 %q，实际 %q", tools.CatProtocol, got)
 	}
 
-	regexInfo, ok := byID["regex-tester"]
+	tcpInfo, ok := byID["tcp-debugger"]
 	if !ok {
-		t.Fatal("未找到 regex-tester 工具")
+		t.Fatal("未找到 tcp-debugger 工具")
 	}
-	if got := tools.CategoryOf(regexInfo.Category).Key; got != tools.CatDev {
-		t.Fatalf("regex-tester 分类应为 %q，实际 %q", tools.CatDev, got)
+	if got := tools.CategoryOf(tcpInfo.Category).Key; got != tools.CatProtocol {
+		t.Fatalf("tcp-debugger 分类应为 %q，实际 %q", tools.CatProtocol, got)
 	}
 
-	urlInfo, ok := byID["url-encoder"]
+	serialInfo, ok := byID["serial-debugger"]
 	if !ok {
-		t.Fatal("未找到 url-encoder 工具")
+		t.Fatal("未找到 serial-debugger 工具")
 	}
-	if got := tools.CategoryOf(urlInfo.Category).Key; got != tools.CatEncoding {
-		t.Fatalf("url-encoder 分类应为 %q，实际 %q", tools.CatEncoding, got)
+	if got := tools.CategoryOf(serialInfo.Category).Key; got != tools.CatProtocol {
+		t.Fatalf("serial-debugger 分类应为 %q，实际 %q", tools.CatProtocol, got)
 	}
 }

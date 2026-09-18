@@ -11,19 +11,17 @@ package builtin
 
 import (
 	"toolbox/internal/tools"
-	"toolbox/internal/tools/builtin/cryptohash"
 	"toolbox/internal/tools/builtin/hj212"
 	"toolbox/internal/tools/builtin/imagebase64"
 	"toolbox/internal/tools/builtin/jsonfmt"
 	"toolbox/internal/tools/builtin/lanipscan"
 	"toolbox/internal/tools/builtin/netip"
 	"toolbox/internal/tools/builtin/quicknotepad"
-	"toolbox/internal/tools/builtin/regextester"
+	"toolbox/internal/tools/builtin/serialdebugger"
 	"toolbox/internal/tools/builtin/staticserver"
 	"toolbox/internal/tools/builtin/sysinfo"
 	"toolbox/internal/tools/builtin/tcpdebugger"
 	"toolbox/internal/tools/builtin/timestampconv"
-	"toolbox/internal/tools/builtin/urlencoder"
 	"toolbox/internal/tools/builtin/w200pwatch"
 )
 
@@ -35,12 +33,10 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(lanipscan.New())
 	r.Register(sysinfo.New())
 	r.Register(timestampconv.New())
-	r.Register(cryptohash.New())
 	r.Register(imagebase64.New())
 	r.Register(w200pwatch.New())
-	r.Register(regextester.New())
-	r.Register(urlencoder.New())
 	r.Register(quicknotepad.New())
 	r.Register(staticserver.New())
 	r.Register(tcpdebugger.New())
+	r.Register(serialdebugger.New())
 }

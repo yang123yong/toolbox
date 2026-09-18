@@ -43,7 +43,7 @@ const byId = computed(() => {
     return map
 })
 
-// navGroups：导航骨架。空分类也会保留（显示为 0 项），保证分类结构稳定可见
+// navGroups：导航骨架。移除没有工具的空分类
 const navGroups = computed(() => {
     const decorate = (meta) => {
         const list = catalog.value.filter((tool) => tool.categoryKey === meta.key)
@@ -58,9 +58,12 @@ const navGroups = computed(() => {
         ? {...item, tools: [...item.tools, ...orphans], count: item.count + orphans.length}
         : item))
 
+    // 仅保留包含工具的分类
+    const active = merged.filter((item) => item.count > 0)
+
     return {
-        general: merged.filter((item) => !item.isDesktop),
-        desktop: merged.filter((item) => item.isDesktop),
+        general: active.filter((item) => !item.isDesktop),
+        desktop: active.filter((item) => item.isDesktop),
         total: catalog.value.length,
     }
 })
