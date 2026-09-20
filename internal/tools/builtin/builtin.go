@@ -18,6 +18,7 @@ import (
 	"toolbox/internal/tools/builtin/netip"
 	"toolbox/internal/tools/builtin/quicknotepad"
 	"toolbox/internal/tools/builtin/serialdebugger"
+	"toolbox/internal/tools/builtin/socketsniffer"
 	"toolbox/internal/tools/builtin/staticserver"
 	"toolbox/internal/tools/builtin/sysinfo"
 	"toolbox/internal/tools/builtin/tcpdebugger"
@@ -39,4 +40,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(staticserver.New())
 	r.Register(tcpdebugger.New())
 	r.Register(serialdebugger.New())
+	r.Register(socketsniffer.New())
 }

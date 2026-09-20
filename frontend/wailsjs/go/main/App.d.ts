@@ -12,4 +12,6 @@ export function ListTools():Promise<Array<tools.Info>>;
 
 export function OpenToolInNewWindow(arg1:string):Promise<void>;
 
+export function RelaunchAsAdmin():Promise<void>;
+
 export function RunTool(arg1:string,arg2:string):Promise<any>;

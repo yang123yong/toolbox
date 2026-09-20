@@ -71,3 +71,8 @@ func (a *App) ListCategories() []tools.CategoryMeta {
 func (a *App) RunTool(id string, payload string) (any, error) {
 	return a.registry.Run(a.ctx, id, payload)
 }
+
+// RelaunchAsAdmin 自动触发 Windows UAC 弹窗以管理员身份重新拉起自身
+func (a *App) RelaunchAsAdmin() error {
+	return relaunchElevated(a.startupTool)
+}

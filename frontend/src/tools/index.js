@@ -17,6 +17,7 @@ export const toolComponents = {
     'static-server': defineAsyncComponent(() => import('./static-server/StaticServerTool.vue')),
     'tcp-debugger': defineAsyncComponent(() => import('./tcp-debugger/TCPDebuggerTool.vue')),
     'serial-debugger': defineAsyncComponent(() => import('./serial-debugger/SerialDebuggerTool.vue')),
+    'socket-sniffer': defineAsyncComponent(() => import('./socket-sniffer/SocketSnifferTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

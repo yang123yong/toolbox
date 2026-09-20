@@ -22,6 +22,10 @@ export function OpenToolInNewWindow(arg1) {
   return window['go']['main']['App']['OpenToolInNewWindow'](arg1);
 }
 
+export function RelaunchAsAdmin() {
+  return window['go']['main']['App']['RelaunchAsAdmin']();
+}
+
 export function RunTool(arg1, arg2) {
   return window['go']['main']['App']['RunTool'](arg1, arg2);
 }
