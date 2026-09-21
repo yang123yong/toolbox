@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
@@ -81,13 +81,47 @@ const logsContainerEl = ref(null)
 let pollTimer = null
 let autoSendTimer = null
 
+const activeTabId = inject('activeTabId', ref(''))
+const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'serial-debugger'))
+
+function startPolling() {
+  if (pollTimer) return
+  pollTimer = setInterval(() => {
+    if (serialState.connected && isActive.value) {
+      fetchStatus()
+    } else if (!serialState.connected) {
+      stopPolling()
+    }
+  }, 1000)
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+watch(isActive, (active) => {
+  if (active) {
+    fetchStatus()
+    if (serialState.connected) {
+      startPolling()
+    }
+  } else {
+    stopPolling()
+  }
+})
+
 onMounted(async () => {
   await fetchStatus()
-  pollTimer = setInterval(fetchStatus, 1000)
+  if (serialState.connected && isActive.value) {
+    startPolling()
+  }
 })
 
 onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
+  stopPolling()
   stopAutoSend()
 })
 
@@ -166,6 +200,7 @@ async function toggleConnection() {
   try {
     if (serialState.connected) {
       stopAutoSend()
+      stopPolling()
       const res = await run({ action: 'close' }, '串口已关闭')
       if (res) applyStatus(res)
     } else {
@@ -183,7 +218,12 @@ async function toggleConnection() {
         dtr: Boolean(serialState.dtr),
         rts: Boolean(serialState.rts),
       }, `串口 ${serialState.port} 打开成功`)
-      if (res) applyStatus(res)
+      if (res) {
+        applyStatus(res)
+        if (res.connected && isActive.value) {
+          startPolling()
+        }
+      }
     }
   } catch (err) {
     portError.value = String(err?.message || err)

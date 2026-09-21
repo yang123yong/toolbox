@@ -1,12 +1,12 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, nextTick } from 'vue'
+import { computed, inject, onMounted, onUnmounted, reactive, ref, watch, nextTick } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { usePreferences } from '@/composables/usePreferences.js'
 import { RelaunchAsAdmin } from '@wailsjs/go/main/App'
 
-defineProps({
+const props = defineProps({
   tool: {
     type: Object,
     required: true,
@@ -137,16 +137,23 @@ const activeFilterCount = computed(() => {
 // 过滤后的数据包列表 (前端快速模糊搜索)
 const filteredPackets = computed(() => {
   const kw = searchKeyword.value.trim().toLowerCase()
-  if (!kw) return packets.value
-  return packets.value.filter(p => {
-    return p.srcIP?.includes(kw) ||
-      p.dstIP?.includes(kw) ||
-      String(p.srcPort).includes(kw) ||
-      String(p.dstPort).includes(kw) ||
-      p.protoType?.toLowerCase().includes(kw) ||
-      p.flags?.toLowerCase().includes(kw) ||
-      p.summary?.toLowerCase().includes(kw)
-  })
+  let list = packets.value
+  if (kw) {
+    list = list.filter(p => {
+      return p.srcIP?.includes(kw) ||
+        p.dstIP?.includes(kw) ||
+        String(p.srcPort).includes(kw) ||
+        String(p.dstPort).includes(kw) ||
+        p.protoType?.toLowerCase().includes(kw) ||
+        p.flags?.toLowerCase().includes(kw) ||
+        p.summary?.toLowerCase().includes(kw)
+    })
+  }
+  // 限制 DOM 渲染节点数，只渲染最近 500 条数据包，避免大吞吐量抓包时界面由于数万个 DOM 节点导致重绘卡死
+  if (list.length > 500) {
+    return list.slice(-500)
+  }
+  return list
 })
 
 // 当前选中的数据包
@@ -248,14 +255,48 @@ function copyPayloadData() {
   setTimeout(() => { copyDataSuccess.value = false }, 2000)
 }
 
-// 初始化与轮询
+// 初始化与智能按需轮询 (仅当处于运行状态且为当前活动标签时轮询，避免后台消耗)
+const activeTabId = inject('activeTabId', ref(''))
+const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'socket-sniffer'))
+
+function startPolling() {
+  if (pollTimer) return
+  pollTimer = setInterval(() => {
+    if (status.running && isActive.value) {
+      fetchStatus()
+    } else if (!status.running) {
+      stopPolling()
+    }
+  }, 800)
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+watch(isActive, (active) => {
+  if (active) {
+    fetchStatus()
+    if (status.running) {
+      startPolling()
+    }
+  } else {
+    stopPolling()
+  }
+})
+
 onMounted(async () => {
   await fetchStatus()
-  pollTimer = setInterval(fetchStatus, 800)
+  if (status.running && isActive.value) {
+    startPolling()
+  }
 })
 
 onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
+  stopPolling()
 })
 
 async function fetchStatus() {
@@ -354,6 +395,9 @@ async function handleStart() {
     if (res) {
       status.running = res.running
       status.errorMessage = res.errorMessage || ''
+      if (res.running && isActive.value) {
+        startPolling()
+      }
     }
   } catch (err) {
     status.errorMessage = String(err)
@@ -366,6 +410,7 @@ async function handleStop() {
     const res = await silentRun({ action: 'stop' })
     if (res) {
       status.running = res.running
+      stopPolling()
     }
   } catch (err) {
     console.error('停止抓包失败:', err)

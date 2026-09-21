@@ -1,10 +1,10 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, nextTick } from 'vue'
+import { computed, inject, onMounted, onUnmounted, reactive, ref, watch, nextTick } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 
-defineProps({
+const props = defineProps({
   tool: {
     type: Object,
     required: true,
@@ -64,13 +64,48 @@ const logsContainerEl = ref(null)
 let pollTimer = null
 let autoSendTimer = null
 
+const activeTabId = inject('activeTabId', ref(''))
+const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'tcp-debugger'))
+const isBusy = computed(() => client.connected || server.running)
+
+function startPolling() {
+  if (pollTimer) return
+  pollTimer = setInterval(() => {
+    if (isBusy.value && isActive.value) {
+      fetchStatus()
+    } else if (!isBusy.value) {
+      stopPolling()
+    }
+  }, 1000)
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+watch(isActive, (active) => {
+  if (active) {
+    fetchStatus()
+    if (isBusy.value) {
+      startPolling()
+    }
+  } else {
+    stopPolling()
+  }
+})
+
 onMounted(async () => {
   await fetchStatus()
-  pollTimer = setInterval(fetchStatus, 1000)
+  if (isBusy.value && isActive.value) {
+    startPolling()
+  }
 })
 
 onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
+  stopPolling()
   stopAutoSend()
 })
 
@@ -104,6 +139,13 @@ function applyStatus(res) {
         scrollToBottom()
       }
     }
+  }
+
+  // 状态变动后自适应启停轮询
+  if (isBusy.value && isActive.value) {
+    startPolling()
+  } else if (!isBusy.value) {
+    stopPolling()
   }
 }
 

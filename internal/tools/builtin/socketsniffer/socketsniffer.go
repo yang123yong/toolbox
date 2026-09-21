@@ -51,6 +51,8 @@ type Tool struct {
 
 	// 过滤配置
 	filter FilterConfig
+
+	cachedInterfaces []InterfaceInfo
 }
 
 func New() *Tool {
@@ -111,6 +113,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return t.getStatus(), nil
 
 	case ActionListInterfaces:
+		t.cachedInterfaces = nil
 		return t.listInterfaces(), nil
 
 	case ActionStart:
@@ -137,6 +140,10 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 }
 
 func (t *Tool) listInterfaces() []InterfaceInfo {
+	if len(t.cachedInterfaces) > 0 {
+		return t.cachedInterfaces
+	}
+
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return nil
@@ -189,6 +196,7 @@ func (t *Tool) listInterfaces() []InterfaceInfo {
 		})
 	}
 
+	t.cachedInterfaces = results
 	return results
 }
 

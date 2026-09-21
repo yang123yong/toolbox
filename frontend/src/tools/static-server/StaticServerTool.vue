@@ -1,10 +1,10 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 
-defineProps({
+const props = defineProps({
   tool: {
     type: Object,
     required: true,
@@ -33,14 +33,47 @@ const state = reactive({
 const logsContainerEl = ref(null)
 let pollTimer = null
 
+const activeTabId = inject('activeTabId', ref(''))
+const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'static-server'))
+
+function startPolling() {
+  if (pollTimer) return
+  pollTimer = setInterval(() => {
+    if (state.running && isActive.value) {
+      fetchStatus()
+    } else if (!state.running) {
+      stopPolling()
+    }
+  }, 1000)
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+watch(isActive, (active) => {
+  if (active) {
+    fetchStatus()
+    if (state.running) {
+      startPolling()
+    }
+  } else {
+    stopPolling()
+  }
+})
+
 onMounted(async () => {
   await fetchStatus()
-  // 开启状态轮询 (每秒获取一次最新日志与状态)
-  pollTimer = setInterval(fetchStatus, 1000)
+  if (state.running && isActive.value) {
+    startPolling()
+  }
 })
 
 onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
+  stopPolling()
 })
 
 async function fetchStatus() {
@@ -66,6 +99,12 @@ async function fetchStatus() {
       if (state.autoScroll && newLogs.length > prevCount) {
         scrollToBottom()
       }
+    }
+
+    if (state.running && isActive.value) {
+      startPolling()
+    } else if (!state.running) {
+      stopPolling()
     }
   }
 }

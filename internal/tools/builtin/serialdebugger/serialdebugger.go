@@ -97,8 +97,9 @@ type Tool struct {
 	rxBytes int64
 	txBytes int64
 
-	logs   []LogMsg
-	nextID int64
+	logs        []LogMsg
+	nextID      int64
+	cachedPorts []string
 }
 
 // New 实例化串口调试工具
@@ -148,6 +149,9 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		if err != nil {
 			return nil, fmt.Errorf("扫描串口列表失败: %w", err)
 		}
+		t.mu.Lock()
+		t.cachedPorts = ports
+		t.mu.Unlock()
 		return map[string]any{"ports": ports}, nil
 
 	case ActionOpen:
@@ -438,25 +442,30 @@ func (t *Tool) appendLogLocked(direction, port, text string, raw []byte) {
 }
 
 func (t *Tool) getOverallStatus() StatusResult {
-	ports, _ := serial.GetPortsList()
-	if ports == nil {
-		ports = []string{}
+	t.mu.Lock()
+	if t.cachedPorts == nil {
+		ports, _ := serial.GetPortsList()
+		if ports == nil {
+			ports = []string{}
+		}
+		t.cachedPorts = ports
 	}
-
-	t.mu.RLock()
-	defer t.mu.RUnlock()
+	portsCopy := make([]string, len(t.cachedPorts))
+	copy(portsCopy, t.cachedPorts)
 
 	logsCopy := make([]LogMsg, len(t.logs))
 	copy(logsCopy, t.logs)
 
-	return StatusResult{
+	res := StatusResult{
 		Connected: t.connected,
 		Config:    t.config,
-		Ports:     ports,
+		Ports:     portsCopy,
 		DTR:       t.dtr,
 		RTS:       t.rts,
 		RxBytes:   atomic.LoadInt64(&t.rxBytes),
 		TxBytes:   atomic.LoadInt64(&t.txBytes),
 		Logs:      logsCopy,
 	}
+	t.mu.Unlock()
+	return res
 }

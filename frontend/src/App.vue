@@ -32,6 +32,7 @@ const activeTabId = ref('home') // 'home' | toolId
 // 独立窗口模式状态，注入给下游组件（如 ToolLayout）使用
 const isStandalone = ref(false)
 provide('isStandalone', isStandalone)
+provide('activeTabId', activeTabId)
 
 // 工具列表由后端注册中心统一下发，前端只负责渲染与检索
 onMounted(async () => {
