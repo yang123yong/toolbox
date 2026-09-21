@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { usePreferences } from '@/composables/usePreferences.js'
 
 defineProps({
   tool: {
@@ -13,8 +14,9 @@ defineProps({
 
 const emit = defineEmits(['back', 'open-doc', 'switch-tool'])
 
-const { state: runner, run } = useToolRunner('quick-notepad')
+const { state: runner, run, silentRun } = useToolRunner('quick-notepad')
 const { copied, copy } = useClipboard()
+const { theme } = usePreferences()
 
 const state = reactive({
   loading: false,
@@ -135,6 +137,22 @@ const lineCount = computed(() => {
   return text ? text.split('\n').length : 1
 })
 
+// 行号单文本块渲染（彻底消灭数百上千个 span DOM 节点的 Diff 消耗）
+const lineNumbersText = computed(() => {
+  const count = lineCount.value
+  let res = ''
+  for (let i = 1; i <= count; i++) {
+    res += i + '\n'
+  }
+  return res
+})
+
+// Markdown 懒解析（仅在分屏或预览模式下按需计算，编辑模式 0 消耗）
+const parsedMarkdownHtml = computed(() => {
+  if (state.viewMode === 'edit') return ''
+  return renderMarkdownHtml(activeFile.value?.content || '')
+})
+
 // 面包屑路径
 const breadcrumbPath = computed(() => {
   if (!activeFile.value) return []
@@ -176,29 +194,263 @@ async function loadData() {
   }
 }
 
-// 防抖自动保存
+// 防抖自动保存（静默落盘，不触发布局重绘或状态机闪烁）
 let saveTimer = null
 function triggerSave() {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    flushSave()
+  }, 1200)
+}
+
+function flushSave() {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
   if (activeFile.value) {
     activeFile.value.updatedAt = new Date().toLocaleString('zh-CN', { hour12: false })
   }
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => {
-    saveData()
-  }, 400)
+  saveData()
 }
 
+onUnmounted(() => {
+  flushSave()
+})
+
 async function saveData() {
-  const res = await run({
+  const res = await silentRun({
     action: 'save-all',
     activeId: state.activeId,
     openTabs: state.openTabs,
     nodes: state.nodes,
   })
-  if (res && res.nodes) {
-    state.nodes = res.nodes
-    if (res.trash) state.trash = res.trash
+  if (res && res.trash) {
+    state.trash = res.trash
   }
+}
+
+// ==================== 撤销 / 重做 (Undo / Redo) 历史栈管理器 ====================
+const historyMap = new Map() // nodeId -> { undo: [], redo: [] }
+const historyVersion = ref(0)
+let snapshotTimer = null
+
+function getFileHistory(nodeId) {
+  if (!nodeId) return null
+  if (!historyMap.has(nodeId)) {
+    historyMap.set(nodeId, { undo: [], redo: [] })
+  }
+  return historyMap.get(nodeId)
+}
+
+function ensureInitialSnapshot(file) {
+  if (!file) return
+  const h = getFileHistory(file.id)
+  if (h && h.undo.length === 0) {
+    h.undo.push({ content: file.content || '', cursor: 0 })
+    historyVersion.value++
+  }
+}
+
+watch(
+  () => state.activeId,
+  (newId) => {
+    if (newId && activeFile.value) {
+      ensureInitialSnapshot(activeFile.value)
+    }
+  },
+  { immediate: true }
+)
+
+const canUndo = computed(() => {
+  void historyVersion.value // 触发依赖追踪
+  if (!activeFile.value) return false
+  const h = getFileHistory(activeFile.value.id)
+  return h ? h.undo.length > 0 : false
+})
+
+const canRedo = computed(() => {
+  void historyVersion.value // 触发依赖追踪
+  if (!activeFile.value) return false
+  const h = getFileHistory(activeFile.value.id)
+  return h ? h.redo.length > 0 : false
+})
+
+// 执行撤回 (Undo)
+function undo() {
+  if (!activeFile.value) return
+  const nodeId = activeFile.value.id
+  const h = getFileHistory(nodeId)
+  if (!h || h.undo.length === 0) return
+
+  clearTimeout(snapshotTimer)
+  const currentContent = activeFile.value.content || ''
+  const currentCursor = editorTextarea.value ? editorTextarea.value.selectionStart : currentContent.length
+
+  // 将当前内容压入 redo 栈
+  h.redo.push({ content: currentContent, cursor: currentCursor })
+
+  // 弹出上一步状态
+  const prev = h.undo.pop()
+  activeFile.value.content = prev.content
+  historyVersion.value++
+  triggerSave()
+
+  setTimeout(() => {
+    if (editorTextarea.value) {
+      editorTextarea.value.focus()
+      const pos = Math.min(prev.cursor || 0, (activeFile.value.content || '').length)
+      editorTextarea.value.selectionStart = pos
+      editorTextarea.value.selectionEnd = pos
+    }
+  }, 0)
+}
+
+// 执行重做 (Redo)
+function redo() {
+  if (!activeFile.value) return
+  const nodeId = activeFile.value.id
+  const h = getFileHistory(nodeId)
+  if (!h || h.redo.length === 0) return
+
+  clearTimeout(snapshotTimer)
+  const currentContent = activeFile.value.content || ''
+  const currentCursor = editorTextarea.value ? editorTextarea.value.selectionStart : currentContent.length
+
+  // 将当前内容压入 undo 栈
+  h.undo.push({ content: currentContent, cursor: currentCursor })
+
+  // 弹出重做状态
+  const next = h.redo.pop()
+  activeFile.value.content = next.content
+  historyVersion.value++
+  triggerSave()
+
+  setTimeout(() => {
+    if (editorTextarea.value) {
+      editorTextarea.value.focus()
+      const pos = Math.min(next.cursor || 0, (activeFile.value.content || '').length)
+      editorTextarea.value.selectionStart = pos
+      editorTextarea.value.selectionEnd = pos
+    }
+  }, 0)
+}
+
+// 监听编辑器按键 (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Tab)
+function onEditorKeyDown(e) {
+  if (!activeFile.value) return
+
+  // 1. Ctrl+Z (或 Cmd+Z): 撤回
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    e.preventDefault()
+    undo()
+    return
+  }
+
+  // 2. Ctrl+Y 或 Ctrl+Shift+Z: 重做
+  if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
+      ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && e.shiftKey)) {
+    e.preventDefault()
+    redo()
+    return
+  }
+
+  // 3. Tab 键缩进处理
+  if (e.key === 'Tab') {
+    e.preventDefault()
+    handleTabIndent(e.shiftKey)
+    return
+  }
+}
+
+// Tab 缩进支持 (单行插入 2 空格，多行批量缩进/反向缩进)
+function handleTabIndent(isShift) {
+  if (!activeFile.value) return
+  const textarea = editorTextarea.value
+  if (!textarea) return
+
+  const nodeId = activeFile.value.id
+  const h = getFileHistory(nodeId)
+  const currentContent = activeFile.value.content || ''
+  const start = textarea.selectionStart
+  const end = textarea.selectionEnd
+
+  if (h && (h.undo.length === 0 || h.undo[h.undo.length - 1].content !== currentContent)) {
+    h.undo.push({ content: currentContent, cursor: start })
+  }
+
+  const tabSpaces = '  '
+  if (start === end) {
+    if (!isShift) {
+      const newContent = currentContent.slice(0, start) + tabSpaces + currentContent.slice(end)
+      activeFile.value.content = newContent
+      const newCursor = start + tabSpaces.length
+      if (h) {
+        h.undo.push({ content: newContent, cursor: newCursor })
+        h.redo = []
+        historyVersion.value++
+      }
+      triggerSave()
+      setTimeout(() => {
+        textarea.selectionStart = newCursor
+        textarea.selectionEnd = newCursor
+      }, 0)
+    }
+  } else {
+    const before = currentContent.slice(0, start)
+    const selected = currentContent.slice(start, end)
+    const after = currentContent.slice(end)
+    const lines = selected.split('\n')
+    let modified = ''
+    if (isShift) {
+      modified = lines.map(line => line.startsWith('  ') ? line.slice(2) : line.startsWith(' ') ? line.slice(1) : line).join('\n')
+    } else {
+      modified = lines.map(line => tabSpaces + line).join('\n')
+    }
+    const newContent = before + modified + after
+    activeFile.value.content = newContent
+    const newEnd = start + modified.length
+    if (h) {
+      h.undo.push({ content: newContent, cursor: newEnd })
+      h.redo = []
+      historyVersion.value++
+    }
+    triggerSave()
+    setTimeout(() => {
+      textarea.selectionStart = start
+      textarea.selectionEnd = newEnd
+    }, 0)
+  }
+}
+
+// 文本输入事件（支持智能防抖记录快照）
+function onEditorInput(e) {
+  if (!activeFile.value) return
+  const nodeId = activeFile.value.id
+  const h = getFileHistory(nodeId)
+
+  if (h && h.undo.length === 0) {
+    h.undo.push({ content: activeFile.value.content, cursor: 0 })
+    historyVersion.value++
+  }
+
+  clearTimeout(snapshotTimer)
+  const isBreak = e?.data === ' ' || e?.data === '\n' || e?.inputType === 'insertLineBreak' || e?.inputType === 'insertFromPaste'
+  const delay = isBreak ? 100 : 500
+
+  snapshotTimer = setTimeout(() => {
+    if (!activeFile.value) return
+    const current = activeFile.value.content || ''
+    const cursor = editorTextarea.value ? editorTextarea.value.selectionStart : 0
+    if (h && (h.undo.length === 0 || h.undo[h.undo.length - 1].content !== current)) {
+      h.undo.push({ content: current, cursor })
+      if (h.undo.length > 150) h.undo.shift()
+      h.redo = []
+      historyVersion.value++
+    }
+  }, delay)
+
+  triggerSave()
 }
 
 // 在资源管理器中定位并打开存储文件/目录
@@ -257,41 +509,51 @@ function parseTime(str) {
   return isNaN(t) ? 0 : t
 }
 
-// 递归获取子节点，按置顶 + 创建时间倒序排列，优先置顶「随手笔记」
-function getChildren(parentId) {
-  const list = state.nodes.filter((n) => {
-    if (state.searchQuery.trim()) {
+// 树节点分组与排序缓存（极大减少输入时的树遍历与排序开销）
+const treeChildrenMap = computed(() => {
+  const query = state.searchQuery.trim().toLowerCase()
+  const map = new Map() // parentId -> [nodes]
+
+  for (const n of state.nodes) {
+    if (query) {
       const displayName = getNodeDisplayName(n).toLowerCase()
       const rawName = n.name.toLowerCase()
       const content = (n.content || '').toLowerCase()
-      const query = state.searchQuery.trim().toLowerCase()
-      return displayName.includes(query) || rawName.includes(query) || content.includes(query)
+      if (displayName.includes(query) || rawName.includes(query) || content.includes(query)) {
+        if (!map.has('')) map.set('', [])
+        map.get('').push(n)
+      }
+    } else {
+      const p = n.parentId || ''
+      if (!map.has(p)) map.set(p, [])
+      map.get(p).push(n)
     }
-    return n.parentId === parentId
-  })
+  }
 
-  return list.sort((a, b) => {
-    // 随手笔记永远最上方
-    const aIsNote = a.name.includes('随手笔记')
-    const bIsNote = b.name.includes('随手笔记')
-    if (aIsNote && !bIsNote) return -1
-    if (!aIsNote && bIsNote) return 1
+  for (const [, list] of map.entries()) {
+    list.sort((a, b) => {
+      const aIsNote = a.name.includes('随手笔记')
+      const bIsNote = b.name.includes('随手笔记')
+      if (aIsNote && !bIsNote) return -1
+      if (!aIsNote && bIsNote) return 1
 
-    // ⭐ 置顶排序
-    if (a.pinned && !b.pinned) return -1
-    if (!a.pinned && b.pinned) return 1
+      if (a.pinned && !b.pinned) return -1
+      if (!a.pinned && b.pinned) return 1
 
-    const timeA = parseTime(a.createdAt || a.updatedAt)
-    const timeB = parseTime(b.createdAt || b.updatedAt)
-    if (timeA !== timeB) {
-      return timeB - timeA // 倒序：最新创建排在前
-    }
+      const timeA = parseTime(a.createdAt)
+      const timeB = parseTime(b.createdAt)
+      if (timeA !== timeB) return timeB - timeA
 
-    if (a.type !== b.type) {
-      return a.type === 'file' ? -1 : 1
-    }
-    return getNodeDisplayName(a).localeCompare(getNodeDisplayName(b), 'zh-CN')
-  })
+      if (a.type !== b.type) return a.type === 'file' ? -1 : 1
+      return getNodeDisplayName(a).localeCompare(getNodeDisplayName(b), 'zh-CN')
+    })
+  }
+
+  return map
+})
+
+function getChildren(parentId) {
+  return treeChildrenMap.value.get(parentId || '') || []
 }
 
 // 全文搜索匹配的摘要片段
@@ -740,32 +1002,63 @@ function closeContextMenu() {
   state.contextMenu.visible = false
 }
 
-// 快捷插入代码 / 模版
+// 快捷插入代码 / 模版 (支持光标位置插入与撤回历史追踪)
 function insertSnippet(type) {
   if (!activeFile.value) return
+  const nodeId = activeFile.value.id
+  const h = getFileHistory(nodeId)
+
+  const currentContent = activeFile.value.content || ''
+  const textarea = editorTextarea.value
+  const start = textarea ? textarea.selectionStart : currentContent.length
+  const end = textarea ? textarea.selectionEnd : currentContent.length
+
+  // 保存插入前的历史状态
+  if (h && (h.undo.length === 0 || h.undo[h.undo.length - 1].content !== currentContent)) {
+    h.undo.push({ content: currentContent, cursor: start })
+  }
+
   let textToInsert = ''
   const now = new Date().toLocaleString('zh-CN', { hour12: false })
 
   switch (type) {
     case 'timestamp':
-      textToInsert = `\n[${now}] `
+      textToInsert = `[${now}] `
       break
     case 'json':
-      textToInsert = `\n{\n  "code": 200,\n  "msg": "success",\n  "data": {}\n}\n`
+      textToInsert = `{\n  "code": 200,\n  "msg": "success",\n  "data": {}\n}\n`
       break
     case 'curl':
-      textToInsert = `\ncurl -X POST "http://localhost:8080/api" \\\n  -H "Content-Type: application/json" \\\n  -d '{"key": "value"}'\n`
+      textToInsert = `curl -X POST "http://localhost:8080/api" \\\n  -H "Content-Type: application/json" \\\n  -d '{"key": "value"}'\n`
       break
     case 'cron':
-      textToInsert = `\n# 格式: 分 时 日 月 周 命令\n*/5 * * * * echo "heartbeat"\n`
+      textToInsert = `# 格式: 分 时 日 月 周 命令\n*/5 * * * * echo "heartbeat"\n`
       break
     case 'code':
-      textToInsert = `\n\`\`\`json\n// 输入代码或数据片段...\n\`\`\`\n`
+      textToInsert = `\`\`\`json\n// 输入代码或数据片段...\n\`\`\`\n`
       break
   }
 
-  activeFile.value.content = (activeFile.value.content || '') + textToInsert
+  // 光标处插入
+  const newContent = currentContent.slice(0, start) + textToInsert + currentContent.slice(end)
+  activeFile.value.content = newContent
+  const newCursor = start + textToInsert.length
+
+  if (h) {
+    h.undo.push({ content: newContent, cursor: newCursor })
+    h.redo = []
+    historyVersion.value++
+  }
+
   triggerSave()
+
+  setTimeout(() => {
+    if (textarea) {
+      textarea.focus()
+      textarea.selectionStart = newCursor
+      textarea.selectionEnd = newCursor
+    }
+  }, 0)
 }
 
 function trimContent() {
@@ -892,7 +1185,7 @@ function onPreviewClick(e) {
       </div>
     </template>
 
-    <div class="notepad-tree-layout">
+    <div :class="['notepad-tree-layout', { 'theme-light': theme === 'light' }]">
       <!-- 左侧目录树 -->
       <aside
         class="tree-sidebar"
@@ -1049,6 +1342,24 @@ function onPreviewClick(e) {
           <!-- 快捷模版与协同快捷操作 -->
           <div class="header-actions">
             <div class="template-group">
+              <button
+                class="ghost micro-btn"
+                type="button"
+                :disabled="!canUndo"
+                title="撤回 (Ctrl+Z)"
+                @click="undo"
+              >
+                ↩ 撤回
+              </button>
+              <button
+                class="ghost micro-btn"
+                type="button"
+                :disabled="!canRedo"
+                title="重做 (Ctrl+Y / Ctrl+Shift+Z)"
+                @click="redo"
+              >
+                ↪ 重做
+              </button>
               <button class="ghost micro-btn" type="button" @click="insertSnippet('timestamp')">⏱️ 时间戳</button>
               <button class="ghost micro-btn" type="button" @click="insertSnippet('json')">📋 JSON</button>
               <button class="ghost micro-btn" type="button" @click="insertSnippet('curl')">🌐 Curl</button>
@@ -1063,27 +1374,27 @@ function onPreviewClick(e) {
         <div class="editor-workspace" :class="state.viewMode">
           <!-- 源码编辑区 -->
           <div v-show="state.viewMode === 'edit' || state.viewMode === 'split'" class="edit-pane">
-            <div ref="lineNumbersEl" class="line-numbers">
-              <span v-for="n in lineCount" :key="n" class="line-num">{{ n }}</span>
-            </div>
+            <pre ref="lineNumbersEl" class="line-numbers font-mono">{{ lineNumbersText }}</pre>
             <textarea
               ref="editorTextarea"
               v-model="activeFile.content"
               class="code-textarea"
               placeholder="在此记录代码、命令或 Markdown 笔记..."
               spellcheck="false"
-              @input="triggerSave"
+              @input="onEditorInput"
+              @keydown="onEditorKeyDown"
               @scroll="syncScroll"
+              @blur="flushSave"
             ></textarea>
           </div>
 
-          <!-- Markdown 实时预览区 -->
+          <!-- Markdown 实时预览区 (按需渲染) -->
           <div
-            v-show="state.viewMode === 'preview' || state.viewMode === 'split'"
+            v-if="state.viewMode === 'preview' || state.viewMode === 'split'"
             ref="previewContainerEl"
             class="preview-pane"
             @click="onPreviewClick"
-            v-html="renderMarkdownHtml(activeFile.content)"
+            v-html="parsedMarkdownHtml"
           ></div>
         </div>
 
@@ -1564,21 +1875,20 @@ function onPreviewClick(e) {
 }
 
 .line-numbers {
-  width: 44px;
+  min-width: 48px;
   background-color: var(--bg, #1b2636);
   border-right: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   color: var(--text-dim, #93a3b8);
   font-family: 'Consolas', 'Fira Code', monospace;
   font-size: 13px;
   line-height: 1.6;
-  padding: 12px 6px;
+  padding: 12px 8px;
   text-align: right;
   user-select: none;
   overflow: hidden;
-}
-
-.line-num {
-  display: block;
+  margin: 0;
+  box-sizing: border-box;
+  white-space: pre;
 }
 
 .code-textarea {
@@ -1888,5 +2198,404 @@ function onPreviewClick(e) {
   border: none;
   border-top: 1px solid var(--border, rgba(255, 255, 255, 0.15));
   margin: 16px 0;
+}
+</style>
+
+<!-- 浅色主题专属适配 (Light Theme Customization) -->
+<style>
+/* 顶栏视图模式切换按钮与工具按钮 */
+html[data-theme="light"] .view-mode-toggle {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+}
+
+html[data-theme="light"] .view-mode-toggle .mode-btn {
+  color: #475569;
+}
+
+html[data-theme="light"] .view-mode-toggle .mode-btn:hover {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .view-mode-toggle .mode-btn.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(2, 132, 199, 0.25);
+}
+
+/* 整个随手记主框架 */
+html[data-theme="light"] .notepad-tree-layout,
+.notepad-tree-layout.theme-light {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+/* 左侧目录树 */
+html[data-theme="light"] .notepad-tree-layout .tree-sidebar,
+.notepad-tree-layout.theme-light .tree-sidebar {
+  background-color: #f8fafc;
+  border-right-color: #e2e8f0;
+}
+
+html[data-theme="light"] .notepad-tree-layout .sidebar-header,
+.notepad-tree-layout.theme-light .sidebar-header {
+  border-bottom-color: #e2e8f0;
+  background-color: #f8fafc;
+}
+
+html[data-theme="light"] .notepad-tree-layout .search-input,
+.notepad-tree-layout.theme-light .search-input {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .notepad-tree-layout .search-input::placeholder,
+.notepad-tree-layout.theme-light .search-input::placeholder {
+  color: #94a3b8;
+}
+
+html[data-theme="light"] .notepad-tree-layout .search-input:focus,
+.notepad-tree-layout.theme-light .search-input:focus {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+}
+
+/* 树节点项 */
+html[data-theme="light"] .notepad-tree-layout .node-label,
+html[data-theme="light"] .notepad-tree-layout .file-item,
+.notepad-tree-layout.theme-light .node-label,
+.notepad-tree-layout.theme-light .file-item {
+  color: #1e293b;
+  font-weight: 500;
+}
+
+html[data-theme="light"] .notepad-tree-layout .node-label:hover,
+html[data-theme="light"] .notepad-tree-layout .file-item:hover,
+.notepad-tree-layout.theme-light .node-label:hover,
+.notepad-tree-layout.theme-light .file-item:hover {
+  background-color: #e2e8f0;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .notepad-tree-layout .arrow,
+.notepad-tree-layout.theme-light .arrow {
+  color: #64748b;
+}
+
+/* 激活文件项：高雅清爽淡天蓝 + 左侧标识指示条 */
+html[data-theme="light"] .notepad-tree-layout .file-item.active,
+.notepad-tree-layout.theme-light .file-item.active {
+  background-color: #e0f2fe !important;
+  color: #0284c7 !important;
+  font-weight: 600;
+  border-left: 3px solid #0284c7;
+  border-radius: 0 6px 6px 0;
+}
+
+html[data-theme="light"] .notepad-tree-layout .file-item.active .arrow,
+html[data-theme="light"] .notepad-tree-layout .file-item.active .icon,
+.notepad-tree-layout.theme-light .file-item.active .arrow,
+.notepad-tree-layout.theme-light .file-item.active .icon {
+  color: #0284c7 !important;
+}
+
+html[data-theme="light"] .notepad-tree-layout .tree-item.drag-over,
+.notepad-tree-layout.theme-light .tree-item.drag-over {
+  background-color: rgba(2, 132, 199, 0.15);
+  border: 1px dashed #0284c7;
+}
+
+html[data-theme="light"] .notepad-tree-layout .search-snippet,
+.notepad-tree-layout.theme-light .search-snippet {
+  background: #fef3c7;
+  color: #b45309;
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+/* 底部回收站按钮入口 */
+html[data-theme="light"] .notepad-tree-layout .sidebar-footer,
+.notepad-tree-layout.theme-light .sidebar-footer {
+  border-top-color: #e2e8f0;
+  background-color: #f8fafc;
+}
+
+html[data-theme="light"] .notepad-tree-layout .trash-btn,
+.notepad-tree-layout.theme-light .trash-btn {
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  color: #475569;
+}
+
+html[data-theme="light"] .notepad-tree-layout .trash-btn:hover,
+.notepad-tree-layout.theme-light .trash-btn:hover {
+  border-color: #ef4444;
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+/* 右侧工作区 */
+html[data-theme="light"] .notepad-tree-layout .editor-container,
+.notepad-tree-layout.theme-light .editor-container {
+  background-color: #ffffff;
+}
+
+/* 顶部 Tab 标签栏 */
+html[data-theme="light"] .notepad-tree-layout .tabs-bar,
+.notepad-tree-layout.theme-light .tabs-bar {
+  background-color: #f1f5f9;
+  border-bottom-color: #e2e8f0;
+}
+
+html[data-theme="light"] .notepad-tree-layout .tab-item,
+.notepad-tree-layout.theme-light .tab-item {
+  background-color: #e2e8f0;
+  color: #475569;
+  border-right-color: #cbd5e1;
+}
+
+html[data-theme="light"] .notepad-tree-layout .tab-item:hover,
+.notepad-tree-layout.theme-light .tab-item:hover {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .notepad-tree-layout .tab-item.active,
+.notepad-tree-layout.theme-light .tab-item.active {
+  background-color: #ffffff;
+  color: #0284c7;
+  border-bottom: 2px solid #0284c7;
+  font-weight: 600;
+}
+
+html[data-theme="light"] .notepad-tree-layout .tab-close,
+.notepad-tree-layout.theme-light .tab-close {
+  color: #94a3b8;
+}
+
+html[data-theme="light"] .notepad-tree-layout .tab-close:hover,
+.notepad-tree-layout.theme-light .tab-close:hover {
+  background: #fee2e2;
+  color: #ef4444;
+}
+
+/* 面包屑与快捷模版栏 */
+html[data-theme="light"] .notepad-tree-layout .editor-header,
+.notepad-tree-layout.theme-light .editor-header {
+  background-color: #f8fafc;
+  border-bottom-color: #e2e8f0;
+}
+
+html[data-theme="light"] .notepad-tree-layout .breadcrumb,
+.notepad-tree-layout.theme-light .breadcrumb {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .notepad-tree-layout .bc-sep,
+.notepad-tree-layout.theme-light .bc-sep {
+  color: #94a3b8;
+}
+
+html[data-theme="light"] .notepad-tree-layout .template-group,
+.notepad-tree-layout.theme-light .template-group {
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+}
+
+html[data-theme="light"] .notepad-tree-layout .template-group .micro-btn,
+html[data-theme="light"] .notepad-tree-layout .header-actions .micro-btn,
+.notepad-tree-layout.theme-light .template-group .micro-btn,
+.notepad-tree-layout.theme-light .header-actions .micro-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+html[data-theme="light"] .notepad-tree-layout .template-group .micro-btn:hover,
+html[data-theme="light"] .notepad-tree-layout .header-actions .micro-btn:hover,
+.notepad-tree-layout.theme-light .template-group .micro-btn:hover,
+.notepad-tree-layout.theme-light .header-actions .micro-btn:hover {
+  background: #e0f2fe;
+  color: #0284c7;
+  border-color: #0284c7;
+}
+
+/* 编辑区与行号栏 */
+html[data-theme="light"] .notepad-tree-layout .editor-workspace,
+.notepad-tree-layout.theme-light .editor-workspace {
+  background-color: #ffffff;
+}
+
+html[data-theme="light"] .notepad-tree-layout .line-numbers,
+.notepad-tree-layout.theme-light .line-numbers {
+  background-color: #f8fafc;
+  border-right-color: #e2e8f0;
+  color: #94a3b8;
+}
+
+html[data-theme="light"] .notepad-tree-layout .code-textarea,
+.notepad-tree-layout.theme-light .code-textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  caret-color: #0284c7;
+}
+
+html[data-theme="light"] .notepad-tree-layout .editor-workspace.split .edit-pane,
+.notepad-tree-layout.theme-light .editor-workspace.split .edit-pane {
+  border-right-color: #e2e8f0;
+}
+
+/* Markdown 预览区 */
+html[data-theme="light"] .notepad-tree-layout .preview-pane,
+.notepad-tree-layout.theme-light .preview-pane {
+  background-color: #ffffff;
+  color: #1e293b;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane .markdown-preview-body,
+.notepad-tree-layout.theme-light .preview-pane .markdown-preview-body {
+  color: #1e293b;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane .md-h1,
+html[data-theme="light"] .notepad-tree-layout .preview-pane .md-h2,
+html[data-theme="light"] .notepad-tree-layout .preview-pane .md-h3,
+.notepad-tree-layout.theme-light .preview-pane .md-h1,
+.notepad-tree-layout.theme-light .preview-pane .md-h2,
+.notepad-tree-layout.theme-light .preview-pane .md-h3 {
+  color: #0f172a;
+  border-bottom-color: #e2e8f0;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane .md-code-block,
+.notepad-tree-layout.theme-light .preview-pane .md-code-block {
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane .md-inline-code,
+.notepad-tree-layout.theme-light .preview-pane .md-inline-code {
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #0369a1;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane .md-quote,
+.notepad-tree-layout.theme-light .preview-pane .md-quote {
+  border-left-color: #0284c7;
+  background-color: #f8fafc;
+  color: #475569;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane .md-hr,
+.notepad-tree-layout.theme-light .preview-pane .md-hr {
+  border-top-color: #e2e8f0;
+}
+
+/* 底部状态栏与操作按钮 */
+html[data-theme="light"] .notepad-tree-layout .editor-footer,
+.notepad-tree-layout.theme-light .editor-footer {
+  background-color: #f8fafc;
+  border-top-color: #e2e8f0;
+}
+
+html[data-theme="light"] .notepad-tree-layout .stat-text,
+.notepad-tree-layout.theme-light .stat-text {
+  color: #64748b;
+}
+
+html[data-theme="light"] .notepad-tree-layout .editor-footer .actions button.ghost,
+.notepad-tree-layout.theme-light .editor-footer .actions button.ghost {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html[data-theme="light"] .notepad-tree-layout .editor-footer .actions button.ghost:hover,
+.notepad-tree-layout.theme-light .editor-footer .actions button.ghost:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+html[data-theme="light"] .notepad-tree-layout .editor-footer .actions .danger-btn,
+.notepad-tree-layout.theme-light .editor-footer .actions .danger-btn {
+  border-color: #fca5a5 !important;
+  color: #dc2626 !important;
+  background: #fef2f2 !important;
+}
+
+html[data-theme="light"] .notepad-tree-layout .editor-footer .actions .danger-btn:hover,
+.notepad-tree-layout.theme-light .editor-footer .actions .danger-btn:hover {
+  background: #fee2e2 !important;
+  border-color: #ef4444 !important;
+}
+
+/* 右键上下文菜单与弹窗 */
+html[data-theme="light"] .context-menu {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme="light"] .context-menu .menu-item {
+  color: #334155;
+}
+
+html[data-theme="light"] .context-menu .menu-item:hover {
+  background-color: #e0f2fe;
+  color: #0284c7;
+}
+
+html[data-theme="light"] .context-menu .menu-divider {
+  background-color: #e2e8f0;
+}
+
+html[data-theme="light"] .history-modal-card,
+html[data-theme="light"] .trash-modal-card,
+html[data-theme="light"] .modal-card {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.15);
+}
+
+html[data-theme="light"] .modal-card h3 {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .modal-card .modal-input,
+html[data-theme="light"] .modal-card .modal-select {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .history-item,
+html[data-theme="light"] .trash-item {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .history-preview {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.template-group .micro-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+html[data-theme="light"] .template-group .micro-btn:disabled {
+  background: #f1f5f9 !important;
+  color: #94a3b8 !important;
+  border-color: #e2e8f0 !important;
+  opacity: 0.55;
 }
 </style>

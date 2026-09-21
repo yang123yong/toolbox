@@ -165,8 +165,8 @@ html[data-theme="light"] .code-textarea,
 html[data-theme="light"] .code-input {
     background: #f8fafc !important;
     border-color: var(--border) !important;
-    color: #047857 !important;
-    font-weight: 500;
+    color: #0f172a !important;
+    font-weight: 400;
 }
 
 html[data-theme="light"] .tag-badge {
@@ -657,16 +657,25 @@ select option {
     flex-direction: column;
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
     padding: 16px 20px;
 }
 
-.tool-tab-pane,
 .tab-pane-home {
     display: flex;
     flex-direction: column;
     flex: 1;
-    min-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.tool-tab-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
 }
 
 .sidebar {
@@ -1478,7 +1487,9 @@ select option {
     flex-direction: column;
     gap: 12px;
     flex: 1;
-    min-height: 100%;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
 }
 
 .tool-head {
@@ -1659,6 +1670,8 @@ button.small {
     gap: 12px;
     flex: 1;
     min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
 }
 
 .inline-field {

@@ -12,6 +12,7 @@ package builtin
 import (
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin/hj212"
+	"toolbox/internal/tools/builtin/httpclient"
 	"toolbox/internal/tools/builtin/imagebase64"
 	"toolbox/internal/tools/builtin/jsonfmt"
 	"toolbox/internal/tools/builtin/lanipscan"
@@ -41,4 +42,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(tcpdebugger.New())
 	r.Register(serialdebugger.New())
 	r.Register(socketsniffer.New())
+	r.Register(httpclient.New())
 }
