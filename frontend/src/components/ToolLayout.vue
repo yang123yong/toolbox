@@ -34,6 +34,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    inputLabel: {
+        type: String,
+        default: '输入',
+    },
     outputLabel: {
         type: String,
         default: '输出',
@@ -151,7 +155,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     <!-- 结构化模式：B 输入区 -> C 操作栏 -> D 输出区 -->
     <template v-if="structured">
       <section class="tool-section">
-        <header class="section-head"><span>输入</span></header>
+        <header class="section-head"><span>{{ inputLabel }}</span></header>
         <div class="section-body"><slot name="input"/></div>
       </section>
 

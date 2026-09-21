@@ -54,6 +54,7 @@ function clearAll() {
 <template>
   <ToolLayout
       :elapsed="runner.elapsed"
+      input-label="输入（粘贴待处理的 JSON 文本）"
       :output-text="output"
       output-label="输出"
       :status="runner.statusText"
@@ -78,10 +79,11 @@ function clearAll() {
     </template>
 
     <template #input>
-      <label class="tool-field">
-        <span>输入（粘贴待处理的 JSON 文本）</span>
-        <textarea v-model="state.input" placeholder="在此粘贴 JSON 文本..." spellcheck="false"></textarea>
-      </label>
+      <textarea
+          v-model="state.input"
+          placeholder="在此粘贴待处理的 JSON 文本..."
+          spellcheck="false"
+      ></textarea>
     </template>
 
     <template #output>

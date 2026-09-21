@@ -1617,6 +1617,20 @@ button.small {
     outline: none;
 }
 
+.section-body .tool-field {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    height: 100%;
+    min-height: 0;
+}
+
+.section-body .tool-field textarea {
+    flex: 1;
+    height: 100%;
+    min-height: 80px;
+}
+
 .section-body textarea:focus {
     border-color: var(--accent);
 }
