@@ -113,13 +113,18 @@ func matchDataBlockSlots(cfg *DataBlockFilterConfig, pkt *PacketLog, raw []byte)
 			clean := strings.ReplaceAll(item.HexData, " ", "")
 			clean = strings.ReplaceAll(clean, "0x", "")
 			clean = strings.ReplaceAll(clean, ":", "")
+			clean = strings.ReplaceAll(clean, "\r", "")
+			clean = strings.ReplaceAll(clean, "\n", "")
+			clean = strings.ReplaceAll(clean, "\t", "")
 			b, err := hex.DecodeString(clean)
 			if err == nil && len(b) > 0 {
 				patternBytes = b
 			}
 		}
 		if len(patternBytes) == 0 && item.TextData != "" {
-			patternBytes = []byte(item.TextData)
+			cleanText := strings.ReplaceAll(item.TextData, "\r", "")
+			cleanText = strings.ReplaceAll(cleanText, "\n", "")
+			patternBytes = []byte(cleanText)
 		}
 		if len(patternBytes) == 0 {
 			return false, false // 槽位无内容，未激活

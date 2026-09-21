@@ -521,36 +521,95 @@ function onSlotOffsetChange(slot) {
   }
 }
 
-// 用户在 HEX 数据区输入：自动同步到文本数据区并更新长度
-function onSlotHexInput(slot) {
-  const raw = String(slot.hexData || '').replace(/[^0-9a-fA-F]/g, '')
-  const bytes = []
-  for (let i = 0; i < raw.length; i += 2) {
-    const chunk = raw.substring(i, i + 2)
-    bytes.push(parseInt(chunk, 16))
+// 用户在 HEX 数据区输入：每 8 个字节换一行，并同步更新文本与长度
+function onSlotHexInput(slot, e) {
+  const val = e ? e.target.value : String(slot.hexData || '')
+  const cleanHex = val.replace(/[^0-9a-fA-F]/g, '')
+  if (!cleanHex) {
+    slot.hexData = ''
+    slot.textData = ''
+    slot.length = 0
+    return
   }
-  let text = ''
-  for (const b of bytes) {
-    if (b >= 32 && b <= 126) {
-      text += String.fromCharCode(b)
-    } else {
-      text += '.'
+
+  const byteHexList = []
+  for (let i = 0; i < cleanHex.length; i += 2) {
+    byteHexList.push(cleanHex.substring(i, i + 2))
+  }
+
+  const hexLines = []
+  const textLines = []
+  for (let i = 0; i < byteHexList.length; i += 8) {
+    const chunk = byteHexList.slice(i, i + 8)
+    hexLines.push(chunk.join(' '))
+
+    let tChunk = ''
+    for (const bStr of chunk) {
+      if (bStr.length === 2) {
+        const code = parseInt(bStr, 16)
+        tChunk += (code >= 32 && code <= 126) ? String.fromCharCode(code) : '.'
+      } else {
+        tChunk += '.'
+      }
     }
+    textLines.push(tChunk)
   }
-  slot.textData = text
-  slot.length = bytes.length
+
+  slot.hexData = hexLines.join('\n')
+  slot.textData = textLines.join('\n')
+  slot.length = Math.floor(cleanHex.length / 2)
 }
 
-// 用户在文本数据区输入：自动转换为十六进制并更新长度
-function onSlotTextInput(slot) {
-  const str = String(slot.textData || '')
-  const hexArr = []
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i) & 0xff
-    hexArr.push(code.toString(16).padStart(2, '0').toLowerCase())
+// 用户在文本数据区输入：每 8 个字符换一行，自动转换为十六进制并更新长度
+function onSlotTextInput(slot, e) {
+  const val = e ? e.target.value : String(slot.textData || '')
+  const rawChars = val.replace(/[\r\n]/g, '')
+  if (!rawChars) {
+    slot.textData = ''
+    slot.hexData = ''
+    slot.length = 0
+    return
   }
-  slot.hexData = hexArr.join(' ')
-  slot.length = str.length
+
+  const textLines = []
+  const hexLines = []
+  for (let i = 0; i < rawChars.length; i += 8) {
+    const chunk = rawChars.substring(i, i + 8)
+    textLines.push(chunk)
+
+    const byteHexArr = []
+    for (let j = 0; j < chunk.length; j++) {
+      const code = chunk.charCodeAt(j) & 0xff
+      byteHexArr.push(code.toString(16).padStart(2, '0').toLowerCase())
+    }
+    hexLines.push(byteHexArr.join(' '))
+  }
+
+  slot.textData = textLines.join('\n')
+  slot.hexData = hexLines.join('\n')
+  slot.length = rawChars.length
+}
+
+// 获取当前槽位占用的行数 (每 8 字节为一行，最少 1 行)
+function getSlotLineCount(slot) {
+  const len = Number(slot.length) || 0
+  return Math.max(1, Math.ceil(len / 8))
+}
+
+// 计算某行的十六进制偏移字符串 (如 0000, 0008, 0010...)
+function getSlotLineOffsetStr(slot, lineIdx) {
+  let baseOffset = 0
+  if (slot.offsetHex) {
+    const hexClean = String(slot.offsetHex).replace(/^0x/i, '').trim()
+    const parsed = parseInt(hexClean, 16)
+    if (!isNaN(parsed) && parsed >= 0) {
+      baseOffset = parsed
+    }
+  } else if (typeof slot.offset === 'number' && !isNaN(slot.offset)) {
+    baseOffset = slot.offset
+  }
+  const currentOffset = baseOffset + lineIdx * 8
+  return (currentOffset & 0xffff).toString(16).padStart(4, '0').toUpperCase()
 }
 
 // 检查数据块过滤是否有激活的槽位
@@ -627,12 +686,23 @@ async function applyFiltersAndClose() {
     onSlotOffsetChange(item)
   }
 
+  // 复制并剔除 HexData 和 TextData 中的展示用换行符，保证向后端发送标准连续字节数据
+  const clonedDataBlock = JSON.parse(JSON.stringify(filterDraft.dataBlockFilter))
+  for (const item of clonedDataBlock.items) {
+    if (item.hexData) {
+      item.hexData = item.hexData.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
+    }
+    if (item.textData) {
+      item.textData = item.textData.replace(/[\r\n]+/g, '')
+    }
+  }
+
   try {
     await silentRun({
       action: 'set-filter',
       filter: {
         portFilter: filterDraft.portFilter,
-        dataBlockFilter: filterDraft.dataBlockFilter,
+        dataBlockFilter: clonedDataBlock,
       },
     })
   } catch (err) {
@@ -1290,22 +1360,37 @@ async function handleRelaunchAsAdmin() {
                       @change="onSlotOffsetChange(filterDraft.dataBlockFilter.items[0])"
                     />
                     <div class="iptool-dark-box">
-                      <span class="dark-line-num font-mono">0000</span>
-                      <input
+                      <div class="dark-line-col">
+                        <div
+                          v-for="lineIdx in getSlotLineCount(filterDraft.dataBlockFilter.items[0])"
+                          :key="lineIdx"
+                          class="dark-line-num font-mono"
+                        >
+                          {{ getSlotLineOffsetStr(filterDraft.dataBlockFilter.items[0], lineIdx - 1) }}
+                        </div>
+                      </div>
+                      <textarea
                         v-model="filterDraft.dataBlockFilter.items[0].hexData"
-                        class="dark-hex-input font-mono"
-                        type="text"
+                        class="dark-hex-textarea font-mono"
+                        :rows="getSlotLineCount(filterDraft.dataBlockFilter.items[0])"
                         placeholder="73 63 6c 77"
-                        @input="onSlotHexInput(filterDraft.dataBlockFilter.items[0])"
+                        wrap="off"
+                        spellcheck="false"
+                        @input="onSlotHexInput(filterDraft.dataBlockFilter.items[0], $event)"
                       />
-                      <input
+                      <textarea
                         v-model="filterDraft.dataBlockFilter.items[0].textData"
-                        class="dark-text-input font-mono"
-                        type="text"
+                        class="dark-text-textarea font-mono"
+                        :rows="getSlotLineCount(filterDraft.dataBlockFilter.items[0])"
                         placeholder="sclw"
-                        @input="onSlotTextInput(filterDraft.dataBlockFilter.items[0])"
+                        wrap="off"
+                        spellcheck="false"
+                        @input="onSlotTextInput(filterDraft.dataBlockFilter.items[0], $event)"
                       />
-                      <div class="dark-scrollbar-mock">
+                      <div
+                        v-if="getSlotLineCount(filterDraft.dataBlockFilter.items[0]) === 1"
+                        class="dark-scrollbar-mock"
+                      >
                         <span class="scroll-arrow">▲</span>
                         <div class="scroll-track"></div>
                         <span class="scroll-arrow">▼</span>
@@ -1352,22 +1437,37 @@ async function handleRelaunchAsAdmin() {
                       @change="onSlotOffsetChange(filterDraft.dataBlockFilter.items[1])"
                     />
                     <div class="iptool-dark-box">
-                      <span class="dark-line-num font-mono">0000</span>
-                      <input
+                      <div class="dark-line-col">
+                        <div
+                          v-for="lineIdx in getSlotLineCount(filterDraft.dataBlockFilter.items[1])"
+                          :key="lineIdx"
+                          class="dark-line-num font-mono"
+                        >
+                          {{ getSlotLineOffsetStr(filterDraft.dataBlockFilter.items[1], lineIdx - 1) }}
+                        </div>
+                      </div>
+                      <textarea
                         v-model="filterDraft.dataBlockFilter.items[1].hexData"
-                        class="dark-hex-input font-mono"
-                        type="text"
+                        class="dark-hex-textarea font-mono"
+                        :rows="getSlotLineCount(filterDraft.dataBlockFilter.items[1])"
                         placeholder=""
-                        @input="onSlotHexInput(filterDraft.dataBlockFilter.items[1])"
+                        wrap="off"
+                        spellcheck="false"
+                        @input="onSlotHexInput(filterDraft.dataBlockFilter.items[1], $event)"
                       />
-                      <input
+                      <textarea
                         v-model="filterDraft.dataBlockFilter.items[1].textData"
-                        class="dark-text-input font-mono"
-                        type="text"
+                        class="dark-text-textarea font-mono"
+                        :rows="getSlotLineCount(filterDraft.dataBlockFilter.items[1])"
                         placeholder=""
-                        @input="onSlotTextInput(filterDraft.dataBlockFilter.items[1])"
+                        wrap="off"
+                        spellcheck="false"
+                        @input="onSlotTextInput(filterDraft.dataBlockFilter.items[1], $event)"
                       />
-                      <div class="dark-scrollbar-mock">
+                      <div
+                        v-if="getSlotLineCount(filterDraft.dataBlockFilter.items[1]) === 1"
+                        class="dark-scrollbar-mock"
+                      >
                         <span class="scroll-arrow">▲</span>
                         <div class="scroll-track"></div>
                         <span class="scroll-arrow">▼</span>
@@ -1414,22 +1514,37 @@ async function handleRelaunchAsAdmin() {
                       @change="onSlotOffsetChange(filterDraft.dataBlockFilter.items[2])"
                     />
                     <div class="iptool-dark-box">
-                      <span class="dark-line-num font-mono">0000</span>
-                      <input
+                      <div class="dark-line-col">
+                        <div
+                          v-for="lineIdx in getSlotLineCount(filterDraft.dataBlockFilter.items[2])"
+                          :key="lineIdx"
+                          class="dark-line-num font-mono"
+                        >
+                          {{ getSlotLineOffsetStr(filterDraft.dataBlockFilter.items[2], lineIdx - 1) }}
+                        </div>
+                      </div>
+                      <textarea
                         v-model="filterDraft.dataBlockFilter.items[2].hexData"
-                        class="dark-hex-input font-mono"
-                        type="text"
+                        class="dark-hex-textarea font-mono"
+                        :rows="getSlotLineCount(filterDraft.dataBlockFilter.items[2])"
                         placeholder=""
-                        @input="onSlotHexInput(filterDraft.dataBlockFilter.items[2])"
+                        wrap="off"
+                        spellcheck="false"
+                        @input="onSlotHexInput(filterDraft.dataBlockFilter.items[2], $event)"
                       />
-                      <input
+                      <textarea
                         v-model="filterDraft.dataBlockFilter.items[2].textData"
-                        class="dark-text-input font-mono"
-                        type="text"
+                        class="dark-text-textarea font-mono"
+                        :rows="getSlotLineCount(filterDraft.dataBlockFilter.items[2])"
                         placeholder=""
-                        @input="onSlotTextInput(filterDraft.dataBlockFilter.items[2])"
+                        wrap="off"
+                        spellcheck="false"
+                        @input="onSlotTextInput(filterDraft.dataBlockFilter.items[2], $event)"
                       />
-                      <div class="dark-scrollbar-mock">
+                      <div
+                        v-if="getSlotLineCount(filterDraft.dataBlockFilter.items[2]) === 1"
+                        class="dark-scrollbar-mock"
+                      >
                         <span class="scroll-arrow">▲</span>
                         <div class="scroll-track"></div>
                         <span class="scroll-arrow">▼</span>
@@ -1695,7 +1810,8 @@ async function handleRelaunchAsAdmin() {
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: 180px;
+  min-height: 120px;
+  max-height: calc(50% - 15px);
   border-bottom: 1px solid #333f52;
   overflow: hidden;
 }
@@ -1736,6 +1852,8 @@ async function handleRelaunchAsAdmin() {
 
 .packet-table-wrapper {
   flex: 1;
+  min-height: 0;
+  max-height: 100%;
   overflow-y: auto;
   overflow-x: auto;
 }
@@ -1890,22 +2008,25 @@ async function handleRelaunchAsAdmin() {
 .iptool-lower {
   display: flex;
   flex: 1;
-  min-height: 200px;
+  min-height: 0;
   overflow: hidden;
 }
 
 .protocol-tree-panel {
   flex: 1;
   min-width: 320px;
+  min-height: 0;
   border-right: 1px solid #333f52;
   display: flex;
   flex-direction: column;
   background: #1a202c;
+  overflow: hidden;
 }
 
 .hexdump-panel {
   flex: 1.2;
   min-width: 380px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: #161b22;
@@ -1914,7 +2035,7 @@ async function handleRelaunchAsAdmin() {
 
 .hexdump-section {
   flex: 1.2;
-  min-height: 180px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   border-bottom: 1px solid #2d3748;
@@ -1923,7 +2044,8 @@ async function handleRelaunchAsAdmin() {
 
 .payload-section {
   flex: 1;
-  min-height: 140px;
+  min-height: 0;
+  max-height: 220px;
   display: flex;
   flex-direction: column;
   background: #181f2a;
@@ -2023,6 +2145,7 @@ async function handleRelaunchAsAdmin() {
 
 .payload-content {
   flex: 1;
+  min-height: 0;
   display: flex;
   padding: 6px;
   background: #141a24;
@@ -2032,6 +2155,8 @@ async function handleRelaunchAsAdmin() {
 .payload-textarea {
   width: 100%;
   height: 100%;
+  max-height: 100%;
+  overflow-y: auto;
   background: transparent;
   border: none;
   outline: none;
@@ -2648,7 +2773,7 @@ async function handleRelaunchAsAdmin() {
 
 .iptool-slot-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -2662,6 +2787,7 @@ async function handleRelaunchAsAdmin() {
   border-radius: 2px;
   font-size: 12px;
   outline: none;
+  margin-top: 2px;
 }
 
 .iptool-offset-input:focus {
@@ -2670,49 +2796,77 @@ async function handleRelaunchAsAdmin() {
 
 .iptool-dark-box {
   flex: 1;
-  height: 32px;
+  min-height: 32px;
+  max-height: 96px;
   background: #000028;
   border: 1px solid #4a5c78;
   border-radius: 2px;
   display: flex;
-  align-items: center;
-  padding: 0 4px;
+  align-items: flex-start;
+  padding: 5px 6px;
   gap: 8px;
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+  overflow-y: auto;
+}
+
+.dark-line-col {
+  display: flex;
+  flex-direction: column;
+  width: 34px;
+  flex-shrink: 0;
+  user-select: none;
 }
 
 .dark-line-num {
   color: #5599ff;
   font-size: 12px;
-  width: 32px;
+  height: 20px;
+  line-height: 20px;
   padding-left: 2px;
-  user-select: none;
+  letter-spacing: 0.5px;
 }
 
-.dark-hex-input {
+.dark-hex-textarea {
   width: 210px;
-  height: 26px;
+  flex-shrink: 0;
+  height: auto;
+  min-height: 20px;
   background: transparent;
   border: none;
   color: #ffffff;
   font-size: 12px;
+  line-height: 20px;
   letter-spacing: 1px;
   outline: none;
+  resize: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: pre;
 }
 
-.dark-text-input {
+.dark-text-textarea {
   flex: 1;
-  height: 26px;
+  min-width: 80px;
+  height: auto;
+  min-height: 20px;
   background: transparent;
   border: none;
   color: #6ee7b7;
   font-size: 12px;
+  line-height: 20px;
+  letter-spacing: 1px;
   outline: none;
+  resize: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: pre;
 }
 
 .dark-scrollbar-mock {
   width: 16px;
-  height: 28px;
+  height: 24px;
   background: #232c3d;
   border-left: 1px solid #334155;
   display: flex;
@@ -2723,6 +2877,8 @@ async function handleRelaunchAsAdmin() {
   color: #94a3b8;
   user-select: none;
   cursor: pointer;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .scroll-arrow {
@@ -3604,5 +3760,89 @@ async function handleRelaunchAsAdmin() {
   background: #2563eb;
   border-color: #1d4ed8;
   color: #ffffff;
+}
+
+/* 数据块过滤在浅色/经典主题下的适配 */
+.filter-dialog.theme-light .iptool-db-header,
+.filter-dialog.theme-classic .iptool-db-header {
+  color: #475569;
+}
+
+.filter-dialog.theme-light .iptool-offset-input,
+.filter-dialog.theme-classic .iptool-offset-input {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+.filter-dialog.theme-light .iptool-offset-input:focus,
+.filter-dialog.theme-classic .iptool-offset-input:focus {
+  border-color: #2563eb;
+}
+
+.filter-dialog.theme-light .iptool-dark-box,
+.filter-dialog.theme-classic .iptool-dark-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.filter-dialog.theme-light .dark-line-num,
+.filter-dialog.theme-classic .dark-line-num {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.filter-dialog.theme-light .dark-hex-textarea,
+.filter-dialog.theme-classic .dark-hex-textarea {
+  color: #0f172a;
+}
+.filter-dialog.theme-light .dark-hex-textarea::placeholder,
+.filter-dialog.theme-classic .dark-hex-textarea::placeholder {
+  color: #94a3b8;
+}
+
+.filter-dialog.theme-light .dark-text-textarea,
+.filter-dialog.theme-classic .dark-text-textarea {
+  color: #047857;
+  font-weight: 500;
+}
+.filter-dialog.theme-light .dark-text-textarea::placeholder,
+.filter-dialog.theme-classic .dark-text-textarea::placeholder {
+  color: #94a3b8;
+}
+
+.filter-dialog.theme-light .dark-scrollbar-mock,
+.filter-dialog.theme-classic .dark-scrollbar-mock {
+  background: #f1f5f9;
+  border-left: 1px solid #cbd5e1;
+  color: #64748b;
+}
+
+.filter-dialog.theme-light .scroll-track,
+.filter-dialog.theme-classic .scroll-track {
+  background: #e2e8f0;
+}
+
+.filter-dialog.theme-light .iptool-len-input,
+.filter-dialog.theme-classic .iptool-len-input {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.filter-dialog.theme-light .connector-box,
+.filter-dialog.theme-classic .connector-box {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+}
+
+.filter-dialog.theme-light .connector-box .iptool-radio,
+.filter-dialog.theme-classic .connector-box .iptool-radio {
+  color: #334155;
+}
+
+.filter-dialog.theme-light .iptool-note-text,
+.filter-dialog.theme-classic .iptool-note-text {
+  color: #64748b;
 }
 </style>
