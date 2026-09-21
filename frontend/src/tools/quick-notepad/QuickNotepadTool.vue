@@ -1253,8 +1253,9 @@ function onPreviewClick(e) {
 <style scoped>
 .notepad-tree-layout {
   display: flex;
-  height: calc(100vh - 160px);
-  min-height: 540px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
   background-color: var(--bg-panel, #223047);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   border-radius: 8px;

@@ -124,7 +124,8 @@ const emit = defineEmits(['select', 'close', 'close-others', 'close-all'])
   padding: 0 10px;
   border-radius: 6px;
   font-size: 12.5px;
-  color: var(--text-dim);
+  color: var(--text);
+  font-weight: 500;
   background: transparent;
   border: 1px solid transparent;
   cursor: pointer;
@@ -135,15 +136,15 @@ const emit = defineEmits(['select', 'close', 'close-others', 'close-all'])
 
 .tab-item:hover {
   background-color: var(--bg-elevated);
-  color: var(--text);
+  color: var(--accent);
 }
 
 .tab-item.active {
   background-color: var(--bg);
   color: var(--text);
   border-color: var(--border);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-  font-weight: 500;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  font-weight: 600;
 }
 
 .tab-item.active .tab-icon {
@@ -183,21 +184,21 @@ const emit = defineEmits(['select', 'close', 'close-others', 'close-all'])
   margin: 0 0 0 5px !important;
   border: none !important;
   border-radius: 4px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #94a3b8 !important;
+  background: var(--code-bg) !important;
+  color: var(--text-dim) !important;
   cursor: pointer !important;
   flex-shrink: 0 !important;
   transition: all 0.15s ease !important;
 }
 
 .tab-item:hover .tab-close-btn {
-  color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.16) !important;
+  color: var(--text) !important;
+  background: var(--border-strong) !important;
 }
 
 .tab-item.active .tab-close-btn {
-  color: #e2e8f0 !important;
-  background: rgba(255, 255, 255, 0.12) !important;
+  color: var(--text) !important;
+  background: var(--code-bg) !important;
 }
 
 .tab-close-btn:hover {
@@ -216,15 +217,18 @@ const emit = defineEmits(['select', 'close', 'close-others', 'close-all'])
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 10px;
-  background-color: rgba(255, 255, 255, 0.08);
-  color: var(--text-dim);
+  background-color: var(--code-bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .tab-action-btn {
   font-size: 11.5px;
-  color: var(--text-dim);
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-weight: 500;
+  background: var(--code-bg);
   border: 1px solid var(--border);
   cursor: pointer;
   padding: 3px 8px;

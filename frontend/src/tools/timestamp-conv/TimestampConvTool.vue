@@ -557,7 +557,7 @@ onUnmounted(() => {
 .ts-select {
   background: var(--bg-input, #0f172a);
   border: 1px solid var(--border-color, #2d3e52);
-  color: #f1f5f9;
+  color: var(--text, #f1f5f9);
   font-size: 13px;
   padding: 0 8px;
   height: 32px;

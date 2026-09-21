@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, nextTick } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { usePreferences } from '@/composables/usePreferences.js'
 import { RelaunchAsAdmin } from '@wailsjs/go/main/App'
 
 defineProps({
@@ -16,6 +17,10 @@ defineEmits(['back', 'open-doc'])
 
 const { silentRun } = useToolRunner('socket-sniffer')
 const { copy } = useClipboard()
+const { theme } = usePreferences()
+
+// 抓包工具外观自动与工具箱全局主题保持联动
+const currentTheme = computed(() => theme.value === 'light' ? 'light' : 'dark')
 
 // 运行状态与统计
 const status = reactive({
@@ -672,7 +677,7 @@ async function handleRelaunchAsAdmin() {
     :status="status.running ? '捕包中' : '就绪'"
     :status-level="status.running ? 'running' : 'idle'"
   >
-    <div class="iptool-container">
+    <div :class="['iptool-container', `theme-${currentTheme}`]">
       <!-- 1. 顶部操作栏 (Toolbar) -->
       <div class="iptool-toolbar">
         <div class="toolbar-left">
@@ -1088,7 +1093,7 @@ async function handleRelaunchAsAdmin() {
 
       <!-- 6. 捕包分析过滤弹窗 (Modal) -->
       <div v-if="showFilterDialog" class="filter-modal-overlay" @click.self="showFilterDialog = false">
-        <div class="filter-dialog">
+        <div :class="['filter-dialog', `theme-${currentTheme}`]">
           <!-- 弹窗标题 -->
           <div class="dialog-header">
             <span class="dialog-title">捕包分析过滤</span>
@@ -1481,8 +1486,9 @@ async function handleRelaunchAsAdmin() {
 .iptool-container {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 120px);
-  min-height: 540px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
   background: #1e2430;
   color: #e2e8f0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -1511,6 +1517,7 @@ async function handleRelaunchAsAdmin() {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: nowrap;
 }
 
 .action-btn {
@@ -1526,6 +1533,8 @@ async function handleRelaunchAsAdmin() {
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .action-btn:hover:not(:disabled) {
@@ -1813,8 +1822,10 @@ async function handleRelaunchAsAdmin() {
   align-items: center;
   justify-content: space-between;
   padding: 5px 12px;
-  background: #252d3d;
-  border-bottom: 1px solid #333f52;
+  background: var(--bg-header, #252d3d);
+  border-top: 1px solid var(--border, #333f52);
+  border-bottom: 1px solid var(--border, #333f52);
+  color: var(--text, #e2e8f0);
   font-size: 12px;
   flex-shrink: 0;
 }
@@ -1827,9 +1838,9 @@ async function handleRelaunchAsAdmin() {
 
 .nav-btn {
   padding: 2px 8px;
-  background: #1a202c;
-  border: 1px solid #3b485e;
-  color: #cbd5e1;
+  background: var(--bg-card, #1a202c);
+  border: 1px solid var(--border, #3b485e);
+  color: var(--text, #cbd5e1);
   border-radius: 3px;
   cursor: pointer;
   font-weight: bold;
@@ -2887,5 +2898,711 @@ async function handleRelaunchAsAdmin() {
 
 .iptool-btn-primary:hover {
   background: #0369a1;
+}
+
+/* ==================== 统一现代浅色主题 (Theme: Light / Classic) ==================== */
+.iptool-container.theme-light,
+.iptool-container.theme-classic {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+/* 顶部工具栏 */
+.iptool-container.theme-light .iptool-toolbar,
+.iptool-container.theme-classic .iptool-toolbar {
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.iptool-container.theme-light .action-btn,
+.iptool-container.theme-classic .action-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.iptool-container.theme-light .action-btn:disabled,
+.iptool-container.theme-classic .action-btn:disabled {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #64748b;
+  opacity: 0.6;
+}
+
+.iptool-container.theme-light .action-btn:hover:not(:disabled),
+.iptool-container.theme-classic .action-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.iptool-container.theme-light .start-btn,
+.iptool-container.theme-classic .start-btn {
+  background: #ecfdf5;
+  border-color: #059669;
+  color: #047857;
+  font-weight: 600;
+}
+
+.iptool-container.theme-light .start-btn:hover:not(:disabled),
+.iptool-container.theme-classic .start-btn:hover:not(:disabled) {
+  background: #d1fae5;
+  border-color: #047857;
+  color: #065f46;
+}
+
+.iptool-container.theme-light .stop-btn:not(:disabled),
+.iptool-container.theme-classic .stop-btn:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.iptool-container.theme-light .stop-btn:hover:not(:disabled),
+.iptool-container.theme-classic .stop-btn:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #b91c1c;
+}
+
+.iptool-container.theme-light .filter-btn,
+.iptool-container.theme-classic .filter-btn {
+  border-color: #3b82f6;
+  color: #1d4ed8;
+  background: #eff6ff;
+  font-weight: 600;
+}
+
+.iptool-container.theme-light .filter-btn:hover,
+.iptool-container.theme-classic .filter-btn:hover {
+  background: #dbeafe;
+  border-color: #2563eb;
+}
+
+.iptool-container.theme-light .divider,
+.iptool-container.theme-classic .divider {
+  background: #cbd5e1;
+}
+
+.iptool-container.theme-light .nic-selector,
+.iptool-container.theme-classic .nic-selector {
+  color: #0f172a;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.iptool-container.theme-light .nic-select,
+.iptool-container.theme-classic .nic-select {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+.iptool-container.theme-light .mock-btn,
+.iptool-container.theme-classic .mock-btn {
+  background: #f0f9ff;
+  border: 1px dashed #0284c7;
+  color: #0284c7;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.iptool-container.theme-light .mock-btn:hover,
+.iptool-container.theme-classic .mock-btn:hover {
+  background: #e0f2fe;
+  border-color: #0369a1;
+}
+
+.iptool-container.theme-light .admin-notice,
+.iptool-container.theme-classic .admin-notice {
+  background: #fef9c3;
+  border: 1px solid #fde047;
+  color: #854d0e;
+  white-space: nowrap;
+}
+
+.iptool-container.theme-light .admin-notice.clickable,
+.iptool-container.theme-classic .admin-notice.clickable {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.iptool-container.theme-light .admin-active,
+.iptool-container.theme-classic .admin-active {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+  white-space: nowrap;
+}
+
+/* 上半部分：抓包数据表格 */
+.iptool-container.theme-light .iptool-upper,
+.iptool-container.theme-classic .iptool-upper {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.iptool-container.theme-light .table-tools,
+.iptool-container.theme-classic .table-tools {
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.iptool-container.theme-light .search-input,
+.iptool-container.theme-classic .search-input {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.iptool-container.theme-light .search-input:focus,
+.iptool-container.theme-classic .search-input:focus {
+  border-color: #2563eb;
+}
+
+.iptool-container.theme-light .autoscroll-toggle,
+.iptool-container.theme-classic .autoscroll-toggle {
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .empty-tip,
+.iptool-container.theme-classic .empty-tip {
+  color: #334155;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .packet-table-wrapper,
+.iptool-container.theme-classic .packet-table-wrapper {
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .packet-table,
+.iptool-container.theme-classic .packet-table {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.iptool-container.theme-light .packet-table th,
+.iptool-container.theme-classic .packet-table th {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+  border-bottom: 1px solid #cbd5e1;
+  border-right: 1px solid #e2e8f0;
+}
+
+.iptool-container.theme-light .packet-row,
+.iptool-container.theme-classic .packet-row {
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .packet-row:nth-child(even),
+.iptool-container.theme-classic .packet-row:nth-child(even) {
+  background: #fbfcfe;
+}
+
+.iptool-container.theme-light .packet-row:hover,
+.iptool-container.theme-classic .packet-row:hover {
+  background: #eff6ff;
+}
+
+.iptool-container.theme-light .packet-row.active,
+.iptool-container.theme-classic .packet-row.active {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.iptool-container.theme-light .packet-row.active td,
+.iptool-container.theme-classic .packet-row.active td {
+  color: #ffffff !important;
+  border-right-color: #3b82f6;
+}
+
+.iptool-container.theme-light .packet-row.active .proto-tag,
+.iptool-container.theme-classic .packet-row.active .proto-tag {
+  background: rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+}
+
+.iptool-container.theme-light .packet-table td,
+.iptool-container.theme-classic .packet-table td {
+  border-right: 1px solid #f1f5f9;
+}
+
+/* 中间控制栏 */
+.iptool-container.theme-light .iptool-middle,
+.iptool-container.theme-classic .iptool-middle {
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .nav-btn,
+.iptool-container.theme-classic .nav-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.iptool-container.theme-light .nav-btn:hover,
+.iptool-container.theme-classic .nav-btn:hover {
+  background: #f1f5f9;
+  color: #2563eb;
+}
+
+.iptool-container.theme-light .middle-summary,
+.iptool-container.theme-classic .middle-summary {
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.iptool-container.theme-light .middle-sep,
+.iptool-container.theme-classic .middle-sep {
+  color: #cbd5e1;
+}
+
+.iptool-container.theme-light .view-checkbox,
+.iptool-container.theme-classic .view-checkbox {
+  color: #0f172a;
+  font-weight: 500;
+}
+
+/* 下半部分：双栏联动详情 */
+.iptool-container.theme-light .iptool-lower,
+.iptool-container.theme-classic .iptool-lower {
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .protocol-tree-panel,
+.iptool-container.theme-classic .protocol-tree-panel {
+  background: #ffffff;
+  border-right: 1px solid #e2e8f0;
+}
+
+.iptool-container.theme-light .panel-header,
+.iptool-container.theme-classic .panel-header {
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+
+.iptool-container.theme-light .header-title,
+.iptool-container.theme-classic .header-title {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.iptool-container.theme-light .header-tip,
+.iptool-container.theme-classic .header-tip {
+  color: #334155;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .tree-content,
+.iptool-container.theme-classic .tree-content {
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .tree-empty,
+.iptool-container.theme-classic .tree-empty {
+  color: #334155;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .tree-node-header,
+.iptool-container.theme-classic .tree-node-header {
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .tree-node-header:hover,
+.iptool-container.theme-classic .tree-node-header:hover {
+  background: #f1f5f9;
+  color: #2563eb;
+}
+
+.iptool-container.theme-light .tree-node-header.selected,
+.iptool-container.theme-classic .tree-node-header.selected,
+.iptool-container.theme-light .child-header.selected,
+.iptool-container.theme-classic .child-header.selected,
+.iptool-container.theme-light .tree-subchild-header.selected,
+.iptool-container.theme-classic .tree-subchild-header.selected {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.iptool-container.theme-light .tree-expander,
+.iptool-container.theme-classic .tree-expander {
+  color: #0284c7;
+}
+
+.iptool-container.theme-light .tree-children,
+.iptool-container.theme-classic .tree-children {
+  border-left: 1px dashed #cbd5e1;
+}
+
+.iptool-container.theme-light .tree-child-label,
+.iptool-container.theme-classic .tree-child-label {
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .tree-subchildren,
+.iptool-container.theme-classic .tree-subchildren {
+  border-left: 1px dashed #cbd5e1;
+}
+
+.iptool-container.theme-light .tree-subchild-header,
+.iptool-container.theme-classic .tree-subchild-header {
+  color: #1e293b;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .tree-subchild-header:hover,
+.iptool-container.theme-classic .tree-subchild-header:hover {
+  background: #f1f5f9;
+  color: #2563eb;
+}
+
+/* 十六进制与文本对照区 */
+.iptool-container.theme-light .hexdump-panel,
+.iptool-container.theme-classic .hexdump-panel {
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .hexdump-section,
+.iptool-container.theme-classic .hexdump-section {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.iptool-container.theme-light .hexdump-content,
+.iptool-container.theme-classic .hexdump-content {
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .hexdump-empty,
+.iptool-container.theme-classic .hexdump-empty {
+  color: #334155;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .dump-offset,
+.iptool-container.theme-classic .dump-offset {
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.iptool-container.theme-light .hex-byte,
+.iptool-container.theme-classic .hex-byte {
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .hex-byte:hover:not(.empty),
+.iptool-container.theme-classic .hex-byte:hover:not(.empty) {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.iptool-container.theme-light .hex-byte.highlighted,
+.iptool-container.theme-classic .hex-byte.highlighted {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.iptool-container.theme-light .ascii-fence,
+.iptool-container.theme-classic .ascii-fence {
+  color: #94a3b8;
+}
+
+.iptool-container.theme-light .ascii-char,
+.iptool-container.theme-classic .ascii-char {
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .ascii-char:hover:not(.empty),
+.iptool-container.theme-classic .ascii-char:hover:not(.empty) {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.iptool-container.theme-light .ascii-char.highlighted,
+.iptool-container.theme-classic .ascii-char.highlighted {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+.iptool-container.theme-light .header-highlight-info,
+.iptool-container.theme-classic .header-highlight-info {
+  color: #0284c7;
+}
+
+/* 应用层数据区 (Data / Payload) */
+.iptool-container.theme-light .payload-section,
+.iptool-container.theme-classic .payload-section {
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .payload-header,
+.iptool-container.theme-classic .payload-header {
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.iptool-container.theme-light .payload-badge,
+.iptool-container.theme-classic .payload-badge {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.iptool-container.theme-light .payload-format-tabs,
+.iptool-container.theme-classic .payload-format-tabs {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .format-btn,
+.iptool-container.theme-classic .format-btn {
+  background: #ffffff;
+  color: #1e293b;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .format-btn:hover,
+.iptool-container.theme-classic .format-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.iptool-container.theme-light .format-btn.active,
+.iptool-container.theme-classic .format-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.iptool-container.theme-light .copy-data-btn,
+.iptool-container.theme-classic .copy-data-btn {
+  background: #16a34a;
+  border: 1px solid #15803d;
+  color: #ffffff;
+}
+
+.iptool-container.theme-light .copy-data-btn:disabled,
+.iptool-container.theme-classic .copy-data-btn:disabled {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+  opacity: 1;
+}
+
+.iptool-container.theme-light .copy-data-btn:hover:not(:disabled),
+.iptool-container.theme-classic .copy-data-btn:hover:not(:disabled) {
+  background: #15803d;
+}
+
+.iptool-container.theme-light .payload-content,
+.iptool-container.theme-classic .payload-content {
+  background: #ffffff;
+}
+
+.iptool-container.theme-light .payload-textarea,
+.iptool-container.theme-classic .payload-textarea {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  color: #0f172a;
+}
+
+.iptool-container.theme-light .payload-textarea::placeholder,
+.iptool-container.theme-classic .payload-textarea::placeholder {
+  color: #94a3b8;
+}
+
+/* 底部状态栏 */
+.iptool-container.theme-light .iptool-statusbar,
+.iptool-container.theme-classic .iptool-statusbar {
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.iptool-container.theme-light .status-nic-tag,
+.iptool-container.theme-classic .status-nic-tag {
+  background: #e0f2fe;
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.iptool-container.theme-light .stat-item b,
+.iptool-container.theme-classic .stat-item b {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+/* 捕包过滤弹窗 */
+.filter-dialog.theme-light,
+.filter-dialog.theme-classic {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.15);
+  color: #0f172a;
+}
+
+.filter-dialog.theme-light .dialog-header,
+.filter-dialog.theme-classic .dialog-header {
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.filter-dialog.theme-light .dialog-title,
+.filter-dialog.theme-classic .dialog-title {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.filter-dialog.theme-light .dialog-nav,
+.filter-dialog.theme-classic .dialog-nav {
+  background: #f1f5f9;
+  border-right: 1px solid #e2e8f0;
+}
+
+.filter-dialog.theme-light .nav-item,
+.filter-dialog.theme-classic .nav-item {
+  color: #1e293b;
+  font-weight: 500;
+}
+
+.filter-dialog.theme-light .nav-item:hover,
+.filter-dialog.theme-classic .nav-item:hover {
+  background: #e2e8f0;
+}
+
+.filter-dialog.theme-light .nav-item.active,
+.filter-dialog.theme-classic .nav-item.active {
+  background: #ffffff;
+  color: #2563eb;
+  border-left-color: #2563eb;
+}
+
+.filter-dialog.theme-light .dialog-content,
+.filter-dialog.theme-classic .dialog-content {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.filter-dialog.theme-light .rules-box,
+.filter-dialog.theme-light .presets-box,
+.filter-dialog.theme-classic .rules-box,
+.filter-dialog.theme-classic .presets-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.filter-dialog.theme-light .rule-item,
+.filter-dialog.theme-classic .rule-item {
+  color: #0f172a;
+}
+
+.filter-dialog.theme-light .rule-item:hover,
+.filter-dialog.theme-classic .rule-item:hover {
+  background: #e2e8f0;
+}
+
+.filter-dialog.theme-light .rule-item.selected,
+.filter-dialog.theme-classic .rule-item.selected {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.filter-dialog.theme-light .presets-table th,
+.filter-dialog.theme-classic .presets-table th {
+  background: #f1f5f9;
+  color: #334155;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.filter-dialog.theme-light .preset-row,
+.filter-dialog.theme-classic .preset-row {
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+}
+
+.filter-dialog.theme-light .preset-row:hover,
+.filter-dialog.theme-classic .preset-row:hover {
+  background: #f1f5f9;
+}
+
+.filter-dialog.theme-light .pcol-port,
+.filter-dialog.theme-classic .pcol-port {
+  color: #2563eb;
+}
+
+.filter-dialog.theme-light .input-fieldset,
+.filter-dialog.theme-classic .input-fieldset {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.filter-dialog.theme-light .field-label,
+.filter-dialog.theme-light .range-checkbox,
+.filter-dialog.theme-light .radio-label,
+.filter-dialog.theme-light .iptool-radio,
+.filter-dialog.theme-classic .field-label,
+.filter-dialog.theme-classic .range-checkbox,
+.filter-dialog.theme-classic .radio-label,
+.filter-dialog.theme-classic .iptool-radio {
+  color: #0f172a;
+}
+
+.filter-dialog.theme-light .port-num-input,
+.filter-dialog.theme-light .filter-text-input,
+.filter-dialog.theme-classic .port-num-input,
+.filter-dialog.theme-classic .filter-text-input {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.filter-dialog.theme-light .dialog-footer,
+.filter-dialog.theme-classic .dialog-footer {
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+.filter-dialog.theme-light .iptool-dialog-btn,
+.filter-dialog.theme-classic .iptool-dialog-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.filter-dialog.theme-light .iptool-dialog-btn:hover,
+.filter-dialog.theme-classic .iptool-dialog-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.filter-dialog.theme-light .iptool-dialog-btn.iptool-btn-primary,
+.filter-dialog.theme-classic .iptool-dialog-btn.iptool-btn-primary {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
 }
 </style>

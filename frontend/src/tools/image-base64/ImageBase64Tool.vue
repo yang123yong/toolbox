@@ -435,17 +435,18 @@ async function handleCopy(text, label = '代码') {
 .drop-text {
   font-size: 15px;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--text);
 }
 
 .drop-sub {
   font-size: 12px;
-  color: var(--text-dim, #94a3b8);
+  color: var(--text-dim);
+  font-weight: 500;
 }
 
 .card-box {
-  background: var(--bg-card, #16202c);
-  border: 1px solid var(--border-color, #2a384b);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
   display: flex;
@@ -454,8 +455,8 @@ async function handleCopy(text, label = '代码') {
 
 .card-head {
   padding: 12px 16px;
-  background: var(--bg-header, #192333);
-  border-bottom: 1px solid var(--border-color, #2a384b);
+  background: var(--bg-header);
+  border-bottom: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -467,7 +468,7 @@ async function handleCopy(text, label = '代码') {
   gap: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--text);
 }
 
 .card-icon { font-size: 16px; }
@@ -478,17 +479,19 @@ async function handleCopy(text, label = '代码') {
 }
 
 .tag-badge {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border-color, #334155);
-  color: #e2e8f0;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  color: var(--text);
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
+  font-weight: 500;
 }
 .tag-badge.mime {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-  border-color: rgba(56, 189, 248, 0.3);
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--accent);
+  border-color: rgba(37, 99, 235, 0.3);
+  font-weight: 600;
 }
 
 .card-body {
@@ -505,15 +508,15 @@ async function handleCopy(text, label = '代码') {
 }
 
 .preview-box {
-  background: #0f172a;
-  border: 1px solid var(--border-color, #2a384b);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 160px;
-  background-image: radial-gradient(#334155 1px, transparent 1px);
+  background-image: radial-gradient(var(--border) 1px, transparent 1px);
   background-size: 12px 12px;
 }
 
@@ -541,13 +544,14 @@ async function handleCopy(text, label = '代码') {
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  color: var(--text-dim, #94a3b8);
+  color: var(--text-dim);
+  font-weight: 500;
 }
 
 .code-textarea, .code-input, .b64-textarea {
-  background: var(--bg-input, #0f172a);
-  border: 1px solid var(--border-color, #2d3e52);
-  color: #4ade80;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--code-color, #047857);
   font-size: 12.5px;
   padding: 8px;
   border-radius: 6px;
@@ -565,11 +569,11 @@ async function handleCopy(text, label = '代码') {
 }
 
 .b64-textarea {
-  color: #f1f5f9;
+  color: var(--text);
 }
 
 .b64-textarea:focus {
-  border-color: #38bdf8;
+  border-color: var(--accent);
 }
 
 .action-bar {
@@ -578,15 +582,15 @@ async function handleCopy(text, label = '代码') {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
-  color: #fff;
+  background: var(--accent);
+  color: var(--btn-text);
   border: none;
   padding: 6px 18px;
   border-radius: 6px;
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(24, 144, 255, 0.3);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
   transition: all 0.2s ease;
 }
 
@@ -615,9 +619,9 @@ async function handleCopy(text, label = '代码') {
   font-size: 13px;
 }
 
-.meta-label { color: #64748b; }
-.meta-val { color: #f1f5f9; }
-.meta-val.highlight { color: #38bdf8; }
+.meta-label { color: var(--text-dim); }
+.meta-val { color: var(--text); font-weight: 500; }
+.meta-val.highlight { color: var(--accent); font-weight: 600; }
 
 .meta-actions {
   display: flex;
@@ -627,18 +631,19 @@ async function handleCopy(text, label = '代码') {
 
 .copy-btn {
   background: transparent;
-  border: 1px solid var(--border-color, #334155);
-  color: #38bdf8;
+  border: 1px solid var(--border);
+  color: var(--accent);
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .copy-btn:hover {
-  background: rgba(56, 189, 248, 0.15);
-  border-color: #38bdf8;
+  background: var(--bg-elevated);
+  border-color: var(--accent);
 }
 
 .error-tip {

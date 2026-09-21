@@ -554,15 +554,15 @@ function resetParse() {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg-elevated);
   padding: 8px 12px;
   border-radius: 6px;
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--border);
 }
 
 .sample-label {
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-dim);
 }
 
 .sample-btn {
@@ -571,8 +571,8 @@ function resetParse() {
 }
 
 .pkt-card {
-  background: var(--bg-card, rgba(30, 41, 59, 0.5));
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.1));
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 16px;
   display: flex;
@@ -589,19 +589,19 @@ function resetParse() {
 .pkt-title {
   font-weight: 600;
   font-size: 15px;
-  color: #38bdf8;
+  color: var(--accent);
 }
 
 .dir-badge {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(90, 169, 255, 0.15);
+  color: var(--accent);
+  border: 1px solid rgba(90, 169, 255, 0.3);
 }
 
 .sub-title {
   font-size: 13px;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text);
   margin-top: 8px;
 }
 
@@ -622,7 +622,8 @@ function resetParse() {
   flex-direction: column;
   gap: 6px;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--text);
+  font-weight: 500;
 }
 
 .form-grid label.full {
@@ -631,23 +632,28 @@ function resetParse() {
 
 .form-grid input,
 .form-grid select {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.15));
+  background: var(--bg-input);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 8px 12px;
-  color: #f8fafc;
+  color: var(--text);
   font-size: 14px;
   outline: none;
   transition: border-color 0.2s;
 }
 
+.form-grid select option {
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+
 .form-grid input:focus,
 .form-grid select:focus {
-  border-color: #38bdf8;
+  border-color: var(--accent);
 }
 
 .val-cell {
-  color: #38bdf8;
+  color: var(--accent);
 }
 
 .hex-cell {
@@ -655,15 +661,65 @@ function resetParse() {
 }
 
 .mono-box {
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 14px;
   font-family: monospace;
   font-size: 13px;
-  color: #e2e8f0;
+  color: var(--text);
   word-break: break-all;
   white-space: pre-wrap;
   margin: 0;
+}
+
+:global(html[data-theme="light"]) .form-grid label {
+  color: #090d16 !important;
+}
+
+:global(html[data-theme="light"]) .form-grid input,
+:global(html[data-theme="light"]) .form-grid select {
+  background: #ffffff !important;
+  color: #090d16 !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}
+
+:global(html[data-theme="light"]) .form-grid select option {
+  background-color: #ffffff !important;
+  color: #090d16 !important;
+}
+
+:global(html[data-theme="light"]) .mono-box {
+  background: #ffffff !important;
+  color: #090d16 !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+:global(html[data-theme="light"]) .sample-bar {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+:global(html[data-theme="light"]) .sample-label {
+  color: #475569 !important;
+}
+
+:global(html[data-theme="light"]) .pkt-card {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+:global(html[data-theme="light"]) .sub-title {
+  color: #090d16 !important;
+}
+
+:global(html[data-theme="light"]) .dir-badge {
+  background: rgba(29, 78, 216, 0.1) !important;
+  color: #1d4ed8 !important;
+  border-color: rgba(29, 78, 216, 0.25) !important;
+}
+
+:global(html[data-theme="light"]) .hex-cell {
+  color: #7e22ce !important;
 }
 </style>

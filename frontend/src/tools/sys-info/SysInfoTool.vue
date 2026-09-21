@@ -508,7 +508,7 @@ onMounted(() => {
 .metric-value {
   font-size: 16px;
   font-weight: 700;
-  color: #f1f5f9;
+  color: var(--text, #f1f5f9);
 }
 
 .metric-value.text-green { color: #10b981; }
@@ -623,7 +623,7 @@ onMounted(() => {
   gap: 6px;
   font-size: 15px;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--text, #f1f5f9);
 }
 
 .disk-percent-tag {

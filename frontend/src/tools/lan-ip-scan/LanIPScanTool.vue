@@ -14,7 +14,7 @@ const props = defineProps({
 
 const emit = defineEmits(['back', 'open-doc'])
 
-const { state: runner, run } = useToolRunner('lan-ip-scan')
+const { state: runner, run, silentRun } = useToolRunner('lan-ip-scan')
 const { copy } = useClipboard()
 
 const state = reactive({
@@ -22,6 +22,7 @@ const state = reactive({
   selectedIface: '',
   prefix: '192.168.11',
   viewMode: 'grid', // 'grid' | 'list'
+  isScanning: false,   // 是否处于单次扫描进行中
   showOnline: false,   // [ ] 上线（复选框状态，默认取消勾选为基准全显）
   showOffline: false,  // [ ] 下线（复选框状态，默认取消勾选为基准全显）
   isMonitoring: false, // 是否处于实时持续监测状态
@@ -138,6 +139,7 @@ function clearPoll() {
 
 // 单次基准扫描（扫描一次）
 async function startSingleScan() {
+  if (state.isScanning || runner.running || state.isMonitoring) return
   await runScanTask(false)
 }
 
@@ -146,6 +148,7 @@ async function toggleRealtimeMonitor() {
   if (state.isMonitoring) {
     await stopScan()
   } else {
+    if (state.isScanning || runner.running) return
     state.isMonitoring = true
     await runScanTask(true)
   }
@@ -166,12 +169,15 @@ async function runScanTask(isContinuous) {
     updateGridPrefix(cleanPrefix)
   }
 
+  if (!isContinuous) {
+    state.isScanning = true
+  }
   runner.running = true
   runner.status = 'running'
   runner.statusText = isContinuous ? '正在开启实时持续监测...' : '正在进行单次极速扫描...'
 
-  // 1. 发起后台扫描/实时监测
-  await run({
+  // 1. 发起后台扫描/实时监测 (使用 silentRun 避免 run() 的 finally 将 running 提前置为 false)
+  await silentRun({
     action: 'start-scan',
     prefix: cleanPrefix,
     timeoutMs: Number(state.timeoutMs) || 300,
@@ -211,6 +217,11 @@ async function runScanTask(isContinuous) {
         })
 
         if (raw.scanning) {
+          if (!state.isMonitoring) {
+            state.isScanning = true
+          }
+          runner.running = true
+          runner.status = 'running'
           if (state.isMonitoring) {
             runner.statusText = `实时监测中 (第 ${raw.round || 1} 轮) · 上线 ${raw.totalOnline}，下线 ${raw.totalOffline}`
           } else {
@@ -219,6 +230,7 @@ async function runScanTask(isContinuous) {
         } else {
           // 扫描完成（单次模式）
           clearPoll()
+          state.isScanning = false
           runner.running = false
           runner.status = 'ok'
           runner.statusText = `扫描完成：上线 ${raw.totalOnline} 个，下线 ${raw.totalOffline} 个`
@@ -226,6 +238,7 @@ async function runScanTask(isContinuous) {
       }
     } catch (e) {
       clearPoll()
+      state.isScanning = false
       runner.running = false
       state.isMonitoring = false
       runner.status = 'error'
@@ -237,7 +250,8 @@ async function runScanTask(isContinuous) {
 // 停止/中断扫描或监测
 async function stopScan() {
   clearPoll()
-  await run({ action: 'stop-scan' })
+  await silentRun({ action: 'stop-scan' })
+  state.isScanning = false
   runner.running = false
   state.isMonitoring = false
   runner.status = 'idle'
@@ -512,11 +526,11 @@ onUnmounted(() => {
           <!-- 单次扫描按钮 -->
           <button
             class="btn-start"
-            :disabled="runner.running || state.isMonitoring"
+            :disabled="state.isScanning || runner.running || state.isMonitoring"
             type="button"
             @click="startSingleScan"
           >
-            {{ runner.running && !state.isMonitoring ? '扫描中...' : '开始扫描' }}
+            {{ (state.isScanning || runner.running) && !state.isMonitoring ? '扫描中...' : '开始扫描' }}
           </button>
 
           <!-- 监测间隔 (支持手动自由输入秒数，默认 5 秒) -->
@@ -530,7 +544,7 @@ onUnmounted(() => {
                 min="0.1"
                 step="1"
                 placeholder="5"
-                :disabled="runner.running && !state.isMonitoring"
+                :disabled="(state.isScanning || runner.running) && !state.isMonitoring"
               />
               <span class="interval-unit">秒</span>
             </div>
@@ -540,6 +554,7 @@ onUnmounted(() => {
           <button
             :class="['btn-monitor', { active: state.isMonitoring }]"
             type="button"
+            :disabled="(state.isScanning || runner.running) && !state.isMonitoring"
             @click="toggleRealtimeMonitor"
           >
             <span class="monitor-dot" v-if="state.isMonitoring"></span>
@@ -926,6 +941,8 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 13px;
+  color: var(--text);
+  font-weight: 500;
 }
 
 .prefix-input {
@@ -934,7 +951,17 @@ onUnmounted(() => {
   border-radius: 4px;
   border: 1px solid var(--border-color, #34485e);
   background: var(--bg-input, #1c2836);
-  color: var(--text-color, #e1e7ed);
+  color: var(--text, #e1e7ed);
+}
+
+.inline-field select {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #34485e);
+  background: var(--bg-input, #1c2836);
+  color: var(--text, #e1e7ed);
+  outline: none;
+  font-size: 13px;
 }
 
 .btn-start {
@@ -980,6 +1007,11 @@ onUnmounted(() => {
 .btn-monitor:hover {
   background: #10b981;
 }
+.btn-monitor:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
 .btn-monitor.active {
   background: #dc2626;
   animation: pulse-monitor-btn 1.5s infinite alternate;
@@ -1009,6 +1041,8 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   font-size: 13px;
+  color: var(--text);
+  font-weight: 500;
 }
 
 .box-dot {
@@ -1032,20 +1066,22 @@ onUnmounted(() => {
 .toggle-btn {
   background: transparent;
   border: none;
-  color: var(--text-color, #a0aec0);
+  color: var(--text-dim, #a0aec0);
   padding: 4px 12px;
   font-size: 12px;
   cursor: pointer;
+  font-weight: 500;
 }
 .toggle-btn.active {
-  background: var(--btn-active-bg, #2b3e55);
+  background: var(--accent, #2b3e55);
   color: #fff;
   font-weight: bold;
 }
 
 .summary-counter {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .txt-green { color: #10b981; }
@@ -1069,7 +1105,8 @@ onUnmounted(() => {
 .subnet-title h3 {
   margin: 0;
   font-size: 16px;
-  color: #40a9ff;
+  color: var(--accent, #40a9ff);
+  font-weight: 700;
 }
 
 /* 匹配参考截图的监测状态筛选栏 CSS */
@@ -1078,24 +1115,27 @@ onUnmounted(() => {
   align-items: center;
   gap: 14px;
   font-size: 13px;
+  color: var(--text);
 }
 
 .link-btn {
   background: transparent;
   border: none;
-  color: #1890ff;
+  color: var(--accent, #1890ff);
   text-decoration: underline;
   cursor: pointer;
   padding: 0;
   font-size: 13px;
+  font-weight: 600;
 }
 .link-btn.active {
   font-weight: bold;
 }
 
 .scanned-tag {
-  color: #40a9ff;
+  color: var(--accent, #40a9ff);
   font-size: 12px;
+  font-weight: 600;
 }
 
 .checkbox-label {
@@ -1104,6 +1144,8 @@ onUnmounted(() => {
   gap: 4px;
   cursor: pointer;
   user-select: none;
+  color: var(--text);
+  font-weight: 500;
 }
 .checkbox-label input[type="checkbox"] {
   cursor: pointer;
@@ -1116,11 +1158,13 @@ onUnmounted(() => {
   border-radius: 4px;
 }
 .status-text-badge.running {
-  color: #40a9ff;
+  color: var(--accent, #40a9ff);
+  font-weight: 600;
   animation: pulse-text 1s infinite alternate;
 }
 .status-text-badge.idle {
-  color: #64748b;
+  color: var(--text-dim, #64748b);
+  font-weight: 500;
 }
 
 @keyframes pulse-text {
@@ -1221,7 +1265,7 @@ onUnmounted(() => {
   border-radius: 4px;
   border: 1px solid var(--border-color, #34485e);
   background: var(--bg-input, #1c2836);
-  color: #fff;
+  color: var(--text, #fff);
 }
 
 .data-table {
@@ -1241,7 +1285,8 @@ onUnmounted(() => {
 
 .data-table th {
   background: var(--bg-header, #1f2d3d);
-  color: #a0aec0;
+  color: var(--text-dim, #a0aec0);
+  font-weight: 600;
 }
 
 .td-center { text-align: center; }
@@ -1258,7 +1303,7 @@ onUnmounted(() => {
 
 .empty-tip {
   text-align: center;
-  color: #718096;
+  color: var(--text-dim, #718096);
   padding: 24px;
 }
 
@@ -1266,7 +1311,8 @@ onUnmounted(() => {
 .modal-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1274,12 +1320,12 @@ onUnmounted(() => {
 }
 
 .modal-card {
-  background: var(--bg-card, #1a2634);
+  background: var(--bg-panel, #1a2634);
   border-radius: 8px;
   width: 380px;
-  border: 1px solid var(--border-color, #34485e);
+  border: 1px solid var(--border-strong, #34485e);
   overflow: hidden;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow, 0 10px 25px rgba(0, 0, 0, 0.5));
 }
 
 .modal-head {
@@ -1287,10 +1333,10 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: var(--bg-header, #223246);
-  border-bottom: 1px solid var(--border-color, #34485e);
+  background: var(--bg-elevated, #223246);
+  border-bottom: 1px solid var(--border, #34485e);
 }
-.modal-head h4 { margin: 0; font-size: 15px; color: #fff; }
+.modal-head h4 { margin: 0; font-size: 15px; color: var(--text, #fff); font-weight: 700; }
 
 .modal-body {
   padding: 16px;
@@ -1298,14 +1344,16 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 10px;
   font-size: 13px;
+  background: var(--bg-panel, #1a2634);
 }
 
 .detail-row {
   display: flex;
   justify-content: space-between;
+  align-items: center;
 }
-.detail-row .label { color: #a0aec0; }
-.detail-row .val { color: #fff; font-weight: 500; }
+.detail-row .label { color: var(--text-dim, #a0aec0); font-weight: 500; }
+.detail-row .val { color: var(--text, #fff); font-weight: 600; }
 .font-mono { font-family: monospace; }
 
 .modal-foot {
@@ -1313,7 +1361,8 @@ onUnmounted(() => {
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 16px;
-  border-top: 1px solid var(--border-color, #34485e);
+  background: var(--bg-panel, #1a2634);
+  border-top: 1px solid var(--border, #34485e);
 }
 
 /* 右键上下文菜单样式（对齐参考截图） */
@@ -1321,13 +1370,13 @@ onUnmounted(() => {
   position: fixed;
   z-index: 3000;
   width: 195px;
-  background: var(--bg-card, #1c2836);
-  border: 1px solid var(--border-color, #34485e);
+  background: var(--bg-panel, #1c2836);
+  border: 1px solid var(--border-strong, #34485e);
   border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow, 0 8px 24px rgba(0, 0, 0, 0.5));
   padding: 4px 0;
   font-size: 13px;
-  color: var(--text-color, #e2e8f0);
+  color: var(--text, #e2e8f0);
   user-select: none;
   animation: menu-fade-in 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -1340,14 +1389,14 @@ onUnmounted(() => {
 .menu-header {
   padding: 6px 14px;
   font-weight: bold;
-  color: #40a9ff;
+  color: var(--accent, #40a9ff);
   font-family: monospace;
   font-size: 13px;
 }
 
 .menu-divider {
   height: 1px;
-  background: var(--border-color, #2a384b);
+  background: var(--border, #2a384b);
   margin: 4px 0;
 }
 
@@ -1357,12 +1406,12 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--text-color, #cbd5e1);
+  color: var(--text, #cbd5e1);
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .menu-item:hover {
-  background: #1890ff;
+  background: var(--accent, #1890ff);
   color: #ffffff;
 }
 
@@ -1418,8 +1467,8 @@ onUnmounted(() => {
 .port-scan-win {
   width: 740px;
   background: var(--bg-panel, #1e293b);
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  box-shadow: var(--shadow, 0 20px 40px rgba(0, 0, 0, 0.6));
   border-radius: 10px;
   overflow: hidden;
   color: var(--text, #eaf0f7);
@@ -1429,8 +1478,8 @@ onUnmounted(() => {
 
 .port-scan-win-head {
   height: 44px;
-  background: var(--bg-header, #16202c);
-  border-bottom: 1px solid var(--border-color, #2a384b);
+  background: var(--bg-elevated, #16202c);
+  border-bottom: 1px solid var(--border, #2a384b);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1444,7 +1493,7 @@ onUnmounted(() => {
   gap: 8px;
   font-size: 15px;
   font-weight: 600;
-  color: #40a9ff;
+  color: var(--accent, #40a9ff);
 }
 
 .win-icon {
@@ -1476,7 +1525,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: var(--bg-card, #16202c);
+  background: var(--bg-panel, #16202c);
   font-size: 13px;
 }
 
@@ -1484,8 +1533,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid var(--border-color, #243447);
+  background: var(--bg-card, rgba(255, 255, 255, 0.025));
+  border: 1px solid var(--border, #243447);
   padding: 12px;
   border-radius: 8px;
 }
@@ -1493,7 +1542,7 @@ onUnmounted(() => {
 .ps-section-title {
   font-weight: 600;
   font-size: 13px;
-  color: #38bdf8;
+  color: var(--accent, #38bdf8);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1504,7 +1553,7 @@ onUnmounted(() => {
   display: inline-block;
   width: 3px;
   height: 12px;
-  background: #38bdf8;
+  background: var(--accent, #38bdf8);
   border-radius: 2px;
 }
 
@@ -1531,8 +1580,8 @@ onUnmounted(() => {
 
 .ps-input {
   background: var(--bg-input, #0f172a);
-  border: 1px solid var(--border-color, #2d3e52);
-  color: #f1f5f9;
+  border: 1px solid var(--border, #2d3e52);
+  color: var(--text, #f1f5f9);
   font-size: 13px;
   padding: 4px 8px;
   height: 28px;

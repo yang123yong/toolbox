@@ -8,9 +8,28 @@ import {ref, watch} from 'vue'
 const KEY_FAVORITES = 'toolbox.preferences.favorites'
 const KEY_RECENT = 'toolbox.preferences.recent'
 const KEY_COLLAPSED = 'toolbox.nav.collapsed'
+const KEY_THEME = 'toolbox.preferences.theme'
 
 // 最近使用最多保留的条数
 const RECENT_LIMIT = 12
+
+function getInitialTheme() {
+    try {
+        const saved = window.localStorage.getItem(KEY_THEME)
+        if (saved === 'light' || saved === 'dark') {
+            return saved
+        }
+    } catch (e) {}
+    return 'dark'
+}
+
+function applyTheme(t) {
+    if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-theme', t)
+        document.documentElement.classList.remove('theme-dark', 'theme-light')
+        document.documentElement.classList.add(`theme-${t}`)
+    }
+}
 
 function readList(key) {
     try {
@@ -36,6 +55,10 @@ function writeList(key, list) {
 const favorites = ref(readList(KEY_FAVORITES))
 const recent = ref(readList(KEY_RECENT))
 const collapsed = ref(window.localStorage.getItem(KEY_COLLAPSED) === '1')
+const theme = ref(getInitialTheme())
+
+// 模块初始化时立刻挂载主题属性
+applyTheme(theme.value)
 
 watch(favorites, (value) => writeList(KEY_FAVORITES, value), {deep: true})
 watch(recent, (value) => writeList(KEY_RECENT, value), {deep: true})
@@ -46,6 +69,12 @@ watch(collapsed, (value) => {
         // 同上，忽略
     }
 })
+watch(theme, (value) => {
+    try {
+        window.localStorage.setItem(KEY_THEME, value)
+    } catch (e) {}
+    applyTheme(value)
+}, {immediate: true})
 
 export function usePreferences() {
     function isFavorite(id) {
@@ -90,7 +119,20 @@ export function usePreferences() {
         collapsed.value = !collapsed.value
     }
 
+    function toggleTheme() {
+        theme.value = theme.value === 'dark' ? 'light' : 'dark'
+    }
+
+    function setTheme(val) {
+        if (val === 'light' || val === 'dark') {
+            theme.value = val
+        }
+    }
+
     return {
+        theme,
+        toggleTheme,
+        setTheme,
         favorites,
         recent,
         collapsed,

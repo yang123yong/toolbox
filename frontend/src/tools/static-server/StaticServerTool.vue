@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
@@ -61,10 +61,28 @@ async function fetchStatus() {
     state.reqCount = res.reqCount || 0
     const newLogs = res.logs || []
     if (newLogs.length !== state.logs.length) {
+      const prevCount = state.logs.length
       state.logs = newLogs
+      if (state.autoScroll && newLogs.length > prevCount) {
+        scrollToBottom()
+      }
     }
   }
 }
+
+function scrollToBottom() {
+  nextTick(() => {
+    if (logsContainerEl.value) {
+      logsContainerEl.value.scrollTop = logsContainerEl.value.scrollHeight
+    }
+  })
+}
+
+watch(() => state.autoScroll, (val) => {
+  if (val) {
+    scrollToBottom()
+  }
+})
 
 async function startServer() {
   state.loading = true
@@ -262,7 +280,12 @@ function getMethodBadgeClass(method) {
                 <h3 class="card-title">📊 实时 HTTP 请求日志</h3>
                 <span class="req-count-badge">总请求: {{ state.reqCount }} 次</span>
               </div>
-              <button class="ghost micro-btn" type="button" @click="clearLogs">🗑️ 清空日志</button>
+              <div class="logs-header-actions">
+                <label class="checkbox-label mini-check">
+                  <input v-model="state.autoScroll" type="checkbox" /> 自动滚动
+                </label>
+                <button class="ghost micro-btn" type="button" @click="clearLogs">🗑️ 清空日志</button>
+              </div>
             </div>
 
             <div v-if="state.logs.length === 0" class="empty-logs">
@@ -317,6 +340,7 @@ function getMethodBadgeClass(method) {
   flex-direction: column;
   gap: 16px;
   padding: 4px;
+  flex: 1;
 }
 
 /* 顶部状态横幅 */
@@ -425,6 +449,7 @@ function getMethodBadgeClass(method) {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+  flex: 1;
 }
 
 @media (max-width: 1024px) {
@@ -437,6 +462,10 @@ function getMethodBadgeClass(method) {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.logs-panel {
+  flex: 1;
 }
 
 .card-box {
@@ -577,14 +606,36 @@ function getMethodBadgeClass(method) {
 .logs-card {
   display: flex;
   flex-direction: column;
-  height: 520px;
+  height: 540px;
+  max-height: calc(100vh - 220px);
+  min-height: 360px;
+  overflow: hidden;
 }
 
 .logs-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.logs-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mini-check {
+  font-size: 11.5px;
+  color: var(--text-dim, #93a3b8);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
 }
 
 .logs-title-group {
@@ -623,6 +674,7 @@ function getMethodBadgeClass(method) {
 
 .logs-table-wrapper {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 

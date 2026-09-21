@@ -302,8 +302,44 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
 }
 
+function stringToHex(str) {
+  if (!str) return ''
+  try {
+    const encoder = new TextEncoder()
+    const bytes = encoder.encode(str)
+    return Array.from(bytes).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ')
+  } catch (e) {
+    return ''
+  }
+}
+
+function hexToString(hexStr) {
+  if (!hexStr) return ''
+  try {
+    const clean = hexStr.replace(/\s+/g, '')
+    const matches = clean.match(/.{1,2}/g)
+    if (!matches) return ''
+    const bytes = new Uint8Array(matches.map(byte => parseInt(byte, 16)))
+    return new TextDecoder().decode(bytes)
+  } catch (e) {
+    return hexStr
+  }
+}
+
+function getLogText(log) {
+  if (log.text) return log.text
+  if (log.hex) return hexToString(log.hex)
+  return ''
+}
+
+function getLogHex(log) {
+  if (log.hex) return log.hex
+  if (log.text) return stringToHex(log.text)
+  return ''
+}
+
 function copyLog(log) {
-  const val = log.text || log.hex
+  const val = displayFormat.value === 'hex' ? (getLogHex(log) || getLogText(log)) : (getLogText(log) || getLogHex(log))
   copy(val)
 }
 </script>
@@ -673,21 +709,29 @@ function copyLog(log) {
                 </div>
 
                 <div class="log-body">
-                  <!-- UTF-8 文本渲染 -->
-                  <div
-                    v-if="(displayFormat === 'text' || displayFormat === 'both') && log.text"
-                    class="log-content-text"
-                  >
+                  <!-- 系统通知日志：始终清晰显示文本 -->
+                  <div v-if="log.direction === 'sys'" class="log-content-text log-content-sys">
                     {{ log.text }}
                   </div>
 
-                  <!-- HEX 十六进制高亮渲染 -->
-                  <div
-                    v-if="(displayFormat === 'hex' || displayFormat === 'both') && log.hex"
-                    class="log-content-hex font-mono"
-                  >
-                    {{ log.hex }}
-                  </div>
+                  <!-- 普通通信数据交互日志 -->
+                  <template v-else>
+                    <!-- UTF-8 文本渲染 -->
+                    <div
+                      v-if="displayFormat === 'text' || displayFormat === 'both'"
+                      class="log-content-text"
+                    >
+                      {{ getLogText(log) }}
+                    </div>
+
+                    <!-- HEX 十六进制高亮渲染 -->
+                    <div
+                      v-if="displayFormat === 'hex' || displayFormat === 'both'"
+                      class="log-content-hex font-mono"
+                    >
+                      {{ getLogHex(log) }}
+                    </div>
+                  </template>
                 </div>
               </div>
             </div>
@@ -704,6 +748,9 @@ function copyLog(log) {
   flex-direction: column;
   gap: 12px;
   padding: 4px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
 }
 
 /* 头部模式页签 */
@@ -748,8 +795,11 @@ function copyLog(log) {
 /* 主主体网格 */
 .main-body-grid {
   display: grid;
-  grid-template-columns: 460px 1fr;
+  grid-template-columns: minmax(320px, 360px) minmax(0, 1fr);
   gap: 12px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
 }
 
 @media (max-width: 1080px) {
@@ -762,6 +812,13 @@ function copyLog(log) {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.logs-panel {
+  flex: 1;
+  min-width: 0;
 }
 
 .card-box {
@@ -1080,13 +1137,20 @@ function copyLog(log) {
   display: flex;
   flex-direction: column;
   height: 600px;
+  max-height: calc(100vh - 210px);
+  min-height: 360px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .logs-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 10px;
+  flex-shrink: 0;
 }
 
 .logs-title {
@@ -1096,6 +1160,8 @@ function copyLog(log) {
   align-items: center;
   gap: 8px;
   color: var(--text, #eaf0f7);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .log-count-badge {
@@ -1109,7 +1175,8 @@ function copyLog(log) {
 .logs-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .display-format-selector {
@@ -1138,7 +1205,10 @@ function copyLog(log) {
 
 .logs-stream-container {
   flex: 1;
+  min-height: 0;
+  min-width: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1153,6 +1223,8 @@ function copyLog(log) {
   border-radius: 6px;
   background: var(--bg, #1b2636);
   border-left: 3px solid #64748b;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .log-row.rx { border-left-color: #22c55e; }
@@ -1165,6 +1237,7 @@ function copyLog(log) {
   gap: 8px;
   font-size: 11px;
   color: var(--text-dim, #93a3b8);
+  flex-wrap: wrap;
 }
 
 .log-time { font-family: monospace; }
@@ -1199,6 +1272,7 @@ function copyLog(log) {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
 .log-content-text {
@@ -1206,15 +1280,81 @@ function copyLog(log) {
   color: var(--text, #eaf0f7);
   white-space: pre-wrap;
   word-break: break-all;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .log-content-hex {
-  font-size: 11px;
-  color: #38bdf8;
-  background: rgba(0, 0, 0, 0.2);
-  padding: 4px 6px;
-  border-radius: 4px;
+  font-family: Consolas, "JetBrains Mono", "Cascadia Code", monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--hex-color, #38bdf8);
+  background: var(--hex-bg, rgba(0, 0, 0, 0.28));
+  border: 1px solid var(--hex-border, rgba(255, 255, 255, 0.06));
+  padding: 6px 8px;
+  border-radius: 5px;
   white-space: pre-wrap;
   word-break: break-all;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+:global(html[data-theme="light"] .log-row) {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-left: 3px solid #64748b !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+  flex-shrink: 0 !important;
+}
+
+:global(html[data-theme="light"] .log-row.rx) { border-left-color: #16a34a !important; }
+:global(html[data-theme="light"] .log-row.tx) { border-left-color: #2563eb !important; }
+:global(html[data-theme="light"] .log-row.sys) { border-left-color: #9333ea !important; }
+
+:global(html[data-theme="light"] .badge-direction.rx) {
+  background: rgba(34, 197, 94, 0.15) !important;
+  color: #15803d !important;
+}
+:global(html[data-theme="light"] .badge-direction.tx) {
+  background: rgba(37, 99, 235, 0.12) !important;
+  color: #1d4ed8 !important;
+}
+:global(html[data-theme="light"] .badge-direction.sys) {
+  background: rgba(147, 51, 234, 0.12) !important;
+  color: #7e22ce !important;
+}
+
+:global(html[data-theme="light"] .log-size) {
+  color: #b45309 !important;
+}
+:global(html[data-theme="light"] .log-remote) {
+  color: #0f172a !important;
+}
+:global(html[data-theme="light"] .log-time) {
+  color: #475569 !important;
+}
+:global(html[data-theme="light"] .copy-link) {
+  color: #475569 !important;
+}
+:global(html[data-theme="light"] .copy-link:hover) {
+  color: #1d4ed8 !important;
+}
+
+:global(html[data-theme="light"] .log-content-text) {
+  color: #090d16 !important;
+}
+
+:global(html[data-theme="light"] .log-content-hex) {
+  background: #f1f5f9 !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  color: #0369a1 !important;
+}
+
+:global(html[data-theme="light"] .styled-input),
+:global(html[data-theme="light"] .styled-select),
+:global(html[data-theme="light"] .styled-textarea) {
+  background-color: #ffffff !important;
+  color: #090d16 !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
 }
 </style>

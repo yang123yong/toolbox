@@ -44,6 +44,7 @@ func main() {
 		Title:     title,
 		Width:     width,
 		Height:    height,
+		Frameless: true,
 		MinWidth:  minWidth,
 		MinHeight: minHeight,
 		AssetServer: &assetserver.Options{
@@ -55,14 +56,9 @@ func main() {
 			app,
 		},
 		Windows: &windows.Options{
-			WebviewIsTransparent: false,
-			WindowIsTranslucent:  false,
-			Theme:                windows.Dark,
-			CustomTheme: &windows.ThemeSettings{
-				DarkModeTitleBar:  windows.RGB(27, 38, 54),
-				DarkModeTitleText: windows.RGB(234, 240, 247),
-				DarkModeBorder:    windows.RGB(42, 58, 83),
-			},
+			WebviewIsTransparent:              false,
+			WindowIsTranslucent:               false,
+			DisableFramelessWindowDecorations: false,
 		},
 	})
 

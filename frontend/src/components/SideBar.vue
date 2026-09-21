@@ -1,5 +1,8 @@
 <script setup>
 import IconBase from '@/components/IconBase.vue'
+import {usePreferences} from '@/composables/usePreferences.js'
+
+const {theme, toggleTheme} = usePreferences()
 
 // 左侧分类导航：快捷视图（全部 / 收藏 / 最近）+ 收藏列表 + 分类分组。
 // 分类骨架完全来自后端 tools.Categories，前端不硬编码任何分类信息。
@@ -140,11 +143,65 @@ const emit = defineEmits(['select', 'toggle-collapse'])
       </div>
     </nav>
 
-    <footer class="sidebar-footer">v0.1.0</footer>
+    <footer class="sidebar-footer">
+      <span>v0.1.0</span>
+      <button
+        class="sidebar-theme-btn"
+        type="button"
+        :title="theme === 'dark' ? '当前为深色模式，点击切换为浅色模式' : '当前为浅色模式，点击切换为深色模式'"
+        @click="toggleTheme"
+      >
+        <span class="theme-icon">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
+        <span v-if="!collapsed" class="theme-text">{{ theme === 'dark' ? '深色' : '浅色' }}</span>
+      </button>
+    </footer>
   </aside>
 </template>
 
 <style scoped>
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+
+.sidebar.collapsed .sidebar-footer {
+  justify-content: center;
+  padding: 10px 6px;
+}
+
+.sidebar.collapsed .sidebar-footer > span {
+  display: none;
+}
+
+.sidebar-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sidebar-theme-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--bg-elevated);
+}
+
+.theme-icon {
+  font-size: 12px;
+}
+
 .brand-toggle {
   margin-left: auto;
   display: inline-flex;
@@ -161,7 +218,7 @@ const emit = defineEmits(['select', 'toggle-collapse'])
 }
 
 .brand-toggle:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--code-bg);
   opacity: 1;
 }
 

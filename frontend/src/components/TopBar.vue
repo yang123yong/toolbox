@@ -2,9 +2,10 @@
 import {nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import SearchPalette from '@/components/SearchPalette.vue'
+import {usePreferences} from '@/composables/usePreferences.js'
 
-// 顶栏：全局搜索 + 快捷入口（全部 / 收藏 / 最近使用）。
-// 搜索候选由父组件（useCatalog.search）算好后传入，本组件只负责交互与键盘导航。
+// 顶栏：全局搜索 + 快捷入口（全部 / 收藏 / 最近使用）+ 全局主题切换。
+const {theme, toggleTheme} = usePreferences()
 const RESULT_LIMIT = 8
 
 const props = defineProps({
@@ -149,6 +150,15 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick))
       <button class="top-action" type="button" @click="emit('open-mode', 'recent')">
         <IconBase name="history" :size="14"/>最近使用
         <span class="count">{{ recentCount }}</span>
+      </button>
+      <button
+        class="top-action theme-toggle-btn"
+        type="button"
+        :title="theme === 'dark' ? '当前为深色模式，点击切换为浅色模式' : '当前为浅色模式，点击切换为深色模式'"
+        @click="toggleTheme"
+      >
+        <span class="theme-icon">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
+        <span>{{ theme === 'dark' ? '深色' : '浅色' }}</span>
       </button>
     </nav>
   </header>

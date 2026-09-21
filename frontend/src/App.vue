@@ -1,8 +1,9 @@
 <script setup>
-import {computed, onMounted, onUnmounted, provide, ref} from 'vue'
+import {computed, onMounted, onUnmounted, provide, ref, watch} from 'vue'
 import SideBar from '@/components/SideBar.vue'
 import TopBar from '@/components/TopBar.vue'
 import TabBar from '@/components/TabBar.vue'
+import TitleBar from '@/components/TitleBar.vue'
 import ToolGrid from '@/components/ToolGrid.vue'
 import WelcomeView from '@/components/WelcomeView.vue'
 import {resolveToolComponent} from '@/tools/index.js'
@@ -57,6 +58,22 @@ onMounted(async () => {
 const activeTool = computed(() => (activeId.value ? byId.value[activeId.value] || null : null))
 const activeComponent = computed(() => resolveToolComponent(activeId.value))
 const searchResults = computed(() => search(paletteQuery.value))
+
+const windowTitle = computed(() => {
+    if (isStandalone.value && activeTool.value) {
+        return `${activeTool.value.name} - Toolbox`
+    }
+    if (activeTabId.value !== 'home' && byId.value[activeTabId.value]) {
+        return `${byId.value[activeTabId.value].name} - Toolbox 工具箱`
+    }
+    return 'Toolbox 工具箱'
+})
+
+watch(windowTitle, (title) => {
+    try {
+        WindowSetTitle(title)
+    } catch (e) {}
+}, { immediate: true })
 
 const favoriteTools = computed(() => favorites.value.map((id) => byId.value[id]).filter(Boolean))
 const recentTools = computed(() => recent.value.map((id) => byId.value[id]).filter(Boolean))
@@ -257,109 +274,112 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div class="layout" :class="{ 'layout-standalone': isStandalone }">
-    <SideBar
-        v-if="!isStandalone"
-        :active-category="activeCategory"
-        :active-id="activeId"
-        :collapsed="collapsed"
-        :favorites="favoriteTools"
-        :list-mode="listMode"
-        :mode="view === 'list' ? 'list' : 'home'"
-        :nav-groups="navGroups"
-        :recent="recentTools"
-        @select="handleSidebarSelect"
-        @toggle-collapse="toggleCollapsed"
-    />
-
-    <div class="main">
-      <TopBar
+  <div class="app-root">
+    <TitleBar :title="windowTitle" />
+    <div class="layout" :class="{ 'layout-standalone': isStandalone }">
+      <SideBar
           v-if="!isStandalone"
-          :favorite-count="favorites.length"
-          :open="paletteOpen"
-          :query="paletteQuery"
-          :recent-count="recent.length"
-          :results="searchResults"
-          :total-count="catalog.length"
-          @open-mode="openList($event)"
-          @select-tool="openTool"
-          @update:open="paletteOpen = $event"
-          @update:query="paletteQuery = $event"
+          :active-category="activeCategory"
+          :active-id="activeId"
+          :collapsed="collapsed"
+          :favorites="favoriteTools"
+          :list-mode="listMode"
+          :mode="view === 'list' ? 'list' : 'home'"
+          :nav-groups="navGroups"
+          :recent="recentTools"
+          @select="handleSidebarSelect"
+          @toggle-collapse="toggleCollapsed"
       />
 
-      <TabBar
-          v-if="!isStandalone"
-          :tabs="openTabs"
-          :active-id="activeTabId"
-          @select="selectTab"
-          @close="closeTab"
-          @close-others="closeOthers"
-          @close-all="closeAll"
-      />
+      <div class="main">
+        <TopBar
+            v-if="!isStandalone"
+            :favorite-count="favorites.length"
+            :open="paletteOpen"
+            :query="paletteQuery"
+            :recent-count="recent.length"
+            :results="searchResults"
+            :total-count="catalog.length"
+            @open-mode="openList($event)"
+            @select-tool="openTool"
+            @update:open="paletteOpen = $event"
+            @update:query="paletteQuery = $event"
+        />
 
-      <main class="content">
-        <p v-if="error" class="tip tip-error">{{ error }}</p>
-        <p v-else-if="notice" class="tip">{{ notice }}</p>
+        <TabBar
+            v-if="!isStandalone"
+            :tabs="openTabs"
+            :active-id="activeTabId"
+            @select="selectTab"
+            @close="closeTab"
+            @close-others="closeOthers"
+            @close-all="closeAll"
+        />
 
-        <!-- 独立窗口模式：直接全屏渲染单一工具 -->
-        <template v-if="isStandalone">
-          <component
-              :is="activeComponent"
-              v-if="activeComponent"
-              :tool="activeTool"
-              @back="goHome"
-              @open-doc="handleOpenDoc"
-          />
-        </template>
+        <main class="content">
+          <p v-if="error" class="tip tip-error">{{ error }}</p>
+          <p v-else-if="notice" class="tip">{{ notice }}</p>
 
-        <!-- 主窗口模式：主页与各打开工具通过 v-show 保活 -->
-        <template v-else>
-          <!-- 1. 主页/列表页 -->
-          <div v-show="activeTabId === 'home'" class="tab-pane-home">
-            <ToolGrid
-                v-if="view === 'list'"
-                :empty-text="listEmptyText"
-                :favorites="favorites"
-                :subtitle="listSubtitle"
-                :title="listTitle"
-                :tools="listTools"
-                @select="openTool"
-                @toggle-favorite="toggleFavorite"
-            />
-            <WelcomeView
-                v-else
-                :favorites="favoriteTools"
-                :nav-groups="navGroups"
-                :recent="recentTools"
-                :tools="catalog"
-                @open-category="openList('category', $event)"
-                @open-mode="openList($event)"
-                @select-tool="openTool"
-            />
-          </div>
-
-          <!-- 2. 工具标签多实例保活 -->
-          <div
-              v-for="tab in openTabs"
-              :key="tab.id"
-              v-show="activeTabId === tab.id"
-              class="tool-tab-pane"
-          >
+          <!-- 独立窗口模式：直接全屏渲染单一工具 -->
+          <template v-if="isStandalone">
             <component
-                :is="resolveToolComponent(tab.id)"
-                v-if="resolveToolComponent(tab.id)"
-                :tool="byId[tab.id]"
-                @back="closeTab(tab.id)"
+                :is="activeComponent"
+                v-if="activeComponent"
+                :tool="activeTool"
+                @back="goHome"
                 @open-doc="handleOpenDoc"
             />
-            <section v-else class="tool-missing">
-              <h2>{{ tab.name }}</h2>
-              <p>后端工具模块（ID：<code>{{ tab.id }}</code>）已注册，但前端尚未登记对应的页面组件。</p>
-              <button class="ghost" type="button" @click="closeTab(tab.id)">关闭标签</button>
-            </section>
-          </div>
-        </template>
-      </main>
+          </template>
+
+          <!-- 主窗口模式：主页与各打开工具通过 v-show 保活 -->
+          <template v-else>
+            <!-- 1. 主页/列表页 -->
+            <div v-show="activeTabId === 'home'" class="tab-pane-home">
+              <ToolGrid
+                  v-if="view === 'list'"
+                  :empty-text="listEmptyText"
+                  :favorites="favorites"
+                  :subtitle="listSubtitle"
+                  :title="listTitle"
+                  :tools="listTools"
+                  @select="openTool"
+                  @toggle-favorite="toggleFavorite"
+              />
+              <WelcomeView
+                  v-else
+                  :favorites="favoriteTools"
+                  :nav-groups="navGroups"
+                  :recent="recentTools"
+                  :tools="catalog"
+                  @open-category="openList('category', $event)"
+                  @open-mode="openList($event)"
+                  @select-tool="openTool"
+              />
+            </div>
+
+            <!-- 2. 工具标签多实例保活 -->
+            <div
+                v-for="tab in openTabs"
+                :key="tab.id"
+                v-show="activeTabId === tab.id"
+                class="tool-tab-pane"
+            >
+              <component
+                  :is="resolveToolComponent(tab.id)"
+                  v-if="resolveToolComponent(tab.id)"
+                  :tool="byId[tab.id]"
+                  @back="closeTab(tab.id)"
+                  @open-doc="handleOpenDoc"
+              />
+              <section v-else class="tool-missing">
+                <h2>{{ tab.name }}</h2>
+                <p>后端工具模块（ID：<code>{{ tab.id }}</code>）已注册，但前端尚未登记对应的页面组件。</p>
+                <button class="ghost" type="button" @click="closeTab(tab.id)">关闭标签</button>
+              </section>
+            </div>
+          </template>
+        </main>
+      </div>
     </div>
   </div>
 </template>

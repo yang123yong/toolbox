@@ -43,7 +43,7 @@ const props = defineProps({
 const emit = defineEmits(['back', 'run', 'clear', 'open-doc'])
 
 const slots = useSlots()
-const {favorites, toggleFavorite} = usePreferences()
+const {favorites, toggleFavorite, theme, toggleTheme} = usePreferences()
 const {copied, copy} = useClipboard()
 
 const isStandalone = inject('isStandalone', ref(false))
@@ -127,6 +127,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             @click="popOutWindow"
         >
           <IconBase name="popout" :size="16"/>
+        </button>
+        <button
+            v-if="isStandalone"
+            class="icon-btn"
+            type="button"
+            :title="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
+            @click="toggleTheme"
+        >
+          <span style="font-size: 13px;">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
         </button>
         <button
             :class="['icon-btn', {on: isFavorite}]"

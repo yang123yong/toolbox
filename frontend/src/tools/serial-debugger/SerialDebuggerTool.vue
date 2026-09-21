@@ -741,8 +741,9 @@ function formatBytes(bytes) {
 .sscom-layout-container {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 180px);
-  min-height: 520px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -754,7 +755,7 @@ function formatBytes(bytes) {
 .sscom-receive-panel {
   flex: 1;
   min-height: 240px;
-  background-color: #0b0f17;
+  background-color: var(--bg-input);
   border-bottom: 1px solid var(--border);
   position: relative;
   overflow: hidden;
@@ -768,7 +769,7 @@ function formatBytes(bytes) {
   font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
   font-size: 12.5px;
   line-height: 1.5;
-  color: #d1d5db;
+  color: var(--text);
 }
 
 .empty-screen-hint {
@@ -802,7 +803,7 @@ function formatBytes(bytes) {
   transition: background-color 0.15s;
 }
 .packet-row:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(125, 125, 125, 0.08);
 }
 .packet-row.rx {
   color: #10b981;
@@ -815,7 +816,7 @@ function formatBytes(bytes) {
 }
 
 .pkt-time {
-  color: #64748b;
+  color: var(--text-dim);
   font-size: 11.5px;
   flex-shrink: 0;
 }
@@ -840,7 +841,7 @@ function formatBytes(bytes) {
 }
 
 .pkt-size {
-  color: #64748b;
+  color: var(--text-dim);
   font-size: 11px;
   flex-shrink: 0;
 }
@@ -849,6 +850,7 @@ function formatBytes(bytes) {
   flex: 1;
   word-break: break-all;
   white-space: pre-wrap;
+  color: var(--text);
 }
 
 .copy-inline-btn {
@@ -860,7 +862,7 @@ function formatBytes(bytes) {
   border-radius: 3px;
   font-size: 11px;
   color: var(--text-dim);
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--border);
   transition: all 0.15s;
 }
 .packet-row:hover .copy-inline-btn {
@@ -874,6 +876,7 @@ function formatBytes(bytes) {
 .raw-stream-content {
   white-space: pre-wrap;
   word-break: break-all;
+  color: var(--text);
 }
 .stream-piece.rx {
   color: #10b981;
@@ -1023,7 +1026,8 @@ function formatBytes(bytes) {
   width: 44px;
   flex-shrink: 0;
   font-size: 12px;
-  color: var(--text-dim);
+  color: var(--text);
+  font-weight: 500;
 }
 
 .port-combo {
@@ -1090,12 +1094,13 @@ function formatBytes(bytes) {
   color: var(--accent);
 }
 .sscom-toggle-btn.port-opened {
-  background: linear-gradient(180deg, rgba(239, 68, 68, 0.12), rgba(239, 68, 68, 0.22));
+  background: rgba(239, 68, 68, 0.15);
   border-color: #ef4444;
-  color: #fca5a5;
+  color: #dc2626;
+  font-weight: 700;
 }
 .sscom-toggle-btn.port-opened:hover {
-  background: linear-gradient(180deg, rgba(239, 68, 68, 0.2), rgba(239, 68, 68, 0.35));
+  background: #dc2626;
   color: #fff;
 }
 .sscom-toggle-btn:disabled {
@@ -1125,8 +1130,9 @@ function formatBytes(bytes) {
   border: 1px solid var(--border);
   border-radius: 5px;
   background-color: var(--bg);
-  color: var(--text-dim);
+  color: var(--text);
   font-size: 11.5px;
+  font-weight: 500;
   transition: all 0.15s;
 }
 .more-settings-btn:hover,
@@ -1144,14 +1150,16 @@ function formatBytes(bytes) {
   align-items: center;
   gap: 4px;
   font-size: 11.5px;
-  color: var(--text-dim);
+  color: var(--text);
+  font-weight: 500;
   cursor: pointer;
 }
 .param-summary {
   margin-left: auto;
   font-size: 11px;
   font-family: monospace;
-  color: var(--text-dim);
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* 抽屉式更多设置面板 */
