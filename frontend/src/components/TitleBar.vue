@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
+import AppLogo from '@/components/AppLogo.vue'
 import {
   Quit,
   WindowIsMaximised,
@@ -58,7 +59,7 @@ onUnmounted(() => {
   <header class="window-titlebar" @dblclick="handleToggleMaximise">
     <!-- 左侧：图标与标题 -->
     <div class="titlebar-left">
-      <span class="titlebar-mark">TB</span>
+      <AppLogo :size="18" :rounded="4" />
       <span class="titlebar-title">{{ title }}</span>
     </div>
 

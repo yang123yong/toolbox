@@ -1,5 +1,6 @@
 <script setup>
 import IconBase from '@/components/IconBase.vue'
+import AppLogo from '@/components/AppLogo.vue'
 import {usePreferences} from '@/composables/usePreferences.js'
 
 const {theme, toggleTheme} = usePreferences()
@@ -47,7 +48,7 @@ const emit = defineEmits(['select', 'toggle-collapse'])
 <template>
   <aside :class="['sidebar', {collapsed}]">
     <header class="brand">
-      <span class="brand-mark">TB</span>
+      <AppLogo :size="34" :rounded="9" />
       <span v-if="!collapsed" class="brand-text">
         <strong>Toolbox</strong>
       </span>
