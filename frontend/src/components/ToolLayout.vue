@@ -18,6 +18,14 @@ const props = defineProps({
         type: Object,
         required: true,
     },
+    hideHeader: {
+        type: Boolean,
+        default: false,
+    },
+    hideFooter: {
+        type: Boolean,
+        default: false,
+    },
     status: {
         type: String,
         default: '就绪',
@@ -94,7 +102,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <section class="tool-page">
     <!-- A 标题栏 -->
-    <header class="tool-head">
+    <header v-if="!hideHeader" class="tool-head">
       <button v-if="!isStandalone" class="icon-btn" type="button" title="返回" @click="$emit('back')">
         <IconBase name="back" :size="16"/>
       </button>
@@ -199,6 +207,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     </template>
 
     <!-- E 状态栏 -->
-    <StatusBar :status="status" :level="statusLevel" :elapsed="elapsed"/>
+    <StatusBar v-if="!hideFooter" :status="status" :level="statusLevel" :elapsed="elapsed"/>
   </section>
 </template>

@@ -442,7 +442,7 @@ onUnmounted(() => {
 }
 
 .time-str {
-  color: #38bdf8;
+  color: var(--accent, #38bdf8);
   font-weight: 600;
   font-size: 14px;
 }
@@ -481,17 +481,18 @@ onUnmounted(() => {
 
 .card-box {
   background: var(--bg-card, #16202c);
-  border: 1px solid var(--border-color, #2a384b);
+  border: 1px solid var(--border, #2a384b);
   border-radius: 8px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .card-head {
   padding: 12px 16px;
   background: var(--bg-header, #192333);
-  border-bottom: 1px solid var(--border-color, #2a384b);
+  border-bottom: 1px solid var(--border, #2a384b);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -503,7 +504,7 @@ onUnmounted(() => {
   gap: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--text, #f1f5f9);
 }
 
 .card-icon { font-size: 16px; }
@@ -535,8 +536,8 @@ onUnmounted(() => {
 
 .ts-input {
   background: var(--bg-input, #0f172a);
-  border: 1px solid var(--border-color, #2d3e52);
-  color: #f1f5f9;
+  border: 1px solid var(--border, #2d3e52);
+  color: var(--text, #f1f5f9);
   font-size: 13px;
   padding: 6px 10px;
   height: 32px;
@@ -550,13 +551,13 @@ onUnmounted(() => {
 }
 
 .ts-input:focus {
-  border-color: #38bdf8;
+  border-color: var(--accent, #38bdf8);
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
 }
 
 .ts-select {
   background: var(--bg-input, #0f172a);
-  border: 1px solid var(--border-color, #2d3e52);
+  border: 1px solid var(--border, #2d3e52);
   color: var(--text, #f1f5f9);
   font-size: 13px;
   padding: 0 8px;
@@ -605,18 +606,20 @@ onUnmounted(() => {
 }
 
 .res-item {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border-color, #243447);
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--border, #243447);
   padding: 10px 12px;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .res-label {
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-dim, #64748b);
+  font-weight: 500;
 }
 
 .res-val-box {
@@ -628,19 +631,19 @@ onUnmounted(() => {
 
 .res-val {
   font-size: 13.5px;
-  color: #f1f5f9;
+  color: var(--text, #f1f5f9);
   word-break: break-all;
 }
 
 .res-val.highlight {
-  color: #4ade80;
-  font-weight: 600;
+  color: var(--code-color, #10b981);
+  font-weight: 700;
 }
 
 .copy-btn {
-  background: transparent;
-  border: 1px solid var(--border-color, #334155);
-  color: #38bdf8;
+  background: var(--code-bg, transparent);
+  border: 1px solid var(--border, #334155);
+  color: var(--accent, #38bdf8);
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12px;
@@ -650,8 +653,8 @@ onUnmounted(() => {
 }
 
 .copy-btn:hover {
-  background: rgba(56, 189, 248, 0.15);
-  border-color: #38bdf8;
+  background: var(--btn-active-bg, rgba(56, 189, 248, 0.15));
+  border-color: var(--accent, #38bdf8);
 }
 
 .font-mono {

@@ -25,6 +25,7 @@ import (
 	"toolbox/internal/tools/builtin/tcpdebugger"
 	"toolbox/internal/tools/builtin/timestampconv"
 	"toolbox/internal/tools/builtin/w200pwatch"
+	"toolbox/internal/tools/builtin/webbrowser"
 )
 
 // RegisterAll 把所有内置工具模块注册到注册中心。
@@ -43,4 +44,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(serialdebugger.New())
 	r.Register(socketsniffer.New())
 	r.Register(httpclient.New())
+	r.Register(webbrowser.New())
 }

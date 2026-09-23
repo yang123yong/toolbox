@@ -144,8 +144,28 @@ html[data-theme="light"] .tool-title,
 html[data-theme="light"] .panel-title,
 html[data-theme="light"] .box-title,
 html[data-theme="light"] .table-title,
+html[data-theme="light"] .stat-val:not(.green),
+html[data-theme="light"] .net-val,
+html[data-theme="light"] .res-val:not(.highlight),
 html[data-theme="light"] .field-value {
     color: var(--text) !important;
+}
+
+html[data-theme="light"] .res-val.highlight {
+    color: #047857 !important;
+}
+
+html[data-theme="light"] .res-item {
+    background: #f8fafc !important;
+    border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="light"] .res-label {
+    color: #475569 !important;
+}
+
+html[data-theme="light"] .time-str {
+    color: #0284c7 !important;
 }
 
 html[data-theme="light"] .drop-sub,

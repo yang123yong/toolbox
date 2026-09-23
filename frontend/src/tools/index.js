@@ -19,6 +19,7 @@ export const toolComponents = {
     'serial-debugger': defineAsyncComponent(() => import('./serial-debugger/SerialDebuggerTool.vue')),
     'socket-sniffer': defineAsyncComponent(() => import('./socket-sniffer/SocketSnifferTool.vue')),
     'http-client': defineAsyncComponent(() => import('./http-client/HTTPClientTool.vue')),
+    'web-browser': defineAsyncComponent(() => import('./web-browser/WebBrowserTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

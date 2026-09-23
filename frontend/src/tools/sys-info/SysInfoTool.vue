@@ -573,20 +573,20 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.02));
   padding: 8px 12px;
   border-radius: 6px;
-  border: 1px solid var(--border-color, #243447);
+  border: 1px solid var(--border, #243447);
 }
 
 .info-label {
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-dim, #64748b);
 }
 
 .info-val {
   font-size: 13px;
-  color: #f1f5f9;
+  color: var(--text, #f1f5f9);
   word-break: break-all;
 }
 
@@ -603,7 +603,7 @@ onMounted(() => {
 
 .disk-card {
   background: var(--bg-card, #16202c);
-  border: 1px solid var(--border-color, #2a384b);
+  border: 1px solid var(--border, #2a384b);
   border-radius: 8px;
   padding: 16px;
   display: flex;
@@ -636,7 +636,7 @@ onMounted(() => {
 
 .disk-progress {
   height: 8px;
-  background: #0f172a;
+  background: var(--bg-input, #0f172a);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -659,12 +659,12 @@ onMounted(() => {
 
 .stat-label {
   font-size: 11px;
-  color: #64748b;
+  color: var(--text-dim, #64748b);
 }
 
 .stat-val {
   font-size: 13px;
-  color: #f1f5f9;
+  color: var(--text, #f1f5f9);
   font-weight: 600;
 }
 .stat-val.green { color: #10b981; }
@@ -678,7 +678,7 @@ onMounted(() => {
 
 .net-card {
   background: var(--bg-card, #16202c);
-  border: 1px solid var(--border-color, #2a384b);
+  border: 1px solid var(--border, #2a384b);
   border-radius: 8px;
   padding: 16px;
   display: flex;
@@ -692,8 +692,8 @@ onMounted(() => {
   gap: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #40a9ff;
-  border-bottom: 1px dashed var(--border-color, #2a384b);
+  color: var(--accent, #40a9ff);
+  border-bottom: 1px dashed var(--border, #2a384b);
   padding-bottom: 8px;
 }
 
@@ -711,12 +711,12 @@ onMounted(() => {
 }
 
 .net-label {
-  color: #64748b;
+  color: var(--text-dim, #64748b);
   font-size: 12px;
 }
 
 .net-val {
-  color: #f1f5f9;
+  color: var(--text, #f1f5f9);
 }
 
 .ip-tags {
