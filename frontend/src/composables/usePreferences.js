@@ -9,6 +9,8 @@ const KEY_FAVORITES = 'toolbox.preferences.favorites'
 const KEY_RECENT = 'toolbox.preferences.recent'
 const KEY_COLLAPSED = 'toolbox.nav.collapsed'
 const KEY_THEME = 'toolbox.preferences.theme'
+export const DEFAULT_VISIBLE_TOOLS = ['quick-notepad', 'hj212', 'tcp-debugger', 'sys-info']
+const KEY_VISIBLE_TOOLS = 'toolbox.preferences.visible_tools_v3'
 
 // 最近使用最多保留的条数
 const RECENT_LIMIT = 12
@@ -44,6 +46,19 @@ function readList(key) {
     }
 }
 
+function readVisibleTools() {
+    try {
+        const raw = window.localStorage.getItem(KEY_VISIBLE_TOOLS)
+        if (raw === null) {
+            return [...DEFAULT_VISIBLE_TOOLS]
+        }
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : [...DEFAULT_VISIBLE_TOOLS]
+    } catch (e) {
+        return [...DEFAULT_VISIBLE_TOOLS]
+    }
+}
+
 function writeList(key, list) {
     try {
         window.localStorage.setItem(key, JSON.stringify(list))
@@ -54,6 +69,7 @@ function writeList(key, list) {
 
 const favorites = ref(readList(KEY_FAVORITES))
 const recent = ref(readList(KEY_RECENT))
+const visibleTools = ref(readVisibleTools())
 const collapsed = ref(window.localStorage.getItem(KEY_COLLAPSED) === '1')
 const theme = ref(getInitialTheme())
 
@@ -62,6 +78,7 @@ applyTheme(theme.value)
 
 watch(favorites, (value) => writeList(KEY_FAVORITES, value), {deep: true})
 watch(recent, (value) => writeList(KEY_RECENT, value), {deep: true})
+watch(visibleTools, (value) => writeList(KEY_VISIBLE_TOOLS, value), {deep: true})
 watch(collapsed, (value) => {
     try {
         window.localStorage.setItem(KEY_COLLAPSED, value ? '1' : '0')
@@ -129,12 +146,44 @@ export function usePreferences() {
         }
     }
 
+    function isToolVisible(id) {
+        return visibleTools.value.includes(id)
+    }
+
+    function setToolVisible(id, visible) {
+        if (!id) return
+        const index = visibleTools.value.indexOf(id)
+        if (visible && index === -1) {
+            visibleTools.value.push(id)
+        } else if (!visible && index >= 0) {
+            visibleTools.value.splice(index, 1)
+        }
+    }
+
+    function setAllToolsVisible(allIds, visible) {
+        if (visible) {
+            visibleTools.value = Array.from(new Set(allIds || []))
+        } else {
+            visibleTools.value = []
+        }
+    }
+
+    function resetVisibleTools() {
+        visibleTools.value = [...DEFAULT_VISIBLE_TOOLS]
+    }
+
     return {
         theme,
         toggleTheme,
         setTheme,
         favorites,
         recent,
+        visibleTools,
+        DEFAULT_VISIBLE_TOOLS,
+        isToolVisible,
+        setToolVisible,
+        setAllToolsVisible,
+        resetVisibleTools,
         collapsed,
         limit: RECENT_LIMIT,
         isFavorite,

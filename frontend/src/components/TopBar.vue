@@ -2,10 +2,8 @@
 import {nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import SearchPalette from '@/components/SearchPalette.vue'
-import {usePreferences} from '@/composables/usePreferences.js'
 
-// 顶栏：全局搜索 + 快捷入口（全部 / 收藏 / 最近使用）+ 全局主题切换。
-const {theme, toggleTheme} = usePreferences()
+// 顶栏：全局搜索与命令面板（快捷视图与设置已由左侧导航栏承载）
 const RESULT_LIMIT = 8
 
 const props = defineProps({
@@ -21,21 +19,9 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
-    totalCount: {
-        type: Number,
-        default: 0,
-    },
-    favoriteCount: {
-        type: Number,
-        default: 0,
-    },
-    recentCount: {
-        type: Number,
-        default: 0,
-    },
 })
 
-const emit = defineEmits(['update:query', 'update:open', 'select-tool', 'open-mode'])
+const emit = defineEmits(['update:query', 'update:open', 'select-tool'])
 
 const rootRef = ref(null)
 const inputRef = ref(null)
@@ -137,29 +123,5 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick))
           @hover="activeIndex = $event"
       />
     </div>
-
-    <nav class="topbar-actions">
-      <button class="top-action" type="button" @click="emit('open-mode', 'all')">
-        <IconBase name="grid" :size="14"/>全部工具
-        <span class="count">{{ totalCount }}</span>
-      </button>
-      <button class="top-action" type="button" @click="emit('open-mode', 'favorites')">
-        <IconBase name="star" :size="14"/>收藏
-        <span class="count">{{ favoriteCount }}</span>
-      </button>
-      <button class="top-action" type="button" @click="emit('open-mode', 'recent')">
-        <IconBase name="history" :size="14"/>最近使用
-        <span class="count">{{ recentCount }}</span>
-      </button>
-      <button
-        class="top-action theme-toggle-btn"
-        type="button"
-        :title="theme === 'dark' ? '当前为深色模式，点击切换为浅色模式' : '当前为浅色模式，点击切换为深色模式'"
-        @click="toggleTheme"
-      >
-        <span class="theme-icon">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
-        <span>{{ theme === 'dark' ? '深色' : '浅色' }}</span>
-      </button>
-    </nav>
   </header>
 </template>

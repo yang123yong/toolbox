@@ -43,33 +43,39 @@ const (
 	UAMobile  = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
 )
 
-// DarkThemeCSS 原生注入的 One Dark 精准深色模式样式（#21252b 浑然一体无色差，GPU 硬件加速，0ms 生效）
+// DarkThemeCSS 原生注入的 One Dark 精准深色模式样式（#21252b 浑然一体无色差，GPU 硬件加速，保留网页版式）
 const DarkThemeCSS = `
 html, body {
   background-color: #21252b !important;
-  background-image: none !important;
   color: #abb2bf !important;
 }
-*:not(html):not(body) {
-  background-color: transparent !important;
-  background-image: none !important;
-  color: inherit !important;
+p, span, li, dt, dd, blockquote, label {
+  color: #abb2bf !important;
+}
+div, section, article, main, nav, header, footer, aside, ul, ol, table, tr, td, th {
   border-color: #2c313a !important;
-  box-shadow: none !important;
-  text-shadow: none !important;
+}
+/* 针对常见小说正文、主内容容器与卡片精准暗色渲染 */
+.content, .main, .container, .box, .card, .article, .chapter, .list, .panel, .wrapper, 
+.read-content, #content, #chaptercontent, #read-content, .novelcontent, .txtcontent, #htmlContent {
+  background-color: #21252b !important;
+  color: #abb2bf !important;
 }
 h1, h2, h3, h4, h5, h6 {
   color: #e5c07b !important;
-  background-color: transparent !important;
 }
-a, a * {
+a, a:link {
   color: #61afef !important;
-  text-decoration-color: #61afef !important;
 }
-a:visited, a:visited * {
+a:visited {
   color: #c678dd !important;
 }
-img, video, canvas, svg {
+input, textarea, select {
+  background-color: #282c34 !important;
+  color: #abb2bf !important;
+  border: 1px solid #3e4451 !important;
+}
+img, video, canvas {
   opacity: 0.88 !important;
 }
 `
@@ -539,7 +545,13 @@ html, body {
     function toProxyUrl(rawUrl) {
       if (!rawUrl) return '';
       try {
+        if (rawUrl.indexOf(PROXY_BASE) === 0) {
+          return rawUrl;
+        }
         var resolved = new URL(rawUrl, document.baseURI).href;
+        if (resolved.indexOf(PROXY_BASE) === 0) {
+          return resolved;
+        }
         if (/^https?:\/\//i.test(resolved)) {
           return PROXY_BASE + encodeURIComponent(resolved) + darkParam + mobileParam + noScrollbarParam;
         }
@@ -547,9 +559,51 @@ html, body {
       return rawUrl;
     }
 
-    // 全局捕获点击事件（处理上一章、下一章、目录等）
+    // 核心表单代理提交处理器（支持 GET 搜索与 POST 穿透，坚决不直连）
+    function submitFormViaProxy(form) {
+      if (!form) return false;
+      try {
+        var action = form.getAttribute('action') || '';
+        var method = (form.getAttribute('method') || 'GET').toUpperCase();
+        var resolvedAction = new URL(action, document.baseURI).href;
+
+        // 手工遍历表单字段，绝不依赖易抛异常的 FormData API
+        var inputs = form.querySelectorAll('input, select, textarea');
+        var queryParts = [];
+        for (var i = 0; i < inputs.length; i++) {
+          var inp = inputs[i];
+          var name = inp.name || inp.getAttribute('name');
+          if (!name || inp.disabled) continue;
+          if (inp.type === 'radio' || inp.type === 'checkbox') {
+            if (!inp.checked) continue;
+          }
+          if (inp.type === 'submit' || inp.type === 'button' || inp.type === 'reset' || inp.type === 'image') {
+            continue;
+          }
+          queryParts.push(encodeURIComponent(name) + '=' + encodeURIComponent(inp.value || ''));
+        }
+
+        if (method === 'GET') {
+          var fullUrl = resolvedAction;
+          if (queryParts.length > 0) {
+            fullUrl += (fullUrl.indexOf('?') >= 0 ? '&' : '?') + queryParts.join('&');
+          }
+          var targetUrl = toProxyUrl(fullUrl);
+          window.location.href = targetUrl;
+          return true;
+        } else {
+          form.action = toProxyUrl(resolvedAction);
+          return true;
+        }
+      } catch(err) {
+        console.error('表单代理转发失败:', err);
+      }
+      return false;
+    }
+
+    // 1. 全局捕获点击事件（处理超链接 a，以及各类提交/搜索按钮）
     document.addEventListener('click', function(e) {
-      var a = e.target.closest('a');
+      var a = e.target && e.target.closest ? e.target.closest('a') : null;
       if (a && a.href) {
         var rawHref = a.getAttribute('href');
         if (!rawHref || rawHref.startsWith('javascript:') || rawHref.startsWith('#') || rawHref.startsWith('tel:') || rawHref.startsWith('mailto:')) {
@@ -559,10 +613,57 @@ html, body {
         e.stopPropagation();
         var targetUrl = toProxyUrl(a.href);
         window.location.href = targetUrl;
+        return;
+      }
+
+      // 捕获搜索按钮或各类提交按钮
+      var submitBtn = e.target && e.target.closest ? e.target.closest('button[type=submit], input[type=submit], button[name=submit], .search-btn, #search-btn') : null;
+      if (submitBtn) {
+        var form = submitBtn.form || (submitBtn.closest ? submitBtn.closest('form') : null);
+        if (form) {
+          e.preventDefault();
+          e.stopPropagation();
+          submitFormViaProxy(form);
+        }
       }
     }, true);
 
-    // 拦截 window.open 弹窗
+    // 2. 全局捕获输入框回车事件（站内搜索回车即刻触发代理转发）
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        var target = e.target;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+          var form = target.form || (target.closest ? target.closest('form') : null);
+          if (form) {
+            e.preventDefault();
+            e.stopPropagation();
+            submitFormViaProxy(form);
+          }
+        }
+      }
+    }, true);
+
+    // 3. 全局捕获表单原生 submit 事件（第一优先级阻止冒泡，强制代理）
+    document.addEventListener('submit', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var form = e.target ? (e.target.closest ? e.target.closest('form') : e.target) : null;
+      if (!form && e.target && e.target.form) form = e.target.form;
+      submitFormViaProxy(form);
+    }, true);
+
+    // 4. 拦截代码内调用的 HTMLFormElement.prototype.submit
+    var originalFormSubmit = HTMLFormElement.prototype.submit;
+    HTMLFormElement.prototype.submit = function() {
+      try {
+        if (submitFormViaProxy(this)) {
+          return;
+        }
+      } catch(e){}
+      return originalFormSubmit.apply(this, arguments);
+    };
+
+    // 5. 拦截 window.open 弹窗
     window.open = function(url) {
       if (url) {
         var targetUrl = toProxyUrl(url);

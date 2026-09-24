@@ -6,6 +6,7 @@ import TabBar from '@/components/TabBar.vue'
 import TitleBar from '@/components/TitleBar.vue'
 import ToolGrid from '@/components/ToolGrid.vue'
 import WelcomeView from '@/components/WelcomeView.vue'
+import ToolSettingsModal from '@/components/ToolSettingsModal.vue'
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
@@ -13,8 +14,8 @@ import {GetStartupTool} from '@wailsjs/go/main/App'
 import {WindowSetTitle} from '@wailsjs/runtime/runtime'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
-const {catalog, navGroups, byId, error, load, search} = useCatalog()
-const {favorites, recent, collapsed, toggleFavorite, pushRecent, prune, toggleCollapsed} = usePreferences()
+const {allCatalog, catalog, navGroups, byId, error, load, search} = useCatalog()
+const {favorites, recent, collapsed, isToolVisible, toggleFavorite, pushRecent, prune, toggleCollapsed} = usePreferences()
 
 // 视图状态机：activeId 非空 -> 工具页；否则 home（欢迎页）| list（工具列表）
 const activeId = ref('')
@@ -24,6 +25,7 @@ const activeCategory = ref('')
 const paletteOpen = ref(false)
 const paletteQuery = ref('')
 const notice = ref('')
+const settingsOpen = ref(false)
 
 // 多标签页（Multi-Tabs）状态模型
 const openTabs = ref([]) // 各项格式: { id, name, icon }
@@ -38,7 +40,7 @@ provide('activeTabId', activeTabId)
 onMounted(async () => {
     await load()
     // 清理已下线工具遗留的收藏 / 最近记录
-    prune(catalog.value.map((item) => item.id))
+    prune(allCatalog.value.map((item) => item.id))
 
     // 检查是否为独立窗口模式启动
     try {
@@ -76,8 +78,8 @@ watch(windowTitle, (title) => {
     } catch (e) {}
 }, { immediate: true })
 
-const favoriteTools = computed(() => favorites.value.map((id) => byId.value[id]).filter(Boolean))
-const recentTools = computed(() => recent.value.map((id) => byId.value[id]).filter(Boolean))
+const favoriteTools = computed(() => favorites.value.map((id) => byId.value[id]).filter((tool) => tool && isToolVisible(tool.id)))
+const recentTools = computed(() => recent.value.map((id) => byId.value[id]).filter((tool) => tool && isToolVisible(tool.id)))
 
 const allCategories = computed(() => [...navGroups.value.general, ...navGroups.value.desktop])
 const currentCategory = computed(() => allCategories.value.find((item) => item.key === activeCategory.value) || null)
@@ -290,18 +292,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           :recent="recentTools"
           @select="handleSidebarSelect"
           @toggle-collapse="toggleCollapsed"
+          @open-settings="settingsOpen = true"
       />
 
       <div class="main">
         <TopBar
             v-if="!isStandalone"
-            :favorite-count="favorites.length"
             :open="paletteOpen"
             :query="paletteQuery"
-            :recent-count="recent.length"
             :results="searchResults"
-            :total-count="catalog.length"
-            @open-mode="openList($event)"
             @select-tool="openTool"
             @update:open="paletteOpen = $event"
             @update:query="paletteQuery = $event"
@@ -382,6 +381,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </main>
       </div>
     </div>
+
+    <!-- 工具展示设置弹窗 -->
+    <ToolSettingsModal
+        v-if="!isStandalone"
+        :open="settingsOpen"
+        @close="settingsOpen = false"
+    />
   </div>
 </template>
 

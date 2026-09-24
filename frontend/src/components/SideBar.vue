@@ -42,7 +42,7 @@ defineProps({
     },
 })
 
-const emit = defineEmits(['select', 'toggle-collapse'])
+const emit = defineEmits(['select', 'toggle-collapse', 'open-settings'])
 </script>
 
 <template>
@@ -145,16 +145,27 @@ const emit = defineEmits(['select', 'toggle-collapse'])
     </nav>
 
     <footer class="sidebar-footer">
-      <span>v0.1.0</span>
-      <button
-        class="sidebar-theme-btn"
-        type="button"
-        :title="theme === 'dark' ? '当前为深色模式，点击切换为浅色模式' : '当前为浅色模式，点击切换为深色模式'"
-        @click="toggleTheme"
-      >
-        <span class="theme-icon">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
-        <span v-if="!collapsed" class="theme-text">{{ theme === 'dark' ? '深色' : '浅色' }}</span>
-      </button>
+      <span v-if="!collapsed">v0.1.0</span>
+      <div class="footer-actions">
+        <button
+          class="sidebar-icon-btn"
+          type="button"
+          title="设置展示工具与分类"
+          @click="emit('open-settings')"
+        >
+          <IconBase name="settings" :size="13" />
+          <span v-if="!collapsed" class="btn-text">设置</span>
+        </button>
+        <button
+          class="sidebar-theme-btn"
+          type="button"
+          :title="theme === 'dark' ? '当前为深色模式，点击切换为浅色模式' : '当前为浅色模式，点击切换为深色模式'"
+          @click="toggleTheme"
+        >
+          <span class="theme-icon">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
+          <span v-if="!collapsed" class="theme-text">{{ theme === 'dark' ? '深色' : '浅色' }}</span>
+        </button>
+      </div>
     </footer>
   </aside>
 </template>
@@ -179,6 +190,18 @@ const emit = defineEmits(['select', 'toggle-collapse'])
   display: none;
 }
 
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar.collapsed .footer-actions {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-icon-btn,
 .sidebar-theme-btn {
   display: inline-flex;
   align-items: center;
@@ -193,6 +216,7 @@ const emit = defineEmits(['select', 'toggle-collapse'])
   transition: all 0.15s ease;
 }
 
+.sidebar-icon-btn:hover,
 .sidebar-theme-btn:hover {
   border-color: var(--accent);
   color: var(--text);

@@ -27,7 +27,7 @@ const serverError = ref('')
 // 客户端模型
 const client = reactive({
   host: '127.0.0.1',
-  port: 8080,
+  port: 10000,
   connected: false,
   targetAddr: '',
   localAddr: '',
@@ -43,7 +43,7 @@ const client = reactive({
 // 服务端模型
 const server = reactive({
   host: '0.0.0.0',
-  port: 9000,
+  port: 10000,
   running: false,
   localAddr: '',
   clients: [],

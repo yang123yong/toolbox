@@ -20,23 +20,14 @@ const { copied, copy } = useClipboard()
 
 const isStandalone = inject('isStandalone', ref(false))
 
-// 预设常用常刷网站列表
+// 预设精简常用网站列表（精简高频稳定站点，移除无法访问与反爬受限站点）
 const DEFAULT_BOOKMARKS = [
-  { name: '今日热榜', url: 'https://tophub.today/', icon: '🔥' },
-  { name: '知乎日报', url: 'https://daily.zhihu.com/', icon: '📰' },
-  { name: 'V2EX', url: 'https://v2ex.com/', icon: '💬' },
-  { name: '掘金', url: 'https://juejin.cn/', icon: '💎' },
-  { name: '36氪', url: 'https://36kr.com/', icon: '🚀' },
-  { name: '少数派', url: 'https://sspai.com/', icon: '⚡' },
-  { name: '微博热搜', url: 'https://s.weibo.com/top/summary', icon: '👀' },
-  { name: 'GitHub 趋势', url: 'https://github.com/trending', icon: '🐙' },
+  { name: '笔趣阁', url: 'https://www.biquge.tw/', icon: '📖' },
   { name: '必应搜索', url: 'https://cn.bing.com/', icon: '🔍' },
   { name: '百度一下', url: 'https://www.baidu.com/', icon: '🐾' },
-  { name: 'Go 语言文档', url: 'https://pkg.go.dev/', icon: '🐹' },
-  { name: 'MDN Web', url: 'https://developer.mozilla.org/zh-CN/', icon: '🌐' },
 ]
 
-const STORAGE_KEY_BOOKMARKS = 'toolbox_webbrowser_bookmarks'
+const STORAGE_KEY_BOOKMARKS = 'toolbox_webbrowser_bookmarks_v2'
 const STORAGE_KEY_LAST_URL = 'toolbox_webbrowser_last_url'
 const STORAGE_KEY_FORCE_DARK = 'toolbox_webbrowser_force_dark'
 const STORAGE_KEY_MOBILE_MODE = 'toolbox_webbrowser_mobile_mode'
@@ -77,7 +68,10 @@ function loadBookmarks() {
     const raw = localStorage.getItem(STORAGE_KEY_BOOKMARKS)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const filtered = parsed.filter(b => !b.url?.includes('tophub.today'))
+        if (filtered.length > 0) return filtered
+      }
     }
   } catch (e) {
     console.error('加载书签失败:', e)
@@ -87,8 +81,8 @@ function loadBookmarks() {
 
 const state = reactive({
   // 浏览地址状态
-  inputUrl: 'https://tophub.today/',
-  currentUrl: 'https://tophub.today/',
+  inputUrl: 'https://www.biquge.tw/',
+  currentUrl: 'https://www.biquge.tw/',
   actualIframeSrc: '',
   loading: false,
 
@@ -121,6 +115,10 @@ const state = reactive({
   showAddBookmarkModal: false,
   newBookmark: { name: '', url: '', icon: '🔖' },
 
+  // 历史栈记录（支持真实浏览器后退与前进）
+  historyStack: [],
+  historyIndex: -1,
+
   // 快捷搜索引擎
   searchEngine: 'bing',      // 'bing' | 'baidu' | 'google'
 })
@@ -128,6 +126,74 @@ const state = reactive({
 const iframeRef = ref(null)
 let autoRefreshTimer = null
 let countdownTimer = null
+let isNavigatingHistory = false
+
+// 将 URL 推入历史栈
+function pushHistory(url) {
+  if (!url || isNavigatingHistory) return
+  if (state.historyIndex >= 0 && state.historyStack[state.historyIndex] === url) {
+    return
+  }
+  state.historyStack = state.historyStack.slice(0, state.historyIndex + 1)
+  state.historyStack.push(url)
+  state.historyIndex = state.historyStack.length - 1
+}
+
+// 网页后退到上一页（绝对可靠，遇错页随时可退）
+function goBack() {
+  if (state.historyIndex > 0) {
+    state.historyIndex--
+    const targetUrl = state.historyStack[state.historyIndex]
+    isNavigatingHistory = true
+    state.inputUrl = targetUrl
+    state.currentUrl = targetUrl
+    state.loading = true
+    try {
+      localStorage.setItem(STORAGE_KEY_LAST_URL, targetUrl)
+    } catch (e) {}
+    nextTick(() => {
+      state.actualIframeSrc = computedIframeSrc.value
+      setTimeout(() => {
+        isNavigatingHistory = false
+      }, 300)
+    })
+  } else {
+    try {
+      if (iframeRef.value && iframeRef.value.contentWindow) {
+        iframeRef.value.contentWindow.history.back()
+      }
+    } catch (e) {}
+    // 如果无历史记录，安全后退至主页
+    goHome()
+  }
+}
+
+// 网页前进到下一页
+function goForward() {
+  if (state.historyIndex < state.historyStack.length - 1) {
+    state.historyIndex++
+    const targetUrl = state.historyStack[state.historyIndex]
+    isNavigatingHistory = true
+    state.inputUrl = targetUrl
+    state.currentUrl = targetUrl
+    state.loading = true
+    try {
+      localStorage.setItem(STORAGE_KEY_LAST_URL, targetUrl)
+    } catch (e) {}
+    nextTick(() => {
+      state.actualIframeSrc = computedIframeSrc.value
+      setTimeout(() => {
+        isNavigatingHistory = false
+      }, 300)
+    })
+  } else {
+    try {
+      if (iframeRef.value && iframeRef.value.contentWindow) {
+        iframeRef.value.contentWindow.history.forward()
+      }
+    } catch (e) {}
+  }
+}
 
 // 计算实际加载的目标 URL（代理模式 vs 直连模式，支持深色与移动端小屏）
 const computedIframeSrc = computed(() => {
@@ -183,6 +249,7 @@ function navigateTo(target) {
   state.inputUrl = url
   state.currentUrl = url
   state.loading = true
+  pushHistory(url)
   localStorage.setItem(STORAGE_KEY_LAST_URL, url)
 
   // 刷新 iframe 源
@@ -382,6 +449,12 @@ function removeBookmark(index) {
   localStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(state.bookmarks))
 }
 
+// 一键恢复精简预设书签
+function resetBookmarks() {
+  state.bookmarks = [...DEFAULT_BOOKMARKS]
+  localStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(state.bookmarks))
+}
+
 // 监听按键：Esc 退出沉浸全屏，F11 切换全屏
 function handleKeydown(e) {
   if (e.key === 'Escape' && state.isImmersive) {
@@ -405,6 +478,7 @@ function handleWindowMessage(e) {
   if (e.data && e.data.type === 'toolbox_web_nav' && e.data.url) {
     state.inputUrl = e.data.url
     state.currentUrl = e.data.url
+    pushHistory(e.data.url)
     try {
       localStorage.setItem(STORAGE_KEY_LAST_URL, e.data.url)
     } catch (err) {}
@@ -425,9 +499,14 @@ onMounted(async () => {
   document.addEventListener('click', handleDocumentClick)
   await initProxy()
   const savedUrl = localStorage.getItem(STORAGE_KEY_LAST_URL)
-  if (savedUrl) {
+  if (savedUrl && !savedUrl.includes('tophub.today')) {
     state.inputUrl = savedUrl
     state.currentUrl = savedUrl
+    pushHistory(savedUrl)
+  } else {
+    state.inputUrl = 'https://www.biquge.tw/'
+    state.currentUrl = 'https://www.biquge.tw/'
+    pushHistory(state.currentUrl)
   }
   state.actualIframeSrc = computedIframeSrc.value
 })
@@ -455,13 +534,45 @@ onUnmounted(() => {
     >
       <!-- 主导航控制栏（沉浸模式下彻底隐藏，100%纯净只有网页） -->
       <div v-show="!state.isImmersive" class="browser-navbar" :class="{ 'is-mobile-ui': state.isMobileMode }">
-        <!-- 导航基础动作组 -->
+        <!-- 导航基础动作组（支持真实浏览器上一页/下一页） -->
         <div class="nav-btn-group">
-          <button class="txt-btn nav-icon-btn" title="返回工具列表" @click="emit('back')">
-            <span class="btn-icon">←</span><span class="btn-text"> 返回</span>
+          <button
+            class="txt-btn nav-icon-btn"
+            title="后退到上一页"
+            @click="goBack"
+          >
+            <span class="btn-icon">◀</span><span class="btn-text">后退</span>
           </button>
-          <button class="txt-btn nav-icon-btn" :class="{ rotating: state.loading }" title="刷新页面" @click="refreshCurrent">
-            <span class="btn-icon">⟳</span><span class="btn-text"> 刷新</span>
+          <button
+            class="txt-btn nav-icon-btn"
+            :disabled="state.historyIndex >= state.historyStack.length - 1"
+            title="前进到下一页"
+            @click="goForward"
+          >
+            <span class="btn-icon">▶</span>
+          </button>
+          <button
+            class="txt-btn nav-icon-btn"
+            :class="{ rotating: state.loading }"
+            title="刷新当前页面"
+            @click="refreshCurrent"
+          >
+            <span class="btn-icon">⟳</span>
+          </button>
+          <button
+            class="txt-btn nav-icon-btn"
+            title="回到常用热榜主页"
+            @click="goHome"
+          >
+            <span class="btn-icon">🏠</span>
+          </button>
+          <button
+            v-if="!isStandalone"
+            class="txt-btn nav-icon-btn exit-tool-btn"
+            title="退出网页浏览器，返回工具箱列表"
+            @click="emit('back')"
+          >
+            <span class="btn-icon">✕</span><span class="btn-text">退出</span>
           </button>
         </div>
 
@@ -685,6 +796,12 @@ onUnmounted(() => {
           >
             📜 {{ state.hideScrollbar ? '显示细条' : '隐藏滚动条' }}
           </button>
+          <button class="pill-btn" :disabled="state.historyIndex <= 0" title="后退到上一页" @click="goBack">
+            ◀ 后退
+          </button>
+          <button class="pill-btn" :disabled="state.historyIndex >= state.historyStack.length - 1" title="前进到下一页" @click="goForward">
+            ▶ 前进
+          </button>
           <button class="pill-btn" title="刷新页面" @click="refreshCurrent">
             ⟳ 刷新
           </button>
@@ -718,9 +835,8 @@ onUnmounted(() => {
             <span class="b-icon">{{ item.icon }}</span>
             <span class="b-name">{{ item.name }}</span>
             <span
-              v-if="item.category === '我的收藏'"
               class="b-del"
-              title="删除此收藏"
+              title="删除此书签"
               @click.stop="removeBookmark(idx)"
             >
               ×
@@ -731,6 +847,9 @@ onUnmounted(() => {
         <div class="bookmarks-ops">
           <button class="add-bookmark-btn" title="收藏当前网址" @click="openAddBookmarkModal">
             + 收藏当前
+          </button>
+          <button class="reset-bookmark-btn" title="恢复精简预设书签" @click="resetBookmarks">
+            ↺ 恢复预设
           </button>
         </div>
       </div>
@@ -922,6 +1041,24 @@ onUnmounted(() => {
 .txt-btn.rotating {
   color: var(--accent, #3b82f6);
   font-weight: bold;
+}
+.txt-btn:disabled,
+.pill-btn:disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+  border-color: var(--border, #cbd5e1) !important;
+  color: var(--text-muted, #94a3b8) !important;
+  pointer-events: none !important;
+}
+
+.exit-tool-btn {
+  color: #64748b;
+  margin-left: 2px;
+}
+.exit-tool-btn:hover {
+  border-color: #ef4444 !important;
+  color: #ef4444 !important;
+  background: rgba(239, 68, 68, 0.08) !important;
 }
 
 /* 全屏沉浸按钮与小窗按钮 */
@@ -1152,9 +1289,27 @@ onUnmounted(() => {
   border-color: #3b82f6;
 }
 .b-del {
-  font-size: 12px;
-  margin-left: 2px;
+  font-size: 13px;
+  margin-left: 3px;
   color: #94a3b8;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  line-height: 1;
+}
+.b-del:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
+.bookmarks-ops {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .add-bookmark-btn {
   border: none;
@@ -1164,6 +1319,20 @@ onUnmounted(() => {
   cursor: pointer;
   white-space: nowrap;
   font-weight: 500;
+}
+.add-bookmark-btn:hover {
+  color: #1d4ed8;
+}
+.reset-bookmark-btn {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.reset-bookmark-btn:hover {
+  color: #ef4444;
 }
 
 /* 主浏览视口区域（100% 充满，不留任何边隙） */

@@ -17,12 +17,14 @@ const error = ref('')
 // loaded 用模块级布尔而非 ref：它只控制"是否还需要请求"，不参与渲染
 let loaded = false
 
+import {usePreferences} from '@/composables/usePreferences.js'
+
 function metaOf(key) {
     return categories.value.find((item) => item.key === key) || MISC_META
 }
 
-// catalog：把后端元数据补齐成前端渲染所需的完整形态（分类名、图标兜底、默认值）
-const catalog = computed(() => rawTools.value.map((tool) => {
+// allCatalog：把全部后端元数据补齐成前端渲染所需的完整形态（包含被用户隐藏的工具）
+const allCatalog = computed(() => rawTools.value.map((tool) => {
     const meta = metaOf(tool.category)
     return {
         ...tool,
@@ -35,9 +37,16 @@ const catalog = computed(() => rawTools.value.map((tool) => {
     }
 }))
 
+const {isToolVisible} = usePreferences()
+
+// catalog：仅保留未被用户隐藏的可见工具
+const catalog = computed(() => {
+    return allCatalog.value.filter((tool) => isToolVisible(tool.id))
+})
+
 const byId = computed(() => {
     const map = {}
-    catalog.value.forEach((tool) => {
+    allCatalog.value.forEach((tool) => {
         map[tool.id] = tool
     })
     return map
@@ -141,6 +150,7 @@ async function load(force = false) {
 
 export function useCatalog() {
     return {
+        allCatalog,
         catalog,
         categories,
         navGroups,
