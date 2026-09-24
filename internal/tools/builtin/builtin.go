@@ -11,6 +11,7 @@ package builtin
 
 import (
 	"toolbox/internal/tools"
+	"toolbox/internal/tools/builtin/hexconvert"
 	"toolbox/internal/tools/builtin/hj212"
 	"toolbox/internal/tools/builtin/httpclient"
 	"toolbox/internal/tools/builtin/imagebase64"
@@ -45,4 +46,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(socketsniffer.New())
 	r.Register(httpclient.New())
 	r.Register(webbrowser.New())
+	r.Register(hexconvert.New())
 }

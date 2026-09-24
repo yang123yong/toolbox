@@ -9,6 +9,7 @@ import (
 // BuildResult 是组包结果。
 type BuildResult struct {
 	Frame      string   `json:"frame"`      // 完整通讯包（含包尾 CRLF）
+	FrameHex   string   `json:"frameHex"`   // 整帧十六进制字符串（大写，带空格）
 	Segment    string   `json:"segment"`    // 数据段
 	LenField   string   `json:"lenField"`   // 数据段长度字段原文
 	LengthMode string   `json:"lengthMode"` // 长度字段写法：dec（默认，标准口径）/ hex（历史写法）
@@ -81,9 +82,18 @@ func BuildFrame(p Payload) (*BuildResult, error) {
 	}
 
 	crc := CRC16Hex([]byte(segment))
+	frame := FrameHeader + lenField + segment + crc + FrameTail
+
+	frameBytes := []byte(frame)
+	hexParts := make([]string, len(frameBytes))
+	for i, b := range frameBytes {
+		hexParts[i] = fmt.Sprintf("%02X", b)
+	}
+	frameHex := strings.Join(hexParts, " ")
 
 	result := &BuildResult{
-		Frame:      FrameHeader + lenField + segment + crc + FrameTail,
+		Frame:      frame,
+		FrameHex:   frameHex,
 		Segment:    segment,
 		LenField:   lenField,
 		LengthMode: mode,

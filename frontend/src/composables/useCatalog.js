@@ -133,6 +133,7 @@ function search(query) {
 // 独立浏览器预览模式下的兜底分类（当未连接 Wails 桌面后端时）
 const FALLBACK_CATEGORIES = [
     {key: 'format', name: '代码格式化', icon: 'braces', order: 20},
+    {key: 'convert', name: '数据转换', icon: 'shuffle', order: 40},
     {key: 'text', name: '笔记与文本', icon: 'text', order: 60},
     {key: 'datetime', name: '日期时间', icon: 'clock', order: 70},
     {key: 'network', name: '网络工具', icon: 'globe', order: 80},
@@ -145,6 +146,7 @@ const FALLBACK_CATEGORIES = [
 // 独立浏览器预览模式下的兜底工具清单
 const FALLBACK_TOOLS = [
     {id: 'json-formatter', name: 'JSON 格式化', description: 'JSON 缩进美化、压缩与语法校验', category: 'format', icon: 'braces'},
+    {id: 'hex-convert', name: 'Hex 进制转换', description: '16进制/大小端数值转换、Base64与Hex互转、字符串与Hex编解码及多进制换算', category: 'convert', icon: 'shuffle'},
     {id: 'quick-notepad', name: '随手记', description: '轻量树形笔记与草稿本', category: 'text', icon: 'text'},
     {id: 'timestamp-conv', name: '时间戳转换', description: 'Unix 时间戳与北京时间双向转换', category: 'datetime', icon: 'clock'},
     {id: 'net-ip', name: '网络 / IP 工具', description: 'IP 进制转换、Ping 测试与网卡诊断', category: 'network', icon: 'globe'},

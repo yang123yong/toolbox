@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 15 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 15", len(list))
+	if len(list) != 16 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 16", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -120,5 +120,13 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(webInfo.Category).Key; got != tools.CatNetwork {
 		t.Fatalf("web-browser 分类应为 %q，实际 %q", tools.CatNetwork, got)
+	}
+
+	hexInfo, ok := byID["hex-convert"]
+	if !ok {
+		t.Fatal("未找到 hex-convert 工具")
+	}
+	if got := tools.CategoryOf(hexInfo.Category).Key; got != tools.CatConvert {
+		t.Fatalf("hex-convert 分类应为 %q，实际 %q", tools.CatConvert, got)
 	}
 }

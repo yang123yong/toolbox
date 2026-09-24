@@ -33,6 +33,7 @@ type CategoryMeta struct {
 // Categories 是分类注册表，切片顺序即导航渲染顺序。
 var Categories = []CategoryMeta{
 	{Key: CatFormat, Name: "代码格式化", Icon: "braces", Order: 20},
+	{Key: CatConvert, Name: "数据转换", Icon: "shuffle", Order: 40},
 	{Key: CatText, Name: "笔记与文本", Icon: "text", Order: 60},
 	{Key: CatDatetime, Name: "日期时间", Icon: "clock", Order: 70},
 	{Key: CatNetwork, Name: "网络工具", Icon: "globe", Order: 80},
