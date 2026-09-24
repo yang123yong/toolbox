@@ -43,6 +43,37 @@ const (
 	UAMobile  = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
 )
 
+// DarkThemeCSS 原生注入的 One Dark 精准深色模式样式（#21252b 浑然一体无色差，GPU 硬件加速，0ms 生效）
+const DarkThemeCSS = `
+html, body {
+  background-color: #21252b !important;
+  background-image: none !important;
+  color: #abb2bf !important;
+}
+*:not(html):not(body) {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: inherit !important;
+  border-color: #2c313a !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+h1, h2, h3, h4, h5, h6 {
+  color: #e5c07b !important;
+  background-color: transparent !important;
+}
+a, a * {
+  color: #61afef !important;
+  text-decoration-color: #61afef !important;
+}
+a:visited, a:visited * {
+  color: #c678dd !important;
+}
+img, video, canvas, svg {
+  opacity: 0.88 !important;
+}
+`
+
 // Payload 前端传入的参数。
 type Payload struct {
 	Action string `json:"action"`
@@ -358,9 +389,13 @@ func (t *Tool) handleProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 构建 Base URL
-	baseURL := targetURL.Scheme + "://" + targetURL.Host + targetURL.Path
-	if !strings.HasSuffix(baseURL, "/") && !strings.Contains(targetURL.Path, ".") {
+	// 获取最终响应的 URL（兼容 301/302 重定向后的真实路径）
+	finalURL := resp.Request.URL
+	if finalURL == nil {
+		finalURL = targetURL
+	}
+	baseURL := finalURL.Scheme + "://" + finalURL.Host + finalURL.Path
+	if !strings.HasSuffix(baseURL, "/") && !strings.Contains(finalURL.Path, ".") {
 		baseURL += "/"
 	}
 
@@ -369,31 +404,194 @@ func (t *Tool) handleProxy(w http.ResponseWriter, r *http.Request) {
 		mobileFlag = "true"
 	}
 
+	isNoScrollbar := r.URL.Query().Get("noscrollbar") == "1"
+	noScrollbarFlag := "false"
+	if isNoScrollbar {
+		noScrollbarFlag = "true"
+	}
+
+	isDark := r.URL.Query().Get("dark") == "1"
+	darkFlag := "false"
+	darkStyleTag := ""
+	if isDark {
+		darkFlag = "true"
+		darkStyleTag = `<style id="tb-dark-style">` + DarkThemeCSS + `</style>`
+	}
+
+	// 基础滚动条美化样式：彻底根除难看的横向上下滚动条，重塑为 4px 极窄半透明圆角胶囊
+	scrollbarBaseStyle := `<style id="tb-base-scrollbar">
+html, body {
+  overflow-x: hidden !important;
+  max-width: 100vw !important;
+}
+::-webkit-scrollbar {
+  width: 4px !important;
+  height: 0px !important;
+}
+::-webkit-scrollbar:horizontal {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  opacity: 0 !important;
+}
+::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(135, 135, 135, 0.28) !important;
+  border-radius: 999px !important;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(135, 135, 135, 0.58) !important;
+}
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+::-webkit-scrollbar-corner {
+  display: none !important;
+  background: transparent !important;
+}
+* {
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(135, 135, 135, 0.28) transparent !important;
+}
+</style>`
+
+	// 代理基地址：必须使用绝对地址，防止被 <base> 标签误解析到目标服务器！
+	t.mu.RLock()
+	currentPort := t.port
+	t.mu.RUnlock()
+	proxyBase := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=", currentPort)
+
 	// 构造注入代码：
-	// 1. <base href="..."> 让图片、CSS、JS 相对路径自动指向目标服务器
-	// 2. 注入链接代理拦截器：让网页内的点击链接（如小说上一章、下一章、目录）继续走本地代理，不跳出、不触发 X-Frame-Options 拦截
-	// 3. 拦截 window.open 弹窗，保证在当前内嵌窗口内浏览
-	injection := fmt.Sprintf(`<base href="%s"><script>
-try {
-  window.onbeforeunload = null;
-  var isMobile = %s;
-  document.addEventListener('click', function(e) {
-    var a = e.target.closest('a');
-    if (a && a.href && !a.href.startsWith('javascript:') && !a.href.startsWith('#') && !a.href.startsWith('tel:') && !a.href.startsWith('mailto:')) {
-      e.preventDefault();
-      var mobileParam = isMobile ? '&mobile=1' : '';
-      window.location.href = '/proxy?url=' + encodeURIComponent(a.href) + mobileParam;
+	// 1. 阻断防内嵌跳出 (Anti-Frame-Busting)：防止网页自身的 window.top != window.self 脚本跳出 iframe
+	// 2. <base href="..."> 让图片、CSS、JS 相对路径自动指向目标服务器
+	// 3. 坚不可摧的链接代理拦截器：不论相对链接还是绝对链接，全部转换为绝对本地代理地址，绝不跳回原网站
+	// 4. 同步当前真实阅读 URL 给外层工具箱地址栏
+	// 5. 动态监听外部发来的深色模式与滚动条指令（0ms 即刻生效）
+	injection := fmt.Sprintf(`<base href="%s">%s%s<script>
+(function() {
+  try {
+    // 阻断防内嵌跳出脚本
+    window.onbeforeunload = null;
+    try {
+      Object.defineProperty(window, 'top', { get: function() { return window.self; } });
+      Object.defineProperty(window, 'parent', { get: function() { return window.self; } });
+    } catch(e){}
+
+    var PROXY_BASE = %q;
+    var isMobile = %s;
+    var isNoScrollbar = %s;
+    var isDark = %s;
+    var mobileParam = isMobile ? '&mobile=1' : '';
+    var noScrollbarParam = isNoScrollbar ? '&noscrollbar=1' : '';
+    var darkParam = isDark ? '&dark=1' : '';
+    var DARK_CSS = %q;
+
+    // 动态深色模式样式切换监听（父窗口 postMessage 驱动，0ms 即刻生效，无需刷新）
+    window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'toolbox_set_dark') {
+        isDark = !!e.data.dark;
+        darkParam = isDark ? '&dark=1' : '';
+        var styleEl = document.getElementById('tb-dark-style');
+        if (isDark) {
+          if (!styleEl) {
+            styleEl = document.createElement('style');
+            styleEl.id = 'tb-dark-style';
+            styleEl.textContent = DARK_CSS;
+            document.head.appendChild(styleEl);
+          }
+        } else {
+          if (styleEl) {
+            styleEl.remove();
+          }
+        }
+      }
+    });
+
+    // 动态滚动条样式切换监听（父窗口 postMessage 驱动，0ms 即刻生效）
+    window.addEventListener('message', function(e) {
+      if (e.data && e.data.type === 'toolbox_set_scrollbar') {
+        var styleEl = document.getElementById('tb-scrollbar-mode');
+        if (!styleEl) {
+          styleEl = document.createElement('style');
+          styleEl.id = 'tb-scrollbar-mode';
+          document.head.appendChild(styleEl);
+        }
+        if (e.data.mode === 'hidden') {
+          styleEl.textContent = '::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; } * { scrollbar-width: none !important; }';
+        } else {
+          styleEl.textContent = '';
+        }
+      }
+    });
+
+    // 向宿主工具箱同步当前真实小说/网页 URL
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'toolbox_web_nav', url: %q }, '*');
+      }
+    } catch(e){}
+
+    // 智能将任意链接（相对路径、绝对路径、动态路径）转为本地代理 URL
+    function toProxyUrl(rawUrl) {
+      if (!rawUrl) return '';
+      try {
+        var resolved = new URL(rawUrl, document.baseURI).href;
+        if (/^https?:\/\//i.test(resolved)) {
+          return PROXY_BASE + encodeURIComponent(resolved) + darkParam + mobileParam + noScrollbarParam;
+        }
+      } catch(e){}
+      return rawUrl;
     }
-  }, true);
-  window.open = function(url) {
-    if (url) {
-      var mobileParam = isMobile ? '&mobile=1' : '';
-      window.location.href = '/proxy?url=' + encodeURIComponent(url) + mobileParam;
+
+    // 全局捕获点击事件（处理上一章、下一章、目录等）
+    document.addEventListener('click', function(e) {
+      var a = e.target.closest('a');
+      if (a && a.href) {
+        var rawHref = a.getAttribute('href');
+        if (!rawHref || rawHref.startsWith('javascript:') || rawHref.startsWith('#') || rawHref.startsWith('tel:') || rawHref.startsWith('mailto:')) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        var targetUrl = toProxyUrl(a.href);
+        window.location.href = targetUrl;
+      }
+    }, true);
+
+    // 拦截 window.open 弹窗
+    window.open = function(url) {
+      if (url) {
+        var targetUrl = toProxyUrl(url);
+        window.location.href = targetUrl;
+      }
+      return window;
+    };
+
+    // 预处理所有链接目标，禁止 _blank / _top 跳出当前 iframe
+    function sanitizeLinks() {
+      var links = document.querySelectorAll('a[href]');
+      for (var i = 0; i < links.length; i++) {
+        var link = links[i];
+        if (link.target && link.target !== '_self') {
+          link.target = '_self';
+        }
+      }
     }
-    return window;
-  };
-} catch(e){}
-</script>`, baseURL, mobileFlag)
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', sanitizeLinks);
+    } else {
+      sanitizeLinks();
+    }
+  } catch(err) {
+    console.error('代理注入脚本执行异常:', err);
+  }
+})();
+</script>`, baseURL, darkStyleTag, scrollbarBaseStyle, proxyBase, mobileFlag, noScrollbarFlag, darkFlag, DarkThemeCSS, finalURL.String())
 
 	htmlContent := string(bodyBytes)
 	if headTagRegex.MatchString(htmlContent) {

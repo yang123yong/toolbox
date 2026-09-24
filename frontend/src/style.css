@@ -672,6 +672,26 @@ select option {
     height: 100%;
 }
 
+.layout-standalone {
+    height: 100%;
+    width: 100%;
+}
+
+.layout-standalone .main {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.layout-standalone .content {
+    padding: 0 !important;
+    margin: 0 !important;
+    height: 100%;
+    width: 100%;
+}
+
 .content {
     display: flex;
     flex-direction: column;

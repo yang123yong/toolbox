@@ -33,10 +33,18 @@ func main() {
 	minHeight := 680
 
 	if startupTool != "" {
-		width = 1120
-		height = 760
-		minWidth = 720
-		minHeight = 520
+		if startupTool == "web-browser" {
+			// 内嵌网页浏览器专属小窗口：默认手机精致比例，并允许极窄/小尺寸自由拖动缩放
+			width = 460
+			height = 780
+			minWidth = 240
+			minHeight = 160
+		} else {
+			width = 1120
+			height = 760
+			minWidth = 480
+			minHeight = 360
+		}
 	}
 
 	// Create application with options

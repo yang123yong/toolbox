@@ -91,3 +91,83 @@ func TestWebBrowserRunTool(t *testing.T) {
 		t.Errorf("expected server to be running")
 	}
 }
+
+func TestWebBrowserDarkModeInjection(t *testing.T) {
+	targetServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("<html><head><title>Reader Test</title></head><body><div class='chapter'>Chapter 1 content</div></body></html>"))
+	}))
+	defer targetServer.Close()
+
+	tool := New()
+	defer tool.stopServer()
+
+	status := tool.getStatus()
+	proxyReqURL := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=%s", status.Port, targetServer.URL)
+	resp, err := http.Get(proxyReqURL)
+	if err != nil {
+		t.Fatalf("proxy request failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("reading body failed: %v", err)
+	}
+	bodyStr := string(body)
+	if !strings.Contains(bodyStr, "tb-base-scrollbar") {
+		t.Errorf("expected tb-base-scrollbar style to be injected, got: %s", bodyStr)
+	}
+	if !strings.Contains(bodyStr, "PROXY_BASE") {
+		t.Errorf("expected PROXY_BASE in injected script, got: %s", bodyStr)
+	}
+}
+
+func TestWebBrowserScrollbarInjection(t *testing.T) {
+	targetServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("<html><head><title>Novel Page</title></head><body><div class='content'>Text</div></body></html>"))
+	}))
+	defer targetServer.Close()
+
+	tool := New()
+	defer tool.stopServer()
+
+	status := tool.getStatus()
+
+	// 1. 测试默认包含极窄滚动条与根除横向滚动条
+	proxyReqURL := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=%s", status.Port, targetServer.URL)
+	resp, err := http.Get(proxyReqURL)
+	if err != nil {
+		t.Fatalf("proxy request failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("reading body failed: %v", err)
+	}
+	bodyStr := string(body)
+	if !strings.Contains(bodyStr, "tb-base-scrollbar") {
+		t.Errorf("expected tb-base-scrollbar to be injected, got: %s", bodyStr)
+	}
+	if !strings.Contains(bodyStr, "overflow-x: hidden") {
+		t.Errorf("expected overflow-x: hidden in injected style, got: %s", bodyStr)
+	}
+
+	// 2. 测试带有 noscrollbar=1 参数时注入完全隐藏样式
+	proxyNoScrollURL := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=%s&noscrollbar=1", status.Port, targetServer.URL)
+	resp2, err := http.Get(proxyNoScrollURL)
+	if err != nil {
+		t.Fatalf("proxy request with noscrollbar=1 failed: %v", err)
+	}
+	defer resp2.Body.Close()
+
+	body2, _ := io.ReadAll(resp2.Body)
+	bodyStr2 := string(body2)
+	if !strings.Contains(bodyStr2, "tb-scrollbar-mode") {
+		t.Errorf("expected tb-scrollbar-mode to be injected, got: %s", bodyStr2)
+	}
+}

@@ -4,6 +4,7 @@ import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { OpenToolInNewWindow } from '@wailsjs/go/main/App'
+import { WindowSetMinSize, WindowSetSize } from '@wailsjs/runtime/runtime'
 
 const props = defineProps({
   tool: {
@@ -16,6 +17,8 @@ const emit = defineEmits(['back', 'open-doc'])
 
 const { state: runner, silentRun } = useToolRunner('web-browser')
 const { copied, copy } = useClipboard()
+
+const isStandalone = inject('isStandalone', ref(false))
 
 // 预设常用常刷网站列表
 const DEFAULT_BOOKMARKS = [
@@ -35,6 +38,38 @@ const DEFAULT_BOOKMARKS = [
 
 const STORAGE_KEY_BOOKMARKS = 'toolbox_webbrowser_bookmarks'
 const STORAGE_KEY_LAST_URL = 'toolbox_webbrowser_last_url'
+const STORAGE_KEY_FORCE_DARK = 'toolbox_webbrowser_force_dark'
+const STORAGE_KEY_MOBILE_MODE = 'toolbox_webbrowser_mobile_mode'
+const STORAGE_KEY_HIDE_SCROLLBAR = 'toolbox_webbrowser_hide_scrollbar'
+
+// 读取强制深色模式配置
+function loadForceDark() {
+  try {
+    return localStorage.getItem(STORAGE_KEY_FORCE_DARK) === 'true'
+  } catch (e) {
+    return false
+  }
+}
+
+// 读取滚动条隐藏配置（默认显示极细半透明滚动条）
+function loadHideScrollbar() {
+  try {
+    return localStorage.getItem(STORAGE_KEY_HIDE_SCROLLBAR) === 'true'
+  } catch (e) {
+    return false
+  }
+}
+
+// 读取小屏模式配置（独立窗口或窄屏时默认优先小屏）
+function loadMobileMode() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_MOBILE_MODE)
+    if (saved !== null) {
+      return saved === 'true'
+    }
+  } catch (e) {}
+  return isStandalone.value || (typeof window !== 'undefined' && window.innerWidth < 680)
+}
 
 // 读取本地书签
 function loadBookmarks() {
@@ -59,9 +94,14 @@ const state = reactive({
 
   // 模式控制
   useProxy: true,            // 默认开启智能穿透代理（解除 X-Frame-Options 与防嵌入拦截）
+  forceDark: loadForceDark(), // 强制深色夜间模式（彻底改变刺眼的白色网页背景）
+  internalDarkApplied: false, // 代理内部深色模式是否已确认生效
+  isMobileMode: loadMobileMode(), // 📱 小屏模式（移动端UA + 单栏清爽排版）
+  hideScrollbar: loadHideScrollbar(), // 📜 隐藏滚动条模式（纯滚轮/按键翻页）
   viewport: 'full',          // 默认一律满屏铺满，不留任何死边框
   opacity: 100,              // 透明度 20 ~ 100
   showOpacitySlider: false,  // 是否展开透明度调节滑块
+  showMoreMenu: false,       // ⋯ 更多操作下拉菜单
   isBossMode: false,         // 老板键伪装模式
   isImmersive: false,        // 沉浸全屏模式（完全铺满整个窗口）
   showBookmarks: false,      // 是否展开书签栏（默认折叠省空间）
@@ -89,11 +129,14 @@ const iframeRef = ref(null)
 let autoRefreshTimer = null
 let countdownTimer = null
 
-// 计算实际加载的目标 URL（代理模式 vs 直连模式）
+// 计算实际加载的目标 URL（代理模式 vs 直连模式，支持深色与移动端小屏）
 const computedIframeSrc = computed(() => {
   if (!state.currentUrl) return ''
   if (state.useProxy && state.proxyBaseUrl) {
-    return `${state.proxyBaseUrl}${encodeURIComponent(state.currentUrl)}`
+    const darkParam = state.forceDark ? '&dark=1' : ''
+    const mobileParam = state.isMobileMode ? '&mobile=1' : ''
+    const noScrollbarParam = state.hideScrollbar ? '&noscrollbar=1' : ''
+    return `${state.proxyBaseUrl}${encodeURIComponent(state.currentUrl)}${darkParam}${mobileParam}${noScrollbarParam}`
   }
   return state.currentUrl
 })
@@ -169,9 +212,59 @@ function toggleProxy() {
   refreshCurrent()
 }
 
+// 同步深色模式状态至 iframe（0ms 响应，零重载）
+function syncDarkModeToIframe() {
+  try {
+    if (iframeRef.value && iframeRef.value.contentWindow) {
+      iframeRef.value.contentWindow.postMessage({
+        type: 'toolbox_set_dark',
+        dark: state.forceDark
+      }, '*')
+    }
+  } catch (e) {}
+}
+
+// 切换强制深色模式（0ms 即时全黑，纯深黑背景与清晰雪白字，坚决拒绝发灰蒙层）
+function toggleForceDark() {
+  state.forceDark = !state.forceDark
+  try {
+    localStorage.setItem(STORAGE_KEY_FORCE_DARK, state.forceDark ? 'true' : 'false')
+  } catch (e) {}
+  if (!state.forceDark) {
+    state.internalDarkApplied = false
+  }
+  syncDarkModeToIframe()
+}
+
+// 切换小屏/宽屏模式（移动端UA + 手机版极简排版）
+function toggleMobileMode() {
+  state.isMobileMode = !state.isMobileMode
+  try {
+    localStorage.setItem(STORAGE_KEY_MOBILE_MODE, state.isMobileMode ? 'true' : 'false')
+  } catch (e) {}
+  if (state.useProxy) {
+    refreshCurrent()
+  }
+}
+
+// 切换更多菜单
+function toggleMoreMenu() {
+  state.showMoreMenu = !state.showMoreMenu
+}
+
 // 切换沉浸全屏模式
 function toggleImmersive() {
   state.isImmersive = !state.isImmersive
+}
+
+// 调整原生窗口尺寸（快捷预设）
+function setCustomWindowSize(width, height) {
+  try {
+    WindowSetSize(width, height)
+  } catch (err) {
+    console.error('调整窗口尺寸失败:', err)
+  }
+  state.showMoreMenu = false
 }
 
 // 在独立小窗口中打开（可以随意缩小拖到角落）
@@ -181,6 +274,17 @@ async function openInNewWindow() {
   } catch (err) {
     console.error('弹出独立窗口失败:', err)
   }
+}
+
+// 在系统默认浏览器中打开当前网址
+async function openInSystemBrowser() {
+  if (!state.currentUrl) return
+  try {
+    await silentRun({ action: 'open-external', url: state.currentUrl })
+  } catch (err) {
+    console.error('调用系统默认浏览器失败:', err)
+  }
+  state.showMoreMenu = false
 }
 
 // 切换老板键伪装模式
@@ -218,9 +322,34 @@ function handleAutoRefreshChange(e) {
   }
 }
 
+// 同步滚动条隐藏状态至 iframe（0ms 动态响应，无需刷新网页）
+function syncScrollbarToIframe() {
+  try {
+    if (iframeRef.value && iframeRef.value.contentWindow) {
+      iframeRef.value.contentWindow.postMessage({
+        type: 'toolbox_set_scrollbar',
+        mode: state.hideScrollbar ? 'hidden' : 'thin'
+      }, '*')
+    }
+  } catch (e) {}
+}
+
+// 切换滚动条隐藏/极细显示
+function toggleHideScrollbar() {
+  state.hideScrollbar = !state.hideScrollbar
+  try {
+    localStorage.setItem(STORAGE_KEY_HIDE_SCROLLBAR, state.hideScrollbar ? 'true' : 'false')
+  } catch (e) {}
+  syncScrollbarToIframe()
+}
+
 // iframe 加载完成回调
 function onIframeLoad() {
   state.loading = false
+  // 每次加载新页面先重置状态，等待内部代理回传就绪标记
+  state.internalDarkApplied = false
+  syncScrollbarToIframe()
+  syncDarkModeToIframe()
 }
 
 // 添加自定义书签
@@ -264,8 +393,36 @@ function handleKeydown(e) {
   }
 }
 
+// 点击外部关闭更多菜单
+function handleDocumentClick(e) {
+  if (state.showMoreMenu && !e.target.closest('.more-menu-wrapper')) {
+    state.showMoreMenu = false
+  }
+}
+
+// 监听来自 iframe 代理的 URL 变动同步消息与暗黑模式就绪反馈
+function handleWindowMessage(e) {
+  if (e.data && e.data.type === 'toolbox_web_nav' && e.data.url) {
+    state.inputUrl = e.data.url
+    state.currentUrl = e.data.url
+    try {
+      localStorage.setItem(STORAGE_KEY_LAST_URL, e.data.url)
+    } catch (err) {}
+  }
+  if (e.data && e.data.type === 'toolbox_dark_applied') {
+    state.internalDarkApplied = !!e.data.applied
+  }
+}
+
 onMounted(async () => {
+  if (isStandalone.value) {
+    try {
+      WindowSetMinSize(240, 160)
+    } catch (e) {}
+  }
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('message', handleWindowMessage)
+  document.addEventListener('click', handleDocumentClick)
   await initProxy()
   const savedUrl = localStorage.getItem(STORAGE_KEY_LAST_URL)
   if (savedUrl) {
@@ -277,6 +434,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('message', handleWindowMessage)
+  document.removeEventListener('click', handleDocumentClick)
   if (autoRefreshTimer) clearInterval(autoRefreshTimer)
   if (countdownTimer) clearInterval(countdownTimer)
 })
@@ -286,7 +445,7 @@ onUnmounted(() => {
   <ToolLayout
     :tool="tool"
     :hide-header="state.hideHeaderCard"
-    :hide-footer="state.isImmersive"
+    :hide-footer="isStandalone || state.isImmersive"
     @back="emit('back')"
     @open-doc="emit('open-doc')"
   >
@@ -294,30 +453,19 @@ onUnmounted(() => {
       class="web-browser-container"
       :class="{ 'is-immersive-fullscreen': state.isImmersive }"
     >
-      <!-- 主导航控制栏（保证所有按钮都有清晰可见的文字与高对比度） -->
-      <div class="browser-navbar">
+      <!-- 主导航控制栏（沉浸模式下彻底隐藏，100%纯净只有网页） -->
+      <div v-show="!state.isImmersive" class="browser-navbar" :class="{ 'is-mobile-ui': state.isMobileMode }">
         <!-- 导航基础动作组 -->
         <div class="nav-btn-group">
-          <button class="txt-btn" title="返回工具列表" @click="emit('back')">
-            ← 返回
+          <button class="txt-btn nav-icon-btn" title="返回工具列表" @click="emit('back')">
+            <span class="btn-icon">←</span><span class="btn-text"> 返回</span>
           </button>
-          <button class="txt-btn" title="回到主页" @click="goHome">
-            ⌂ 主页
-          </button>
-          <button class="txt-btn" :class="{ rotating: state.loading }" title="刷新页面" @click="refreshCurrent">
-            ⟳ 刷新
-          </button>
-          <button
-            class="txt-btn info-btn"
-            :class="{ active: !state.hideHeaderCard }"
-            :title="state.hideHeaderCard ? '展开工具箱说明卡片' : '折叠工具箱说明卡片（推荐折叠，获得最大视野）'"
-            @click="state.hideHeaderCard = !state.hideHeaderCard"
-          >
-            {{ state.hideHeaderCard ? 'ℹ 展开说明' : '▲ 折叠说明' }}
+          <button class="txt-btn nav-icon-btn" :class="{ rotating: state.loading }" title="刷新页面" @click="refreshCurrent">
+            <span class="btn-icon">⟳</span><span class="btn-text"> 刷新</span>
           </button>
         </div>
 
-        <!-- 智能地址栏 -->
+        <!-- 智能地址栏（弹性自适应填充） -->
         <div class="address-bar-wrap">
           <select v-model="state.searchEngine" class="engine-select" title="选择默认搜索引擎">
             <option value="bing">必应</option>
@@ -342,11 +490,64 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <!-- 右侧核心功能组（全部带清晰文字！） -->
+        <!-- 右侧核心功能组（响应式折叠，小窗口友好） -->
         <div class="feature-controls">
-          <!-- 穿透代理开关 -->
+          <!-- 📱 小屏/宽屏一键切换（移动端UA+极简排版，小窗口摸鱼神器） -->
           <button
-            class="txt-btn mode-btn"
+            class="txt-btn mobile-mode-btn"
+            :class="{ 'is-active': state.isMobileMode }"
+            :title="state.isMobileMode ? '当前为小屏模式（移动端UA/单栏排版），点击切回宽屏' : '切换为小屏模式（移动端单栏版面，适合独立小窗口与摸鱼阅读）'"
+            @click="toggleMobileMode"
+          >
+            {{ state.isMobileMode ? '📱 小屏' : '💻 宽屏' }}
+          </button>
+
+          <!-- 🌙 强制深色开关（看小说/防刺眼神器） -->
+          <button
+            class="txt-btn dark-btn"
+            :class="{ 'is-active': state.forceDark }"
+            :title="state.forceDark ? '强制深色已开启（点击恢复原网页浅色）' : '强制深色：彻底改变刺眼的网页白色背景，转为舒适深色夜间模式'"
+            @click="toggleForceDark"
+          >
+            {{ state.forceDark ? '🌙 深色' : '🌙 深色' }}
+          </button>
+
+          <!-- 摸鱼透明度（内联控制条，绝不被任何容器截断） -->
+          <div class="opacity-control-wrap">
+            <button
+              class="txt-btn"
+              :class="{ 'is-active': state.showOpacitySlider || state.opacity < 100 }"
+              title="调节摸鱼透明度"
+              @click="state.showOpacitySlider = !state.showOpacitySlider"
+            >
+              <span class="btn-icon">🕶️</span><span class="btn-text"> 隐身{{ state.opacity < 100 ? ` (${state.opacity}%)` : '' }}</span>
+            </button>
+
+            <div v-if="state.showOpacitySlider" class="inline-opacity-panel">
+              <span class="opacity-val-badge">{{ state.opacity }}%</span>
+              <input
+                v-model.number="state.opacity"
+                type="range"
+                min="20"
+                max="100"
+                step="5"
+                class="opacity-slider"
+                title="拖动调节透明度"
+              />
+              <button
+                v-if="state.opacity < 100"
+                class="opacity-quick-btn"
+                title="一键恢复 100% 不透明"
+                @click="state.opacity = 100"
+              >
+                100%
+              </button>
+            </div>
+          </div>
+
+          <!-- 宽屏时展示的快捷按钮（窗口缩小后自动收纳进更多菜单） -->
+          <button
+            class="txt-btn desktop-only-btn"
             :class="{ 'is-active': state.useProxy }"
             :title="state.useProxy ? '已开启穿透代理（解除目标网站防嵌入限制并智能代理翻页）' : '原网直连模式'"
             @click="toggleProxy"
@@ -354,9 +555,8 @@ onUnmounted(() => {
             {{ state.useProxy ? '🚀 穿透中' : '🔗 直连' }}
           </button>
 
-          <!-- 书签抽屉开关 -->
           <button
-            class="txt-btn"
+            class="txt-btn desktop-only-btn"
             :class="{ 'is-active': state.showBookmarks }"
             title="常用网址书签栏"
             @click="state.showBookmarks = !state.showBookmarks"
@@ -364,71 +564,145 @@ onUnmounted(() => {
             🔖 书签
           </button>
 
-          <!-- 摸鱼透明度 -->
           <button
-            class="txt-btn"
-            :class="{ 'is-active': state.showOpacitySlider }"
-            title="调节摸鱼透明度"
-            @click="state.showOpacitySlider = !state.showOpacitySlider"
-          >
-            🕶️ 隐身{{ state.opacity < 100 ? ` (${state.opacity}%)` : '' }}
-          </button>
-
-          <div v-if="state.showOpacitySlider" class="opacity-popover">
-            <span class="popover-label">{{ state.opacity }}%</span>
-            <input
-              v-model.number="state.opacity"
-              type="range"
-              min="20"
-              max="100"
-              step="5"
-              class="opacity-slider"
-            />
-          </div>
-
-          <!-- 自动定时刷新 -->
-          <select
-            class="refresh-select"
-            :value="state.autoRefreshInterval"
-            title="自动定时刷新"
-            @change="handleAutoRefreshChange"
-          >
-            <option :value="0">⏱️ 不刷新</option>
-            <option :value="15">15秒</option>
-            <option :value="30">30秒</option>
-            <option :value="60">1分钟</option>
-          </select>
-
-          <!-- ⚡ 老板键 -->
-          <button
-            class="txt-btn boss-btn"
-            :class="{ 'is-active': state.isBossMode }"
-            title="⚡ 一键紧急伪装成控制台，再次点击恢复"
-            @click="toggleBossMode"
-          >
-            ⚡ {{ state.isBossMode ? '恢复' : '伪装' }}
-          </button>
-
-          <!-- ⛶ 沉浸全屏（看小说神器） -->
-          <button
-            class="txt-btn fullscreen-btn"
+            class="txt-btn fullscreen-btn desktop-only-btn"
             :class="{ 'is-active': state.isImmersive }"
-            :title="state.isImmersive ? '退出沉浸全屏 (按 Esc)' : '开启沉浸全屏 (按 F11)，100% 满屏看网页！'"
+            :title="state.isImmersive ? '退出沉浸全屏 (按 Esc)' : '开启沉浸全屏 (按 F11)'"
             @click="toggleImmersive"
           >
-            {{ state.isImmersive ? '⛶ 退出全屏' : '⛶ 全屏沉浸' }}
+            {{ state.isImmersive ? '⛶ 退出' : '⛶ 全屏' }}
           </button>
 
-          <!-- 🗗 独立小窗口（摸鱼随意拖放） -->
+          <!-- ⋯ 更多操作菜单（解决“标签多了 窗口缩小之后不好操作”痛点） -->
+          <div class="more-menu-wrapper">
+            <button
+              class="txt-btn more-btn"
+              :class="{ 'is-active': state.showMoreMenu }"
+              title="展开更多操作（主页、书签、独立小窗、系统浏览器打开等）"
+              @click.stop="toggleMoreMenu"
+            >
+              ⋯ 更多
+            </button>
+
+            <!-- 浮层透明点击拦截遮罩，防止点击被 iframe 捕获 -->
+            <div
+              v-if="state.showMoreMenu"
+              class="more-menu-backdrop"
+              @click.stop="state.showMoreMenu = false"
+            ></div>
+
+            <!-- 更多功能下拉面板 -->
+            <div v-if="state.showMoreMenu" class="more-dropdown-panel" @click.stop>
+              <div class="dropdown-item" @click="goHome(); state.showMoreMenu = false">
+                <span class="d-icon">⌂</span>
+                <span class="d-text">回到主页</span>
+              </div>
+              <div class="dropdown-item" @click="state.showBookmarks = !state.showBookmarks; state.showMoreMenu = false">
+                <span class="d-icon">🔖</span>
+                <span class="d-text">{{ state.showBookmarks ? '收起书签栏' : '展开书签栏' }}</span>
+              </div>
+              <div class="dropdown-item" @click="toggleProxy(); state.showMoreMenu = false">
+                <span class="d-icon">{{ state.useProxy ? '🚀' : '🔗' }}</span>
+                <span class="d-text">{{ state.useProxy ? '切换为直连模式' : '开启穿透代理模式' }}</span>
+              </div>
+              <div class="dropdown-item" @click="toggleImmersive(); state.showMoreMenu = false">
+                <span class="d-icon">⛶</span>
+                <span class="d-text">{{ state.isImmersive ? '退出沉浸全屏' : '开启沉浸全屏 (F11)' }}</span>
+              </div>
+              <div class="dropdown-item" @click="openInNewWindow(); state.showMoreMenu = false">
+                <span class="d-icon">🗗</span>
+                <span class="d-text">弹出为独立小窗口</span>
+              </div>
+              <div class="dropdown-item" @click="openInSystemBrowser">
+                <span class="d-icon">🌐</span>
+                <span class="d-text">在系统浏览器中打开</span>
+              </div>
+              <div class="dropdown-item" @click="setCustomWindowSize(390, 720)">
+                <span class="d-icon">📱</span>
+                <span class="d-text">缩为手机竖屏 (390×720)</span>
+              </div>
+              <div class="dropdown-item" @click="setCustomWindowSize(320, 500)">
+                <span class="d-icon">📟</span>
+                <span class="d-text">缩为极窄便签 (320×500)</span>
+              </div>
+              <div class="dropdown-item" @click="setCustomWindowSize(820, 620)">
+                <span class="d-icon">💻</span>
+                <span class="d-text">缩为平板窗口 (820×620)</span>
+              </div>
+              <div class="dropdown-item" @click="setCustomWindowSize(1080, 720)">
+                <span class="d-icon">🖥️</span>
+                <span class="d-text">恢复宽屏桌面 (1080×720)</span>
+              </div>
+              <div class="dropdown-item" @click="toggleHideScrollbar(); state.showMoreMenu = false">
+                <span class="d-icon">📜</span>
+                <span class="d-text">{{ state.hideScrollbar ? '显示极细滚动条' : '完全隐藏滚动条 (纯滚轮)' }}</span>
+              </div>
+              <div class="dropdown-divider"></div>
+              <div class="dropdown-item" @click="toggleBossMode(); state.showMoreMenu = false">
+                <span class="d-icon">⚡</span>
+                <span class="d-text">{{ state.isBossMode ? '恢复正常界面' : '老板键一键伪装' }}</span>
+              </div>
+              <div class="dropdown-item" @click="state.hideHeaderCard = !state.hideHeaderCard; state.showMoreMenu = false">
+                <span class="d-icon">ℹ</span>
+                <span class="d-text">{{ state.hideHeaderCard ? '展开顶部说明卡片' : '折叠顶部说明卡片' }}</span>
+              </div>
+              <div class="dropdown-item refresh-dropdown-item">
+                <span class="d-icon">⏱️</span>
+                <span class="d-text">自动刷新:</span>
+                <select
+                  class="dropdown-select"
+                  :value="state.autoRefreshInterval"
+                  @change="handleAutoRefreshChange"
+                >
+                  <option :value="0">关闭</option>
+                  <option :value="15">15秒</option>
+                  <option :value="30">30秒</option>
+                  <option :value="60">1分钟</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 🌟 沉浸模式：平时100%只有纯网页，鼠标移到屏幕最顶端自动滑出控制栏 -->
+      <div v-if="state.isImmersive" class="immersive-top-bar">
+        <div class="immersive-controls-pill">
+          <button class="pill-btn exit-pill-btn" title="退出沉浸模式 (按 Esc 或 F11)" @click="toggleImmersive">
+            ✕ 退出沉浸 (Esc)
+          </button>
+          <button class="pill-btn" :class="{ active: state.forceDark }" title="切换深色模式" @click="toggleForceDark">
+            🌙 深色
+          </button>
+          <button class="pill-btn" :class="{ active: state.isMobileMode }" title="切换小屏/宽屏排版" @click="toggleMobileMode">
+            📱 {{ state.isMobileMode ? '小屏' : '宽屏' }}
+          </button>
           <button
-            class="txt-btn popout-btn"
-            title="弹出为独立小窗口（可以缩得很小拖到桌面任意角落）"
-            @click="openInNewWindow"
+            class="pill-btn"
+            :class="{ active: state.hideScrollbar }"
+            :title="state.hideScrollbar ? '显示极细半透明滚动条' : '完全隐藏滚动条 (纯滚轮翻页)'"
+            @click="toggleHideScrollbar"
           >
-            🗗 独立小窗
+            📜 {{ state.hideScrollbar ? '显示细条' : '隐藏滚动条' }}
+          </button>
+          <button class="pill-btn" title="刷新页面" @click="refreshCurrent">
+            ⟳ 刷新
+          </button>
+          <button class="pill-btn" title="回到主页" @click="goHome">
+            ⌂ 主页
           </button>
         </div>
       </div>
+
+      <!-- 沉浸模式下右下角极简半透明退出微型角标 -->
+      <button
+        v-if="state.isImmersive"
+        class="immersive-exit-corner-btn"
+        title="退出沉浸模式 (按 Esc)"
+        @click="toggleImmersive"
+      >
+        ✕
+      </button>
 
       <!-- 可收起/展开的常用书签栏 -->
       <div v-show="state.showBookmarks" class="bookmarks-bar">
@@ -482,8 +756,15 @@ onUnmounted(() => {
           <div class="cam-hint">（已启用一键紧急伪装，点击任意位置或右上角“恢复”切回）</div>
         </div>
 
-        <!-- 纯净网页浏览视口 -->
-        <div v-else class="browser-viewport-frame">
+        <!-- 纯净网页浏览视口（支持强制深色与小屏模式） -->
+        <div
+          v-else
+          class="browser-viewport-frame"
+          :class="{
+            'force-dark': state.forceDark,
+            'mobile-viewport-mode': state.isMobileMode
+          }"
+        >
           <!-- 加载指示条 -->
           <div v-if="state.loading" class="browser-loading-bar">
             <div class="loading-progress"></div>
@@ -577,9 +858,21 @@ onUnmounted(() => {
   background: var(--bg-panel, #f8fafc);
   border-bottom: 1px solid var(--border, #e2e8f0);
   flex-shrink: 0;
-  overflow-x: auto;
+  overflow: visible !important; /* 确保下拉菜单浮层可以畅通向下穿透显示，绝不被裁剪 */
+  position: relative;
+  z-index: 100;
   white-space: nowrap;
+  --wails-draggable: drag;
+  -webkit-app-region: drag;
   transition: background-color 0.2s, border-color 0.2s;
+}
+
+.browser-navbar button,
+.browser-navbar input,
+.browser-navbar select,
+.browser-navbar a {
+  --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
 }
 
 .browser-navbar::-webkit-scrollbar {
@@ -755,31 +1048,67 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
-/* 浮动透明度调节条 */
-.opacity-popover {
-  position: absolute;
-  top: 34px;
-  right: 180px;
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-strong, #cbd5e1);
-  border-radius: 6px;
-  padding: 6px 10px;
-  box-shadow: var(--shadow, 0 8px 16px rgba(0,0,0,0.15));
-  display: flex;
+/* 摸鱼透明度内联控制条 */
+.opacity-control-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.inline-opacity-panel {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  z-index: 100;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: 5px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  animation: fadeInOpacity 0.15s ease-out;
 }
-.popover-label {
+
+@keyframes fadeInOpacity {
+  from {
+    opacity: 0;
+    transform: scaleX(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.opacity-val-badge {
   font-size: 11px;
-  color: var(--text-dim, #475569);
-  min-width: 36px;
+  font-weight: 600;
+  color: var(--accent, #3b82f6);
+  min-width: 32px;
+  text-align: center;
 }
+
 .opacity-slider {
-  width: 80px;
+  width: 75px;
   height: 4px;
   accent-color: var(--accent, #3b82f6);
   cursor: pointer;
+}
+
+.opacity-quick-btn {
+  border: none;
+  background: var(--bg-panel, #f1f5f9);
+  color: var(--text-dim, #64748b);
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.opacity-quick-btn:hover {
+  background: var(--accent, #3b82f6);
+  color: #ffffff;
 }
 
 /* 书签栏 */
@@ -856,6 +1185,290 @@ onUnmounted(() => {
   width: 100%;
   position: relative;
   background: #ffffff;
+}
+
+
+/* 强制深色按钮高亮状态 */
+.dark-btn.is-active {
+  background: #312e81 !important;
+  border-color: #6366f1 !important;
+  color: #c7d2fe !important;
+  font-weight: 600;
+  box-shadow: 0 0 8px rgba(99, 102, 241, 0.4);
+}
+
+/* 📱 小屏模式切换按钮高亮 */
+.mobile-mode-btn.is-active {
+  background: rgba(16, 185, 129, 0.15) !important;
+  border-color: #10b981 !important;
+  color: #059669 !important;
+  font-weight: 600;
+}
+
+/* ⋯ 更多操作菜单浮层 */
+.more-menu-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+/* 浮层透明点击拦截遮罩：防止点击被 iframe 捕获，点击任意空白顺畅收起 */
+.more-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  background: transparent;
+}
+
+.more-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  width: 195px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  padding: 6px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: dropdownAnim 0.15s ease-out;
+}
+
+@keyframes dropdownAnim {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--text, #1e293b);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+  user-select: none;
+}
+
+.dropdown-item:hover {
+  background: var(--bg-panel, #f1f5f9);
+  color: var(--accent, #3b82f6);
+}
+
+.d-icon {
+  font-size: 13px;
+  min-width: 16px;
+  text-align: center;
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: var(--border, #e2e8f0);
+  margin: 4px 0;
+}
+
+.refresh-dropdown-item {
+  cursor: default;
+}
+.refresh-dropdown-item:hover {
+  background: transparent;
+  color: inherit;
+}
+
+.dropdown-select {
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background: var(--bg-elevated, #ffffff);
+  color: var(--text, #1e293b);
+  font-size: 11px;
+  padding: 0 4px;
+  margin-left: auto;
+  cursor: pointer;
+}
+
+/* 📱 无论何种模式，网页始终 100% 严丝合缝贴合窗口，窗口多大网页就多大，绝无多余黑边！ */
+.browser-viewport-wrapper {
+  flex: 1;
+  height: 100%;
+  width: 100%;
+  overflow: hidden !important;
+  position: relative;
+}
+
+.browser-viewport-frame,
+.browser-viewport-frame.mobile-viewport-mode {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  background: #ffffff;
+  overflow: hidden !important;
+}
+
+.browser-viewport-frame.force-dark {
+  background: #21252b !important;
+}
+
+.embedded-iframe,
+.browser-viewport-frame.mobile-viewport-mode .embedded-iframe {
+  flex: 1;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  background: #21252b !important;
+  overflow-x: hidden !important;
+}
+
+.browser-viewport-frame.force-dark .embedded-iframe {
+  background: #21252b !important;
+  filter: none !important;
+}
+
+/* 🌟 沉浸模式：顶部鼠标触碰智能感应滑出栏与极简悬浮胶囊 */
+.immersive-top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  z-index: 100000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.immersive-controls-pill {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transform: translateY(-100%);
+  opacity: 0;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.immersive-top-bar:hover .immersive-controls-pill,
+.immersive-controls-pill:hover {
+  pointer-events: auto;
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.pill-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.pill-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.pill-btn.active {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+.exit-pill-btn {
+  background: #ef4444;
+  color: #ffffff;
+  font-weight: 600;
+}
+.exit-pill-btn:hover {
+  background: #dc2626;
+}
+
+/* 沉浸模式极简半透明右下角退出微型角标 */
+.immersive-exit-corner-btn {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 99999;
+  opacity: 0.12;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+.immersive-exit-corner-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+/* 响应式适配：窗口缩小后自动收纳次要按钮，保证好操作 */
+@media (max-width: 900px) {
+  .desktop-only-btn {
+    display: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .btn-text {
+    display: none !important;
+  }
+  .nav-icon-btn,
+  .txt-btn {
+    padding: 0 6px !important;
+  }
+  .engine-select {
+    display: none !important;
+  }
+  .address-bar-wrap {
+    min-width: 110px !important;
+  }
+}
+
+@media (max-width: 440px) {
+  .browser-navbar {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .feature-controls {
+    gap: 3px;
+  }
 }
 
 /* 主 iframe：彻底撑满整个屏幕宽度与高度，原色真实渲染 */
