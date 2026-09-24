@@ -10,7 +10,7 @@ const (
 	CatCrypto    = "crypto"    // 加密与哈希
 	CatConvert   = "convert"   // 数据转换
 	CatGenerator = "generator" // 生成器
-	CatText      = "text"      // 文本处理
+	CatText      = "text"      // 笔记与文本
 	CatDatetime  = "datetime"  // 日期时间
 	CatNetwork   = "network"   // 网络工具
 	CatImage     = "image"     // 图片工具
@@ -33,7 +33,7 @@ type CategoryMeta struct {
 // Categories 是分类注册表，切片顺序即导航渲染顺序。
 var Categories = []CategoryMeta{
 	{Key: CatFormat, Name: "代码格式化", Icon: "braces", Order: 20},
-	{Key: CatText, Name: "文本处理", Icon: "text", Order: 60},
+	{Key: CatText, Name: "笔记与文本", Icon: "text", Order: 60},
 	{Key: CatDatetime, Name: "日期时间", Icon: "clock", Order: 70},
 	{Key: CatNetwork, Name: "网络工具", Icon: "globe", Order: 80},
 	{Key: CatImage, Name: "图片工具", Icon: "image", Order: 90},

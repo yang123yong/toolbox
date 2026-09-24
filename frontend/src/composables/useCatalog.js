@@ -133,7 +133,7 @@ function search(query) {
 // 独立浏览器预览模式下的兜底分类（当未连接 Wails 桌面后端时）
 const FALLBACK_CATEGORIES = [
     {key: 'format', name: '代码格式化', icon: 'braces', order: 20},
-    {key: 'text', name: '文本处理', icon: 'text', order: 60},
+    {key: 'text', name: '笔记与文本', icon: 'text', order: 60},
     {key: 'datetime', name: '日期时间', icon: 'clock', order: 70},
     {key: 'network', name: '网络工具', icon: 'globe', order: 80},
     {key: 'image', name: '图片工具', icon: 'image', order: 90},
@@ -151,10 +151,10 @@ const FALLBACK_TOOLS = [
     {id: 'lan-ip-scan', name: '局域网 IP 扫描', description: '内网活跃主机并发探测与端口扫描', category: 'network', icon: 'search'},
     {id: 'image-base64', name: '图片 / Base64 互转', description: '本地图片与 DataURL 双向编解码', category: 'image', icon: 'image'},
     {id: 'hj212', name: 'HJ212 报文工具', description: '环保协议报文打包、解析与校验', category: 'protocol', icon: 'file'},
-    {id: 'tcp-debugger', name: 'TCP 调试工具', description: 'TCP Client / Server 连接与报文收发调试', category: 'protocol', icon: 'plug'},
-    {id: 'serial-debugger', name: '串口调试工具', description: 'COM 端口通信、十六进制与 ASCII 收发', category: 'protocol', icon: 'plug'},
+    {id: 'tcp-debugger', name: 'TCP 调试工具', description: 'TCP Client / Server 连接与报文收发调试', category: 'network', icon: 'plug'},
+    {id: 'serial-debugger', name: '串口调试工具', description: 'COM 端口通信、十六进制与 ASCII 收发', category: 'network', icon: 'plug'},
     {id: 'w200p-watch', name: 'W200P 报文监视', description: 'W200P 工业协议数据包抓包与监视', category: 'protocol', icon: 'monitor'},
-    {id: 'socket-sniffer', name: 'Socket 嗅探工具', description: '网络通信报文捕获与嗅探分析', category: 'protocol', icon: 'monitor'},
+    {id: 'socket-sniffer', name: '网络抓包工具', description: '网络通信报文捕获与嗅探分析', category: 'network', icon: 'shuffle'},
     {id: 'http-client', name: 'HTTP 接口调试', description: '轻量 REST API 接口测试与调试', category: 'network', icon: 'globe'},
     {id: 'web-browser', name: '内嵌网页浏览器', description: '多标签页内嵌极简浏览器', category: 'network', icon: 'globe'},
     {id: 'sys-info', name: '系统信息', description: 'CPU、内存、磁盘与系统网络概况', category: 'system', icon: 'monitor'},

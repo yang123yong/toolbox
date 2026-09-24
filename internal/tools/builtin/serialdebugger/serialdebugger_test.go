@@ -13,8 +13,8 @@ func TestSerialDebugger_Info(t *testing.T) {
 	if info.ID != ToolID {
 		t.Errorf("expected ID %s, got %s", ToolID, info.ID)
 	}
-	if info.Category != "protocol" {
-		t.Errorf("expected Category protocol, got %s", info.Category)
+	if info.Category != "network" {
+		t.Errorf("expected Category network, got %s", info.Category)
 	}
 }
 

@@ -143,7 +143,7 @@ func (t *Tool) Info() tools.Info {
 		ID:          ToolID,
 		Name:        "TCP 调试工具",
 		Description: "强大的网络 Socket 调试利器：支持 TCP 客户端与服务端双模式、HEX/ASCII 收发高亮、多客户端管理与自动响应",
-		Category:    tools.CatProtocol,
+		Category:    tools.CatNetwork,
 		Tags:        []string{"TCP调试", "网络测试", "Socket", "TCP Server", "TCP Client", "HEX发送", "网络工具", "协议调试"},
 		Keywords: []string{
 			"tcp", "socket", "客户端", "服务端", "网络调试", "hex",

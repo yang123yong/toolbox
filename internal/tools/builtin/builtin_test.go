@@ -102,16 +102,16 @@ func TestRegisterAllMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("未找到 tcp-debugger 工具")
 	}
-	if got := tools.CategoryOf(tcpInfo.Category).Key; got != tools.CatProtocol {
-		t.Fatalf("tcp-debugger 分类应为 %q，实际 %q", tools.CatProtocol, got)
+	if got := tools.CategoryOf(tcpInfo.Category).Key; got != tools.CatNetwork {
+		t.Fatalf("tcp-debugger 分类应为 %q，实际 %q", tools.CatNetwork, got)
 	}
 
 	serialInfo, ok := byID["serial-debugger"]
 	if !ok {
 		t.Fatal("未找到 serial-debugger 工具")
 	}
-	if got := tools.CategoryOf(serialInfo.Category).Key; got != tools.CatProtocol {
-		t.Fatalf("serial-debugger 分类应为 %q，实际 %q", tools.CatProtocol, got)
+	if got := tools.CategoryOf(serialInfo.Category).Key; got != tools.CatNetwork {
+		t.Fatalf("serial-debugger 分类应为 %q，实际 %q", tools.CatNetwork, got)
 	}
 
 	webInfo, ok := byID["web-browser"]

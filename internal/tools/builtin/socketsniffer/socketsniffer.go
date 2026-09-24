@@ -80,7 +80,7 @@ func (t *Tool) Info() tools.Info {
 		ID:          ToolID,
 		Name:        "网络抓包工具",
 		Description: "仿经典 IPTool 架构的网络数据包抓包分析利器：支持网卡混杂抓包、端口过滤、数据块匹配、协议树逐层解码与十六进制/文本对照",
-		Category:    tools.CatProtocol,
+		Category:    tools.CatNetwork,
 		Tags:        []string{"抓包", "IPTool", "网络抓包", "数据块匹配", "端口过滤", "TCP抓包", "UDP抓包", "HexDump", "报文分析"},
 		Keywords: []string{
 			"sniffer", "packet", "iptool", "抓包", "raw socket", "混杂模式",
