@@ -44,13 +44,15 @@ onMounted(async () => {
 
     // 检查是否为独立窗口模式启动
     try {
-        const startupToolId = await GetStartupTool()
-        if (startupToolId && byId.value[startupToolId]) {
-            isStandalone.value = true
-            openTool(startupToolId)
-            const toolMeta = byId.value[startupToolId]
-            if (toolMeta?.name) {
-                WindowSetTitle(`${toolMeta.name} - Toolbox`)
+        if (window?.go?.main?.App?.GetStartupTool) {
+            const startupToolId = await GetStartupTool()
+            if (startupToolId && byId.value[startupToolId]) {
+                isStandalone.value = true
+                openTool(startupToolId)
+                const toolMeta = byId.value[startupToolId]
+                if (toolMeta?.name && window?.runtime?.WindowSetTitle) {
+                    WindowSetTitle(`${toolMeta.name} - Toolbox`)
+                }
             }
         }
     } catch (e) {

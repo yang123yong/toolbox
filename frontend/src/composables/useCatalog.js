@@ -130,6 +130,37 @@ function search(query) {
         .map((hit) => hit.tool)
 }
 
+// 独立浏览器预览模式下的兜底分类（当未连接 Wails 桌面后端时）
+const FALLBACK_CATEGORIES = [
+    {key: 'format', name: '代码格式化', icon: 'braces', order: 20},
+    {key: 'text', name: '文本处理', icon: 'text', order: 60},
+    {key: 'datetime', name: '日期时间', icon: 'clock', order: 70},
+    {key: 'network', name: '网络工具', icon: 'globe', order: 80},
+    {key: 'image', name: '图片工具', icon: 'image', order: 90},
+    {key: 'protocol', name: '协议调试', icon: 'plug', order: 200, isDesktop: true},
+    {key: 'system', name: '本地系统', icon: 'monitor', order: 210, isDesktop: true},
+    {key: 'misc', name: '未分类', icon: 'box', order: 900},
+]
+
+// 独立浏览器预览模式下的兜底工具清单
+const FALLBACK_TOOLS = [
+    {id: 'json-formatter', name: 'JSON 格式化', description: 'JSON 缩进美化、压缩与语法校验', category: 'format', icon: 'braces'},
+    {id: 'quick-notepad', name: '随手记', description: '轻量树形笔记与草稿本', category: 'text', icon: 'text'},
+    {id: 'timestamp-conv', name: '时间戳转换', description: 'Unix 时间戳与北京时间双向转换', category: 'datetime', icon: 'clock'},
+    {id: 'net-ip', name: '网络 / IP 工具', description: 'IP 进制转换、Ping 测试与网卡诊断', category: 'network', icon: 'globe'},
+    {id: 'lan-ip-scan', name: '局域网 IP 扫描', description: '内网活跃主机并发探测与端口扫描', category: 'network', icon: 'search'},
+    {id: 'image-base64', name: '图片 / Base64 互转', description: '本地图片与 DataURL 双向编解码', category: 'image', icon: 'image'},
+    {id: 'hj212', name: 'HJ212 报文工具', description: '环保协议报文打包、解析与校验', category: 'protocol', icon: 'file'},
+    {id: 'tcp-debugger', name: 'TCP 调试工具', description: 'TCP Client / Server 连接与报文收发调试', category: 'protocol', icon: 'plug'},
+    {id: 'serial-debugger', name: '串口调试工具', description: 'COM 端口通信、十六进制与 ASCII 收发', category: 'protocol', icon: 'plug'},
+    {id: 'w200p-watch', name: 'W200P 报文监视', description: 'W200P 工业协议数据包抓包与监视', category: 'protocol', icon: 'monitor'},
+    {id: 'socket-sniffer', name: 'Socket 嗅探工具', description: '网络通信报文捕获与嗅探分析', category: 'protocol', icon: 'monitor'},
+    {id: 'http-client', name: 'HTTP 接口调试', description: '轻量 REST API 接口测试与调试', category: 'network', icon: 'globe'},
+    {id: 'web-browser', name: '内嵌网页浏览器', description: '多标签页内嵌极简浏览器', category: 'network', icon: 'globe'},
+    {id: 'sys-info', name: '系统信息', description: 'CPU、内存、磁盘与系统网络概况', category: 'system', icon: 'monitor'},
+    {id: 'static-server', name: '静态文件服务器', description: '本地目录一键启动 HTTP 静态资源服务', category: 'network', icon: 'globe'},
+]
+
 async function load(force = false) {
     if (loaded && !force) {
         return
@@ -137,12 +168,21 @@ async function load(force = false) {
     loading.value = true
     error.value = ''
     try {
+        // 检查是否存在 Wails 运行时注入的 window.go
+        if (typeof window === 'undefined' || !window?.go?.main?.App?.ListTools) {
+            console.warn('[Toolbox] 当前运行在独立外部浏览器中（未检测到 window.go）。已自动载入前端预览目录。若需完整调试 Go 后端，请在项目根目录运行 wails dev 并在桌面窗口中按 F12 调试。')
+            rawTools.value = FALLBACK_TOOLS
+            categories.value = FALLBACK_CATEGORIES
+            loaded = true
+            return
+        }
+
         const [toolList, categoryList] = await Promise.all([ListTools(), ListCategories()])
         rawTools.value = toolList || []
         categories.value = categoryList || []
         loaded = true
     } catch (e) {
-        error.value = `工具目录加载失败：${e}`
+        error.value = `工具目录加载失败：${e?.message || e}`
     } finally {
         loading.value = false
     }

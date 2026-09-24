@@ -36,6 +36,9 @@ export function useToolRunner(toolId) {
 
         const startedAt = performance.now()
         try {
+            if (!window?.go?.main?.App?.RunTool) {
+                throw new Error('当前为外部浏览器预览模式，未连接 Wails 桌面后端')
+            }
             const result = await RunTool(toolId, JSON.stringify(payload))
             state.result = result
             state.elapsed = Math.round(performance.now() - startedAt)
@@ -56,6 +59,9 @@ export function useToolRunner(toolId) {
     // silentRun 静默调用：供定时轮询等后台任务调用，不污染 running/status/statusText
     async function silentRun(payload = {}) {
         try {
+            if (!window?.go?.main?.App?.RunTool) {
+                return null
+            }
             return await RunTool(toolId, JSON.stringify(payload))
         } catch (e) {
             return null
