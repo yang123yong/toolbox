@@ -2,7 +2,7 @@
 import { reactive, onUnmounted } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
-import { ClipboardSetText } from '@wailsjs/runtime/runtime'
+import { useClipboard } from '@/composables/useClipboard.js'
 
 defineProps({
   tool: {
@@ -98,19 +98,18 @@ const state = reactive({
 })
 
 const { state: runner, run } = useToolRunner('w200p-watch')
+const { copy } = useClipboard()
 
 let copyTimer = null
 async function copyText(text, key = 'default') {
   if (!text) return
-  try {
-    await ClipboardSetText(text)
+  const ok = await copy(text, '已复制到剪贴板')
+  if (ok) {
     state.copiedKey = key
     if (copyTimer) clearTimeout(copyTimer)
     copyTimer = setTimeout(() => {
       state.copiedKey = ''
     }, 1800)
-  } catch (e) {
-    state.error = '复制失败：' + String(e)
   }
 }
 

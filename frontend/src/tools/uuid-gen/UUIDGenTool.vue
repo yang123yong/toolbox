@@ -28,19 +28,10 @@ const options = reactive({
 const viewMode = ref('list') // 'list' | 'text'
 const generatedList = ref([])
 const generatedText = ref('')
-const copyToast = ref('')
-
-function showToast(tip = '已复制') {
-  copyToast.value = tip
-  setTimeout(() => {
-    copyToast.value = ''
-  }, 1800)
-}
 
 async function handleCopy(text, tip = '已复制') {
   if (!text) return
-  const ok = await copy(text)
-  if (ok) showToast(tip)
+  await copy(text, tip)
 }
 
 async function generate() {
@@ -125,13 +116,6 @@ onMounted(() => {
     </template>
 
     <div class="uuid-tool-layout">
-      <!-- 复制 Toast 提示框 -->
-      <transition name="toast-fade">
-        <div v-if="copyToast" class="copy-toast-tip">
-          ✓ {{ copyToast }}
-        </div>
-      </transition>
-
       <!-- 参数配置卡片 -->
       <div class="card-box">
         <div class="card-head">
@@ -613,28 +597,6 @@ onMounted(() => {
 
 .font-mono {
   font-family: Consolas, Monaco, monospace;
-}
-
-.copy-toast-tip {
-  position: absolute;
-  top: -6px;
-  right: 12px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
-  padding: 8px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-  z-index: 2500;
-}
-
-.toast-fade-enter-active, .toast-fade-leave-active {
-  transition: all 0.3s ease;
-}
-.toast-fade-enter-from, .toast-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-12px);
 }
 
 /* 浅色模式专属微调 */

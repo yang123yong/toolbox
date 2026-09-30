@@ -11,12 +11,14 @@ import DocViewerModal from '@/components/DocViewerModal.vue'
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
+import {useToast} from '@/composables/useToast.js'
 import {GetStartupTool} from '@wailsjs/go/main/App'
 import {WindowSetTitle} from '@wailsjs/runtime/runtime'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
 const {allCatalog, catalog, navGroups, byId, error, load, search} = useCatalog()
 const {favorites, recent, collapsed, isToolVisible, toggleFavorite, pushRecent, prune, toggleCollapsed} = usePreferences()
+const {toastMessage, toastType, toastVisible} = useToast()
 
 // 视图状态机：activeId 非空 -> 工具页；否则 home（欢迎页）| list（工具列表）
 const activeId = ref('')
@@ -357,7 +359,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   :subtitle="listSubtitle"
                   :title="listTitle"
                   :tools="listTools"
-                  @back-home="goHome"
                   @select="openTool"
                   @toggle-favorite="toggleFavorite"
               />
@@ -369,7 +370,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   :tools="catalog"
                   @open-category="openList('category', $event)"
                   @open-mode="openList($event)"
-                  @open-doc="handleOpenDoc"
                   @select-tool="openTool"
               />
             </div>
@@ -413,6 +413,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         :tool-name="currentDocToolName"
         @close="docViewerOpen = false"
     />
+
+    <!-- 全局悬浮反馈 Toast -->
+    <transition name="app-toast-fade">
+      <div v-if="toastVisible" class="app-global-toast" :class="`toast-${toastType}`">
+        <span class="toast-indicator">
+          <svg v-if="toastType === 'success'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <svg v-else-if="toastType === 'error'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          <svg v-else-if="toastType === 'warn'" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        </span>
+        <span class="toast-content">{{ toastMessage }}</span>
+      </div>
+    </transition>
   </div>
 </template>
 

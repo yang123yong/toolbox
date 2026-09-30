@@ -24,6 +24,8 @@ export const toolComponents = {
     'hash-calc': defineAsyncComponent(() => import('./hash-calc/HashCalcTool.vue')),
     'uuid-gen': defineAsyncComponent(() => import('./uuid-gen/UUIDGenTool.vue')),
     'text-diff': defineAsyncComponent(() => import('./text-diff/TextDiffTool.vue')),
+    'port-inspector': defineAsyncComponent(() => import('./port-inspector/PortInspectorTool.vue')),
+    'modbus-debugger': defineAsyncComponent(() => import('./modbus-debugger/ModbusDebuggerTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

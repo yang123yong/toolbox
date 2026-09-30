@@ -2,7 +2,7 @@
 import {computed, onUnmounted, reactive, watch} from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import {useToolRunner} from '@/composables/useToolRunner.js'
-import {ClipboardSetText} from '@wailsjs/runtime/runtime'
+import {useClipboard} from '@/composables/useClipboard.js'
 
 // 页面骨架（标题栏 / 操作栏 / 状态栏）与返回、收藏能力由 ToolLayout 统一提供，
 // 本组件只保留四个业务面板与自身状态
@@ -255,14 +255,15 @@ const doCompare = async () => {
 }
 
 // 复制反馈按来源区分（同一时刻只提示最近一次复制）
+const {copy} = useClipboard()
 let copyTimer = null
 
 async function copyText(text, key = 'default') {
     if (!text) {
         return
     }
-    try {
-        await ClipboardSetText(text)
+    const ok = await copy(text, '已复制到剪贴板')
+    if (ok) {
         state.copiedKey = key
         if (copyTimer) {
             clearTimeout(copyTimer)
@@ -270,8 +271,6 @@ async function copyText(text, key = 'default') {
         copyTimer = setTimeout(() => {
             state.copiedKey = ''
         }, 1800)
-    } catch (e) {
-        state.error = '复制失败：' + String(e)
     }
 }
 

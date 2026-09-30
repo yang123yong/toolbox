@@ -599,6 +599,10 @@ onUnmounted(() => {
           <button class="go-btn" title="立即前往" @click="navigateTo(state.inputUrl)">
             前往
           </button>
+
+          <button class="txt-btn nav-icon-btn" title="复制当前网页链接" @click="copy(state.currentUrl, '已复制当前网页链接')">
+            <span class="btn-icon">📋</span>
+          </button>
         </div>
 
         <!-- 右侧核心功能组（响应式折叠，小窗口友好） -->

@@ -18,7 +18,6 @@ const { copy } = useClipboard()
 
 const sysData = ref(null)
 const activeTab = ref('overview') // 'overview' | 'disks' | 'net' | 'env'
-const copyToast = ref('')
 
 async function fetchSysInfo() {
   runner.running = true
@@ -80,13 +79,7 @@ ${diskLines}
 ${netLines}
 ==========================================`
 
-  const ok = await copy(report)
-  if (ok) {
-    copyToast.value = '系统报告已成功复制到剪贴板！'
-    setTimeout(() => {
-      copyToast.value = ''
-    }, 2000)
-  }
+  await copy(report, '系统报告已成功复制到剪贴板！')
 }
 
 onMounted(() => {
@@ -143,13 +136,6 @@ onMounted(() => {
     </template>
 
     <div class="sys-container">
-      <!-- 复制 Toast 提示 -->
-      <transition name="toast-fade">
-        <div v-if="copyToast" class="copy-toast-tip">
-          ✓ {{ copyToast }}
-        </div>
-      </transition>
-
       <div v-if="!sysData && runner.running" class="loading-state">
         <div class="spinner"></div>
         <span>正在读取本地硬件及系统配置...</span>
@@ -733,26 +719,4 @@ onMounted(() => {
 }
 .ip-tag.ipv4 { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
 .ip-tag.ipv6 { background: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
-
-.copy-toast-tip {
-  position: absolute;
-  top: 0;
-  right: 12px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
-  padding: 8px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-  z-index: 2500;
-}
-
-.toast-fade-enter-active, .toast-fade-leave-active {
-  transition: all 0.3s ease;
-}
-.toast-fade-enter-from, .toast-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-12px);
-}
 </style>

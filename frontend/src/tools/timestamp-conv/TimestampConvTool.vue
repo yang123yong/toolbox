@@ -44,8 +44,6 @@ const dateState = reactive({
   error: '',
 })
 
-const copyToast = ref('')
-
 async function updateLiveClock() {
   if (!isLiveTicking.value) return
   const now = new Date()
@@ -186,13 +184,7 @@ function setDatePreset(presetType) {
 
 async function handleCopy(text, label = '内容') {
   if (!text) return
-  const ok = await copy(String(text))
-  if (ok) {
-    copyToast.value = `已成功复制 ${label} 到剪贴板`
-    setTimeout(() => {
-      copyToast.value = ''
-    }, 1800)
-  }
+  await copy(String(text), `已成功复制 ${label} 到剪贴板`)
 }
 
 onMounted(() => {
@@ -245,13 +237,6 @@ onUnmounted(() => {
     </template>
 
     <div class="ts-container">
-      <!-- 复制 Toast 提示框 -->
-      <transition name="toast-fade">
-        <div v-if="copyToast" class="copy-toast-tip">
-          ✓ {{ copyToast }}
-        </div>
-      </transition>
-
       <!-- 模块 1：Unix 时间戳 => 日期时间 -->
       <div class="card-box">
         <div class="card-head">
@@ -659,27 +644,5 @@ onUnmounted(() => {
 
 .font-mono {
   font-family: Consolas, Monaco, monospace;
-}
-
-.copy-toast-tip {
-  position: absolute;
-  top: 0;
-  right: 12px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
-  padding: 8px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-  z-index: 2500;
-}
-
-.toast-fade-enter-active, .toast-fade-leave-active {
-  transition: all 0.3s ease;
-}
-.toast-fade-enter-from, .toast-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-12px);
 }
 </style>

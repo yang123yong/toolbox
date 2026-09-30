@@ -175,7 +175,7 @@ async function clearLogs() {
 }
 
 function copyUrl(url) {
-  copy(url)
+  copy(url, '服务访问地址已复制到剪贴板')
 }
 
 function getStatusBadgeClass(status) {

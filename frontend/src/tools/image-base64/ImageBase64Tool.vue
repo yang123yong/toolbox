@@ -17,7 +17,6 @@ const { state: runner, run } = useToolRunner('image-base64')
 const { copy } = useClipboard()
 
 const activeTab = ref('img2b64') // 'img2b64' | 'b642img'
-const copyToast = ref('')
 
 // Mode 1: Image to Base64
 const imgFile = ref(null)
@@ -163,13 +162,7 @@ function formatBytes(bytes) {
 
 async function handleCopy(text, label = '代码') {
   if (!text) return
-  const ok = await copy(text)
-  if (ok) {
-    copyToast.value = `已成功复制 ${label} 到剪贴板`
-    setTimeout(() => {
-      copyToast.value = ''
-    }, 1800)
-  }
+  await copy(text, `已成功复制 ${label} 到剪贴板`)
 }
 </script>
 
@@ -204,13 +197,6 @@ async function handleCopy(text, label = '代码') {
     </template>
 
     <div class="img-container">
-      <!-- Toast 提示 -->
-      <transition name="toast-fade">
-        <div v-if="copyToast" class="copy-toast-tip">
-          ✓ {{ copyToast }}
-        </div>
-      </transition>
-
       <!-- TAB 1: 图片 -> Base64 -->
       <div v-if="activeTab === 'img2b64'" class="tab-pane">
         <div
@@ -653,27 +639,5 @@ async function handleCopy(text, label = '代码') {
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 13px;
-}
-
-.copy-toast-tip {
-  position: absolute;
-  top: 0;
-  right: 12px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
-  padding: 8px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-  z-index: 2500;
-}
-
-.toast-fade-enter-active, .toast-fade-leave-active {
-  transition: all 0.3s ease;
-}
-.toast-fade-enter-from, .toast-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-12px);
 }
 </style>

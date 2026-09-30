@@ -18,7 +18,9 @@ import (
 	"toolbox/internal/tools/builtin/imagebase64"
 	"toolbox/internal/tools/builtin/jsonfmt"
 	"toolbox/internal/tools/builtin/lanipscan"
+	"toolbox/internal/tools/builtin/modbusdebugger"
 	"toolbox/internal/tools/builtin/netip"
+	"toolbox/internal/tools/builtin/portinspector"
 	"toolbox/internal/tools/builtin/quicknotepad"
 	"toolbox/internal/tools/builtin/serialdebugger"
 	"toolbox/internal/tools/builtin/socketsniffer"
@@ -53,4 +55,6 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(hashcalc.New())
 	r.Register(uuidgen.New())
 	r.Register(textdiff.New())
+	r.Register(portinspector.New())
+	r.Register(modbusdebugger.New())
 }

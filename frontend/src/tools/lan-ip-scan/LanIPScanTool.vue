@@ -276,7 +276,6 @@ async function exportData() {
   }
 }
 
-const copyToast = ref('')
 const copyKey = ref('')
 
 const contextMenu = reactive({
@@ -458,14 +457,12 @@ async function stopPortScan() {
 // 带强实时 UI 反馈的复制处理
 async function handleCopy(text, key, label = '内容') {
   if (!text) return
-  const success = await copy(text)
+  const success = await copy(text, `已成功复制 ${label} 到剪贴板`)
   if (success) {
     copyKey.value = key
-    copyToast.value = `已成功复制 ${label} 到剪贴板`
     setTimeout(() => {
       if (copyKey.value === key) {
         copyKey.value = ''
-        copyToast.value = ''
       }
     }, 1600)
   }
@@ -755,13 +752,6 @@ onUnmounted(() => {
         </table>
       </div>
     </div>
-
-    <!-- 复制成功 Toast 浮动提示框 -->
-    <transition name="toast-fade">
-      <div v-if="copyToast" class="copy-toast-tip">
-        <span class="toast-icon">✓</span> {{ copyToast }}
-      </div>
-    </transition>
 
     <!-- 弹窗：主机详情 -->
     <div v-if="state.activeHost" class="modal-overlay" @click.self="state.activeHost = null">
@@ -1420,35 +1410,6 @@ onUnmounted(() => {
   color: #10b981 !important;
   border-color: #10b981 !important;
   font-weight: 600 !important;
-}
-
-.copy-toast-tip {
-  position: fixed;
-  top: 70px;
-  right: 28px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
-  padding: 8px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-  z-index: 2500;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toast-icon {
-  font-weight: bold;
-}
-
-.toast-fade-enter-active, .toast-fade-leave-active {
-  transition: all 0.3s ease;
-}
-.toast-fade-enter-from, .toast-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-12px);
 }
 
 /* 统一 UI 风格的端口扫描弹窗样式 */

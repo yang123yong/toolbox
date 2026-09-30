@@ -4,6 +4,7 @@ import ToolLayout from '@/components/ToolLayout.vue'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { usePreferences } from '@/composables/usePreferences.js'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useToast } from '@/composables/useToast.js'
 
 const props = defineProps({
   tool: {
@@ -15,6 +16,7 @@ const props = defineProps({
 const emit = defineEmits(['back', 'open-doc'])
 
 const { copy } = useClipboard()
+const { showToast } = useToast()
 const { theme } = usePreferences()
 const { state: runner, run } = useToolRunner('http-client')
 
@@ -1359,8 +1361,9 @@ function downloadResponseBody() {
   URL.revokeObjectURL(url)
 }
 
-function triggerTip(msg) {
+function triggerTip(msg, type = 'success') {
   copySuccessMsg.value = msg
+  showToast(msg, type)
   setTimeout(() => { copySuccessMsg.value = '' }, 2000)
 }
 

@@ -1,0 +1,107 @@
+package portinspector
+
+import (
+	"context"
+	"testing"
+)
+
+func TestPortInspectorInfo(t *testing.T) {
+	tool := New()
+	info := tool.Info()
+	if info.ID != ToolID {
+		t.Fatalf("expected ID %s, got %s", ToolID, info.ID)
+	}
+	if info.Category != "system" {
+		t.Fatalf("expected category system, got %s", info.Category)
+	}
+	if info.DocPath == "" {
+		t.Fatalf("DocPath should not be empty")
+	}
+}
+
+func TestExtractPort(t *testing.T) {
+	cases := []struct {
+		addr string
+		port int
+	}{
+		{"0.0.0.0:80", 80},
+		{"127.0.0.1:8080", 8080},
+		{"[::]:443", 443},
+		{"[::1]:3306", 3306},
+		{"invalid", 0},
+		{"192.168.1.1:", 0},
+	}
+
+	for _, c := range cases {
+		p := extractPort(c.addr)
+		if p != c.port {
+			t.Errorf("extractPort(%q) = %d, expected %d", c.addr, p, c.port)
+		}
+	}
+}
+
+func TestParseNetstatOutput(t *testing.T) {
+	mockNetstat := `
+  协议  本地地址          外部地址        状态           PID
+  TCP    0.0.0.0:80             0.0.0.0:0              LISTENING       1000
+  TCP    127.0.0.1:8080         0.0.0.0:0              LISTENING       2000
+  TCP    192.168.1.5:54321      1.2.3.4:443            ESTABLISHED     3000
+  UDP    0.0.0.0:5353           *:*                                    4000
+`
+	procMap := map[int]string{
+		1000: "nginx.exe",
+		2000: "node.exe",
+		3000: "chrome.exe",
+		4000: "dns.exe",
+	}
+
+	items := parseNetstatOutput(mockNetstat, procMap)
+	if len(items) != 4 {
+		t.Fatalf("expected 4 items, got %d", len(items))
+	}
+
+	if items[0].LocalPort != 80 || items[0].ProcessName != "nginx.exe" || items[0].State != "LISTENING" {
+		t.Errorf("item 0 mismatch: %+v", items[0])
+	}
+	if items[1].LocalPort != 8080 || items[1].ProcessName != "node.exe" {
+		t.Errorf("item 1 mismatch: %+v", items[1])
+	}
+	if items[2].State != "ESTABLISHED" || items[2].PID != 3000 {
+		t.Errorf("item 2 mismatch: %+v", items[2])
+	}
+	if items[3].Protocol != "UDP" || items[3].State != "-" {
+		t.Errorf("item 3 mismatch: %+v", items[3])
+	}
+}
+
+func TestSystemPIDKillProtection(t *testing.T) {
+	// PID <= 4 must be blocked
+	_, err := killProcess(0)
+	if err == nil {
+		t.Errorf("expected error when killing PID 0, got nil")
+	}
+	_, err = killProcess(4)
+	if err == nil {
+		t.Errorf("expected error when killing PID 4, got nil")
+	}
+}
+
+func TestToolRunListPorts(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+	payload := `{"action":"list-ports","protocol":"all","keyword":""}`
+	res, err := tool.Run(ctx, payload)
+	if err != nil {
+		t.Fatalf("tool.Run failed: %v", err)
+	}
+
+	listRes, ok := res.(*ListResult)
+	if !ok {
+		t.Fatalf("expected *ListResult, got %T", res)
+	}
+
+	// Local machine should have some ports open
+	if listRes.Total < 0 {
+		t.Errorf("unexpected negative total")
+	}
+}

@@ -17,15 +17,10 @@ const { state: runner, run, silentRun } = useToolRunner('hex-convert')
 const { copy } = useClipboard()
 
 const activeTab = ref('bytes') // 'bytes' | 'base64' | 'string' | 'radix'
-const copyToast = ref('')
 
 function handleCopy(text, tip = '已复制') {
   if (!text) return
-  copy(String(text))
-  copyToast.value = tip
-  setTimeout(() => {
-    copyToast.value = ''
-  }, 1800)
+  copy(String(text), tip)
 }
 
 // ==========================================
@@ -588,13 +583,6 @@ calculateChecksums()
           <span>多进制与校验和</span>
         </button>
       </nav>
-
-      <!-- 复制反馈 Toast -->
-      <transition name="toast-fade">
-        <div v-if="copyToast" class="copy-toast">
-          ✓ {{ copyToast }}
-        </div>
-      </transition>
 
       <!-- TAB 1: 16 进制与大小端数值 (Bytes & Endian) -->
       <div v-if="activeTab === 'bytes'" class="tab-content">
@@ -1619,29 +1607,6 @@ calculateChecksums()
 .f-label {
   font-size: 12px;
   color: var(--text-dim);
-}
-
-/* 复制 Toast */
-.copy-toast {
-  position: fixed;
-  top: 70px;
-  right: 28px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #ffffff;
-  padding: 8px 18px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
-  z-index: 2500;
-}
-
-.toast-fade-enter-active, .toast-fade-leave-active {
-  transition: all 0.3s ease;
-}
-.toast-fade-enter-from, .toast-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-12px);
 }
 
 /* 浅色模式专属微调 */

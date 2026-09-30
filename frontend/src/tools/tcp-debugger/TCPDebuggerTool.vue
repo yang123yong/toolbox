@@ -382,7 +382,7 @@ function getLogHex(log) {
 
 function copyLog(log) {
   const val = displayFormat.value === 'hex' ? (getLogHex(log) || getLogText(log)) : (getLogText(log) || getLogHex(log))
-  copy(val)
+  copy(val, '数据报文已复制到剪贴板')
 }
 </script>
 

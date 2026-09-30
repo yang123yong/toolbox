@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 19 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 19", len(list))
+	if len(list) != 21 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 21", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -152,5 +152,21 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(diffInfo.Category).Key; got != tools.CatText {
 		t.Fatalf("text-diff 分类应为 %q，实际 %q", tools.CatText, got)
+	}
+
+	portInfo, ok := byID["port-inspector"]
+	if !ok {
+		t.Fatal("未找到 port-inspector 工具")
+	}
+	if got := tools.CategoryOf(portInfo.Category).Key; got != tools.CatSystem {
+		t.Fatalf("port-inspector 分类应为 %q，实际 %q", tools.CatSystem, got)
+	}
+
+	modbusInfo, ok := byID["modbus-debugger"]
+	if !ok {
+		t.Fatal("未找到 modbus-debugger 工具")
+	}
+	if got := tools.CategoryOf(modbusInfo.Category).Key; got != tools.CatProtocol {
+		t.Fatalf("modbus-debugger 分类应为 %q，实际 %q", tools.CatProtocol, got)
 	}
 }
