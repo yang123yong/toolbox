@@ -44,7 +44,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",
-		DocPath:  "",
+		DocPath:  "docs/时间戳转换使用说明.md",
 		Degraded: "本地时间算法，离线完全正常使用",
 	}
 }

@@ -132,12 +132,17 @@ function search(query) {
 
 // 独立浏览器预览模式下的兜底分类（当未连接 Wails 桌面后端时）
 const FALLBACK_CATEGORIES = [
+    {key: 'encoding', name: '编码转换', icon: 'binary', order: 10},
     {key: 'format', name: '代码格式化', icon: 'braces', order: 20},
+    {key: 'crypto', name: '加密与哈希', icon: 'lock', order: 30},
     {key: 'convert', name: '数据转换', icon: 'shuffle', order: 40},
+    {key: 'generator', name: '生成器', icon: 'sparkle', order: 50},
     {key: 'text', name: '笔记与文本', icon: 'text', order: 60},
     {key: 'datetime', name: '日期时间', icon: 'clock', order: 70},
     {key: 'network', name: '网络工具', icon: 'globe', order: 80},
     {key: 'image', name: '图片工具', icon: 'image', order: 90},
+    {key: 'pdf', name: 'PDF 与文件', icon: 'file', order: 100},
+    {key: 'dev', name: '开发辅助', icon: 'code', order: 110},
     {key: 'protocol', name: '协议调试', icon: 'plug', order: 200, isDesktop: true},
     {key: 'system', name: '本地系统', icon: 'monitor', order: 210, isDesktop: true},
     {key: 'misc', name: '未分类', icon: 'box', order: 900},
@@ -145,22 +150,25 @@ const FALLBACK_CATEGORIES = [
 
 // 独立浏览器预览模式下的兜底工具清单
 const FALLBACK_TOOLS = [
-    {id: 'json-formatter', name: 'JSON 格式化', description: 'JSON 缩进美化、压缩与语法校验', category: 'format', icon: 'braces'},
-    {id: 'hex-convert', name: 'Hex 进制转换', description: '16进制/大小端数值转换、Base64与Hex互转、字符串与Hex编解码及多进制换算', category: 'convert', icon: 'shuffle'},
+    {id: 'json-formatter', name: 'JSON 格式化', description: 'JSON 缩进美化、压缩与语法校验', category: 'format', icon: 'braces', docPath: 'docs/JSON格式化使用说明.md'},
+    {id: 'hex-convert', name: 'Hex 进制转换', description: '16进制/大小端数值转换、Base64与Hex互转、字符串与Hex编解码及多进制换算', category: 'convert', icon: 'shuffle', docPath: 'docs/Hex进制转换使用说明.md'},
     {id: 'quick-notepad', name: '随手记', description: '轻量树形笔记与草稿本', category: 'text', icon: 'text'},
-    {id: 'timestamp-conv', name: '时间戳转换', description: 'Unix 时间戳与北京时间双向转换', category: 'datetime', icon: 'clock'},
+    {id: 'timestamp-conv', name: '时间戳转换', description: 'Unix 时间戳与北京时间双向转换', category: 'datetime', icon: 'clock', docPath: 'docs/时间戳转换使用说明.md'},
     {id: 'net-ip', name: '网络 / IP 工具', description: 'IP 进制转换、Ping 测试与网卡诊断', category: 'network', icon: 'globe'},
     {id: 'lan-ip-scan', name: '局域网 IP 扫描', description: '内网活跃主机并发探测与端口扫描', category: 'network', icon: 'search'},
-    {id: 'image-base64', name: '图片 / Base64 互转', description: '本地图片与 DataURL 双向编解码', category: 'image', icon: 'image'},
-    {id: 'hj212', name: 'HJ212 报文工具', description: '环保协议报文打包、解析与校验', category: 'protocol', icon: 'file'},
+    {id: 'image-base64', name: '图片 / Base64 互转', description: '本地图片与 DataURL 双向编解码', category: 'image', icon: 'image', docPath: 'docs/图片Base64互转使用说明.md'},
+    {id: 'hj212', name: 'HJ212 报文工具', description: '环保协议报文打包、解析与校验', category: 'protocol', icon: 'file', docPath: 'docs/HJ212报文工具使用说明.md'},
     {id: 'tcp-debugger', name: 'TCP 调试工具', description: 'TCP Client / Server 连接与报文收发调试', category: 'network', icon: 'plug'},
     {id: 'serial-debugger', name: '串口调试工具', description: 'COM 端口通信、十六进制与 ASCII 收发', category: 'network', icon: 'plug'},
     {id: 'w200p-watch', name: 'W200P 报文监视', description: 'W200P 工业协议数据包抓包与监视', category: 'protocol', icon: 'monitor'},
     {id: 'socket-sniffer', name: '网络抓包工具', description: '网络通信报文捕获与嗅探分析', category: 'network', icon: 'shuffle'},
     {id: 'http-client', name: 'HTTP 接口调试', description: '轻量 REST API 接口测试与调试', category: 'network', icon: 'globe'},
-    {id: 'web-browser', name: '内嵌网页浏览器', description: '多标签页内嵌极简浏览器', category: 'network', icon: 'globe'},
+    {id: 'web-browser', name: '内嵌网页浏览器', description: '多标签页内嵌极简浏览器', category: 'network', icon: 'globe', docPath: 'docs/内嵌网页浏览器使用说明.md'},
     {id: 'sys-info', name: '系统信息', description: 'CPU、内存、磁盘与系统网络概况', category: 'system', icon: 'monitor'},
     {id: 'static-server', name: '静态文件服务器', description: '本地目录一键启动 HTTP 静态资源服务', category: 'network', icon: 'globe'},
+    {id: 'hash-calc', name: 'Hash 计算器', description: '文本与文件哈希摘要计算', category: 'crypto', icon: 'lock', docPath: 'docs/Hash计算器使用说明.md'},
+    {id: 'uuid-gen', name: 'UUID 生成器', description: '批量生成标准 UUID', category: 'generator', icon: 'sparkle', docPath: 'docs/UUID生成器使用说明.md'},
+    {id: 'text-diff', name: '文本对比', description: '文本与代码差异对比工具', category: 'text', icon: 'text', docPath: 'docs/文本对比使用说明.md'},
 ]
 
 async function load(force = false) {

@@ -7,6 +7,7 @@ import TitleBar from '@/components/TitleBar.vue'
 import ToolGrid from '@/components/ToolGrid.vue'
 import WelcomeView from '@/components/WelcomeView.vue'
 import ToolSettingsModal from '@/components/ToolSettingsModal.vue'
+import DocViewerModal from '@/components/DocViewerModal.vue'
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
@@ -26,6 +27,9 @@ const paletteOpen = ref(false)
 const paletteQuery = ref('')
 const notice = ref('')
 const settingsOpen = ref(false)
+const docViewerOpen = ref(false)
+const currentDocPath = ref('')
+const currentDocToolName = ref('')
 
 // 多标签页（Multi-Tabs）状态模型
 const openTabs = ref([]) // 各项格式: { id, name, icon }
@@ -160,8 +164,7 @@ function openTool(id) {
 
 function selectTab(id) {
     if (id === 'home') {
-        activeTabId.value = 'home'
-        activeId.value = ''
+        goHome()
     } else {
         activeTabId.value = id
         activeId.value = id
@@ -234,9 +237,13 @@ function handleSidebarSelect(payload) {
     openList(payload.mode, payload.key || '')
 }
 
-// 使用说明文档打开能力（后端绑定）尚未接入，先给出路径提示，避免出现无响应的按钮
+// 打开使用说明文档弹窗
 function handleOpenDoc(path) {
-    notice.value = `使用说明文档：${path}（文档打开能力将在后续批次接入）`
+    if (!path) return
+    currentDocPath.value = path
+    const tool = activeId.value ? byId.value[activeId.value] : null
+    currentDocToolName.value = tool?.name || ''
+    docViewerOpen.value = true
 }
 
 // 全局快捷键：Ctrl/Cmd + K 聚焦搜索；Ctrl/Cmd + W 关闭当前标签；Esc 返回或关闭标签
@@ -258,6 +265,10 @@ function onKeydown(event) {
         }
     }
     if (event.key !== 'Escape') {
+        return
+    }
+    if (docViewerOpen.value) {
+        docViewerOpen.value = false
         return
     }
     if (paletteOpen.value) {
@@ -292,6 +303,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           :mode="view === 'list' ? 'list' : 'home'"
           :nav-groups="navGroups"
           :recent="recentTools"
+          @go-home="goHome"
+          @open-doc="handleOpenDoc"
           @select="handleSidebarSelect"
           @toggle-collapse="toggleCollapsed"
           @open-settings="settingsOpen = true"
@@ -344,6 +357,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   :subtitle="listSubtitle"
                   :title="listTitle"
                   :tools="listTools"
+                  @back-home="goHome"
                   @select="openTool"
                   @toggle-favorite="toggleFavorite"
               />
@@ -355,6 +369,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   :tools="catalog"
                   @open-category="openList('category', $event)"
                   @open-mode="openList($event)"
+                  @open-doc="handleOpenDoc"
                   @select-tool="openTool"
               />
             </div>
@@ -389,6 +404,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         v-if="!isStandalone"
         :open="settingsOpen"
         @close="settingsOpen = false"
+    />
+
+    <!-- 使用说明文档阅览弹窗 -->
+    <DocViewerModal
+        :open="docViewerOpen"
+        :doc-path="currentDocPath"
+        :tool-name="currentDocToolName"
+        @close="docViewerOpen = false"
     />
   </div>
 </template>

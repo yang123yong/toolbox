@@ -53,6 +53,7 @@ func (t *Tool) Info() tools.Info {
 		Order:    10,
 		Runtime:  tools.RuntimeHybrid,
 		Stage:    tools.StageStable,
+		DocPath:  "docs/Hex进制转换使用说明.md",
 		Version:  "1.0.0",
 		Degraded: "纯本地算法，完全离线单机可用",
 	}

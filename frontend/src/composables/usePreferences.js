@@ -9,7 +9,7 @@ const KEY_FAVORITES = 'toolbox.preferences.favorites'
 const KEY_RECENT = 'toolbox.preferences.recent'
 const KEY_COLLAPSED = 'toolbox.nav.collapsed'
 const KEY_THEME = 'toolbox.preferences.theme'
-export const DEFAULT_VISIBLE_TOOLS = ['quick-notepad', 'hj212', 'tcp-debugger', 'sys-info']
+export const DEFAULT_VISIBLE_TOOLS = ['quick-notepad', 'hj212', 'tcp-debugger', 'sys-info', 'hash-calc', 'uuid-gen', 'text-diff']
 const KEY_VISIBLE_TOOLS = 'toolbox.preferences.visible_tools_v3'
 
 // 最近使用最多保留的条数
@@ -125,11 +125,22 @@ export function usePreferences() {
         recent.value = []
     }
 
-    // 清理已下线的工具 ID（工具被移除后遗留的收藏 / 最近记录）
+    // 清理已下线的工具 ID，并把新上线的工具自动并入可见列表，避免被旧 localStorage 拦截
     function prune(validIds) {
-        const valid = new Set(validIds || [])
+        if (!validIds || validIds.length === 0) return
+        const valid = new Set(validIds)
         favorites.value = favorites.value.filter((id) => valid.has(id))
         recent.value = recent.value.filter((id) => valid.has(id))
+
+        // 自动识别新工具：若存在于 validIds 但不在 visibleTools 中，自动追加进来
+        const currentVisible = new Set(visibleTools.value)
+        validIds.forEach((id) => {
+            if (!currentVisible.has(id)) {
+                visibleTools.value.push(id)
+            }
+        })
+        // 清理已从后端移除的无效 ID
+        visibleTools.value = visibleTools.value.filter((id) => valid.has(id))
     }
 
     function toggleCollapsed() {

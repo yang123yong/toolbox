@@ -21,6 +21,9 @@ export const toolComponents = {
     'http-client': defineAsyncComponent(() => import('./http-client/HTTPClientTool.vue')),
     'web-browser': defineAsyncComponent(() => import('./web-browser/WebBrowserTool.vue')),
     'hex-convert': defineAsyncComponent(() => import('./hex-convert/HexConvertTool.vue')),
+    'hash-calc': defineAsyncComponent(() => import('./hash-calc/HashCalcTool.vue')),
+    'uuid-gen': defineAsyncComponent(() => import('./uuid-gen/UUIDGenTool.vue')),
+    'text-diff': defineAsyncComponent(() => import('./text-diff/TextDiffTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

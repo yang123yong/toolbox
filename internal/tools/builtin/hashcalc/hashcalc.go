@@ -1,0 +1,232 @@
+// Package hashcalc 提供「Hash 计算器」工具模块：
+//   - 文本哈希计算（MD5、SHA-1、SHA-224、SHA-256、SHA-384、SHA-512、CRC32），支持盐值加盐（前缀/后缀）
+//   - 本地文件哈希流式计算（大文件分片缓冲，不占用额外内存）
+//   - 支持调用 Windows 原生文件选择对话框
+package hashcalc
+
+import (
+	"context"
+	"crypto/md5"
+	"crypto/sha1"
+	"crypto/sha256"
+	"crypto/sha512"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"hash/crc32"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"toolbox/internal/tools"
+)
+
+const ToolID = "hash-calc"
+
+const (
+	ActionCalcText   = "calc-text"
+	ActionCalcFile   = "calc-file"
+	ActionSelectFile = "select-file"
+)
+
+type Payload struct {
+	Action   string `json:"action"`
+	Text     string `json:"text,omitempty"`
+	Salt     string `json:"salt,omitempty"`
+	SaltPos  string `json:"saltPos,omitempty"` // "none" | "prefix" | "suffix"
+	FilePath string `json:"filePath,omitempty"`
+}
+
+type TextHashResult struct {
+	Length int    `json:"length"` // 字节长度
+	MD5    string `json:"md5"`
+	SHA1   string `json:"sha1"`
+	SHA224 string `json:"sha224"`
+	SHA256 string `json:"sha256"`
+	SHA384 string `json:"sha384"`
+	SHA512 string `json:"sha512"`
+	CRC32  string `json:"crc32"`
+}
+
+type FileHashResult struct {
+	FilePath          string `json:"filePath"`
+	FileName          string `json:"fileName"`
+	FileSize          int64  `json:"fileSize"`
+	FileSizeFormatted string `json:"fileSizeFormatted"`
+	MD5               string `json:"md5"`
+	SHA1              string `json:"sha1"`
+	SHA256            string `json:"sha256"`
+	SHA512            string `json:"sha512"`
+	CRC32             string `json:"crc32"`
+}
+
+type Tool struct{}
+
+func New() *Tool { return &Tool{} }
+
+func (t *Tool) Info() tools.Info {
+	return tools.Info{
+		ID:          ToolID,
+		Name:        "Hash 计算器",
+		Description: "文本与文件哈希摘要计算（MD5、SHA-1/256/512、CRC32），支持加盐与哈希一致性比对",
+		Category:    tools.CatCrypto,
+		Tags:        []string{"Hash", "哈希", "MD5", "SHA256", "SHA1", "SHA512", "CRC32", "摘要", "校验"},
+		Keywords: []string{
+			"hash", "md5", "sha1", "sha256", "sha512", "crc32", "digest", "checksum",
+			"哈希", "散列", "文件校验", "校验和",
+		},
+		Icon:     "lock",
+		Order:    10,
+		DocPath:  "docs/Hash计算器使用说明.md",
+		Runtime:  tools.RuntimeBackend,
+		Stage:    tools.StageStable,
+		Version:  "1.0.0",
+		Degraded: "纯本地离线计算，文件按数据流分块计算摘要",
+	}
+}
+
+func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
+	var p Payload
+	if err := json.Unmarshal([]byte(payload), &p); err != nil {
+		return nil, fmt.Errorf("参数解析失败: %w", err)
+	}
+
+	switch p.Action {
+	case ActionCalcText:
+		return t.calcTextHash(p.Text, p.Salt, p.SaltPos), nil
+
+	case ActionCalcFile:
+		return t.calcFileHash(p.FilePath)
+
+	case ActionSelectFile:
+		return t.selectFile(ctx, p.FilePath)
+
+	default:
+		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
+	}
+}
+
+func (t *Tool) calcTextHash(rawText, salt, saltPos string) TextHashResult {
+	finalStr := rawText
+	if salt != "" {
+		if saltPos == "prefix" {
+			finalStr = salt + rawText
+		} else if saltPos == "suffix" {
+			finalStr = rawText + salt
+		}
+	}
+	bytesData := []byte(finalStr)
+
+	// MD5
+	m := md5.Sum(bytesData)
+	// SHA1
+	s1 := sha1.Sum(bytesData)
+	// SHA224
+	s224 := sha256.Sum224(bytesData)
+	// SHA256
+	s256 := sha256.Sum256(bytesData)
+	// SHA384
+	s384 := sha512.Sum384(bytesData)
+	// SHA512
+	s512 := sha512.Sum512(bytesData)
+	// CRC32 IEEE
+	c32 := crc32.ChecksumIEEE(bytesData)
+
+	return TextHashResult{
+		Length: len(bytesData),
+		MD5:    hex.EncodeToString(m[:]),
+		SHA1:   hex.EncodeToString(s1[:]),
+		SHA224: hex.EncodeToString(s224[:]),
+		SHA256: hex.EncodeToString(s256[:]),
+		SHA384: hex.EncodeToString(s384[:]),
+		SHA512: hex.EncodeToString(s512[:]),
+		CRC32:  fmt.Sprintf("%08X", c32),
+	}
+}
+
+func (t *Tool) calcFileHash(filePath string) (*FileHashResult, error) {
+	if strings.TrimSpace(filePath) == "" {
+		return nil, fmt.Errorf("文件路径不能为空")
+	}
+
+	cleanPath := filepath.Clean(filePath)
+	info, err := os.Stat(cleanPath)
+	if err != nil {
+		return nil, fmt.Errorf("读取文件信息失败: %w", err)
+	}
+	if info.IsDir() {
+		return nil, fmt.Errorf("指定的路径是目录，请选择文件")
+	}
+
+	file, err := os.Open(cleanPath)
+	if err != nil {
+		return nil, fmt.Errorf("打开文件失败: %w", err)
+	}
+	defer file.Close()
+
+	hMD5 := md5.New()
+	hSHA1 := sha1.New()
+	hSHA256 := sha256.New()
+	hSHA512 := sha512.New()
+	hCRC32 := crc32.NewIEEE()
+
+	// 使用 MultiWriter 一趟流式读取完成所有摘要计算
+	mw := io.MultiWriter(hMD5, hSHA1, hSHA256, hSHA512, hCRC32)
+
+	buf := make([]byte, 64*1024) // 64KB 缓冲区
+	if _, err := io.CopyBuffer(mw, file, buf); err != nil {
+		return nil, fmt.Errorf("计算文件哈希出错: %w", err)
+	}
+
+	return &FileHashResult{
+		FilePath:          cleanPath,
+		FileName:          filepath.Base(cleanPath),
+		FileSize:          info.Size(),
+		FileSizeFormatted: formatFileSize(info.Size()),
+		MD5:               hex.EncodeToString(hMD5.Sum(nil)),
+		SHA1:              hex.EncodeToString(hSHA1.Sum(nil)),
+		SHA256:            hex.EncodeToString(hSHA256.Sum(nil)),
+		SHA512:            hex.EncodeToString(hSHA512.Sum(nil)),
+		CRC32:             fmt.Sprintf("%08X", hCRC32.Sum32()),
+	}, nil
+}
+
+func (t *Tool) selectFile(ctx context.Context, defaultPath string) (map[string]string, error) {
+	var selected string
+	var err error
+
+	defaultDir := ""
+	if defaultPath != "" {
+		defaultDir = filepath.Dir(defaultPath)
+	}
+
+	if ctx != nil {
+		selected, err = wailsRuntime.OpenFileDialog(ctx, wailsRuntime.OpenDialogOptions{
+			DefaultDirectory: defaultDir,
+			Title:            "选择要计算哈希的文件",
+		})
+	}
+
+	if err != nil || selected == "" {
+		return map[string]string{"filePath": defaultPath}, nil
+	}
+
+	absSelected, _ := filepath.Abs(selected)
+	return map[string]string{"filePath": absSelected}, nil
+}
+
+func formatFileSize(bytes int64) string {
+	const unit = 1024
+	if bytes < unit {
+		return fmt.Sprintf("%d B", bytes)
+	}
+	div, exp := int64(unit), 0
+	for n := bytes / unit; n >= unit; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.2f %cB", float64(bytes)/float64(div), "KMGTPE"[exp])
+}

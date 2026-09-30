@@ -18,8 +18,16 @@ export function ListTools() {
   return window['go']['main']['App']['ListTools']();
 }
 
+export function OpenDocFile(arg1) {
+  return window['go']['main']['App']['OpenDocFile'](arg1);
+}
+
 export function OpenToolInNewWindow(arg1) {
   return window['go']['main']['App']['OpenToolInNewWindow'](arg1);
+}
+
+export function ReadDoc(arg1) {
+  return window['go']['main']['App']['ReadDoc'](arg1);
 }
 
 export function RelaunchAsAdmin() {

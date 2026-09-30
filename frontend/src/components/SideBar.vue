@@ -42,16 +42,18 @@ defineProps({
     },
 })
 
-const emit = defineEmits(['select', 'toggle-collapse', 'open-settings'])
+const emit = defineEmits(['select', 'toggle-collapse', 'open-settings', 'go-home', 'open-doc'])
 </script>
 
 <template>
   <aside :class="['sidebar', {collapsed}]">
     <header class="brand">
-      <AppLogo :size="34" :rounded="9" />
-      <span v-if="!collapsed" class="brand-text">
-        <strong>Toolbox</strong>
-      </span>
+      <div class="brand-clickable" title="返回主页概览" @click="emit('go-home')">
+        <AppLogo :size="34" :rounded="9" />
+        <span v-if="!collapsed" class="brand-text">
+          <strong>Toolbox</strong>
+        </span>
+      </div>
       <button
           class="brand-toggle"
           type="button"
@@ -225,6 +227,20 @@ const emit = defineEmits(['select', 'toggle-collapse', 'open-settings'])
 
 .theme-icon {
   font-size: 12px;
+}
+
+.brand-clickable {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  transition: opacity 0.15s ease;
+}
+
+.brand-clickable:hover {
+  opacity: 0.85;
 }
 
 .brand-toggle {

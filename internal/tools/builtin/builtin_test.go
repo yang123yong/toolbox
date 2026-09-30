@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 16 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 16", len(list))
+	if len(list) != 19 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 19", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -128,5 +128,29 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(hexInfo.Category).Key; got != tools.CatConvert {
 		t.Fatalf("hex-convert 分类应为 %q，实际 %q", tools.CatConvert, got)
+	}
+
+	hashInfo, ok := byID["hash-calc"]
+	if !ok {
+		t.Fatal("未找到 hash-calc 工具")
+	}
+	if got := tools.CategoryOf(hashInfo.Category).Key; got != tools.CatCrypto {
+		t.Fatalf("hash-calc 分类应为 %q，实际 %q", tools.CatCrypto, got)
+	}
+
+	uuidInfo, ok := byID["uuid-gen"]
+	if !ok {
+		t.Fatal("未找到 uuid-gen 工具")
+	}
+	if got := tools.CategoryOf(uuidInfo.Category).Key; got != tools.CatGenerator {
+		t.Fatalf("uuid-gen 分类应为 %q，实际 %q", tools.CatGenerator, got)
+	}
+
+	diffInfo, ok := byID["text-diff"]
+	if !ok {
+		t.Fatal("未找到 text-diff 工具")
+	}
+	if got := tools.CategoryOf(diffInfo.Category).Key; got != tools.CatText {
+		t.Fatalf("text-diff 分类应为 %q，实际 %q", tools.CatText, got)
 	}
 }

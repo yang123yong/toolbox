@@ -27,6 +27,12 @@ body[data-theme="dark"] {
     --hex-color: #38bdf8;
     --scrollbar-thumb: rgba(255, 255, 255, 0.18);
     --scrollbar-thumb-hover: rgba(255, 255, 255, 0.35);
+    --bg-surface: #223047;
+    --accent-subtle: rgba(90, 169, 255, 0.16);
+    --bg-hover: rgba(255, 255, 255, 0.06);
+    --danger: #ef4444;
+    --success: #22c55e;
+    --font-mono: Consolas, Monaco, "Cascadia Code", monospace;
     --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
 }
 
@@ -38,6 +44,7 @@ body[data-theme="light"] {
     --bg-card: #ffffff;
     --bg-header: #f8fafc;
     --bg-input: #ffffff;
+    --bg-surface: #ffffff;
     --border: rgba(15, 23, 42, 0.12);
     --border-color: rgba(15, 23, 42, 0.12);
     --border-strong: rgba(15, 23, 42, 0.25);
@@ -48,6 +55,11 @@ body[data-theme="light"] {
     --text-muted: #475569;
     --accent: #1d4ed8;
     --accent-hover: #1e40af;
+    --accent-subtle: rgba(29, 78, 216, 0.12);
+    --bg-hover: rgba(15, 23, 42, 0.04);
+    --danger: #dc2626;
+    --success: #16a34a;
+    --font-mono: Consolas, Monaco, "Cascadia Code", monospace;
     --btn-text: #ffffff;
     --btn-active-bg: rgba(29, 78, 216, 0.15);
     --card-bg: #ffffff;
@@ -1517,8 +1529,9 @@ select option {
 }
 
 .tag-cat {
-    background-color: rgba(90, 169, 255, 0.16);
+    background-color: var(--accent-subtle, rgba(90, 169, 255, 0.16));
     color: var(--accent);
+    font-weight: 500;
 }
 
 /* ---------- 工具页五段式容器 ---------- */

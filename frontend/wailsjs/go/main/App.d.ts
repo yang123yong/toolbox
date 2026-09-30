@@ -10,7 +10,11 @@ export function ListCategories():Promise<Array<tools.CategoryMeta>>;
 
 export function ListTools():Promise<Array<tools.Info>>;
 
+export function OpenDocFile(arg1:string):Promise<void>;
+
 export function OpenToolInNewWindow(arg1:string):Promise<void>;
+
+export function ReadDoc(arg1:string):Promise<string>;
 
 export function RelaunchAsAdmin():Promise<void>;
 

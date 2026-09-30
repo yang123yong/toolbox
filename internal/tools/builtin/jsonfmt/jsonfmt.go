@@ -60,6 +60,7 @@ func (t *Tool) Info() tools.Info {
 		Order:       10,
 		Runtime:     tools.RuntimeBackend, // 大输入下沉后端，避免阻塞 WebView
 		Stage:       tools.StageStable,
+		DocPath:     "docs/JSON格式化使用说明.md",
 		Version:     "1.0.0",
 		Degraded:    "", // 纯本地计算，无联网依赖
 	}

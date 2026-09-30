@@ -11,6 +11,7 @@ package builtin
 
 import (
 	"toolbox/internal/tools"
+	"toolbox/internal/tools/builtin/hashcalc"
 	"toolbox/internal/tools/builtin/hexconvert"
 	"toolbox/internal/tools/builtin/hj212"
 	"toolbox/internal/tools/builtin/httpclient"
@@ -24,7 +25,9 @@ import (
 	"toolbox/internal/tools/builtin/staticserver"
 	"toolbox/internal/tools/builtin/sysinfo"
 	"toolbox/internal/tools/builtin/tcpdebugger"
+	"toolbox/internal/tools/builtin/textdiff"
 	"toolbox/internal/tools/builtin/timestampconv"
+	"toolbox/internal/tools/builtin/uuidgen"
 	"toolbox/internal/tools/builtin/w200pwatch"
 	"toolbox/internal/tools/builtin/webbrowser"
 )
@@ -47,4 +50,7 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(httpclient.New())
 	r.Register(webbrowser.New())
 	r.Register(hexconvert.New())
+	r.Register(hashcalc.New())
+	r.Register(uuidgen.New())
+	r.Register(textdiff.New())
 }
