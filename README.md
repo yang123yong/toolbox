@@ -137,3 +137,34 @@ go test ./...
   5. 分批落地路线与验收要点。
 
 > 新增工具模块前，建议先阅读该文档的第 4 章（元数据规范）与第 5 章（职责边界）。
+
+---
+
+## 六、内置工具使用说明文档
+
+当前系统已内置 21 款实用开发工具，点击对应文档可查看详细功能、操作步骤与常见排障指引：
+
+| 分类 | 工具名称 | 工具 ID | 文档链接 |
+| :--- | :--- | :--- | :--- |
+| **代码格式化** | JSON 格式化 / 压缩 | `json-formatter` | [JSON格式化使用说明.md](docs/JSON格式化使用说明.md) |
+| **网络工具** | IP / 子网掩码计算与诊断 | `net-ip` | [网络IP计算使用说明.md](docs/网络IP计算使用说明.md) |
+| **协议调试** | HJ212 环保报文解析与组包 | `hj212` | [HJ212报文工具使用说明.md](docs/HJ212报文工具使用说明.md) |
+| **网络工具** | 局域网设备扫描与监测 | `lan-ip-scan` | [局域网设备扫描使用说明.md](docs/局域网设备扫描使用说明.md) |
+| **本地系统** | 本地系统软硬件信息 | `sys-info` | [系统信息使用说明.md](docs/系统信息使用说明.md) |
+| **日期时间** | 时间戳转换与解析 | `timestamp-conv` | [时间戳转换使用说明.md](docs/时间戳转换使用说明.md) |
+| **图片工具** | 图片 Base64 互转与预览 | `image-base64` | [图片Base64互转使用说明.md](docs/图片Base64互转使用说明.md) |
+| **协议调试** | 欧孚 W200P 手表调试 | `w200p-watch` | [欧孚W200P手表调试使用说明.md](docs/欧孚W200P手表调试使用说明.md) |
+| **笔记与文本** | 随手记 / 笔记本 | `quick-notepad` | [随手记笔记本使用说明.md](docs/随手记笔记本使用说明.md) |
+| **网络工具** | 本地静态服务 (HTTP Server) | `static-server` | [本地静态服务使用说明.md](docs/本地静态服务使用说明.md) |
+| **协议调试** | TCP 客户端与服务端调试 | `tcp-debugger` | [TCP调试工具使用说明.md](docs/TCP调试工具使用说明.md) |
+| **协议调试** | 串口调试工具 (Serial/COM) | `serial-debugger` | [串口调试工具使用说明.md](docs/串口调试工具使用说明.md) |
+| **网络工具** | Socket 抓包分析 (Raw Socket) | `socket-sniffer` | [Socket抓包分析使用说明.md](docs/Socket抓包分析使用说明.md) |
+| **网络工具** | HTTP 接口调试客户端 | `http-client` | [HTTP接口调试使用说明.md](docs/HTTP接口调试使用说明.md) |
+| **开发辅助** | 内嵌网页浏览器 | `web-browser` | [内嵌网页浏览器使用说明.md](docs/内嵌网页浏览器使用说明.md) |
+| **编码转换** | Hex / 进制转换工具 | `hex-convert` | [Hex进制转换使用说明.md](docs/Hex进制转换使用说明.md) |
+| **加密与哈希** | Hash 摘要计算器 | `hash-calc` | [Hash计算器使用说明.md](docs/Hash计算器使用说明.md) |
+| **生成器** | UUID 生成器 | `uuid-gen` | [UUID生成器使用说明.md](docs/UUID生成器使用说明.md) |
+| **文本处理** | 文本与代码差异对比 | `text-diff` | [文本对比使用说明.md](docs/文本对比使用说明.md) |
+| **本地系统** | 端口占用排查与进程终止 | `port-inspector` | [端口占用排查使用说明.md](docs/端口占用排查使用说明.md) |
+| **协议调试** | Modbus 报文解析与校验 | `modbus-debugger` | [Modbus报文工具使用说明.md](docs/Modbus报文工具使用说明.md) |
+

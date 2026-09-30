@@ -634,6 +634,20 @@ button.ghost {
     font-weight: 400;
 }
 
+button.btn-icon,
+.btn-icon {
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+button.btn-icon svg,
+.btn-icon svg {
+    display: block;
+    flex-shrink: 0;
+}
+
 input,
 select,
 textarea {

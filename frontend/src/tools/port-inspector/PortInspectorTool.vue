@@ -16,8 +16,7 @@ defineEmits(['back', 'open-doc'])
 const { showToast } = useToast()
 
 const loading = ref(false)
-const portItems = ref([])
-const stats = ref({ total: 0, listening: 0, established: 0 })
+const rawPortItems = ref([])
 
 // 过滤筛选状态
 const keyword = ref('')
@@ -25,6 +24,124 @@ const protocolFilter = ref('ALL') // ALL | TCP | UDP
 const stateFilter = ref('ALL')    // ALL | LISTENING | ESTABLISHED
 const autoRefresh = ref(false)
 let timer = null
+
+// 统计信息：基于当前筛选匹配结果实时统计
+const stats = computed(() => {
+  let listening = 0
+  let established = 0
+  for (const item of portItems.value) {
+    if (item.state === 'LISTENING') listening++
+    else if (item.state === 'ESTABLISHED') established++
+  }
+  return {
+    total: rawPortItems.value.length,
+    listening,
+    established,
+  }
+})
+
+// 排序状态与处理
+const sortField = ref('localPort') // 'protocol' | 'localPort' | 'foreignAddr' | 'state' | 'pid' | 'processName'
+const sortOrder = ref('asc')       // 'asc' | 'desc'
+
+function handleSort(field) {
+  if (sortField.value === field) {
+    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortField.value = field
+    sortOrder.value = 'asc'
+  }
+}
+
+// 响应式即时过滤与排序：0ms 延迟过滤并根据用户指定列排序
+const portItems = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  const cleanKw = kw.startsWith(':') ? kw.slice(1) : kw
+  const proto = protocolFilter.value
+  const st = stateFilter.value
+
+  const list = rawPortItems.value.filter((item) => {
+    // 协议筛选
+    if (proto !== 'ALL' && item.protocol !== proto) return false
+
+    // 状态筛选
+    if (st !== 'ALL' && item.state !== st) return false
+
+    // 关键字筛选
+    if (kw) {
+      const portStr = String(item.localPort)
+      const portMatch = portStr === cleanKw || portStr.includes(cleanKw)
+      const localMatch = (item.localAddr || '').toLowerCase().includes(kw)
+      const foreignMatch = (item.foreignAddr || '').toLowerCase().includes(kw)
+      const nameMatch = (item.processName || '').toLowerCase().includes(kw)
+      const pidStr = String(item.pid)
+      const pidMatch = pidStr === cleanKw || pidStr.includes(cleanKw)
+
+      if (!portMatch && !localMatch && !foreignMatch && !nameMatch && !pidMatch) {
+        return false
+      }
+    }
+    return true
+  })
+
+  // 列排序
+  const field = sortField.value
+  const factor = sortOrder.value === 'desc' ? -1 : 1
+  return list.sort((a, b) => {
+    let valA = a[field]
+    let valB = b[field]
+
+    if (field === 'localPort' || field === 'pid') {
+      valA = Number(valA) || 0
+      valB = Number(valB) || 0
+      if (valA === valB) {
+        return a.localPort - b.localPort
+      }
+      return (valA - valB) * factor
+    }
+
+    const strA = String(valA || '').toLowerCase()
+    const strB = String(valB || '').toLowerCase()
+    const cmp = strA.localeCompare(strB)
+    if (cmp === 0) {
+      return a.localPort - b.localPort
+    }
+    return cmp * factor
+  })
+})
+
+// 导出 CSV 功能
+function exportCSV() {
+  if (portItems.value.length === 0) {
+    showToast('当前无匹配的端口数据可导出', 'warn')
+    return
+  }
+  const headers = ['协议', '本地端口', '本地地址', '外部地址', '连接状态', 'PID', '占用进程名称', '系统核心进程']
+  const rows = portItems.value.map((item) => [
+    `"${item.protocol}"`,
+    item.localPort,
+    `"${item.localAddr}"`,
+    `"${item.foreignAddr}"`,
+    `"${item.state}"`,
+    item.pid,
+    `"${(item.processName || '').replace(/"/g, '""')}"`,
+    item.isSystem ? '"是"' : '"否"',
+  ])
+  const csvContent = '\ufeff' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  const timeStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  a.href = url
+  a.download = `端口占用记录_${timeStr}.csv`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+  showToast(`已成功导出 ${portItems.value.length} 条端口数据为 CSV`, 'success')
+}
 
 // 确认终止弹窗状态
 const confirmModalOpen = ref(false)
@@ -38,18 +155,13 @@ async function fetchPorts(isSilent = false) {
   try {
     const payload = JSON.stringify({
       action: 'list-ports',
-      protocol: protocolFilter.value,
-      state: stateFilter.value,
-      keyword: keyword.value.trim(),
+      protocol: 'ALL',
+      state: 'ALL',
+      keyword: '',
     })
     const res = await RunTool('port-inspector', payload)
-    if (res) {
-      portItems.value = res.items || []
-      stats.value = {
-        total: res.total || 0,
-        listening: res.listening || 0,
-        established: res.established || 0,
-      }
+    if (res && Array.isArray(res.items)) {
+      rawPortItems.value = res.items
     }
   } catch (err) {
     showToast(`获取端口信息失败: ${err?.message || err}`, 'error')
@@ -59,18 +171,6 @@ async function fetchPorts(isSilent = false) {
     }
   }
 }
-
-watch([protocolFilter, stateFilter], () => {
-  fetchPorts()
-})
-
-let searchDebounce = null
-watch(keyword, () => {
-  if (searchDebounce) clearTimeout(searchDebounce)
-  searchDebounce = setTimeout(() => {
-    fetchPorts()
-  }, 250)
-})
 
 watch(autoRefresh, (enabled) => {
   if (timer) clearInterval(timer)
@@ -198,6 +298,21 @@ async function executeKill() {
 
             <button
               type="button"
+              class="export-btn"
+              :disabled="portItems.length === 0"
+              title="导出当前筛选结果为 CSV 文件"
+              @click="exportCSV"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>导出 CSV</span>
+            </button>
+
+            <button
+              type="button"
               class="refresh-btn"
               :disabled="loading"
               @click="fetchPorts(false)"
@@ -226,12 +341,95 @@ async function executeKill() {
           <table class="port-table">
             <thead>
               <tr>
-                <th style="width: 80px;">协议</th>
-                <th style="width: 220px;">本地地址与端口</th>
-                <th style="width: 180px;">外部地址</th>
-                <th style="width: 130px;">状态</th>
-                <th style="width: 90px;">PID</th>
-                <th>占用进程名称</th>
+                <th
+                  style="width: 85px;"
+                  class="sortable-th"
+                  :class="{ active: sortField === 'protocol' }"
+                  title="按协议排序"
+                  @click="handleSort('protocol')"
+                >
+                  <div class="th-content">
+                    <span>协议</span>
+                    <span class="sort-icon" :class="{ active: sortField === 'protocol' }">
+                      {{ sortField === 'protocol' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
+                    </span>
+                  </div>
+                </th>
+
+                <th
+                  style="width: 220px;"
+                  class="sortable-th"
+                  :class="{ active: sortField === 'localPort' }"
+                  title="按本地端口排序"
+                  @click="handleSort('localPort')"
+                >
+                  <div class="th-content">
+                    <span>本地地址与端口</span>
+                    <span class="sort-icon" :class="{ active: sortField === 'localPort' }">
+                      {{ sortField === 'localPort' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
+                    </span>
+                  </div>
+                </th>
+
+                <th
+                  style="width: 180px;"
+                  class="sortable-th"
+                  :class="{ active: sortField === 'foreignAddr' }"
+                  title="按外部地址排序"
+                  @click="handleSort('foreignAddr')"
+                >
+                  <div class="th-content">
+                    <span>外部地址</span>
+                    <span class="sort-icon" :class="{ active: sortField === 'foreignAddr' }">
+                      {{ sortField === 'foreignAddr' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
+                    </span>
+                  </div>
+                </th>
+
+                <th
+                  style="width: 130px;"
+                  class="sortable-th"
+                  :class="{ active: sortField === 'state' }"
+                  title="按状态排序"
+                  @click="handleSort('state')"
+                >
+                  <div class="th-content">
+                    <span>状态</span>
+                    <span class="sort-icon" :class="{ active: sortField === 'state' }">
+                      {{ sortField === 'state' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
+                    </span>
+                  </div>
+                </th>
+
+                <th
+                  style="width: 95px;"
+                  class="sortable-th"
+                  :class="{ active: sortField === 'pid' }"
+                  title="按 PID 排序"
+                  @click="handleSort('pid')"
+                >
+                  <div class="th-content">
+                    <span>PID</span>
+                    <span class="sort-icon" :class="{ active: sortField === 'pid' }">
+                      {{ sortField === 'pid' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
+                    </span>
+                  </div>
+                </th>
+
+                <th
+                  class="sortable-th"
+                  :class="{ active: sortField === 'processName' }"
+                  title="按进程名称排序"
+                  @click="handleSort('processName')"
+                >
+                  <div class="th-content">
+                    <span>占用进程名称</span>
+                    <span class="sort-icon" :class="{ active: sortField === 'processName' }">
+                      {{ sortField === 'processName' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
+                    </span>
+                  </div>
+                </th>
+
                 <th style="width: 140px; text-align: center;">操作</th>
               </tr>
             </thead>
@@ -259,8 +457,8 @@ async function executeKill() {
                 </td>
               </tr>
               <tr
-                v-for="item in portItems"
-                :key="`${item.protocol}-${item.localAddr}-${item.pid}`"
+                v-for="(item, idx) in portItems"
+                :key="`${item.protocol}-${item.localAddr}-${item.foreignAddr}-${item.pid}-${item.state}-${idx}`"
                 class="port-row"
               >
                 <!-- 协议 -->
@@ -320,9 +518,10 @@ async function executeKill() {
                       type="button"
                       class="btn-icon"
                       title="复制详细信息"
+                      aria-label="复制详细信息"
                       @click="copyInfo(item)"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                         <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                       </svg>
@@ -559,6 +758,44 @@ async function executeKill() {
   cursor: not-allowed;
 }
 
+.export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  color: var(--text);
+  border-radius: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.export-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-subtle, rgba(59, 130, 246, 0.1));
+}
+
+.export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+html[data-theme="light"] .export-btn {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #334155;
+}
+
+html[data-theme="light"] .export-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(29, 78, 216, 0.08);
+}
+
 /* 统计条 */
 .stats-bar {
   display: flex;
@@ -616,6 +853,55 @@ async function executeKill() {
   border-bottom: 1px solid var(--border);
   z-index: 2;
   white-space: nowrap;
+}
+
+.sortable-th {
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+
+.sortable-th:hover {
+  background-color: var(--bg-hover, rgba(255, 255, 255, 0.05));
+  color: var(--text);
+}
+
+.sortable-th.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+html[data-theme="light"] .sortable-th:hover {
+  background-color: rgba(15, 23, 42, 0.04);
+  color: #0f172a;
+}
+
+html[data-theme="light"] .sortable-th.active {
+  color: #1d4ed8;
+}
+
+.th-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sort-icon {
+  font-size: 11px;
+  color: var(--text-dim);
+  opacity: 0.4;
+  transition: all 0.15s;
+  user-select: none;
+}
+
+.sort-icon.active {
+  opacity: 1;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+html[data-theme="light"] .sort-icon.active {
+  color: #1d4ed8;
 }
 
 .port-table td {
@@ -752,17 +1038,49 @@ html[data-theme="light"] .port-row:hover {
   justify-content: center;
   width: 26px;
   height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0 !important;
+  margin: 0;
   border-radius: 4px;
   border: 1px solid var(--border);
   background: var(--bg-card);
-  color: var(--text-dim);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s;
+  box-sizing: border-box;
+}
+
+.btn-icon svg {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  display: block;
+  flex-shrink: 0;
 }
 
 .btn-icon:hover {
   border-color: var(--accent);
   color: var(--accent);
+  background: var(--accent-subtle, rgba(59, 130, 246, 0.1));
+}
+
+html[data-theme="light"] .btn-icon {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #334155;
+}
+
+html[data-theme="light"] .btn-icon:hover {
+  background: rgba(29, 78, 216, 0.08);
+  border-color: #1d4ed8;
+  color: #1d4ed8;
 }
 
 .btn-kill {

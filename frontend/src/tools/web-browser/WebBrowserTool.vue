@@ -22,9 +22,9 @@ const isStandalone = inject('isStandalone', ref(false))
 
 // 预设精简常用网站列表（精简高频稳定站点，移除无法访问与反爬受限站点）
 const DEFAULT_BOOKMARKS = [
-  { name: '笔趣阁', url: 'https://www.biquge.tw/', icon: '📖' },
   { name: '必应搜索', url: 'https://cn.bing.com/', icon: '🔍' },
   { name: '百度一下', url: 'https://www.baidu.com/', icon: '🐾' },
+  { name: 'GitHub', url: 'https://github.com/', icon: '🐙' },
 ]
 
 const STORAGE_KEY_BOOKMARKS = 'toolbox_webbrowser_bookmarks_v2'
@@ -69,7 +69,7 @@ function loadBookmarks() {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const filtered = parsed.filter(b => !b.url?.includes('tophub.today'))
+        const filtered = parsed.filter(b => !b.url?.includes('tophub.today') && !b.url?.includes('biquge') && !b.name?.includes('笔趣阁'))
         if (filtered.length > 0) return filtered
       }
     }
@@ -81,8 +81,8 @@ function loadBookmarks() {
 
 const state = reactive({
   // 浏览地址状态
-  inputUrl: 'https://www.biquge.tw/',
-  currentUrl: 'https://www.biquge.tw/',
+  inputUrl: 'https://cn.bing.com/',
+  currentUrl: 'https://cn.bing.com/',
   actualIframeSrc: '',
   loading: false,
 
@@ -97,7 +97,7 @@ const state = reactive({
   showOpacitySlider: false,  // 是否展开透明度调节滑块
   showMoreMenu: false,       // ⋯ 更多操作下拉菜单
   isBossMode: false,         // 老板键伪装模式
-  isImmersive: false,        // 沉浸全屏模式（完全铺满整个窗口）
+  isImmersive: false,        // 沉浸全屏看小说模式（铺满窗口，零边框）
   showBookmarks: false,      // 是否展开书签栏（默认折叠省空间）
   hideHeaderCard: true,      // 默认折叠工具箱大介绍卡片，节省高度
 
@@ -270,7 +270,7 @@ function refreshCurrent() {
 
 // 回到主页
 function goHome() {
-  navigateTo('https://tophub.today/')
+  navigateTo('https://cn.bing.com/')
 }
 
 // 切换代理穿透模式
@@ -319,7 +319,7 @@ function toggleMoreMenu() {
   state.showMoreMenu = !state.showMoreMenu
 }
 
-// 切换沉浸全屏模式
+// 切换沉浸全屏模式（专为网页小说阅读与无杂质大屏浏览优化）
 function toggleImmersive() {
   state.isImmersive = !state.isImmersive
 }
@@ -455,10 +455,15 @@ function resetBookmarks() {
   localStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(state.bookmarks))
 }
 
-// 监听按键：Esc 退出沉浸全屏，F11 切换全屏
+// 监听快捷键
 function handleKeydown(e) {
-  if (e.key === 'Escape' && state.isImmersive) {
-    state.isImmersive = false
+  if (e.key === 'Escape') {
+    if (state.isImmersive) {
+      state.isImmersive = false
+      return
+    }
+    if (state.showMoreMenu) state.showMoreMenu = false
+    if (state.showBookmarks) state.showBookmarks = false
   }
   if (e.key === 'F11') {
     e.preventDefault()
@@ -499,13 +504,13 @@ onMounted(async () => {
   document.addEventListener('click', handleDocumentClick)
   await initProxy()
   const savedUrl = localStorage.getItem(STORAGE_KEY_LAST_URL)
-  if (savedUrl && !savedUrl.includes('tophub.today')) {
+  if (savedUrl && !savedUrl.includes('tophub.today') && !savedUrl.includes('biquge')) {
     state.inputUrl = savedUrl
     state.currentUrl = savedUrl
     pushHistory(savedUrl)
   } else {
-    state.inputUrl = 'https://www.biquge.tw/'
-    state.currentUrl = 'https://www.biquge.tw/'
+    state.inputUrl = 'https://cn.bing.com/'
+    state.currentUrl = 'https://cn.bing.com/'
     pushHistory(state.currentUrl)
   }
   state.actualIframeSrc = computedIframeSrc.value
@@ -532,7 +537,7 @@ onUnmounted(() => {
       class="web-browser-container"
       :class="{ 'is-immersive-fullscreen': state.isImmersive }"
     >
-      <!-- 主导航控制栏（沉浸模式下彻底隐藏，100%纯净只有网页） -->
+      <!-- 主导航控制栏（沉浸模式下隐藏，纯净全屏看小说） -->
       <div v-show="!state.isImmersive" class="browser-navbar" :class="{ 'is-mobile-ui': state.isMobileMode }">
         <!-- 导航基础动作组（支持真实浏览器上一页/下一页） -->
         <div class="nav-btn-group">
@@ -681,11 +686,18 @@ onUnmounted(() => {
 
           <button
             class="txt-btn fullscreen-btn desktop-only-btn"
-            :class="{ 'is-active': state.isImmersive }"
-            :title="state.isImmersive ? '退出沉浸全屏 (按 Esc)' : '开启沉浸全屏 (按 F11)'"
+            title="沉浸全屏：铺满窗口纯净看小说 (按 Esc 退出)"
             @click="toggleImmersive"
           >
-            {{ state.isImmersive ? '⛶ 退出' : '⛶ 全屏' }}
+            ⛶ 沉浸全屏
+          </button>
+
+          <button
+            class="txt-btn window-btn desktop-only-btn"
+            title="弹出为独立小窗口浏览"
+            @click="openInNewWindow"
+          >
+            🗗 独立窗口
           </button>
 
           <!-- ⋯ 更多操作菜单（解决“标签多了 窗口缩小之后不好操作”痛点） -->
@@ -722,7 +734,7 @@ onUnmounted(() => {
               </div>
               <div class="dropdown-item" @click="toggleImmersive(); state.showMoreMenu = false">
                 <span class="d-icon">⛶</span>
-                <span class="d-text">{{ state.isImmersive ? '退出沉浸全屏' : '开启沉浸全屏 (F11)' }}</span>
+                <span class="d-text">沉浸全屏 (看小说)</span>
               </div>
               <div class="dropdown-item" @click="openInNewWindow(); state.showMoreMenu = false">
                 <span class="d-icon">🗗</span>
@@ -779,52 +791,6 @@ onUnmounted(() => {
           </div>
         </div>
       </div>
-
-      <!-- 🌟 沉浸模式：平时100%只有纯网页，鼠标移到屏幕最顶端自动滑出控制栏 -->
-      <div v-if="state.isImmersive" class="immersive-top-bar">
-        <div class="immersive-controls-pill">
-          <button class="pill-btn exit-pill-btn" title="退出沉浸模式 (按 Esc 或 F11)" @click="toggleImmersive">
-            ✕ 退出沉浸 (Esc)
-          </button>
-          <button class="pill-btn" :class="{ active: state.forceDark }" title="切换深色模式" @click="toggleForceDark">
-            🌙 深色
-          </button>
-          <button class="pill-btn" :class="{ active: state.isMobileMode }" title="切换小屏/宽屏排版" @click="toggleMobileMode">
-            📱 {{ state.isMobileMode ? '小屏' : '宽屏' }}
-          </button>
-          <button
-            class="pill-btn"
-            :class="{ active: state.hideScrollbar }"
-            :title="state.hideScrollbar ? '显示极细半透明滚动条' : '完全隐藏滚动条 (纯滚轮翻页)'"
-            @click="toggleHideScrollbar"
-          >
-            📜 {{ state.hideScrollbar ? '显示细条' : '隐藏滚动条' }}
-          </button>
-          <button class="pill-btn" :disabled="state.historyIndex <= 0" title="后退到上一页" @click="goBack">
-            ◀ 后退
-          </button>
-          <button class="pill-btn" :disabled="state.historyIndex >= state.historyStack.length - 1" title="前进到下一页" @click="goForward">
-            ▶ 前进
-          </button>
-          <button class="pill-btn" title="刷新页面" @click="refreshCurrent">
-            ⟳ 刷新
-          </button>
-          <button class="pill-btn" title="回到主页" @click="goHome">
-            ⌂ 主页
-          </button>
-        </div>
-      </div>
-
-      <!-- 沉浸模式下右下角极简半透明退出微型角标 -->
-      <button
-        v-if="state.isImmersive"
-        class="immersive-exit-corner-btn"
-        title="退出沉浸模式 (按 Esc)"
-        @click="toggleImmersive"
-      >
-        ✕
-      </button>
-
       <!-- 可收起/展开的常用书签栏 -->
       <div v-show="state.showBookmarks" class="bookmarks-bar">
         <div class="bookmarks-scroll">
@@ -856,6 +822,13 @@ onUnmounted(() => {
             ↺ 恢复预设
           </button>
         </div>
+      </div>
+
+      <!-- 沉浸全屏看小说模式：右下角悬浮退出胶囊（绝不遮挡网页顶部导航、搜索栏和小说正文） -->
+      <div v-if="state.isImmersive" class="immersive-bottom-exit">
+        <button class="exit-capsule-btn" title="退出沉浸全屏模式 (按 Esc 或点击)" @click="toggleImmersive">
+          ✕ 退出全屏
+        </button>
       </div>
 
       <!-- 主浏览视口区域（100% 自适应充满，不留任何黑边或多余边框） -->
@@ -962,7 +935,7 @@ onUnmounted(() => {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* 🌟 沉浸全屏模式 */
+/* 🌟 沉浸全屏模式：专为小说阅读优化，铺满整个桌面应用窗口 */
 .web-browser-container.is-immersive-fullscreen {
   position: fixed !important;
   inset: 0 !important;
@@ -970,6 +943,41 @@ onUnmounted(() => {
   width: 100vw !important;
   height: 100vh !important;
   background: var(--bg-card, #ffffff) !important;
+}
+
+/* 右下角悬浮退出胶囊：半透明磨砂，绝不遮挡网页顶部导航、搜索栏与分类 */
+.immersive-bottom-exit {
+  position: fixed !important;
+  bottom: 24px !important;
+  right: 24px !important;
+  z-index: 100005 !important;
+  user-select: none !important;
+}
+
+.exit-capsule-btn {
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  background: rgba(15, 23, 42, 0.65) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  color: #f1f5f9 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 6px 14px !important;
+  border-radius: 20px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+  opacity: 0.55 !important;
+  transition: all 0.2s ease !important;
+}
+
+.exit-capsule-btn:hover {
+  opacity: 1 !important;
+  background: #ef4444 !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45) !important;
 }
 
 /* 主控制栏：完全跟随工具箱主题 */
@@ -1512,104 +1520,7 @@ onUnmounted(() => {
   filter: none !important;
 }
 
-/* 🌟 沉浸模式：顶部鼠标触碰智能感应滑出栏与极简悬浮胶囊 */
-.immersive-top-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 48px;
-  z-index: 100000;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  pointer-events: none;
-}
-
-.immersive-controls-pill {
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  padding: 4px 8px;
-  background: rgba(15, 23, 42, 0.95);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 20px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  transform: translateY(-100%);
-  opacity: 0;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.immersive-top-bar:hover .immersive-controls-pill,
-.immersive-controls-pill:hover {
-  pointer-events: auto;
-  transform: translateY(0);
-  opacity: 1;
-}
-
-.pill-btn {
-  border: none;
-  background: rgba(255, 255, 255, 0.1);
-  color: #f1f5f9;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 3px 9px;
-  border-radius: 12px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-}
-
-.pill-btn:hover {
-  background: rgba(255, 255, 255, 0.25);
-  color: #ffffff;
-}
-
-.pill-btn.active {
-  background: #3b82f6;
-  color: #ffffff;
-}
-
-.exit-pill-btn {
-  background: #ef4444;
-  color: #ffffff;
-  font-weight: 600;
-}
-.exit-pill-btn:hover {
-  background: #dc2626;
-}
-
-/* 沉浸模式极简半透明右下角退出微型角标 */
-.immersive-exit-corner-btn {
-  position: fixed;
-  bottom: 12px;
-  right: 12px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(8px);
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 99999;
-  opacity: 0.12;
-  transition: all 0.2s ease;
-  user-select: none;
-}
-.immersive-exit-corner-btn:hover {
-  background: #ef4444;
-  color: #ffffff;
-  opacity: 1;
-  transform: scale(1.1);
-}
+/* 响应式适配：窗口缩小后自动收纳次要按钮，保证好操作 */
 
 /* 响应式适配：窗口缩小后自动收纳次要按钮，保证好操作 */
 @media (max-width: 900px) {

@@ -186,13 +186,15 @@ func listPorts(payload Payload) (*ListResult, error) {
 			}
 		}
 
-		// 关键字过滤（端口、进程名、IP、PID）
+		// 关键字过滤（端口、进程名、本地地址、外部地址、PID）
 		if keyword != "" {
-			portMatch := strconv.Itoa(item.LocalPort) == keyword || strings.Contains(strconv.Itoa(item.LocalPort), keyword)
+			cleanKw := strings.TrimPrefix(keyword, ":")
+			portMatch := strconv.Itoa(item.LocalPort) == cleanKw || strings.Contains(strconv.Itoa(item.LocalPort), cleanKw)
 			nameMatch := strings.Contains(strings.ToLower(item.ProcessName), keyword)
 			ipMatch := strings.Contains(strings.ToLower(item.LocalAddr), keyword)
-			pidMatch := strconv.Itoa(item.PID) == keyword
-			if !portMatch && !nameMatch && !ipMatch && !pidMatch {
+			foreignMatch := strings.Contains(strings.ToLower(item.ForeignAddr), keyword)
+			pidMatch := strconv.Itoa(item.PID) == cleanKw || strings.Contains(strconv.Itoa(item.PID), cleanKw)
+			if !portMatch && !nameMatch && !ipMatch && !foreignMatch && !pidMatch {
 				continue
 			}
 		}
@@ -261,8 +263,8 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 			continue
 		}
 
-		// 去重标识符: proto:localAddr:pid
-		uniqueKey := fmt.Sprintf("%s:%s:%d:%s", proto, localAddr, pid, state)
+		// 去重标识符: proto:localAddr:foreignAddr:pid:state
+		uniqueKey := fmt.Sprintf("%s:%s:%s:%d:%s", proto, localAddr, foreignAddr, pid, state)
 		if seen[uniqueKey] {
 			continue
 		}
