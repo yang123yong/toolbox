@@ -25,6 +25,7 @@ export const toolComponents = {
     'uuid-gen': defineAsyncComponent(() => import('./uuid-gen/UUIDGenTool.vue')),
     'text-diff': defineAsyncComponent(() => import('./text-diff/TextDiffTool.vue')),
     'port-inspector': defineAsyncComponent(() => import('./port-inspector/PortInspectorTool.vue')),
+    'ping-trace': defineAsyncComponent(() => import('./ping-trace/PingTraceTool.vue')),
     'modbus-debugger': defineAsyncComponent(() => import('./modbus-debugger/ModbusDebuggerTool.vue')),
 }
 
