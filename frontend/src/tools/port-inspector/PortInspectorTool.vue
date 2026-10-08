@@ -193,10 +193,69 @@ onUnmounted(() => {
   if (searchDebounce) clearTimeout(searchDebounce)
 })
 
+function isWebPort(port) {
+  const common = [80, 443, 3000, 5000, 5173, 8000, 8080, 8081, 8888, 9000, 9527]
+  return common.includes(port)
+}
+
+// 在外部默认浏览器中快速打开 Web 端口
+async function openWeb(item) {
+  const port = item.localPort
+  const protocol = port === 443 ? 'https' : 'http'
+  const url = `${protocol}://localhost:${port}`
+  try {
+    const payload = JSON.stringify({
+      action: 'open-browser',
+      url,
+    })
+    const res = await RunTool('port-inspector', payload)
+    if (res && res.success) {
+      showToast(`已在浏览器中打开: ${url}`, 'success')
+    } else {
+      window.open(url, '_blank')
+    }
+  } catch {
+    window.open(url, '_blank')
+  }
+}
+
+// 在系统资源管理器中定位并选中可执行文件
+async function openLocation(item) {
+  if (!item.processPath && item.pid <= 4) {
+    showToast('系统核心保护进程无独立程序路径', 'warn')
+    return
+  }
+  try {
+    const payload = JSON.stringify({
+      action: 'open-location',
+      pid: item.pid,
+      path: item.processPath || '',
+    })
+    const res = await RunTool('port-inspector', payload)
+    if (res && res.success) {
+      showToast(`已在资源管理器中定位: ${item.processName}`, 'success')
+    } else {
+      showToast(res?.message || '未能定位该进程文件位置', 'warn')
+    }
+  } catch (err) {
+    showToast(`定位文件失败: ${err?.message || err}`, 'error')
+  }
+}
+
 function copyInfo(item) {
-  const text = `${item.localAddr} (${item.protocol}) -> ${item.processName} [PID: ${item.pid}]`
+  const parts = [
+    `${item.localAddr} (${item.protocol})`,
+    `外部地址: ${item.foreignAddr}`,
+    `状态: ${item.state}`,
+    `PID: ${item.pid}`,
+    `进程名: ${item.processName}`,
+  ]
+  if (item.processPath) {
+    parts.push(`文件路径: ${item.processPath}`)
+  }
+  const text = parts.join(' | ')
   navigator.clipboard.writeText(text).then(() => {
-    showToast('已复制端口与进程信息')
+    showToast('已复制端口与完整进程信息')
   }).catch(() => {
     showToast('复制失败', 'error')
   })
@@ -342,13 +401,13 @@ async function executeKill() {
             <thead>
               <tr>
                 <th
-                  style="width: 85px;"
+                  style="width: 70px; text-align: center;"
                   class="sortable-th"
                   :class="{ active: sortField === 'protocol' }"
                   title="按协议排序"
                   @click="handleSort('protocol')"
                 >
-                  <div class="th-content">
+                  <div class="th-content" style="justify-content: center;">
                     <span>协议</span>
                     <span class="sort-icon" :class="{ active: sortField === 'protocol' }">
                       {{ sortField === 'protocol' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
@@ -357,7 +416,7 @@ async function executeKill() {
                 </th>
 
                 <th
-                  style="width: 220px;"
+                  style="width: 150px;"
                   class="sortable-th"
                   :class="{ active: sortField === 'localPort' }"
                   title="按本地端口排序"
@@ -372,7 +431,7 @@ async function executeKill() {
                 </th>
 
                 <th
-                  style="width: 180px;"
+                  style="width: 135px;"
                   class="sortable-th"
                   :class="{ active: sortField === 'foreignAddr' }"
                   title="按外部地址排序"
@@ -387,13 +446,13 @@ async function executeKill() {
                 </th>
 
                 <th
-                  style="width: 130px;"
+                  style="width: 105px; text-align: center;"
                   class="sortable-th"
                   :class="{ active: sortField === 'state' }"
                   title="按状态排序"
                   @click="handleSort('state')"
                 >
-                  <div class="th-content">
+                  <div class="th-content" style="justify-content: center;">
                     <span>状态</span>
                     <span class="sort-icon" :class="{ active: sortField === 'state' }">
                       {{ sortField === 'state' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
@@ -402,13 +461,13 @@ async function executeKill() {
                 </th>
 
                 <th
-                  style="width: 95px;"
+                  style="width: 75px; text-align: center;"
                   class="sortable-th"
                   :class="{ active: sortField === 'pid' }"
                   title="按 PID 排序"
                   @click="handleSort('pid')"
                 >
-                  <div class="th-content">
+                  <div class="th-content" style="justify-content: center;">
                     <span>PID</span>
                     <span class="sort-icon" :class="{ active: sortField === 'pid' }">
                       {{ sortField === 'pid' ? (sortOrder === 'asc' ? '▲' : '▼') : '↕' }}
@@ -430,7 +489,7 @@ async function executeKill() {
                   </div>
                 </th>
 
-                <th style="width: 140px; text-align: center;">操作</th>
+                <th style="width: 165px; text-align: center;">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -462,7 +521,7 @@ async function executeKill() {
                 class="port-row"
               >
                 <!-- 协议 -->
-                <td>
+                <td style="text-align: center;">
                   <span
                     class="proto-badge"
                     :class="item.protocol.toLowerCase()"
@@ -473,19 +532,30 @@ async function executeKill() {
 
                 <!-- 本地端口与地址 -->
                 <td>
-                  <div class="local-addr-cell">
+                  <div
+                    class="local-addr-cell"
+                    :title="item.localAddr ? ('本地完整地址: ' + item.localAddr + ' (端口: ' + item.localPort + ')') : ''"
+                  >
                     <span class="port-num">:{{ item.localPort }}</span>
                     <span class="addr-sub">{{ item.localAddr }}</span>
                   </div>
                 </td>
 
                 <!-- 外部地址 -->
-                <td class="foreign-addr-cell">
-                  {{ item.foreignAddr }}
+                <td
+                  class="foreign-addr-cell"
+                  :title="item.foreignAddr ? ('外部完整地址: ' + item.foreignAddr) : ''"
+                >
+                  <span
+                    class="foreign-addr-text"
+                    :title="item.foreignAddr ? ('外部完整地址: ' + item.foreignAddr) : ''"
+                  >
+                    {{ item.foreignAddr }}
+                  </span>
                 </td>
 
                 <!-- 状态 -->
-                <td>
+                <td style="text-align: center;">
                   <span
                     class="state-badge"
                     :class="{
@@ -499,25 +569,65 @@ async function executeKill() {
                 </td>
 
                 <!-- PID -->
-                <td>
+                <td style="text-align: center;">
                   <code class="pid-badge">{{ item.pid }}</code>
                 </td>
 
-                <!-- 进程名 -->
+                <!-- 进程名与路径 -->
                 <td>
                   <div class="proc-cell">
-                    <span class="proc-name" :title="item.processName">{{ item.processName }}</span>
-                    <span v-if="item.isSystem" class="sys-tag">系统内核</span>
+                    <div class="proc-name-row">
+                      <span class="proc-name" :title="item.processPath || item.processName">{{ item.processName }}</span>
+                      <span v-if="item.isSystem" class="sys-tag">系统内核</span>
+                    </div>
+                    <span
+                      v-if="item.processPath"
+                      class="proc-path font-mono"
+                      :title="'文件完整路径: ' + item.processPath"
+                    >
+                      {{ item.processPath }}
+                    </span>
                   </div>
                 </td>
 
                 <!-- 操作按钮 -->
                 <td style="text-align: center;">
                   <div class="btn-group-row">
+                    <!-- Web 端口一键外部浏览器打开 -->
+                    <button
+                      v-if="item.protocol === 'TCP' && (item.state === 'LISTENING' || isWebPort(item.localPort))"
+                      type="button"
+                      class="btn-icon btn-web"
+                      :title="`在默认浏览器中打开 http://localhost:${item.localPort}`"
+                      aria-label="在浏览器中打开"
+                      @click="openWeb(item)"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="2" y1="12" x2="22" y2="12"></line>
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                      </svg>
+                    </button>
+
+                    <!-- 在资源管理器中定位可执行文件 -->
+                    <button
+                      v-if="item.processPath"
+                      type="button"
+                      class="btn-icon btn-folder"
+                      title="在资源管理器中定位该进程文件所在目录"
+                      aria-label="定位文件位置"
+                      @click="openLocation(item)"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                      </svg>
+                    </button>
+
+                    <!-- 复制详细信息 -->
                     <button
                       type="button"
                       class="btn-icon"
-                      title="复制详细信息"
+                      title="复制端口、进程与文件路径信息"
                       aria-label="复制详细信息"
                       @click="copyInfo(item)"
                     >
@@ -527,6 +637,7 @@ async function executeKill() {
                       </svg>
                     </button>
 
+                    <!-- 结束进程 -->
                     <button
                       type="button"
                       class="btn-kill"
@@ -576,6 +687,10 @@ async function executeKill() {
               <div class="detail-row">
                 <span class="label">占用端口:</span>
                 <span class="val port-val">{{ pendingKillItem.localAddr }} ({{ pendingKillItem.protocol }})</span>
+              </div>
+              <div class="detail-row" v-if="pendingKillItem.processPath">
+                <span class="label">程序文件:</span>
+                <span class="val font-mono path-val" :title="pendingKillItem.processPath">{{ pendingKillItem.processPath }}</span>
               </div>
             </div>
           </div>
@@ -833,11 +948,14 @@ html[data-theme="light"] .export-btn:hover:not(:disabled) {
 
 .table-responsive {
   flex: 1;
+  overflow-x: hidden;
   overflow-y: auto;
+  min-height: 0;
 }
 
 .port-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
   font-size: 12.5px;
@@ -905,10 +1023,12 @@ html[data-theme="light"] .sort-icon.active {
 }
 
 .port-table td {
-  padding: 9px 12px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--border);
   color: var(--text);
   vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .port-row:hover {
@@ -945,6 +1065,8 @@ html[data-theme="light"] .port-row:hover {
 .local-addr-cell {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  max-width: 100%;
 }
 
 .port-num {
@@ -952,18 +1074,34 @@ html[data-theme="light"] .port-row:hover {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--accent);
+  white-space: nowrap;
 }
 
 .addr-sub {
   font-size: 11px;
   color: var(--text-dim);
   font-family: Consolas, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .foreign-addr-cell {
   font-family: Consolas, monospace;
   font-size: 12px;
   color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.foreign-addr-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  cursor: default;
 }
 
 /* 状态徽章 */
@@ -1003,17 +1141,41 @@ html[data-theme="light"] .port-row:hover {
   color: var(--text);
 }
 
-/* 进程名 */
+/* 进程名与可执行文件路径 */
 .proc-cell {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.proc-name-row {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .proc-name {
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text);
-  word-break: break-all;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proc-path {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  display: block;
+  opacity: 0.85;
 }
 
 .sys-tag {
@@ -1023,13 +1185,17 @@ html[data-theme="light"] .port-row:hover {
   background: rgba(210, 153, 34, 0.15);
   color: #d29922;
   border: 1px solid rgba(210, 153, 34, 0.3);
+  flex-shrink: 0;
 }
 
 /* 操作按钮 */
 .btn-group-row {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-icon {
@@ -1071,6 +1237,18 @@ html[data-theme="light"] .port-row:hover {
   background: var(--accent-subtle, rgba(59, 130, 246, 0.1));
 }
 
+.btn-icon.btn-web:hover {
+  border-color: #0284c7;
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.12);
+}
+
+.btn-icon.btn-folder:hover {
+  border-color: #d97706;
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.12);
+}
+
 html[data-theme="light"] .btn-icon {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.16);
@@ -1083,9 +1261,29 @@ html[data-theme="light"] .btn-icon:hover {
   color: #1d4ed8;
 }
 
+html[data-theme="light"] .btn-icon.btn-web:hover {
+  border-color: #0284c7;
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+html[data-theme="light"] .btn-icon.btn-folder:hover {
+  border-color: #d97706;
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.1);
+}
+
+.path-val {
+  word-break: break-all;
+  font-size: 11.5px;
+  max-height: 50px;
+  overflow-y: auto;
+}
+
 .btn-kill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: 3px 8px;
   border-radius: 4px;
   border: 1px solid rgba(248, 81, 73, 0.3);
@@ -1094,6 +1292,9 @@ html[data-theme="light"] .btn-icon:hover {
   font-size: 11.5px;
   cursor: pointer;
   transition: all 0.15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.2;
 }
 
 .btn-kill:hover:not(:disabled) {

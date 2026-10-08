@@ -13,20 +13,25 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"syscall"
 	"toolbox/internal/tools"
+	"unsafe"
 )
 
 const ToolID = "port-inspector"
 
 const (
-	ActionListPorts   = "list-ports"
-	ActionKillProcess = "kill-process"
+	ActionListPorts    = "list-ports"
+	ActionKillProcess  = "kill-process"
+	ActionOpenLocation = "open-location"
+	ActionOpenBrowser  = "open-browser"
 )
 
 type Tool struct{}
@@ -59,7 +64,9 @@ type Payload struct {
 	Protocol string `json:"protocol"` // all | tcp | udp
 	State    string `json:"state"`    // all | listening | established
 	Keyword  string `json:"keyword"`  // 模糊匹配端口或进程名
-	PID      int    `json:"pid"`      // 用于 kill-process
+	PID      int    `json:"pid"`      // 用于 kill-process / open-location
+	Path     string `json:"path"`     // 用于 open-location
+	URL      string `json:"url"`      // 用于 open-browser
 }
 
 type PortItem struct {
@@ -70,6 +77,7 @@ type PortItem struct {
 	State       string `json:"state"`       // LISTENING / ESTABLISHED / TIME_WAIT / -
 	PID         int    `json:"pid"`         // 进程 PID
 	ProcessName string `json:"processName"` // 进程名 e.g. node.exe / mysqld.exe
+	ProcessPath string `json:"processPath"` // 进程完整可执行文件绝对路径
 	IsSystem    bool   `json:"isSystem"`    // 是否为系统核心进程（禁止直接 kill）
 }
 
@@ -98,6 +106,10 @@ func (t *Tool) Run(ctx context.Context, payloadJSON string) (any, error) {
 		return listPorts(payload)
 	case ActionKillProcess:
 		return killProcess(payload.PID)
+	case ActionOpenLocation:
+		return openLocation(payload.Path, payload.PID)
+	case ActionOpenBrowser:
+		return openBrowser(payload.URL)
 	default:
 		return nil, fmt.Errorf("未知操作: %s", payload.Action)
 	}
@@ -271,9 +283,12 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 		seen[uniqueKey] = true
 
 		procName := procMap[pid]
+		procPath := getProcessExePath(pid)
 		if procName == "" {
 			if pid == 0 {
 				procName = "System Idle Process"
+			} else if procPath != "" {
+				procName = filepath.Base(procPath)
 			} else {
 				procName = "-"
 			}
@@ -289,11 +304,108 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 			State:       state,
 			PID:         pid,
 			ProcessName: procName,
+			ProcessPath: procPath,
 			IsSystem:    isSys,
 		})
 	}
 
 	return items
+}
+
+var (
+	modkernel32                   = syscall.NewLazyDLL("kernel32.dll")
+	procQueryFullProcessImageName = modkernel32.NewProc("QueryFullProcessImageNameW")
+)
+
+// getProcessExePath 获取指定 PID 对应的可执行文件完整绝对路径（Win32 API 高性能提取）
+func getProcessExePath(pid int) string {
+	if runtime.GOOS != "windows" || pid <= 4 {
+		return ""
+	}
+	const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+	h, err := syscall.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil || h == 0 {
+		return ""
+	}
+	defer syscall.CloseHandle(h)
+
+	var buf [1024]uint16
+	size := uint32(len(buf))
+	r1, _, _ := procQueryFullProcessImageName.Call(
+		uintptr(h),
+		0,
+		uintptr(unsafe.Pointer(&buf[0])),
+		uintptr(unsafe.Pointer(&size)),
+	)
+	if r1 == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf[:size])
+}
+
+// openLocation 在系统资源管理器中定位并选中可执行文件
+func openLocation(path string, pid int) (any, error) {
+	if path == "" && pid > 0 {
+		path = getProcessExePath(pid)
+	}
+	if path == "" {
+		return nil, errors.New("未能获取到该进程的可执行文件路径（可能为系统核心服务或权限受限）")
+	}
+
+	cleanPath := filepath.Clean(path)
+	if _, err := os.Stat(cleanPath); err != nil {
+		return nil, fmt.Errorf("目标文件路径不存在或已被移动: %s", cleanPath)
+	}
+
+	if runtime.GOOS == "windows" {
+		cmd := exec.Command("explorer.exe", "/select,", cleanPath)
+		if err := cmd.Start(); err != nil {
+			return nil, fmt.Errorf("在资源管理器中定位文件失败: %w", err)
+		}
+		return map[string]any{"success": true, "path": cleanPath}, nil
+	} else if runtime.GOOS == "darwin" {
+		cmd := exec.Command("open", "-R", cleanPath)
+		if err := cmd.Start(); err != nil {
+			return nil, fmt.Errorf("定位文件失败: %w", err)
+		}
+		return map[string]any{"success": true, "path": cleanPath}, nil
+	} else {
+		dir := filepath.Dir(cleanPath)
+		cmd := exec.Command("xdg-open", dir)
+		if err := cmd.Start(); err != nil {
+			return nil, fmt.Errorf("打开文件目录失败: %w", err)
+		}
+		return map[string]any{"success": true, "path": cleanPath}, nil
+	}
+}
+
+// openBrowser 在系统默认外部浏览器中打开指定 Web 端口 URL
+func openBrowser(targetURL string) (any, error) {
+	if targetURL == "" {
+		return nil, errors.New("目标 URL 不能为空")
+	}
+	if !strings.HasPrefix(targetURL, "http://") && !strings.HasPrefix(targetURL, "https://") {
+		targetURL = "http://" + targetURL
+	}
+
+	if runtime.GOOS == "windows" {
+		cmd := exec.Command("cmd", "/c", "start", "", targetURL)
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		if err := cmd.Start(); err != nil {
+			return nil, fmt.Errorf("打开外部浏览器失败: %w", err)
+		}
+		return map[string]any{"success": true, "url": targetURL}, nil
+	} else if runtime.GOOS == "darwin" {
+		if err := exec.Command("open", targetURL).Start(); err != nil {
+			return nil, fmt.Errorf("打开外部浏览器失败: %w", err)
+		}
+		return map[string]any{"success": true, "url": targetURL}, nil
+	} else {
+		if err := exec.Command("xdg-open", targetURL).Start(); err != nil {
+			return nil, fmt.Errorf("打开外部浏览器失败: %w", err)
+		}
+		return map[string]any{"success": true, "url": targetURL}, nil
+	}
 }
 
 // extractPort 从地址字符串（例如 "0.0.0.0:8080" 或 "[::]:443"）提取端口数字
