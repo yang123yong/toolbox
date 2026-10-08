@@ -149,6 +149,7 @@ const pendingKillItem = ref(null)
 const killing = ref(false)
 
 async function fetchPorts(isSilent = false) {
+  if (!isMounted) return
   if (!isSilent) {
     loading.value = true
   }
@@ -160,13 +161,15 @@ async function fetchPorts(isSilent = false) {
       keyword: '',
     })
     const res = await RunTool('port-inspector', payload)
+    if (!isMounted) return
     if (res && Array.isArray(res.items)) {
       rawPortItems.value = res.items
     }
   } catch (err) {
+    if (!isMounted) return
     showToast(`获取端口信息失败: ${err?.message || err}`, 'error')
   } finally {
-    if (!isSilent) {
+    if (isMounted && !isSilent) {
       loading.value = false
     }
   }
@@ -184,13 +187,19 @@ watch(autoRefresh, (enabled) => {
   }
 })
 
+let isMounted = true
+
 onMounted(() => {
+  isMounted = true
   fetchPorts()
 })
 
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
-  if (searchDebounce) clearTimeout(searchDebounce)
+  isMounted = false
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
 })
 
 function isWebPort(port) {
