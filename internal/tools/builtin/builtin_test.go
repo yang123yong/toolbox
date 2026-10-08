@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 21 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 21", len(list))
+	if len(list) != 23 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 23", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -168,5 +168,21 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(modbusInfo.Category).Key; got != tools.CatProtocol {
 		t.Fatalf("modbus-debugger 分类应为 %q，实际 %q", tools.CatProtocol, got)
+	}
+
+	pingInfo, ok := byID["ping-trace"]
+	if !ok {
+		t.Fatal("未找到 ping-trace 工具")
+	}
+	if got := tools.CategoryOf(pingInfo.Category).Key; got != tools.CatNetwork {
+		t.Fatalf("ping-trace 分类应为 %q，实际 %q", tools.CatNetwork, got)
+	}
+
+	mqttInfo, ok := byID["mqtt-client"]
+	if !ok {
+		t.Fatal("未找到 mqtt-client 工具")
+	}
+	if got := tools.CategoryOf(mqttInfo.Category).Key; got != tools.CatProtocol {
+		t.Fatalf("mqtt-client 分类应为 %q，实际 %q", tools.CatProtocol, got)
 	}
 }

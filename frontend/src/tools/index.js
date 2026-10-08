@@ -27,6 +27,7 @@ export const toolComponents = {
     'port-inspector': defineAsyncComponent(() => import('./port-inspector/PortInspectorTool.vue')),
     'ping-trace': defineAsyncComponent(() => import('./ping-trace/PingTraceTool.vue')),
     'modbus-debugger': defineAsyncComponent(() => import('./modbus-debugger/ModbusDebuggerTool.vue')),
+    'mqtt-client': defineAsyncComponent(() => import('./mqtt-client/MQTTClientTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

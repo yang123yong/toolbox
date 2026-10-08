@@ -19,6 +19,7 @@ import (
 	"toolbox/internal/tools/builtin/jsonfmt"
 	"toolbox/internal/tools/builtin/lanipscan"
 	"toolbox/internal/tools/builtin/modbusdebugger"
+	"toolbox/internal/tools/builtin/mqttclient"
 	"toolbox/internal/tools/builtin/netip"
 	"toolbox/internal/tools/builtin/pingtrace"
 	"toolbox/internal/tools/builtin/portinspector"
@@ -59,4 +60,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(portinspector.New())
 	r.Register(pingtrace.New())
 	r.Register(modbusdebugger.New())
+	r.Register(mqttclient.New())
 }
