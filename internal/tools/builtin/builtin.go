@@ -31,7 +31,6 @@ import (
 	"toolbox/internal/tools/builtin/tcpdebugger"
 	"toolbox/internal/tools/builtin/textdiff"
 	"toolbox/internal/tools/builtin/timestampconv"
-	"toolbox/internal/tools/builtin/uuidgen"
 	"toolbox/internal/tools/builtin/w200pwatch"
 	"toolbox/internal/tools/builtin/webbrowser"
 )
@@ -55,7 +54,6 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(webbrowser.New())
 	r.Register(hexconvert.New())
 	r.Register(hashcalc.New())
-	r.Register(uuidgen.New())
 	r.Register(textdiff.New())
 	r.Register(portinspector.New())
 	r.Register(pingtrace.New())

@@ -22,7 +22,6 @@ export const toolComponents = {
     'web-browser': defineAsyncComponent(() => import('./web-browser/WebBrowserTool.vue')),
     'hex-convert': defineAsyncComponent(() => import('./hex-convert/HexConvertTool.vue')),
     'hash-calc': defineAsyncComponent(() => import('./hash-calc/HashCalcTool.vue')),
-    'uuid-gen': defineAsyncComponent(() => import('./uuid-gen/UUIDGenTool.vue')),
     'text-diff': defineAsyncComponent(() => import('./text-diff/TextDiffTool.vue')),
     'port-inspector': defineAsyncComponent(() => import('./port-inspector/PortInspectorTool.vue')),
     'ping-trace': defineAsyncComponent(() => import('./ping-trace/PingTraceTool.vue')),

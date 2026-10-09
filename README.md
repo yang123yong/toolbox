@@ -163,8 +163,9 @@ go test ./...
 | **开发辅助** | 内嵌网页浏览器 | `web-browser` | [内嵌网页浏览器使用说明.md](docs/内嵌网页浏览器使用说明.md) |
 | **编码转换** | Hex / 进制转换工具 | `hex-convert` | [Hex进制转换使用说明.md](docs/Hex进制转换使用说明.md) |
 | **加密与哈希** | Hash 摘要计算器 | `hash-calc` | [Hash计算器使用说明.md](docs/Hash计算器使用说明.md) |
-| **生成器** | UUID 生成器 | `uuid-gen` | [UUID生成器使用说明.md](docs/UUID生成器使用说明.md) |
-| **文本处理** | 文本与代码差异对比 | `text-diff` | [文本对比使用说明.md](docs/文本对比使用说明.md) |
+| **笔记与文本** | 文本与代码差异对比 | `text-diff` | [文本对比使用说明.md](docs/文本对比使用说明.md) |
 | **本地系统** | 端口占用排查与进程终止 | `port-inspector` | [端口占用排查使用说明.md](docs/端口占用排查使用说明.md) |
+| **网络工具** | Ping 与路由追踪 (WinMTR) | `ping-trace` | [Ping与路由追踪使用说明.md](docs/Ping与路由追踪使用说明.md) |
+| **通信调试** | MQTT 客户端与调试 | `mqtt-client` | [MQTT调试工具使用说明.md](docs/MQTT调试工具使用说明.md) |
 | **协议调试** | Modbus 报文解析与校验 | `modbus-debugger` | [Modbus报文工具使用说明.md](docs/Modbus报文工具使用说明.md) |
 

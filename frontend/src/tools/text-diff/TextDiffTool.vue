@@ -50,7 +50,7 @@ const sampleModified = `{
     "net-ip",
     "serial-debugger",
     "hash-calc",
-    "uuid-gen",
+    "mqtt-client",
     "text-diff"
   ]
 }`

@@ -120,7 +120,7 @@ func (t *Tool) Info() tools.Info {
 		ID:          ToolID,
 		Name:        "串口调试工具",
 		Description: "串口 (COM/RS232/RS485) 通信调试，支持端口扫描、波特率设置、数据收发与 HEX 格式切换",
-		Category:    tools.CatNetwork,
+		Category:    tools.CatCommunication,
 		Stage:       tools.StageStable,
 		Runtime:     tools.RuntimeBackend,
 		Icon:        "plug",

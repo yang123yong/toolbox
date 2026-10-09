@@ -9,7 +9,7 @@ const KEY_FAVORITES = 'toolbox.preferences.favorites'
 const KEY_RECENT = 'toolbox.preferences.recent'
 const KEY_COLLAPSED = 'toolbox.nav.collapsed'
 const KEY_THEME = 'toolbox.preferences.theme'
-export const DEFAULT_VISIBLE_TOOLS = ['quick-notepad', 'hj212', 'tcp-debugger', 'sys-info', 'hash-calc', 'uuid-gen', 'text-diff']
+export const DEFAULT_VISIBLE_TOOLS = ['quick-notepad', 'hj212', 'tcp-debugger', 'sys-info', 'hash-calc', 'text-diff']
 const KEY_VISIBLE_TOOLS = 'toolbox.preferences.visible_tools_v3'
 
 // 最近使用最多保留的条数

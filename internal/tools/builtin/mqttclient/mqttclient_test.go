@@ -11,8 +11,8 @@ func TestMQTTClient_Info(t *testing.T) {
 	if info.ID != ToolID {
 		t.Fatalf("expected ID %s, got %s", ToolID, info.ID)
 	}
-	if info.Category != "protocol" {
-		t.Fatalf("expected category protocol, got %s", info.Category)
+	if info.Category != "communication" {
+		t.Fatalf("expected category communication, got %s", info.Category)
 	}
 }
 

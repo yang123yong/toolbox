@@ -127,7 +127,7 @@ func (t *Tool) Info() tools.Info {
 		ID:          ToolID,
 		Name:        "MQTT 调试工具",
 		Description: "支持 MQTT Broker 连接调试、多主题订阅管理、消息收发高亮、保留消息与遗嘱配置及数据流过滤",
-		Category:    tools.CatProtocol,
+		Category:    tools.CatCommunication,
 		Tags:        []string{"MQTT", "物联网", "IoT", "PubSub", "发布订阅", "Broker"},
 		Keywords:    []string{"mqtt", "emqx", "mosquitto", "iot", "pubsub", "broker", "qos"},
 		Icon:        "plug",

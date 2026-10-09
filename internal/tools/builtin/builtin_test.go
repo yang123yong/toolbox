@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 23 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 23", len(list))
+	if len(list) != 22 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 22", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -102,16 +102,16 @@ func TestRegisterAllMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("未找到 tcp-debugger 工具")
 	}
-	if got := tools.CategoryOf(tcpInfo.Category).Key; got != tools.CatNetwork {
-		t.Fatalf("tcp-debugger 分类应为 %q，实际 %q", tools.CatNetwork, got)
+	if got := tools.CategoryOf(tcpInfo.Category).Key; got != tools.CatCommunication {
+		t.Fatalf("tcp-debugger 分类应为 %q，实际 %q", tools.CatCommunication, got)
 	}
 
 	serialInfo, ok := byID["serial-debugger"]
 	if !ok {
 		t.Fatal("未找到 serial-debugger 工具")
 	}
-	if got := tools.CategoryOf(serialInfo.Category).Key; got != tools.CatNetwork {
-		t.Fatalf("serial-debugger 分类应为 %q，实际 %q", tools.CatNetwork, got)
+	if got := tools.CategoryOf(serialInfo.Category).Key; got != tools.CatCommunication {
+		t.Fatalf("serial-debugger 分类应为 %q，实际 %q", tools.CatCommunication, got)
 	}
 
 	webInfo, ok := byID["web-browser"]
@@ -136,14 +136,6 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(hashInfo.Category).Key; got != tools.CatCrypto {
 		t.Fatalf("hash-calc 分类应为 %q，实际 %q", tools.CatCrypto, got)
-	}
-
-	uuidInfo, ok := byID["uuid-gen"]
-	if !ok {
-		t.Fatal("未找到 uuid-gen 工具")
-	}
-	if got := tools.CategoryOf(uuidInfo.Category).Key; got != tools.CatGenerator {
-		t.Fatalf("uuid-gen 分类应为 %q，实际 %q", tools.CatGenerator, got)
 	}
 
 	diffInfo, ok := byID["text-diff"]
@@ -182,7 +174,15 @@ func TestRegisterAllMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("未找到 mqtt-client 工具")
 	}
-	if got := tools.CategoryOf(mqttInfo.Category).Key; got != tools.CatProtocol {
-		t.Fatalf("mqtt-client 分类应为 %q，实际 %q", tools.CatProtocol, got)
+	if got := tools.CategoryOf(mqttInfo.Category).Key; got != tools.CatCommunication {
+		t.Fatalf("mqtt-client 分类应为 %q，实际 %q", tools.CatCommunication, got)
+	}
+
+	httpInfo, ok := byID["http-client"]
+	if !ok {
+		t.Fatal("未找到 http-client 工具")
+	}
+	if got := tools.CategoryOf(httpInfo.Category).Key; got != tools.CatCommunication {
+		t.Fatalf("http-client 分类应为 %q，实际 %q", tools.CatCommunication, got)
 	}
 }
