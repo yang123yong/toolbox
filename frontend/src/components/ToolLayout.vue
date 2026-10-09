@@ -4,7 +4,7 @@ import IconBase from '@/components/IconBase.vue'
 import StatusBar from '@/components/StatusBar.vue'
 import {useClipboard} from '@/composables/useClipboard.js'
 import {usePreferences} from '@/composables/usePreferences.js'
-import {OpenToolInNewWindow} from '@wailsjs/go/main/App'
+import {useStandaloneLauncher} from '@/composables/useStandaloneLauncher.js'
 
 // 工具页五段式容器：A 标题栏 / B 输入区 / C 操作栏 / D 输出区 / E 状态栏。
 //
@@ -59,14 +59,11 @@ const {favorites, toggleFavorite, theme, toggleTheme} = usePreferences()
 const {copied, copy} = useClipboard()
 
 const isStandalone = inject('isStandalone', ref(false))
+const { isLaunching, launchTool } = useStandaloneLauncher()
 
 async function popOutWindow() {
     if (!props.tool?.id) return
-    try {
-        await OpenToolInNewWindow(props.tool.id)
-    } catch (err) {
-        console.error('打开独立窗口失败:', err)
-    }
+    await launchTool(props.tool.id, props.tool.name)
 }
 
 const isFavorite = computed(() => favorites.value.includes(props.tool?.id))
@@ -100,9 +97,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <section class="tool-page">
-    <!-- A 标题栏 -->
-    <header v-if="!hideHeader" class="tool-head">
+  <section class="tool-page" :class="{ 'standalone-mode': isStandalone }">
+    <!-- A 标题栏（独立窗口模式下隐藏，只保留主体功能） -->
+    <header v-if="!hideHeader && !isStandalone" class="tool-head">
       <button v-if="!isStandalone" class="icon-btn" type="button" title="返回" @click="$emit('back')">
         <IconBase name="back" :size="16"/>
       </button>
@@ -133,21 +130,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </button>
         <button
             v-if="!isStandalone"
-            class="icon-btn"
+            class="icon-btn popout-trigger-btn"
+            :class="{ 'is-launching': isLaunching }"
+            :disabled="isLaunching"
             type="button"
-            title="在独立窗口中打开"
+            :title="isLaunching ? '正在唤起独立窗口...' : '在独立窗口中打开'"
             @click="popOutWindow"
         >
-          <IconBase name="popout" :size="16"/>
-        </button>
-        <button
-            v-if="isStandalone"
-            class="icon-btn"
-            type="button"
-            :title="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
-            @click="toggleTheme"
-        >
-          <span style="font-size: 13px;">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
+          <span v-if="isLaunching" class="spin-ring"></span>
+          <IconBase v-else name="popout" :size="16"/>
         </button>
         <button
             :class="['icon-btn', {on: isFavorite}]"
@@ -206,7 +197,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <div class="tool-body"><slot/></div>
     </template>
 
-    <!-- E 状态栏 -->
-    <StatusBar v-if="!hideFooter" :status="status" :level="statusLevel" :elapsed="elapsed"/>
+    <!-- E 状态栏（独立窗口模式下隐藏） -->
+    <StatusBar v-if="!hideFooter && !isStandalone" :status="status" :level="statusLevel" :elapsed="elapsed"/>
   </section>
 </template>

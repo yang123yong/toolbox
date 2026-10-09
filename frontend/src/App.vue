@@ -8,6 +8,7 @@ import ToolGrid from '@/components/ToolGrid.vue'
 import WelcomeView from '@/components/WelcomeView.vue'
 import ToolSettingsModal from '@/components/ToolSettingsModal.vue'
 import DocViewerModal from '@/components/DocViewerModal.vue'
+import StandaloneLaunchOverlay from '@/components/StandaloneLaunchOverlay.vue'
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
@@ -22,9 +23,28 @@ const {favorites, recent, collapsed, isToolVisible, toggleFavorite, pushRecent, 
 const {toastMessage, toastType, toastVisible, showToast} = useToast()
 const {licenseStatus, loadLicenseStatus} = useLicense()
 
+const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+const urlTool = urlParams ? (urlParams.get('tool') || urlParams.get('standalone') || '') : ''
+
+function parseToolTarget(raw) {
+    if (!raw) return { toolId: '', subMode: '' }
+    const idx = raw.indexOf(':')
+    if (idx !== -1) {
+        return { toolId: raw.slice(0, idx), subMode: raw.slice(idx + 1) }
+    }
+    return { toolId: raw, subMode: '' }
+}
+
+const parsedInitial = parseToolTarget(urlTool)
+const subMode = ref(parsedInitial.subMode)
+provide('subMode', subMode)
+
+// 启动就绪状态：在确定为主窗口或独立窗口前不提前渲染主界面骨架，彻底杜绝闪现
+const startupChecked = ref(false)
+
 // 视图状态机：activeId 非空 -> 工具页；否则 home（欢迎页）| list（工具列表）
-const activeId = ref('')
-const view = ref('home')
+const activeId = ref(parsedInitial.toolId)
+const view = ref(parsedInitial.toolId ? 'tool' : 'home')
 const listMode = ref('all')          // all | favorites | recent | category
 const activeCategory = ref('')
 const paletteOpen = ref(false)
@@ -43,35 +63,61 @@ function openSettings(tab = 'appearance') {
 
 // 多标签页（Multi-Tabs）状态模型
 const openTabs = ref([]) // 各项格式: { id, name, icon }
-const activeTabId = ref('home') // 'home' | toolId
+const activeTabId = ref(parsedInitial.toolId || 'home') // 'home' | toolId
 
 // 独立窗口模式状态，注入给下游组件（如 ToolLayout）使用
-const isStandalone = ref(false)
+const isStandalone = ref(Boolean(parsedInitial.toolId))
+const hideTitleBar = ref(false)
 provide('isStandalone', isStandalone)
 provide('activeTabId', activeTabId)
+provide('hideTitleBar', hideTitleBar)
 
 // 工具列表由后端注册中心统一下发，前端只负责渲染与检索
 onMounted(async () => {
-    await loadLicenseStatus()
-    await load()
-    // 清理已下线工具遗留的收藏 / 最近记录
-    prune(allCatalog.value.map((item) => item.id))
-
-    // 检查是否为独立窗口模式启动
     try {
-        if (window?.go?.main?.App?.GetStartupTool) {
-            const startupToolId = await GetStartupTool()
-            if (startupToolId && byId.value[startupToolId]) {
-                isStandalone.value = true
-                openTool(startupToolId)
-                const toolMeta = byId.value[startupToolId]
-                if (toolMeta?.name && window?.runtime?.WindowSetTitle) {
-                    WindowSetTitle(`${toolMeta.name} - Toolbox`)
-                }
+        // 1. 优先探测是否为独立窗口启动（GetStartupTool 为毫秒级后端内存变量读取）
+        let rawStartup = urlTool
+        if (!rawStartup && window?.go?.main?.App?.GetStartupTool) {
+            try {
+                rawStartup = await GetStartupTool()
+            } catch (err) {
+                console.warn('获取 GetStartupTool 失败:', err)
             }
         }
+
+        if (rawStartup) {
+            const { toolId, subMode: parsedSubMode } = parseToolTarget(rawStartup)
+            isStandalone.value = true
+            activeId.value = toolId
+            activeTabId.value = toolId
+            subMode.value = parsedSubMode
+
+            // 并行加载工具目录与证书状态，确保挂载工具前工具元数据已就绪
+            await Promise.all([load(), loadLicenseStatus()])
+            startupChecked.value = true
+
+            let targetTitle = ''
+            if (toolId === 'tcp-debugger' && parsedSubMode === 'client') {
+                targetTitle = 'TCP 客户端 - Toolbox'
+            } else if (toolId === 'tcp-debugger' && parsedSubMode === 'server') {
+                targetTitle = 'TCP 服务端 - Toolbox'
+            } else {
+                const toolMeta = byId.value[toolId]
+                targetTitle = toolMeta?.name ? `${toolMeta.name} - Toolbox` : 'Toolbox'
+            }
+            if (window?.runtime?.WindowSetTitle) {
+                WindowSetTitle(targetTitle)
+            }
+            return
+        }
+
+        // 2. 主窗口正常启动加载流程
+        await Promise.all([load(), loadLicenseStatus()])
+        prune(allCatalog.value.map((item) => item.id))
+        startupChecked.value = true
     } catch (e) {
-        console.error('获取启动工具参数失败:', e)
+        console.error('初始化失败:', e)
+        startupChecked.value = true
     }
 })
 
@@ -80,8 +126,17 @@ const activeComponent = computed(() => resolveToolComponent(activeId.value))
 const searchResults = computed(() => search(paletteQuery.value))
 
 const windowTitle = computed(() => {
-    if (isStandalone.value && activeTool.value) {
-        return `${activeTool.value.name} - Toolbox`
+    if (isStandalone.value) {
+        if (activeId.value === 'tcp-debugger' && subMode.value === 'client') {
+            return 'TCP 客户端 - Toolbox'
+        }
+        if (activeId.value === 'tcp-debugger' && subMode.value === 'server') {
+            return 'TCP 服务端 - Toolbox'
+        }
+        if (activeTool.value) {
+            return `${activeTool.value.name} - Toolbox`
+        }
+        return 'Toolbox'
     }
     if (activeTabId.value !== 'home' && byId.value[activeTabId.value]) {
         return `${byId.value[activeTabId.value].name} - Toolbox 工具箱`
@@ -306,9 +361,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div class="app-root">
-    <TitleBar :title="windowTitle" />
-    <div class="layout" :class="{ 'layout-standalone': isStandalone }">
+  <div class="app-root" :class="{ 'immersive-frameless': hideTitleBar }">
+    <TitleBar v-if="!hideTitleBar" :title="windowTitle" />
+    <div v-if="startupChecked" class="layout" :class="{ 'layout-standalone': isStandalone }">
       <SideBar
           v-if="!isStandalone"
           :active-category="activeCategory"
@@ -356,11 +411,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           <template v-if="isStandalone">
             <component
                 :is="activeComponent"
-                v-if="activeComponent"
+                v-if="activeComponent && activeTool"
                 :tool="activeTool"
                 @back="goHome"
                 @open-doc="handleOpenDoc"
             />
+            <div v-else-if="!activeComponent" class="tip tip-error">
+              未找到对应工具组件：{{ activeId }}
+            </div>
           </template>
 
           <!-- 主窗口模式：主页与各打开工具通过 v-show 保活 -->
@@ -414,6 +472,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </div>
     </div>
 
+    <!-- 独立窗口初始化加载过渡动效（防止冷启动等待时的空白错觉） -->
+    <div v-else-if="isStandalone" class="standalone-startup-splash">
+      <div class="splash-card">
+        <div class="splash-spinner-orbit"></div>
+        <div class="splash-text-group">
+          <span class="splash-title">{{ windowTitle }}</span>
+          <span class="splash-sub">正在准备独立运行环境...</span>
+        </div>
+      </div>
+    </div>
+
     <!-- 系统设置弹窗（外观主题 / 工具展示 / 软件授权） -->
     <ToolSettingsModal
         v-if="!isStandalone"
@@ -430,6 +499,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         :tool-name="currentDocToolName"
         @close="docViewerOpen = false"
     />
+
+    <!-- 独立窗口启动动态卡片浮层（启动加载流光动画反馈） -->
+    <StandaloneLaunchOverlay />
 
     <!-- 全局悬浮反馈 Toast -->
     <transition name="app-toast-fade">

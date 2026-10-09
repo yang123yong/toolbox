@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -376,6 +377,20 @@ func (t *Tool) startServer(host string, port int) (OverallStatus, error) {
 	}
 
 	bindAddr := fmt.Sprintf("%s:%d", host, port)
+
+	// 若监听 0.0.0.0，预先检测 127.0.0.1:port 是否已被其它进程独占绑定。
+	// Windows 机制允许通配 0.0.0.0 与具体 IP (127.0.0.1) 重叠绑定，但具体 IP 会优先抢占全部回环流量，
+	// 导致用户本地客户端连接被第三方进程劫持拦截，调试服务端收不到任何请求。
+	if host == "0.0.0.0" || host == "" {
+		testL, testErr := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if testErr != nil {
+			conflictMsg := fmt.Sprintf("端口冲突: 本地 127.0.0.1:%d 已被系统其它进程占用！本地客户端连接将被该进程抢占拦截，请更换端口（如 9000、8888）后再试", port)
+			t.addLogLocked("sys", bindAddr, "server", "text", conflictMsg, nil)
+			return t.getOverallStatusLocked(), errors.New(conflictMsg)
+		}
+		_ = testL.Close()
+	}
+
 	listener, err := net.Listen("tcp", bindAddr)
 	if err != nil {
 		t.addLogLocked("sys", bindAddr, "server", "text", fmt.Sprintf("启动 TCP 监听失败 [%s]: %v", bindAddr, err), nil)

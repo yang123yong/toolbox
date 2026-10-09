@@ -1,6 +1,7 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { inject, onMounted, onUnmounted, ref } from 'vue'
 import AppLogo from '@/components/AppLogo.vue'
+import { usePreferences } from '@/composables/usePreferences.js'
 import {
   Quit,
   WindowIsMaximised,
@@ -15,6 +16,8 @@ const props = defineProps({
   },
 })
 
+const isStandalone = inject('isStandalone', ref(false))
+const { theme, toggleTheme } = usePreferences()
 const isMaximised = ref(false)
 
 async function updateMaximisedState() {
@@ -68,6 +71,17 @@ onUnmounted(() => {
 
     <!-- 右侧：窗口控制按钮组 -->
     <div class="window-controls">
+      <button
+        v-if="isStandalone"
+        class="control-btn control-btn-theme"
+        type="button"
+        :title="theme === 'dark' ? '切换为浅色主题' : '切换为深色主题'"
+        tabindex="-1"
+        @click.stop="toggleTheme"
+      >
+        <span style="font-size: 13px;">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
+      </button>
+
       <button
         class="control-btn control-btn-minimize"
         type="button"

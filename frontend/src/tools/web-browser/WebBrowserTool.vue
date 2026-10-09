@@ -3,7 +3,7 @@ import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watc
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
-import { OpenToolInNewWindow } from '@wailsjs/go/main/App'
+import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
 import { WindowSetMinSize, WindowSetSize } from '@wailsjs/runtime/runtime'
 
 const props = defineProps({
@@ -19,6 +19,7 @@ const { state: runner, silentRun } = useToolRunner('web-browser')
 const { copied, copy } = useClipboard()
 
 const isStandalone = inject('isStandalone', ref(false))
+const hideTitleBar = inject('hideTitleBar', ref(false))
 
 // 预设精简常用网站列表（精简高频稳定站点，移除无法访问与反爬受限站点）
 const DEFAULT_BOOKMARKS = [
@@ -122,6 +123,17 @@ const state = reactive({
   // 快捷搜索引擎
   searchEngine: 'bing',      // 'bing' | 'baidu' | 'google'
 })
+
+// 沉浸全屏模式时，在独立窗口中隐藏原生/自定义顶栏 TitleBar，达到 100% 纯净全屏
+watch(
+  () => state.isImmersive,
+  (val) => {
+    if (isStandalone.value) {
+      hideTitleBar.value = Boolean(val)
+    }
+  },
+  { immediate: true }
+)
 
 const iframeRef = ref(null)
 let autoRefreshTimer = null
@@ -334,13 +346,11 @@ function setCustomWindowSize(width, height) {
   state.showMoreMenu = false
 }
 
+const { isLaunching: isLaunchingStandalone, launchTool: launchStandaloneTool } = useStandaloneLauncher()
+
 // 在独立小窗口中打开（可以随意缩小拖到角落）
 async function openInNewWindow() {
-  try {
-    await OpenToolInNewWindow('web-browser')
-  } catch (err) {
-    console.error('弹出独立窗口失败:', err)
-  }
+  await launchStandaloneTool('web-browser', '内嵌网页浏览器')
 }
 
 // 在系统默认浏览器中打开当前网址
@@ -522,6 +532,7 @@ onUnmounted(() => {
   document.removeEventListener('click', handleDocumentClick)
   if (autoRefreshTimer) clearInterval(autoRefreshTimer)
   if (countdownTimer) clearInterval(countdownTimer)
+  if (hideTitleBar.value) hideTitleBar.value = false
 })
 </script>
 
@@ -546,7 +557,7 @@ onUnmounted(() => {
             title="后退到上一页"
             @click="goBack"
           >
-            <span class="btn-icon">◀</span><span class="btn-text">后退</span>
+            <span class="btn-icon">◀</span>
           </button>
           <button
             class="txt-btn nav-icon-btn"
@@ -665,42 +676,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 宽屏时展示的快捷按钮（窗口缩小后自动收纳进更多菜单） -->
-          <button
-            class="txt-btn desktop-only-btn"
-            :class="{ 'is-active': state.useProxy }"
-            :title="state.useProxy ? '已开启穿透代理（解除目标网站防嵌入限制并智能代理翻页）' : '原网直连模式'"
-            @click="toggleProxy"
-          >
-            {{ state.useProxy ? '🚀 穿透中' : '🔗 直连' }}
-          </button>
-
-          <button
-            class="txt-btn desktop-only-btn"
-            :class="{ 'is-active': state.showBookmarks }"
-            title="常用网址书签栏"
-            @click="state.showBookmarks = !state.showBookmarks"
-          >
-            🔖 书签
-          </button>
-
-          <button
-            class="txt-btn fullscreen-btn desktop-only-btn"
-            title="沉浸全屏：铺满窗口纯净看小说 (按 Esc 退出)"
-            @click="toggleImmersive"
-          >
-            ⛶ 沉浸全屏
-          </button>
-
-          <button
-            class="txt-btn window-btn desktop-only-btn"
-            title="弹出为独立小窗口浏览"
-            @click="openInNewWindow"
-          >
-            🗗 独立窗口
-          </button>
-
-          <!-- ⋯ 更多操作菜单（解决“标签多了 窗口缩小之后不好操作”痛点） -->
+          <!-- ⋯ 更多操作菜单 -->
           <div class="more-menu-wrapper">
             <button
               class="txt-btn more-btn"
@@ -1110,7 +1086,7 @@ onUnmounted(() => {
   align-items: center;
   flex: 1;
   min-width: 160px;
-  max-width: 500px;
+  max-width: 700px;
   height: 28px;
   background: var(--bg-input, #ffffff);
   border: 1px solid var(--border, #cbd5e1);

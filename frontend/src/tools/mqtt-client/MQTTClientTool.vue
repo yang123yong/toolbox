@@ -626,7 +626,6 @@ onUnmounted(() => {
               v-model.number="config.port"
               :disabled="isConnected"
               placeholder="端口"
-              type="number"
               class="field-input broker-port-input"
             />
           </div>
@@ -1274,8 +1273,8 @@ onUnmounted(() => {
 .header-main-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-wrap: nowrap;
+  gap: 8px;
 }
 
 .broker-input-group {
@@ -1285,16 +1284,17 @@ onUnmounted(() => {
   border: 1px solid var(--border);
   border-radius: 6px;
   overflow: hidden;
-  flex: 1;
-  min-width: 320px;
+  flex: 0 1 290px;
+  min-width: 180px;
+  max-width: 330px;
 }
 
 .protocol-select-wrap .field-select {
   border: none;
   background: transparent;
-  padding: 6px 8px;
+  padding: 5px 6px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--accent);
   font-weight: 600;
   cursor: pointer;
@@ -1305,8 +1305,9 @@ onUnmounted(() => {
   border: none;
   background: transparent;
   flex: 1;
-  padding: 6px 10px;
-  font-size: 13px;
+  min-width: 80px;
+  padding: 5px 8px;
+  font-size: 12.5px;
 }
 
 .port-sep {
@@ -1317,33 +1318,48 @@ onUnmounted(() => {
 .broker-port-input {
   border: none;
   background: transparent;
-  width: 70px;
-  padding: 6px 8px;
-  font-size: 13px;
+  width: 50px;
+  padding: 5px 2px;
+  font-size: 12px;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.broker-port-input::-webkit-outer-spin-button,
+.broker-port-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.presets-dropdown-wrap {
+  flex-shrink: 0;
 }
 
 .presets-dropdown-wrap .preset-select {
   background: var(--bg-main);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 6px 10px;
+  padding: 5px 8px;
   font-size: 12px;
   color: var(--text-main);
   cursor: pointer;
+  max-width: 132px;
+  text-overflow: ellipsis;
 }
 
 .client-id-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   background: var(--bg-main);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 2px 6px;
+  flex-shrink: 0;
 }
 
 .field-label {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -1351,15 +1367,15 @@ onUnmounted(() => {
 .client-id-input {
   border: none;
   background: transparent;
-  width: 140px;
-  font-size: 12px;
+  width: 110px;
+  font-size: 11.5px;
 }
 
 .btn-icon-subtle {
   background: transparent;
   border: none;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
   opacity: 0.8;
   padding: 2px 4px;
   border-radius: 4px;
@@ -1373,8 +1389,10 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
-  padding: 6px 10px;
+  font-size: 11.5px;
+  padding: 5px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .btn-advanced-toggle .arrow-icon {
   font-size: 10px;
@@ -1383,10 +1401,21 @@ onUnmounted(() => {
 
 .action-buttons {
   margin-left: auto;
+  flex-shrink: 0;
 }
 
-.btn-connect {
-  min-width: 110px;
+.btn-connect,
+.btn-disconnect {
+  min-width: 96px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .header-main-row {
+    flex-wrap: wrap;
+  }
 }
 
 /* 高级设置抽屉 */

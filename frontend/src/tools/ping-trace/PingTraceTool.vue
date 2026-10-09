@@ -557,21 +557,21 @@ onUnmounted(() => {
               :class="['tab-pill-btn', { active: activeTab === 'ping' }]"
               @click="activeTab = 'ping'"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
               </svg>
-              <span>图形化 Ping</span>
+              <span>Ping</span>
             </button>
             <button
               type="button"
               :class="['tab-pill-btn', { active: activeTab === 'trace' }]"
               @click="activeTab = 'trace'"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"></circle>
                 <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
               </svg>
-              <span>路由追踪 (MTR)</span>
+              <span>路由追踪</span>
             </button>
           </div>
 
@@ -600,9 +600,7 @@ onUnmounted(() => {
             <span class="sub-label">端口:</span>
             <input
               v-model.number="tcpPort"
-              type="number"
-              min="1"
-              max="65535"
+              placeholder="端口"
               class="port-input font-mono"
             />
           </div>
@@ -611,10 +609,10 @@ onUnmounted(() => {
           <div v-if="activeTab === 'ping'" class="option-select-wrap">
             <span class="sub-label">间隔:</span>
             <select v-model.number="pingInterval" class="option-select">
-              <option :value="500">0.5 秒</option>
-              <option :value="1000">1.0 秒</option>
-              <option :value="2000">2.0 秒</option>
-              <option :value="3000">3.0 秒</option>
+              <option :value="500">0.5秒</option>
+              <option :value="1000">1.0秒</option>
+              <option :value="2000">2.0秒</option>
+              <option :value="3000">3.0秒</option>
             </select>
           </div>
 
@@ -656,7 +654,7 @@ onUnmounted(() => {
                 :disabled="pingHistory.length === 0"
                 @click="copyPingReport"
               >
-                复制报告
+                复制
               </button>
               <button
                 type="button"
@@ -665,7 +663,7 @@ onUnmounted(() => {
                 :disabled="pingHistory.length === 0"
                 @click="exportPingCSV"
               >
-                导出 CSV
+                导出
               </button>
             </template>
 
@@ -677,7 +675,7 @@ onUnmounted(() => {
                 class="btn-action-primary"
                 @click="startTraceroute"
               >
-                发起路由追踪
+                发起追踪
               </button>
               <button
                 v-else
@@ -1146,34 +1144,36 @@ onUnmounted(() => {
 .control-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-wrap: nowrap;
 }
 
 .host-input-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 260px;
+  gap: 6px;
+  flex: 0 1 200px;
+  min-width: 140px;
+  max-width: 240px;
 }
 
 .input-prefix {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
-  color: var(--text);
+  color: var(--text-dim);
   white-space: nowrap;
 }
 
 .host-input {
   flex: 1;
-  height: 34px;
-  padding: 0 12px;
+  min-width: 80px;
+  height: 30px;
+  padding: 0 8px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background-color: var(--bg-card);
   color: var(--text);
-  font-size: 13.5px;
+  font-size: 12.5px;
   outline: none;
   transition: border-color 0.15s;
 }
@@ -1190,19 +1190,21 @@ onUnmounted(() => {
   border-radius: 6px;
   padding: 2px;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .tab-pill-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   border: none;
   background: transparent;
   color: var(--text-dim);
-  font-size: 12.5px;
-  padding: 5px 12px;
+  font-size: 12px;
+  padding: 4px 8px;
   border-radius: 4px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s;
 }
 
@@ -1224,16 +1226,18 @@ onUnmounted(() => {
   border-radius: 6px;
   padding: 2px;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .segment-btn {
   border: none;
   background: transparent;
   color: var(--text-dim);
-  font-size: 12px;
-  padding: 4px 10px;
+  font-size: 11.5px;
+  padding: 3px 8px;
   border-radius: 4px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s;
 }
 
@@ -1251,35 +1255,44 @@ onUnmounted(() => {
 .option-select-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .sub-label {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-dim);
   white-space: nowrap;
 }
 
 .port-input {
-  width: 70px;
-  height: 32px;
-  padding: 0 8px;
+  width: 48px;
+  height: 30px;
+  padding: 0 4px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg-card);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 12px;
+  text-align: center;
   outline: none;
+  -moz-appearance: textfield;
+}
+
+.port-input::-webkit-outer-spin-button,
+.port-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .option-select {
-  height: 32px;
-  padding: 0 8px;
+  height: 30px;
+  padding: 0 4px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg-card);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 11.5px;
   outline: none;
   cursor: pointer;
 }
@@ -1288,23 +1301,25 @@ onUnmounted(() => {
 .action-buttons {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-left: auto;
+  flex-shrink: 0;
 }
 
 .btn-action-primary {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: 6px;
   border: none;
   background: var(--accent);
   color: #ffffff;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s;
 }
 
@@ -1319,21 +1334,22 @@ onUnmounted(() => {
 .btn-action-danger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: 6px;
   border: none;
   background: #f85149;
   color: #ffffff;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn-pulse-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #ffffff;
   animation: pulse 1s infinite alternate;
@@ -1345,14 +1361,15 @@ onUnmounted(() => {
 }
 
 .btn-action-ghost {
-  height: 32px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text);
   border-radius: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s;
 }
 
@@ -1364,6 +1381,12 @@ onUnmounted(() => {
 .btn-action-ghost:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .control-row {
+    flex-wrap: wrap;
+  }
 }
 
 /* 预设目标行 */

@@ -1,8 +1,10 @@
 <script setup>
 import { computed, inject, onMounted, onUnmounted, reactive, ref, watch, nextTick } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
+import IconBase from '@/components/IconBase.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
 
 const props = defineProps({
   tool: {
@@ -16,8 +18,35 @@ const emit = defineEmits(['back', 'open-doc'])
 const { state: runner, run, silentRun } = useToolRunner('tcp-debugger')
 const { copy } = useClipboard()
 
+const subMode = inject('subMode', ref(''))
+const isStandalone = inject('isStandalone', ref(false))
+
+// 仅在主窗口整体模式下显示顶部模式切换页签与弹窗按钮；在独立客户端/服务端窗口中隐藏
+const showModeTabs = computed(() => !subMode.value)
+
 // 视图切换: 'client' (客户端) | 'server' (服务端)
 const activeMode = ref('client')
+
+watch(
+  subMode,
+  (val) => {
+    if (val === 'client' || val === 'server') {
+      activeMode.value = val
+    }
+  },
+  { immediate: true }
+)
+
+const { isLaunching, launchTool } = useStandaloneLauncher()
+
+// 弹出独立子窗口
+async function popOutClient() {
+  await launchTool('tcp-debugger:client', 'TCP 客户端')
+}
+
+async function popOutServer() {
+  await launchTool('tcp-debugger:server', 'TCP 服务端')
+}
 
 // 交互状态与反馈
 const actionType = ref('')
@@ -27,7 +56,7 @@ const serverError = ref('')
 // 客户端模型
 const client = reactive({
   host: '127.0.0.1',
-  port: 10000,
+  port: 9000,
   connected: false,
   targetAddr: '',
   localAddr: '',
@@ -43,7 +72,7 @@ const client = reactive({
 // 服务端模型
 const server = reactive({
   host: '0.0.0.0',
-  port: 10000,
+  port: 9000,
   running: false,
   localAddr: '',
   clients: [],
@@ -98,6 +127,11 @@ watch(isActive, (active) => {
 })
 
 onMounted(async () => {
+  if (subMode.value === 'client') {
+    activeMode.value = 'client'
+  } else if (subMode.value === 'server') {
+    activeMode.value = 'server'
+  }
   await fetchStatus()
   if (isBusy.value && isActive.value) {
     startPolling()
@@ -396,8 +430,8 @@ function copyLog(log) {
     @open-doc="emit('open-doc', $event)"
   >
     <div class="tcp-debugger-layout">
-      <!-- 头部模式选择器 -->
-      <div class="mode-header-tabs">
+      <!-- 头部模式选择器（在独立客户端/服务端窗口中隐藏，保持纯粹主体） -->
+      <div v-if="showModeTabs" class="mode-header-tabs">
         <button
           class="mode-tab-btn"
           :class="{ active: activeMode === 'client' }"
@@ -414,6 +448,36 @@ function copyLog(log) {
           🖥️ TCP 服务端 (Server)
           <span class="status-indicator" :class="{ online: server.running }"></span>
         </button>
+
+        <!-- 独立子窗口弹出快捷入口 -->
+        <div class="mode-header-actions">
+          <button
+            v-if="!isStandalone || subMode !== 'client'"
+            class="popout-btn"
+            :class="{ 'is-launching': isLaunching }"
+            :disabled="isLaunching"
+            type="button"
+            title="在独立窗口中单独打开 TCP 客户端，适合左右分屏联动调试"
+            @click="popOutClient"
+          >
+            <span v-if="isLaunching" class="spin-ring-sm"></span>
+            <IconBase v-else name="popout" :size="13"/>
+            <span>{{ isLaunching ? '正在打开...' : '独立打开客户端' }}</span>
+          </button>
+          <button
+            v-if="!isStandalone || subMode !== 'server'"
+            class="popout-btn"
+            :class="{ 'is-launching': isLaunching }"
+            :disabled="isLaunching"
+            type="button"
+            title="在独立窗口中单独打开 TCP 服务端，适合左右分屏联动调试"
+            @click="popOutServer"
+          >
+            <span v-if="isLaunching" class="spin-ring-sm"></span>
+            <IconBase v-else name="popout" :size="13"/>
+            <span>{{ isLaunching ? '正在打开...' : '独立打开服务端' }}</span>
+          </button>
+        </div>
       </div>
 
       <div class="main-body-grid">
@@ -798,7 +862,37 @@ function copyLog(log) {
 /* 头部模式页签 */
 .mode-header-tabs {
   display: flex;
+  align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mode-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.popout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: var(--bg-panel);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.popout-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background-color: var(--bg-elevated);
 }
 
 .mode-tab-btn {
@@ -834,17 +928,17 @@ function copyLog(log) {
   box-shadow: 0 0 6px #22c55e;
 }
 
-/* 主主体网格 */
+/* 主主体网格：左右两栏布局，保持左配置、右日志的专业调试体验 */
 .main-body-grid {
   display: grid;
-  grid-template-columns: minmax(320px, 360px) minmax(0, 1fr);
+  grid-template-columns: minmax(320px, 350px) minmax(0, 1fr);
   gap: 12px;
   flex: 1;
   min-height: 0;
   min-width: 0;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 680px) {
   .main-body-grid {
     grid-template-columns: 1fr;
   }

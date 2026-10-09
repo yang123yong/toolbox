@@ -33,12 +33,39 @@ func main() {
 	minHeight := 680
 
 	if startupTool != "" {
+		baseToolID := startupTool
+		subMode := ""
+		if strings.Contains(startupTool, ":") {
+			parts := strings.SplitN(startupTool, ":", 2)
+			baseToolID = parts[0]
+			subMode = parts[1]
+		}
+
+		if t, ok := app.registry.Get(baseToolID); ok {
+			title = t.Info().Name + " - Toolbox"
+		}
+
+		// 定制特定子模式窗口标题与窗口尺寸
+		if baseToolID == "tcp-debugger" {
+			if subMode == "client" {
+				title = "TCP 客户端 - Toolbox"
+			} else if subMode == "server" {
+				title = "TCP 服务端 - Toolbox"
+			}
+		}
+
 		if startupTool == "web-browser" {
 			// 内嵌网页浏览器专属小窗口：默认手机精致比例，并允许极窄/小尺寸自由拖动缩放
 			width = 460
 			height = 780
 			minWidth = 240
 			minHeight = 160
+		} else if baseToolID == "tcp-debugger" && subMode != "" {
+			// 单独客户端/服务端窗口：优雅比例，适合左右分屏联动调试
+			width = 1060
+			height = 740
+			minWidth = 520
+			minHeight = 420
 		} else {
 			width = 1120
 			height = 760
