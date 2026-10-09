@@ -1,9 +1,6 @@
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 import AppLogo from '@/components/AppLogo.vue'
-import {usePreferences} from '@/composables/usePreferences.js'
-
-const {theme, toggleTheme} = usePreferences()
 
 // 左侧分类导航：快捷视图（全部 / 收藏 / 最近）+ 收藏列表 + 分类分组。
 // 分类骨架完全来自后端 tools.Categories，前端不硬编码任何分类信息。
@@ -147,25 +144,16 @@ const emit = defineEmits(['select', 'toggle-collapse', 'open-settings', 'go-home
     </nav>
 
     <footer class="sidebar-footer">
-      <span v-if="!collapsed">v0.1.0</span>
+      <span v-if="!collapsed" class="footer-version">v0.1.0</span>
       <div class="footer-actions">
         <button
           class="sidebar-icon-btn"
           type="button"
-          title="设置展示工具与分类"
+          title="系统设置（外观主题 / 工具展示 / 软件授权）"
           @click="emit('open-settings')"
         >
           <IconBase name="settings" :size="13" />
           <span v-if="!collapsed" class="btn-text">设置</span>
-        </button>
-        <button
-          class="sidebar-theme-btn"
-          type="button"
-          :title="theme === 'dark' ? '当前为深色模式，点击切换为浅色模式' : '当前为浅色模式，点击切换为深色模式'"
-          @click="toggleTheme"
-        >
-          <span class="theme-icon">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
-          <span v-if="!collapsed" class="theme-text">{{ theme === 'dark' ? '深色' : '浅色' }}</span>
         </button>
       </div>
     </footer>

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"toolbox/internal/license"
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin"
 )
@@ -75,7 +76,26 @@ func (a *App) ListCategories() []tools.CategoryMeta {
 // RunTool 执行指定工具模块。
 // id 为工具唯一标识（见 tools.Info.ID），payload 为 JSON 字符串形式的参数。
 func (a *App) RunTool(id string, payload string) (any, error) {
+	status := license.Default().GetStatus()
+	if !status.CanUse {
+		return nil, fmt.Errorf("软件许可证已过期或未激活: %s", status.Message)
+	}
 	return a.registry.Run(a.ctx, id, payload)
+}
+
+// GetLicenseStatus 返回当前软件许可证状态（激活状态、试用剩余天数、机器码等）
+func (a *App) GetLicenseStatus() license.LicenseStatus {
+	return license.Default().GetStatus()
+}
+
+// ImportLicense 导入并验证 .lic 许可证文件内容
+func (a *App) ImportLicense(content string) (license.LicenseStatus, error) {
+	return license.Default().ImportLicense(content)
+}
+
+// RemoveLicense 清除当前已安装的许可证（重置为试用或未激活）
+func (a *App) RemoveLicense() license.LicenseStatus {
+	return license.Default().RemoveLicense()
 }
 
 // RelaunchAsAdmin 自动触发 Windows UAC 弹窗以管理员身份重新拉起自身

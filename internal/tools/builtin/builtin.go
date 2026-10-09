@@ -18,6 +18,7 @@ import (
 	"toolbox/internal/tools/builtin/imagebase64"
 	"toolbox/internal/tools/builtin/jsonfmt"
 	"toolbox/internal/tools/builtin/lanipscan"
+	"toolbox/internal/tools/builtin/licenseissuer"
 	"toolbox/internal/tools/builtin/modbusdebugger"
 	"toolbox/internal/tools/builtin/mqttclient"
 	"toolbox/internal/tools/builtin/netip"
@@ -59,4 +60,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(pingtrace.New())
 	r.Register(modbusdebugger.New())
 	r.Register(mqttclient.New())
+	r.Register(licenseissuer.New())
 }

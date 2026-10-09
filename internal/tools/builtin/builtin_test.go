@@ -13,13 +13,24 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 22 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 22", len(list))
+	if len(list) != 23 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 23", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
 	for _, info := range list {
 		byID[info.ID] = info
+	}
+
+	licenseIssuer, ok := byID["license-issuer"]
+	if !ok {
+		t.Fatal("未找到 license-issuer 工具")
+	}
+	if got := tools.CategoryOf(licenseIssuer.Category).Key; got != tools.CatCrypto {
+		t.Fatalf("license-issuer 分类应为 %q，实际 %q", tools.CatCrypto, got)
+	}
+	if licenseIssuer.Runtime != tools.RuntimeBackend {
+		t.Fatalf("license-issuer Runtime 应为 %q，实际 %q", tools.RuntimeBackend, licenseIssuer.Runtime)
 	}
 
 	hj, ok := byID["hj212"]

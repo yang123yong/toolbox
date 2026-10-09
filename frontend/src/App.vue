@@ -12,13 +12,15 @@ import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
 import {useToast} from '@/composables/useToast.js'
+import {useLicense} from '@/composables/useLicense.js'
 import {GetStartupTool} from '@wailsjs/go/main/App'
 import {WindowSetTitle} from '@wailsjs/runtime/runtime'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
 const {allCatalog, catalog, navGroups, byId, error, load, search} = useCatalog()
 const {favorites, recent, collapsed, isToolVisible, toggleFavorite, pushRecent, prune, toggleCollapsed} = usePreferences()
-const {toastMessage, toastType, toastVisible} = useToast()
+const {toastMessage, toastType, toastVisible, showToast} = useToast()
+const {licenseStatus, loadLicenseStatus} = useLicense()
 
 // 视图状态机：activeId 非空 -> 工具页；否则 home（欢迎页）| list（工具列表）
 const activeId = ref('')
@@ -29,9 +31,15 @@ const paletteOpen = ref(false)
 const paletteQuery = ref('')
 const notice = ref('')
 const settingsOpen = ref(false)
+const settingsTab = ref('appearance') // 'appearance' | 'tools' | 'license'
 const docViewerOpen = ref(false)
 const currentDocPath = ref('')
 const currentDocToolName = ref('')
+
+function openSettings(tab = 'appearance') {
+    settingsTab.value = tab
+    settingsOpen.value = true
+}
 
 // 多标签页（Multi-Tabs）状态模型
 const openTabs = ref([]) // 各项格式: { id, name, icon }
@@ -44,6 +52,7 @@ provide('activeTabId', activeTabId)
 
 // 工具列表由后端注册中心统一下发，前端只负责渲染与检索
 onMounted(async () => {
+    await loadLicenseStatus()
     await load()
     // 清理已下线工具遗留的收藏 / 最近记录
     prune(allCatalog.value.map((item) => item.id))
@@ -146,6 +155,11 @@ const listEmptyText = computed(() => {
 
 function openTool(id) {
     if (!id || !byId.value[id]) {
+        return
+    }
+    if (!licenseStatus.value.canUse) {
+        openSettings('license')
+        showToast('试用已结束，需导入有效许可证后方可使用', 'warn')
         return
     }
     const tool = byId.value[id]
@@ -309,7 +323,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           @open-doc="handleOpenDoc"
           @select="handleSidebarSelect"
           @toggle-collapse="toggleCollapsed"
-          @open-settings="settingsOpen = true"
+          @open-settings="openSettings('appearance')"
       />
 
       <div class="main">
@@ -321,6 +335,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             @select-tool="openTool"
             @update:open="paletteOpen = $event"
             @update:query="paletteQuery = $event"
+            @open-license="openSettings('license')"
         />
 
         <TabBar
@@ -399,10 +414,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </div>
     </div>
 
-    <!-- 工具展示设置弹窗 -->
+    <!-- 系统设置弹窗（外观主题 / 工具展示 / 软件授权） -->
     <ToolSettingsModal
         v-if="!isStandalone"
-        :open="settingsOpen"
+        :open="settingsOpen || !licenseStatus.canUse"
+        :default-tab="!licenseStatus.canUse ? 'license' : settingsTab"
+        :force-block="!licenseStatus.canUse"
         @close="settingsOpen = false"
     />
 

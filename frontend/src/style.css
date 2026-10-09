@@ -114,6 +114,36 @@ html[data-theme="light"] .log-size {
     color: #b45309 !important;
 }
 
+/* 授权签发工具 .lic 代码预览框浅色主题保障 */
+html[data-theme="light"] .json-code-box {
+    background: #f8fafc !important;
+    border: 1px solid rgba(15, 23, 42, 0.16) !important;
+    color: #0f172a !important;
+    box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-theme="light"] .json-code-box code {
+    color: #0f172a !important;
+}
+
+html[data-theme="light"] .json-code-box .json-key {
+    color: #0284c7 !important;
+    font-weight: 600 !important;
+}
+
+html[data-theme="light"] .json-code-box .json-string {
+    color: #047857 !important;
+}
+
+html[data-theme="light"] .json-code-box .json-number,
+html[data-theme="light"] .json-code-box .json-boolean {
+    color: #b45309 !important;
+}
+
+html[data-theme="light"] .json-code-box .json-null {
+    color: #64748b !important;
+}
+
 html[data-theme="light"] .log-remote {
     color: #0f172a !important;
 }
@@ -584,7 +614,10 @@ html,
 body,
 #app {
     height: 100%;
+    width: 100%;
     margin: 0;
+    padding: 0;
+    overflow: hidden;
 }
 
 body {
@@ -681,8 +714,8 @@ select option {
 .app-root {
     display: flex;
     flex-direction: column;
-    height: 100vh;
-    width: 100vw;
+    height: 100%;
+    width: 100%;
     overflow: hidden;
     background-color: var(--bg);
 }

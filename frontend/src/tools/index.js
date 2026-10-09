@@ -27,6 +27,7 @@ export const toolComponents = {
     'ping-trace': defineAsyncComponent(() => import('./ping-trace/PingTraceTool.vue')),
     'modbus-debugger': defineAsyncComponent(() => import('./modbus-debugger/ModbusDebuggerTool.vue')),
     'mqtt-client': defineAsyncComponent(() => import('./mqtt-client/MQTTClientTool.vue')),
+    'license-issuer': defineAsyncComponent(() => import('./license-issuer/LicenseIssuerTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

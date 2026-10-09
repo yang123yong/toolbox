@@ -1,3 +1,38 @@
+export namespace license {
+	
+	export class LicenseStatus {
+	    state: string;
+	    canUse: boolean;
+	    trialDaysLeft: number;
+	    machineId: string;
+	    customer: string;
+	    licenseId: string;
+	    expireAt: string;
+	    isPermanent: boolean;
+	    tier: string;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LicenseStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.state = source["state"];
+	        this.canUse = source["canUse"];
+	        this.trialDaysLeft = source["trialDaysLeft"];
+	        this.machineId = source["machineId"];
+	        this.customer = source["customer"];
+	        this.licenseId = source["licenseId"];
+	        this.expireAt = source["expireAt"];
+	        this.isPermanent = source["isPermanent"];
+	        this.tier = source["tier"];
+	        this.message = source["message"];
+	    }
+	}
+
+}
+
 export namespace tools {
 	
 	export class CategoryMeta {
