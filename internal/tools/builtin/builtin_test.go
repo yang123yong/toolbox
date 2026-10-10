@@ -13,13 +13,24 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 23 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 23", len(list))
+	if len(list) != 24 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 24", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
 	for _, info := range list {
 		byID[info.ID] = info
+	}
+
+	redisTool, ok := byID["redis-client"]
+	if !ok {
+		t.Fatal("未找到 redis-client 工具")
+	}
+	if got := tools.CategoryOf(redisTool.Category).Key; got != tools.CatDev {
+		t.Fatalf("redis-client 分类应为 %q，实际 %q", tools.CatDev, got)
+	}
+	if redisTool.Runtime != tools.RuntimeBackend {
+		t.Fatalf("redis-client Runtime 应为 %q，实际 %q", tools.RuntimeBackend, redisTool.Runtime)
 	}
 
 	licenseIssuer, ok := byID["license-issuer"]
