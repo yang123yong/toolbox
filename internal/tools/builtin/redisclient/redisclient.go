@@ -78,6 +78,7 @@ type DBInfo struct {
 	DB      int   `json:"db"`
 	Keys    int64 `json:"keys"`
 	Expires int64 `json:"expires"`
+	AvgTTL  int64 `json:"avgTtl"`
 }
 
 // ZSetMember 有序集合成员
@@ -182,11 +183,13 @@ func (t *Tool) handleStatus(ctx context.Context) (any, error) {
 
 	connected := t.client != nil
 	infoMap := make(map[string]string)
+	var dbs []DBInfo
 	if connected {
 		infoCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
-		if infoStr, err := t.client.Info(infoCtx, "server", "memory", "clients").Result(); err == nil {
+		if infoStr, err := t.client.Info(infoCtx).Result(); err == nil {
 			infoMap = parseInfoString(infoStr)
+			dbs = parseKeyspace(infoMap)
 		}
 	}
 
@@ -195,6 +198,7 @@ func (t *Tool) handleStatus(ctx context.Context) (any, error) {
 		"options":   t.connOpts,
 		"currentDb": t.currentDB,
 		"info":      infoMap,
+		"dbs":       dbs,
 	}, nil
 }
 
@@ -255,9 +259,9 @@ func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, err
 	t.connOpts = opts
 	t.currentDB = opts.DB
 
-	// 获取服务器简要信息
+	// 获取服务器全量信息
 	infoMap := make(map[string]string)
-	if infoStr, err := client.Info(ctx, "server", "memory", "clients", "keyspace").Result(); err == nil {
+	if infoStr, err := client.Info(ctx).Result(); err == nil {
 		infoMap = parseInfoString(infoStr)
 	}
 
@@ -338,14 +342,14 @@ func (t *Tool) handleListDBs(ctx context.Context) (any, error) {
 		return nil, errors.New("Redis 尚未连接")
 	}
 
-	infoStr, err := client.Info(ctx, "keyspace").Result()
+	infoStr, err := client.Info(ctx).Result()
 	if err != nil {
 		return nil, fmt.Errorf("获取 Keyspace 失败: %w", err)
 	}
 
 	infoMap := parseInfoString(infoStr)
 	dbs := parseKeyspace(infoMap)
-	return map[string]any{"dbs": dbs}, nil
+	return map[string]any{"dbs": dbs, "info": infoMap}, nil
 }
 
 // handleSelectDB 切换 DB
@@ -932,11 +936,11 @@ func parseInfoString(s string) map[string]string {
 	return result
 }
 
-// parseKeyspace 从 INFO 结果中提取 db0 ~ db15 的 Keys 数量与过期统计
+// parseKeyspace 从 INFO 结果中提取 db0 ~ db15 的 Keys 数量与过期统计及平均 TTL
 func parseKeyspace(infoMap map[string]string) []DBInfo {
 	dbs := make([]DBInfo, 16)
 	for i := 0; i < 16; i++ {
-		dbs[i] = DBInfo{DB: i, Keys: 0, Expires: 0}
+		dbs[i] = DBInfo{DB: i, Keys: 0, Expires: 0, AvgTTL: 0}
 		dbKey := fmt.Sprintf("db%d", i)
 		if val, ok := infoMap[dbKey]; ok {
 			// 格式示例: keys=12,expires=1,avg_ttl=12345
@@ -948,6 +952,8 @@ func parseKeyspace(infoMap map[string]string) []DBInfo {
 						dbs[i].Keys, _ = strconv.ParseInt(kv[1], 10, 64)
 					} else if kv[0] == "expires" {
 						dbs[i].Expires, _ = strconv.ParseInt(kv[1], 10, 64)
+					} else if kv[0] == "avg_ttl" {
+						dbs[i].AvgTTL, _ = strconv.ParseInt(kv[1], 10, 64)
 					}
 				}
 			}
