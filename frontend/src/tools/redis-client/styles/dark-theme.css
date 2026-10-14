@@ -1,0 +1,510 @@
+/* ==========================================================================
+   Redis Client - 全局暗黑主题规则 (Dark Theme Global Overrides)
+   ========================================================================== */
+
+html[data-theme="dark"] .ardm-container {
+  background: var(--bg, #1b2636) !important;
+  color: var(--text, #eaf0f7) !important;
+}
+
+html[data-theme="dark"] .ardm-sidebar {
+  background: var(--bg-panel, #223047) !important;
+  border-right-color: var(--border, rgba(255, 255, 255, 0.08)) !important;
+}
+
+html[data-theme="dark"] .ardm-resizer-line {
+  background: var(--border, rgba(255, 255, 255, 0.08)) !important;
+}
+
+html[data-theme="dark"] .ardm-main-content {
+  background: var(--bg, #1b2636) !important;
+}
+
+/* 侧边栏顶部按钮与搜索框 */
+html[data-theme="dark"] .btn-new-conn {
+  background: #334155 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+html[data-theme="dark"] .btn-new-conn:hover {
+  background: #475569 !important;
+}
+
+html[data-theme="dark"] .btn-icon-square {
+  background: rgba(90, 169, 255, 0.12) !important;
+  border-color: rgba(90, 169, 255, 0.25) !important;
+  color: #5aa9ff !important;
+}
+html[data-theme="dark"] .btn-icon-square:hover:not(:disabled) {
+  background: #409eff !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .input-search-conn {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .input-search-conn:focus {
+  border-color: #5aa9ff !important;
+}
+html[data-theme="dark"] .search-glass-ico {
+  color: #94a3b8 !important;
+}
+
+/* 连接树节点列表与卡片式展开高对比度适配 */
+html[data-theme="dark"] .connections-tree-scroll {
+  background: transparent !important;
+}
+html[data-theme="dark"] .connection-node-box {
+  border: 1px solid transparent !important;
+}
+html[data-theme="dark"] .connection-node-box:hover:not(.is-expanded) {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .connection-node-box.is-expanded {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(90, 169, 255, 0.35) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+  margin-top: 6px !important;
+  margin-bottom: 14px !important;
+}
+html[data-theme="dark"] .connection-node-box.is-expanded .connection-item-header {
+  background: rgba(90, 169, 255, 0.16) !important;
+  border-bottom: 1px solid rgba(90, 169, 255, 0.25) !important;
+}
+html[data-theme="dark"] .connection-node-box.is-expanded .conn-title-text {
+  color: #5aa9ff !important;
+  font-weight: 700 !important;
+}
+html[data-theme="dark"] .connection-node-box.is-expanded .conn-tree-arrow {
+  color: #5aa9ff !important;
+}
+html[data-theme="dark"] .connection-item-header:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+html[data-theme="dark"] .connection-item-header.active {
+  background: rgba(90, 169, 255, 0.18) !important;
+}
+html[data-theme="dark"] .conn-title-text,
+html[data-theme="dark"] .conn-name-text {
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .connection-item-header.active .conn-title-text,
+html[data-theme="dark"] .connection-item-header.active .conn-name-text {
+  color: #ffffff !important;
+}
+html[data-theme="dark"] .act-link {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .act-link:hover {
+  color: #5aa9ff !important;
+}
+
+/* DB 选择框与 Key 搜索框 */
+html[data-theme="dark"] .db-select {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .btn-new-key {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .btn-new-key:hover {
+  background: rgba(90, 169, 255, 0.15) !important;
+  border-color: #5aa9ff !important;
+  color: #5aa9ff !important;
+}
+
+/* Key 搜索输入框行 */
+html[data-theme="dark"] .sidebar-search-row {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+html[data-theme="dark"] .sidebar-search-row:focus-within {
+  border-color: #5aa9ff !important;
+}
+html[data-theme="dark"] .input-search-key {
+  background: transparent !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .addon-ico {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .addon-ico:hover {
+  color: #5aa9ff !important;
+}
+html[data-theme="dark"] .tree-checkbox-wrap {
+  color: #94a3b8 !important;
+}
+
+/* 树形模式与平铺模式 Key 悬停及激活选中效果 */
+html[data-theme="dark"] .tree-root-key-leaf-row,
+html[data-theme="dark"] .tree-key-leaf-row,
+html[data-theme="dark"] .key-list-item {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .tree-root-key-leaf-row:hover,
+html[data-theme="dark"] .tree-key-leaf-row:hover,
+html[data-theme="dark"] .key-list-item:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .tree-root-key-leaf-row.active,
+html[data-theme="dark"] .tree-key-leaf-row.active,
+html[data-theme="dark"] .key-list-item.active {
+  background: rgba(90, 169, 255, 0.25) !important;
+  color: #5aa9ff !important;
+  font-weight: 600 !important;
+  box-shadow: inset 2px 0 0 #5aa9ff !important;
+}
+
+html[data-theme="dark"] .btn-load-more {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .btn-load-more:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+
+/* 选项卡栏 Tabs Header */
+html[data-theme="dark"] .ardm-tabs-header {
+  background: var(--bg-panel, #223047) !important;
+  border-bottom-color: var(--border, rgba(255, 255, 255, 0.08)) !important;
+}
+html[data-theme="dark"] .ardm-tab-pill {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #94a3b8 !important;
+  border-color: transparent !important;
+}
+html[data-theme="dark"] .ardm-tab-pill:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .ardm-tab-pill.active {
+  background: var(--bg, #1b2636) !important;
+  color: #5aa9ff !important;
+  border-color: rgba(90, 169, 255, 0.3) !important;
+  box-shadow: inset 0 -2px 0 #5aa9ff !important;
+}
+html[data-theme="dark"] .tab-pill-close {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .tab-pill-close:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #ff7875 !important;
+}
+html[data-theme="dark"] .auto-refresh-switch {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .auto-ref-label {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .auto-ref-label.active {
+  color: #5aa9ff !important;
+  font-weight: 600 !important;
+}
+html[data-theme="dark"] .refresh-cycle-badge {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .auto-ref-label.active .refresh-cycle-badge {
+  background: rgba(90, 169, 255, 0.22) !important;
+  color: #5aa9ff !important;
+}
+html[data-theme="dark"] .slider-thumb {
+  background-color: #374151 !important;
+}
+html[data-theme="dark"] .slider-thumb:before {
+  background-color: #9ca3af !important;
+}
+html[data-theme="dark"] .switch-control input:checked + .slider-thumb {
+  background-color: #2563eb !important;
+}
+html[data-theme="dark"] .switch-control input:checked + .slider-thumb:before {
+  background-color: #ffffff !important;
+  transform: translateX(14px) !important;
+}
+
+/* Key 详情工具栏 */
+html[data-theme="dark"] .key-meta-toolbar {
+  background: var(--bg-panel, #223047) !important;
+  border-bottom-color: var(--border, rgba(255, 255, 255, 0.08)) !important;
+}
+html[data-theme="dark"] .key-name-input-group {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+html[data-theme="dark"] .key-name-input-group:focus-within {
+  border-color: #5aa9ff !important;
+}
+html[data-theme="dark"] .ardm-key-input {
+  background: transparent !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .ttl-control-group {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+html[data-theme="dark"] .ardm-ttl-input {
+  background: transparent !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .btn-tool-square {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .btn-tool-square:hover {
+  background: rgba(90, 169, 255, 0.15) !important;
+  border-color: #5aa9ff !important;
+  color: #5aa9ff !important;
+}
+
+/* 切换 Value 展示与格式控制栏 (key-sub-format-bar) */
+html[data-theme="dark"] .key-sub-format-bar {
+  background: var(--bg-panel, #223047) !important;
+  border-bottom-color: var(--border, rgba(255, 255, 255, 0.08)) !important;
+}
+html[data-theme="dark"] .format-select {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .view-mode-toggle {
+  background: rgba(0, 0, 0, 0.25) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+html[data-theme="dark"] .btn-toggle-item {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .btn-toggle-item:hover {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .btn-toggle-item.active {
+  background: var(--bg-card, #223047) !important;
+  color: #5aa9ff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+html[data-theme="dark"] .btn-fmt-action {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .btn-fmt-action:hover {
+  background: rgba(90, 169, 255, 0.15) !important;
+  border-color: #5aa9ff !important;
+  color: #5aa9ff !important;
+}
+html[data-theme="dark"] .size-pill {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .btn-link-copy {
+  color: #5aa9ff !important;
+}
+html[data-theme="dark"] .btn-link-copy:hover {
+  color: #80bdff !important;
+}
+html[data-theme="dark"] .json-status-pill.valid {
+  background: rgba(34, 197, 94, 0.15) !important;
+  color: #4ade80 !important;
+  border-color: rgba(34, 197, 94, 0.25) !important;
+}
+html[data-theme="dark"] .json-status-pill.invalid {
+  background: rgba(239, 68, 68, 0.15) !important;
+  color: #f87171 !important;
+  border-color: rgba(239, 68, 68, 0.25) !important;
+}
+html[data-theme="dark"] .json-tree-container {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .json-tree-container::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+html[data-theme="dark"] .json-tree-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35) !important;
+}
+html[data-theme="dark"] .ardm-textarea {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .ardm-bottom-action-bar {
+  background: var(--bg-panel, #223047) !important;
+  border-top-color: var(--border, rgba(255, 255, 255, 0.08)) !important;
+}
+
+/* 数据表格 (Hash / List / Set / ZSet / Stream) */
+html[data-theme="dark"] .ardm-table-scroll {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .table-filter-input,
+html[data-theme="dark"] .table-add-input {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .btn-table-add {
+  background: rgba(90, 169, 255, 0.15) !important;
+  border-color: rgba(90, 169, 255, 0.3) !important;
+  color: #5aa9ff !important;
+}
+html[data-theme="dark"] .ardm-data-table th {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: #94a3b8 !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .ardm-data-table td {
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .cell-inp {
+  background: transparent !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .cell-inp:hover,
+html[data-theme="dark"] .cell-inp:focus {
+  background: var(--bg-input, #16202e) !important;
+  border-color: #5aa9ff !important;
+}
+
+/* 仪表盘卡片与空状态 */
+html[data-theme="dark"] .dash-card,
+html[data-theme="dark"] .dash-section-panel {
+  background: var(--bg-card, #223047) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .dash-card-header,
+html[data-theme="dark"] .section-panel-header {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .dash-card-header .card-title,
+html[data-theme="dark"] .sec-title {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .info-field-box {
+  background: rgba(0, 0, 0, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+html[data-theme="dark"] .field-label {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .field-value {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .dash-data-table th {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: #94a3b8 !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .dash-data-table td {
+  border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .info-item-row:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+html[data-theme="dark"] .key-col {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .val-col {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .input-all-info-filter,
+html[data-theme="dark"] .input-search-info {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+}
+
+/* 空视口与诊断卡片 */
+html[data-theme="dark"] .ardm-empty-viewport {
+  background: var(--bg, #1b2636) !important;
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .empty-default-box p {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .conn-feedback-card {
+  background: var(--bg-card, #223047) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+html[data-theme="dark"] .feedback-title {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .feedback-sub {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .feedback-troubleshoot {
+  background: rgba(0, 0, 0, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .troubleshoot-title {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .troubleshoot-list {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .btn-fb-edit {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #e2e8f0 !important;
+}
+
+/* 模态弹窗 */
+html[data-theme="dark"] .modal-dialog {
+  background: var(--bg-panel, #223047) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+html[data-theme="dark"] .dialog-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-theme="dark"] .dialog-header h3 {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .btn-dialog-close {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .btn-dialog-close:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .dialog-field label {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .dlg-input,
+html[data-theme="dark"] .dlg-select,
+html[data-theme="dark"] .dlg-textarea {
+  background: var(--bg-input, #16202e) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .uri-field {
+  background: rgba(0, 0, 0, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+html[data-theme="dark"] .dialog-footer {
+  border-top-color: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(0, 0, 0, 0.16) !important;
+}
+html[data-theme="dark"] .btn-dlg-secondary,
+html[data-theme="dark"] .btn-dlg-cancel {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .btn-dlg-cancel:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}

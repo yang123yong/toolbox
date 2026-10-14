@@ -1,0 +1,25 @@
+/* ============================================================
+   Redis 客户端工具 (Redis Client) 模块化样式索引入口
+   按功能与组件领域拆分为独立子样式表，提升代码可维护性与加载效率
+   ============================================================ */
+
+/* 1. 基础布局、侧边栏多连接管理、连接树与键浏览器 */
+@import './styles/base.css';
+
+/* 2. ARDM 选项卡栏 (Tabs Header) 与自动刷新开关 */
+@import './styles/tabs.css';
+
+/* 3. Redis 服务信息仪表盘 (Server Info Dashboard) */
+@import './styles/dashboard.css';
+
+/* 4. 键详情与结构化编辑器 (String / Hash / List / Set / ZSet / Stream) */
+@import './styles/key-detail.css';
+
+/* 5. 交互式命令行终端 (CLI Console) */
+@import './styles/cli.css';
+
+/* 6. 模态弹窗系统 (新建连接、新建Key、SCAN配置、慢日志、客户端、清库、确认框) */
+@import './styles/modals.css';
+
+/* 7. 全局暗黑主题 (Dark Theme) 核心覆盖规范 */
+@import './styles/dark-theme.css';

@@ -1,0 +1,243 @@
+/* ============================================================
+   Redis Client - 模态弹窗通用与各操作弹窗 (Modals) 样式
+   ============================================================ */
+
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: modal-fade-in 0.15s ease-out;
+}
+
+@keyframes modal-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-dialog {
+  background: #ffffff;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 520px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modal-zoom-in 0.15s ease-out;
+}
+
+@keyframes modal-zoom-in {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.dialog-header {
+  padding: 12px 18px;
+  border-bottom: 1px solid #ebeef5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dialog-header h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.btn-dialog-close {
+  background: none;
+  border: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: #909399;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-dialog-close:hover {
+  background: #f0f2f5;
+  color: #303133;
+}
+
+.dialog-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dialog-field label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #606266;
+}
+
+.dialog-row {
+  display: flex;
+  gap: 10px;
+}
+
+.dlg-input, .dlg-select {
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  outline: none;
+  color: #303133;
+  background: #ffffff;
+  transition: border-color 0.15s;
+}
+
+.dlg-input:focus, .dlg-select:focus {
+  border-color: #409eff;
+}
+
+.dlg-textarea {
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 12px;
+  outline: none;
+  min-height: 80px;
+  resize: vertical;
+  background: #ffffff;
+  color: #303133;
+}
+.dlg-textarea:focus {
+  border-color: #409eff;
+}
+
+.chk-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.uri-field {
+  background: #f8fafc;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px dashed #dcdfe6;
+}
+
+.uri-row {
+  display: flex;
+  gap: 8px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 18px;
+  border-top: 1px solid #ebeef5;
+  background: #fbfbfc;
+}
+
+.dialog-footer-right {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-dlg-secondary {
+  background: #ffffff;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: #606266;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-dlg-secondary:hover {
+  border-color: #409eff;
+  color: #409eff;
+}
+
+.btn-dlg-cancel {
+  background: #ffffff;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 5px 14px;
+  font-size: 12px;
+  color: #606266;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-dlg-cancel:hover {
+  background: #f5f7fa;
+  color: #303133;
+}
+
+.btn-dlg-primary {
+  background: #409eff;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  padding: 5px 16px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-dlg-primary:hover:not(:disabled) {
+  background: #66b1ff;
+}
+.btn-dlg-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-dlg-danger {
+  background: #f56c6c;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-dlg-danger:hover:not(:disabled) {
+  background: #f78989;
+}
+.btn-dlg-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.slowlog-top-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.dialog-table-scroll {
+  max-height: 400px;
+  overflow-y: auto;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+}

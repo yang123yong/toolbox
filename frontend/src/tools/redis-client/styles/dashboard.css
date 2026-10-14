@@ -1,0 +1,254 @@
+/* ============================================================
+   Redis Client - 仪表盘 (Server Info Dashboard) 样式
+   ============================================================ */
+
+.ardm-dashboard-viewport {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 3 列信息卡片网格 */
+.dashboard-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .dashboard-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dash-card {
+  background: #ffffff;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  padding: 14px 16px;
+}
+
+.dash-card-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.card-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #409eff;
+}
+
+.card-svg-ico {
+  width: 15px;
+  height: 15px;
+}
+
+.card-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.dash-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.info-field-box {
+  background: #f4f5f7;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field-label {
+  color: #909399;
+}
+
+.field-value {
+  color: #303133;
+  font-weight: 500;
+}
+
+.text-green {
+  color: #67c23a !important;
+  font-weight: 600;
+}
+
+.text-blue {
+  color: #409eff !important;
+  font-weight: 600;
+}
+
+/* 表格面板 */
+.dash-section-panel {
+  background: #ffffff;
+  border: 1px solid #ebeef5;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  padding: 14px 16px;
+}
+
+.section-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.section-panel-header.with-search {
+  justify-content: space-between;
+}
+
+.sec-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sec-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #409eff;
+}
+
+.sec-svg-ico {
+  width: 15px;
+  height: 15px;
+}
+
+.sec-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.info-filter-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-all-info-filter {
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  padding: 4px 26px 4px 8px;
+  font-size: 11.5px;
+  outline: none;
+  width: 160px;
+  background: #ffffff;
+  color: #606266;
+}
+
+.input-all-info-filter:focus {
+  border-color: #409eff;
+}
+
+.filter-glass-ico {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  color: #909399;
+  pointer-events: none;
+}
+
+.filter-svg-ico {
+  width: 13px;
+  height: 13px;
+}
+
+.section-table-wrapper {
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.info-table-scroll {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.dash-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.dash-data-table th {
+  background: #fafafa;
+  color: #909399;
+  font-weight: 500;
+  padding: 8px 12px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.dash-data-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.dash-data-table th.sortable:hover {
+  color: #409eff;
+}
+
+.sort-indicator {
+  font-size: 10px;
+  margin-left: 4px;
+  color: #409eff;
+}
+
+.dash-data-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #ebeef5;
+  color: #606266;
+}
+
+.dash-data-table tr:last-child td {
+  border-bottom: none;
+}
+
+.table-no-data {
+  text-align: center;
+  color: #b0b4ba;
+  padding: 30px !important;
+  font-size: 13px;
+}
+
+.clickable-row {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.clickable-row:hover {
+  background: #f5f7fa;
+}
+
+.info-item-row:hover {
+  background: #f5f7fa;
+}
+
+.key-col {
+  color: #303133;
+  font-weight: 500;
+}
+
+.val-col {
+  color: #606266;
+  word-break: break-all;
+}
