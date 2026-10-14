@@ -1,0 +1,452 @@
+/* ============================================================
+   高频增强样式：可拖拽列宽、显示列筛选、SQL 历史抽屉
+   ============================================================ */
+
+/* 1. 表头列宽自由拖拽 */
+.resizable-th {
+  position: relative !important;
+  user-select: none;
+}
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+  z-index: 10;
+  transition: background-color 0.15s ease;
+}
+.col-resizer:hover,
+.col-resizer:active {
+  background-color: #3b82f6 !important;
+}
+
+/* 2. 列显示/隐藏筛选下拉卡片 */
+.col-visibility-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.col-visibility-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1200;
+  min-width: 240px;
+  max-width: 300px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.col-vis-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 6px 4px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.col-vis-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+}
+.col-vis-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.col-vis-text-btn {
+  background: transparent;
+  border: none;
+  font-size: 11px;
+  color: #2563eb;
+  cursor: pointer;
+  padding: 0;
+}
+.col-vis-text-btn:hover {
+  text-decoration: underline;
+}
+.col-vis-quick-actions .sep {
+  color: #cbd5e1;
+  font-size: 11px;
+}
+.col-vis-search-input {
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  outline: none;
+  background: #f8fafc;
+  color: #1e293b;
+}
+.col-vis-search-input:focus {
+  border-color: #3b82f6;
+  background: #ffffff;
+}
+.col-vis-list {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.col-vis-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #334155;
+  transition: background-color 0.15s ease;
+}
+.col-vis-item:hover {
+  background: #f1f5f9;
+}
+.col-vis-item.is-pk {
+  color: #0f172a;
+  font-weight: 500;
+}
+.col-vis-item .pk-icon {
+  font-size: 11px;
+}
+.col-vis-item .col-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 3. SQL 控制台历史记录按钮与徽标 */
+.history-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  padding: 0 4px;
+  background: #e2e8f0;
+  color: #475569;
+  margin-left: 3px;
+}
+.tb-btn.active {
+  background: #eff6ff !important;
+  color: #2563eb !important;
+  border-color: #93c5fd !important;
+}
+
+/* 4. SQL 历史记录抽屉面板 */
+.sql-history-drawer-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 999998;
+  display: flex;
+  justify-content: flex-end;
+  animation: fadeIn 0.15s ease-out;
+}
+.sql-history-drawer {
+  width: 480px;
+  max-width: 90vw;
+  height: 100%;
+  background: #ffffff;
+  box-shadow: -4px 0 25px rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-direction: column;
+  animation: slideLeft 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes slideLeft {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.drawer-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+}
+.drawer-subtitle {
+  font-size: 11.5px;
+  color: #64748b;
+  margin-left: 8px;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.drawer-clear-btn {
+  background: transparent;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  font-size: 11.5px;
+  color: #64748b;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.drawer-clear-btn:hover:not(:disabled) {
+  color: #dc2626;
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+.drawer-close-btn {
+  background: transparent;
+  border: none;
+  font-size: 16px;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.drawer-close-btn:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+.drawer-search {
+  padding: 10px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #f8fafc;
+}
+.history-search-input {
+  width: 100%;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  outline: none;
+  background: #ffffff;
+  color: #1e293b;
+}
+.history-search-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+.drawer-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.history-empty {
+  text-align: center;
+  color: #94a3b8;
+  font-size: 13px;
+  padding: 40px 0;
+}
+.history-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.15s ease;
+}
+.history-item:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.history-item.is-err {
+  border-left: 3px solid #ef4444;
+}
+.item-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #64748b;
+  flex-wrap: wrap;
+}
+.status-indicator.ok {
+  color: #16a34a;
+  font-weight: 600;
+}
+.status-indicator.err {
+  color: #dc2626;
+  font-weight: 600;
+}
+.meta-conn {
+  background: #f1f5f9;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+.meta-ms {
+  color: #2563eb;
+  font-family: monospace;
+}
+.selection-tag {
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 10px;
+}
+.item-sql {
+  margin: 0;
+  padding: 8px 10px;
+  background: #f8fafc;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  max-height: 140px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.item-sql code {
+  color: #0f172a !important;
+  background: transparent !important;
+  padding: 0 !important;
+  font-size: 11.5px !important;
+  font-family: inherit !important;
+}
+.item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+.item-actions .action-btn {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #475569;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.item-actions .action-btn:hover {
+  background: #eff6ff;
+  color: #2563eb;
+  border-color: #bfdbfe;
+}
+.item-actions .action-btn.del-btn {
+  background: transparent;
+  border-color: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  padding: 2px 6px;
+}
+.item-actions .action-btn.del-btn:hover {
+  color: #ef4444;
+  background: #fee2e2;
+}
+
+/* 暗黑模式适配 */
+html[data-theme="dark"] .col-visibility-popover {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] .col-vis-header {
+  border-color: #334155;
+}
+html[data-theme="dark"] .col-vis-title {
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .col-vis-search-input {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .col-vis-item {
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .col-vis-item:hover {
+  background: #334155;
+}
+html[data-theme="dark"] .history-count-badge {
+  background: #334155;
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .tb-btn.active {
+  background: #1e3a8a !important;
+  color: #93c5fd !important;
+  border-color: #3b82f6 !important;
+}
+html[data-theme="dark"] .sql-history-drawer {
+  background: #0f172a;
+  box-shadow: -4px 0 25px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="dark"] .drawer-header {
+  border-color: #1e293b;
+}
+html[data-theme="dark"] .drawer-title {
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .drawer-clear-btn {
+  border-color: #334155;
+  color: #94a3b8;
+}
+html[data-theme="dark"] .drawer-close-btn:hover {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .drawer-search {
+  background: #1e293b;
+  border-color: #334155;
+}
+html[data-theme="dark"] .history-search-input {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .history-item {
+  background: #1e293b;
+  border-color: #334155;
+}
+html[data-theme="dark"] .history-item:hover {
+  border-color: #475569;
+}
+html[data-theme="dark"] .meta-conn {
+  background: #0f172a;
+  color: #94a3b8;
+}
+html[data-theme="dark"] .item-actions .action-btn {
+  background: #0f172a;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .item-actions .action-btn:hover {
+  background: #1e3a8a;
+  color: #93c5fd;
+  border-color: #3b82f6;
+}
+html[data-theme="dark"] .item-sql {
+  background: #0b1120 !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .item-sql code {
+  color: #93c5fd !important;
+  background: transparent !important;
+}
+

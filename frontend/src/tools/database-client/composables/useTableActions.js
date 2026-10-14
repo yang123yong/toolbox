@@ -545,6 +545,15 @@ function handleTableKeyDown(e) {
     }
   }
 
+  // 支持 Ctrl + W 快捷关闭当前活跃标签页
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w') {
+    if (activeRightTabId.value) {
+      e.preventDefault()
+      closeTab(activeRightTabId.value)
+      return
+    }
+  }
+
   // 按 Escape 优先逐层关闭弹窗、右键菜单、筛选弹层、单元格就地编辑、空白草稿行或输入失焦，彻底防止意外退出数据库工具
   if (e.key === 'Escape') {
     if (currentTab.value?.previewModal?.visible) {

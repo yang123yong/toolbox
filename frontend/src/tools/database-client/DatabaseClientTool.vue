@@ -129,27 +129,42 @@ const {
   openTabs,
 })
 
-function isTableActive(connId, dbName, tableName) {
-  if (currentTab.value) {
-    const t = currentTab.value
-    if (t.connId === connId && t.database === dbName) {
-      if (t.table === tableName || t.originalTableName === tableName) {
-        return true
-      }
+// 同步当前激活标签页到树高亮选中状态
+watch(
+  () => currentTab.value,
+  (tab) => {
+    if (!tab) {
+      selectedTreeKey.value = ''
+      return
     }
+    const table = tab.table || tab.originalTableName
+    if (tab.connId && tab.database && table) {
+      selectedTreeKey.value = `${tab.connId}:${tab.database}:${table}`
+    } else if (tab.connId && tab.database) {
+      selectedTreeKey.value = `${tab.connId}:${tab.database}`
+    } else {
+      selectedTreeKey.value = ''
+    }
+  },
+  { immediate: true }
+)
+
+function isTableActive(connId, dbName, tableName) {
+  if (!currentTab.value) return false
+  const t = currentTab.value
+  if (t.connId === connId && t.database === dbName) {
+    const activeTable = t.table || t.originalTableName
+    return Boolean(activeTable && activeTable === tableName)
   }
-  return selectedTreeKey.value === `${connId}:${dbName}:${tableName}`
+  return false
 }
 
 function isDbActive(connId, dbName) {
-  if (currentTab.value) {
-    const t = currentTab.value
-    if (t.connId === connId && t.database === dbName) {
-      return true
-    }
-  }
-  return selectedTreeKey.value === `${connId}:${dbName}`
+  if (!currentTab.value) return false
+  const t = currentTab.value
+  return t.connId === connId && t.database === dbName
 }
+
 
 function handleTableClick(conn, dbName, tableName) {
   selectedTreeKey.value = `${conn.id}:${dbName}:${tableName}`
@@ -399,6 +414,57 @@ function closeTab(tabId) {
   }
 }
 
+// 标签页右键菜单状态 (关闭当前 / 关闭其他 / 关闭右侧 / 关闭所有)
+const tabContextMenu = reactive({
+  visible: false,
+  x: 0,
+  y: 0,
+  tab: null,
+})
+
+function openTabContextMenu(e, tab) {
+  e.preventDefault()
+  e.stopPropagation()
+  tabContextMenu.visible = true
+  tabContextMenu.x = e.clientX
+  tabContextMenu.y = e.clientY
+  tabContextMenu.tab = tab
+}
+
+function closeTabContextMenu() {
+  tabContextMenu.visible = false
+  tabContextMenu.tab = null
+}
+
+// 关闭其他标签页
+function closeOtherTabs(targetTabId) {
+  const id = targetTabId || tabContextMenu.tab?.id || activeRightTabId.value
+  if (!id) return
+  openTabs.value = openTabs.value.filter(t => t.id === id)
+  activeRightTabId.value = id
+  closeTabContextMenu()
+}
+
+// 关闭右侧所有标签页
+function closeTabsToRight(targetTabId) {
+  const id = targetTabId || tabContextMenu.tab?.id || activeRightTabId.value
+  const idx = openTabs.value.findIndex(t => t.id === id)
+  if (idx === -1) return
+  const currentActiveIdx = openTabs.value.findIndex(t => t.id === activeRightTabId.value)
+  openTabs.value = openTabs.value.slice(0, idx + 1)
+  if (currentActiveIdx > idx) {
+    activeRightTabId.value = id
+  }
+  closeTabContextMenu()
+}
+
+// 关闭所有标签页
+function closeAllTabs() {
+  openTabs.value = []
+  activeRightTabId.value = ''
+  closeTabContextMenu()
+}
+
 
 
 
@@ -627,9 +693,18 @@ function openCellDetailModal(tab, rowIdx, col) {
   cellDetailModalRef.value?.open(tab, rowIdx, col, val)
 }
 
+function handleGlobalClickForTabs(e) {
+  if (tabContextMenu.visible) {
+    if (!e?.target?.closest || !e.target.closest('.tab-context-menu')) {
+      closeTabContextMenu()
+    }
+  }
+}
+
 onMounted(() => {
   loadConnections()
   loadSqlHistory()
+  window.addEventListener('pointerdown', handleGlobalClickForTabs)
   window.addEventListener('pointerdown', handleGlobalPointerDown)
   window.addEventListener('click', handleGlobalPointerDown)
   window.addEventListener('contextmenu', handleGlobalPointerDown)
@@ -637,6 +712,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('pointerdown', handleGlobalClickForTabs)
   window.removeEventListener('pointerdown', handleGlobalPointerDown)
   window.removeEventListener('click', handleGlobalPointerDown)
   window.removeEventListener('contextmenu', handleGlobalPointerDown)
@@ -899,6 +975,7 @@ function exportResultSetJson(tab) {
                 class="tab-item"
                 :class="{ active: activeRightTabId === tab.id }"
                 @click="activeRightTabId = tab.id"
+                @contextmenu.prevent="openTabContextMenu($event, tab)"
               >
                 <span class="tab-type-icon">
                   <template v-if="tab.type === 'db-overview'">
@@ -925,9 +1002,31 @@ function exportResultSetJson(tab) {
                   title="关闭标签"
                   @click.stop="closeTab(tab.id)"
                 >
-                  ✕
+                  <svg class="tab-close-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                    <line x1="4" y1="4" x2="12" y2="12"></line>
+                    <line x1="12" y1="4" x2="4" y2="12"></line>
+                  </svg>
                 </button>
               </div>
+            </div>
+
+            <!-- 标签页头部右侧快捷操作区 (关闭所有 / 批量操作) -->
+            <div v-if="openTabs.length > 0" class="tabs-header-actions">
+              <button
+                v-if="openTabs.length > 1"
+                class="tab-header-action-btn"
+                title="关闭除当前选中的标签页以外的所有标签"
+                @click="closeOtherTabs(activeRightTabId)"
+              >
+                <span>关闭其他</span>
+              </button>
+              <button
+                class="tab-header-action-btn danger"
+                title="关闭全部标签页"
+                @click="closeAllTabs"
+              >
+                <span>全部关闭 ({{ openTabs.length }})</span>
+              </button>
             </div>
           </div>
 
@@ -1152,6 +1251,11 @@ function exportResultSetJson(tab) {
         :openExportDatabaseSqlModal="openExportDatabaseSqlModal"
         :openNewTableDesignTab="openNewTableDesignTab"
         :openDropDbModalFromMenu="openDropDbModalFromMenu"
+        :tabContextMenu="tabContextMenu"
+        :closeCurrentTabFromMenu="() => { if (tabContextMenu.tab) closeTab(tabContextMenu.tab.id); closeTabContextMenu(); }"
+        :closeOtherTabsFromMenu="() => closeOtherTabs(tabContextMenu.tab?.id)"
+        :closeTabsToRightFromMenu="() => closeTabsToRight(tabContextMenu.tab?.id)"
+        :closeAllTabsFromMenu="closeAllTabs"
       />
 
       <ExportSqlModal

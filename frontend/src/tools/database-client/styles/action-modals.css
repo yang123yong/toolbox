@@ -1,0 +1,239 @@
+/* ============================================================
+   高颜值清空表与删除表二次确认模态框样式
+   ============================================================ */
+.alert-modal {
+  max-width: 440px !important;
+  border-radius: 10px;
+}
+.warning-header h4 {
+  color: #d97706 !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.danger-header h4 {
+  color: #dc2626 !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.alert-box {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.alert-box.warning-box {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.alert-box.danger-box {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.alert-icon {
+  font-size: 26px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.alert-content {
+  flex: 1;
+}
+.alert-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+.alert-desc {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.5;
+}
+.danger-highlight-tip {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: #b45309;
+  font-weight: 500;
+}
+.danger-highlight-tip.critical {
+  color: #dc2626;
+  border-color: #fca5a5;
+  background: #fff5f5;
+}
+.warning-action-btn {
+  background: #d97706 !important;
+  border-color: #b45309 !important;
+  color: #ffffff !important;
+}
+.warning-action-btn:hover {
+  background: #b45309 !important;
+}
+
+/* 暗黑模式下的二次确认模态框覆盖 */
+html[data-theme="dark"] .alert-box.warning-box {
+  background: #451a03 !important;
+  border-color: #78350f !important;
+}
+html[data-theme="dark"] .alert-box.danger-box {
+  background: #450a0a !important;
+  border-color: #7f1d1d !important;
+}
+html[data-theme="dark"] .alert-title {
+  color: #f8fafc !important;
+}
+html[data-theme="dark"] .alert-desc {
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .danger-highlight-tip {
+  background: #1e293b !important;
+  border-color: #78350f !important;
+  color: #fde68a !important;
+}
+html[data-theme="dark"] .danger-highlight-tip.critical {
+  background: #3b0707 !important;
+  border-color: #991b1b !important;
+  color: #fca5a5 !important;
+}
+html[data-theme="dark"] .warning-action-btn {
+  background: #d97706 !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="dark"] .db-svg-icon {
+  color: #38bdf8 !important;
+}
+html[data-theme="dark"] .table-svg-icon {
+  color: #60a5fa !important;
+}
+html[data-theme="dark"] .view-svg-icon {
+  color: #c084fc !important;
+}
+
+/* 复制 INSERT 下拉菜单样式 */
+.insert-dropdown-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.insert-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dropdown-caret {
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.75;
+  margin-left: 2px;
+}
+
+.insert-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1200;
+  min-width: 260px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.16), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  user-select: none;
+}
+
+.insert-dropdown-menu.right-aligned {
+  left: auto;
+  right: 0;
+}
+
+.insert-dropdown-menu .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.insert-dropdown-menu .dropdown-item:hover {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+
+.insert-dropdown-menu .item-icon {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.insert-dropdown-menu .item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.insert-dropdown-menu .item-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.3;
+}
+
+.insert-dropdown-menu .item-desc {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.3;
+}
+
+/* 暗黑模式下拉适配 */
+html[data-theme="dark"] .insert-dropdown-menu {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.55), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="dark"] .insert-dropdown-menu .dropdown-item:hover {
+  background: #334155;
+  border-color: #475569;
+}
+
+html[data-theme="dark"] .insert-dropdown-menu .item-title {
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .insert-dropdown-menu .item-desc {
+  color: #94a3b8;
+}
+
+/* 数据行右键菜单微调与快捷提示 */
+.db-row-context-menu {
+  min-width: 225px;
+}
+.menu-shortcut-hint {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-left: auto;
+  padding-left: 8px;
+  font-family: monospace;
+  opacity: 0.85;
+}
+html[data-theme="dark"] .menu-shortcut-hint {
+  color: #64748b;
+}
+
