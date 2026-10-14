@@ -181,7 +181,8 @@ func TestDatabaseClient_SQLiteFlow(t *testing.T) {
 		t.Fatalf("Script exec unexpected result: %+v", mScript)
 	}
 
-	// 12. 测试 handleDumpTableSQL
+	// 12. 测试 handleDumpTableSQL 与 handleDumpSQL 多表和不同类型导出
+	// 12.1 单表两者皆有
 	dumpRes, err := tool.handleDumpTableSQL(ctx, opts.ID, "main", "logs", "both")
 	if err != nil {
 		t.Fatalf("handleDumpTableSQL failed: %v", err)
@@ -190,5 +191,80 @@ func TestDatabaseClient_SQLiteFlow(t *testing.T) {
 	dumpSQL := mDump["sql"].(string)
 	if !strings.Contains(dumpSQL, "CREATE TABLE") || !strings.Contains(dumpSQL, "INSERT INTO `logs`") {
 		t.Fatalf("Dump SQL missing expected content: %s", dumpSQL)
+	}
+
+	// 12.2 仅结构导出 (structure / schema)
+	schemaDumpRes, err := tool.handleDumpSQL(ctx, RequestPayload{
+		ConnID:   opts.ID,
+		Database: "main",
+		Tables:   []string{"logs"},
+		DumpType: "structure",
+	})
+	if err != nil {
+		t.Fatalf("Dump structure failed: %v", err)
+	}
+	mSchema := schemaDumpRes.(map[string]any)
+	schemaSQL := mSchema["sql"].(string)
+	if !strings.Contains(schemaSQL, "CREATE TABLE") || strings.Contains(schemaSQL, "INSERT INTO `logs`") {
+		t.Fatalf("Structure dump should contain CREATE TABLE and NO INSERT INTO: %s", schemaSQL)
+	}
+
+	// 12.3 仅数据导出 (data)
+	dataDumpRes, err := tool.handleDumpSQL(ctx, RequestPayload{
+		ConnID:   opts.ID,
+		Database: "main",
+		Tables:   []string{"logs"},
+		DumpType: "data",
+	})
+	if err != nil {
+		t.Fatalf("Dump data failed: %v", err)
+	}
+	mDataDump := dataDumpRes.(map[string]any)
+	dataSQL := mDataDump["sql"].(string)
+	if strings.Contains(dataSQL, "CREATE TABLE") || !strings.Contains(dataSQL, "INSERT INTO `logs`") {
+		t.Fatalf("Data dump should contain INSERT INTO and NO CREATE TABLE: %s", dataSQL)
+	}
+
+	// 12.4 多表导出 (users + logs)
+	multiDumpRes, err := tool.handleDumpSQL(ctx, RequestPayload{
+		ConnID:   opts.ID,
+		Database: "main",
+		Tables:   []string{"users", "logs"},
+		DumpType: "both",
+	})
+	if err != nil {
+		t.Fatalf("Dump multi tables failed: %v", err)
+	}
+	mMulti := multiDumpRes.(map[string]any)
+	multiSQL := mMulti["sql"].(string)
+	if !strings.Contains(multiSQL, "Table structure for `users`") || !strings.Contains(multiSQL, "Table structure for `logs`") {
+		t.Fatalf("Multi table dump missing table sections: %s", multiSQL)
+	}
+	if mMulti["tableCount"].(int) != 2 {
+		t.Fatalf("Expected 2 tables exported, got %v", mMulti["tableCount"])
+	}
+
+	// 12.5 针对每张表单独选择导出类型 (users 仅结构, logs 仅数据)
+	mixedDumpRes, err := tool.handleDumpSQL(ctx, RequestPayload{
+		ConnID:   opts.ID,
+		Database: "main",
+		TableConfigs: []TableDumpConfig{
+			{Table: "users", DumpType: "structure"},
+			{Table: "logs", DumpType: "data"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("Dump mixed table configs failed: %v", err)
+	}
+	mMixed := mixedDumpRes.(map[string]any)
+	mixedSQL := mMixed["sql"].(string)
+
+	// users 应该有建表 DDL，但没有 INSERT
+	if !strings.Contains(mixedSQL, "Table structure for `users`") || strings.Contains(mixedSQL, "Records of `users`") {
+		t.Fatalf("Mixed dump: users should have structure only: %s", mixedSQL)
+	}
+	// logs 应该有 INSERT 数据，但没有建表 DDL
+	if strings.Contains(mixedSQL, "Table structure for `logs`") || !strings.Contains(mixedSQL, "Records of `logs`") {
+		t.Fatalf("Mixed dump: logs should have data only: %s", mixedSQL)
 	}
 }

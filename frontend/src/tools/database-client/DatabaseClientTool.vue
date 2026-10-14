@@ -3429,41 +3429,196 @@ async function submitDropDatabase() {
 }
 
 // ==========================================
-// 6.4 导出表为 .sql 文件 (结构 + 数据)
+// 6.4 导出数据库/数据表为 .sql 文件 (支持按表自定义选择结构/数据)
 // ==========================================
 const exportSqlModal = reactive({
   visible: false,
   conn: null,
   database: '',
-  table: '',
-  dumpType: 'both',
+  availableTables: [], // [{ name, type, rows, comment }]
+  selectedTables: [],  // string[] 表名
+  tableTypeMap: {},    // { [tableName]: 'both' | 'structure' | 'data' } 每张表个性化导出模式
+  tableSearch: '',
+  dumpType: 'both',    // 全局默认 'both' | 'structure' | 'data'
+  dropTable: true,     // 是否包含 DROP TABLE IF EXISTS 语句
+  createDb: true,      // 是否包含 CREATE DATABASE IF NOT EXISTS 语句
+  loadingTables: false,
   exporting: false,
 })
 
-function openExportSqlModalFromMenu() {
+// 过滤后的表列表（支持按表名及注释模糊检索）
+const filteredExportTables = computed(() => {
+  const query = (exportSqlModal.tableSearch || '').trim().toLowerCase()
+  if (!query) {
+    return exportSqlModal.availableTables
+  }
+  return exportSqlModal.availableTables.filter(t => {
+    const nameMatch = (t.name || '').toLowerCase().includes(query)
+    const commentMatch = (t.comment || '').toLowerCase().includes(query)
+    return nameMatch || commentMatch
+  })
+})
+
+// 获取某张表的导出模式
+function getTableDumpType(tableName) {
+  return exportSqlModal.tableTypeMap[tableName] || exportSqlModal.dumpType || 'both'
+}
+
+// 设置某张表的导出模式（若未勾选则自动勾选）
+function setTableDumpType(tableName, type) {
+  exportSqlModal.tableTypeMap[tableName] = type
+  if (!exportSqlModal.selectedTables.includes(tableName)) {
+    exportSqlModal.selectedTables.push(tableName)
+  }
+}
+
+// 批量设置导出模式（对全部可用表或已选表快速统一设定）
+function batchSetDumpType(type) {
+  exportSqlModal.dumpType = type
+  const targetList = exportSqlModal.selectedTables.length ? exportSqlModal.selectedTables : exportSqlModal.availableTables.map(t => t.name)
+  for (const name of targetList) {
+    exportSqlModal.tableTypeMap[name] = type
+  }
+  if (!exportSqlModal.selectedTables.length) {
+    exportSqlModal.selectedTables = [...targetList]
+  }
+}
+
+// 导出模式统计明细
+const exportTypeStats = computed(() => {
+  let bothCount = 0
+  let structCount = 0
+  let dataCount = 0
+  for (const name of exportSqlModal.selectedTables) {
+    const t = getTableDumpType(name)
+    if (t === 'structure') structCount++
+    else if (t === 'data') dataCount++
+    else bothCount++
+  }
+  return { bothCount, structCount, dataCount }
+})
+
+function selectAllExportTables() {
+  exportSqlModal.selectedTables = exportSqlModal.availableTables.map(t => t.name)
+}
+
+function deselectAllExportTables() {
+  exportSqlModal.selectedTables = []
+}
+
+function invertExportTableSelection() {
+  const currentSet = new Set(exportSqlModal.selectedTables)
+  exportSqlModal.selectedTables = exportSqlModal.availableTables
+    .map(t => t.name)
+    .filter(name => !currentSet.has(name))
+}
+
+function toggleExportTable(tableName) {
+  const idx = exportSqlModal.selectedTables.indexOf(tableName)
+  if (idx >= 0) {
+    exportSqlModal.selectedTables.splice(idx, 1)
+  } else {
+    exportSqlModal.selectedTables.push(tableName)
+  }
+}
+
+// 从数据库节点右键打开导出弹窗（默认全选该库下所有表）
+async function openExportDatabaseSqlModal(conn, database) {
+  closeDbContextMenu()
+  if (!conn || !database) return
+
+  exportSqlModal.conn = conn
+  exportSqlModal.database = database
+  exportSqlModal.tableSearch = ''
+  exportSqlModal.dumpType = 'both'
+  exportSqlModal.dropTable = true
+  exportSqlModal.createDb = true
+  exportSqlModal.exporting = false
+  exportSqlModal.loadingTables = true
+  exportSqlModal.tableTypeMap = {}
+  exportSqlModal.visible = true
+
+  let tables = getConnState(conn.id).tablesMap[database] || []
+  if (!tables.length) {
+    try {
+      await loadTables(conn.id, database)
+      tables = getConnState(conn.id).tablesMap[database] || []
+    } catch (err) {
+      console.error('加载数据表失败', err)
+    }
+  }
+  exportSqlModal.availableTables = tables
+  // 默认全选该数据库下的所有表，并初始化每张表的类型为 both
+  exportSqlModal.selectedTables = tables.map(t => t.name)
+  const map = {}
+  for (const t of tables) {
+    map[t.name] = 'both'
+  }
+  exportSqlModal.tableTypeMap = map
+  exportSqlModal.loadingTables = false
+}
+
+// 从单表右键打开导出弹窗（默认只勾选选中的单表，亦可自由勾选其它表）
+async function openExportSqlModalFromMenu() {
   const { conn, database, table } = contextMenu
   closeContextMenu()
   if (!conn || !database || !table) return
+
   exportSqlModal.conn = conn
   exportSqlModal.database = database
-  exportSqlModal.table = table
+  exportSqlModal.tableSearch = ''
   exportSqlModal.dumpType = 'both'
+  exportSqlModal.dropTable = true
+  exportSqlModal.createDb = false
   exportSqlModal.exporting = false
+  exportSqlModal.loadingTables = true
+  exportSqlModal.tableTypeMap = {}
   exportSqlModal.visible = true
+
+  let tables = getConnState(conn.id).tablesMap[database] || []
+  if (!tables.length) {
+    try {
+      await loadTables(conn.id, database)
+      tables = getConnState(conn.id).tablesMap[database] || []
+    } catch (err) {
+      console.error('加载数据表失败', err)
+    }
+  }
+  exportSqlModal.availableTables = tables
+  exportSqlModal.selectedTables = [table]
+  const map = {}
+  for (const t of tables) {
+    map[t.name] = 'both'
+  }
+  exportSqlModal.tableTypeMap = map
+  exportSqlModal.loadingTables = false
 }
 
 async function submitExportSql() {
-  const { conn, database, table, dumpType } = exportSqlModal
-  if (!conn || !database || !table) return
+  const { conn, database, selectedTables, dumpType, dropTable, createDb } = exportSqlModal
+  if (!conn || !database) return
+  if (!selectedTables.length) {
+    showToast('请至少勾选一张要导出的数据表', 'warning')
+    return
+  }
+
+  // 构造每张表的独立导出模式
+  const tableConfigs = selectedTables.map(name => ({
+    table: name,
+    dumpType: getTableDumpType(name),
+  }))
 
   exportSqlModal.exporting = true
   try {
     const res = await silentRun({
-      action: 'dump-table-sql',
+      action: 'dump-database-sql',
       connId: conn.id,
       database,
-      table,
+      tableConfigs,
+      tables: [...selectedTables],
       dumpType,
+      dropTable,
+      createDb,
     })
     if (res?.error) {
       showToast(`导出 SQL 失败: ${res.error}`, 'error')
@@ -3478,15 +3633,19 @@ async function submitExportSql() {
     const blob = new Blob([sqlContent], { type: 'application/sql;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    const timeStr = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
+    const now = new Date()
+    const pad = n => String(n).padStart(2, '0')
+    const timeStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+    const prefix = selectedTables.length === 1 ? selectedTables[0] : database
     a.href = url
-    a.download = `${table}_dump_${timeStr}.sql`
+    a.download = `${prefix}_dump_${timeStr}.sql`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
 
-    showToast(`数据表「${table}」已成功导出为 .sql 文件！`, 'success')
+    const rowCountText = res?.rowCount !== undefined ? ` (共 ${Number(res.rowCount).toLocaleString()} 条记录)` : ''
+    showToast(`已成功导出 ${selectedTables.length} 张表${rowCountText}为 .sql 文件！`, 'success')
     exportSqlModal.visible = false
   } catch (err) {
     showToast(`导出 SQL 异常: ${err?.message || err}`, 'error')
@@ -6468,6 +6627,10 @@ onUnmounted(() => {
             <span class="menu-icon">📁</span>
             <span class="menu-text">运行 SQL 脚本...</span>
           </button>
+          <button class="context-menu-item" title="导出数据库 SQL 脚本（可自定义选表、结构或数据按需导出）" @click="openExportDatabaseSqlModal(dbContextMenu.conn, dbContextMenu.database)">
+            <span class="menu-icon">💾</span>
+            <span class="menu-text">导出数据库 (SQL 转储)...</span>
+          </button>
           <button
             v-if="dbContextMenu.conn?.type === 'mysql'"
             class="context-menu-item"
@@ -6485,45 +6648,242 @@ onUnmounted(() => {
         </div>
       </Teleport>
 
-      <!-- 15. 导出表为 .sql 文件弹窗 -->
+      <!-- 15. 导出数据库 / 数据表为 .sql 文件弹窗 -->
       <div
         v-if="exportSqlModal.visible"
         class="db-modal-mask"
         @click.self="exportSqlModal.visible = false"
       >
-        <div class="db-modal-card small">
+        <div class="db-modal-card export-sql-modal-card">
           <div class="modal-header">
-            <h4>💾 导出为 .sql 文件</h4>
+            <div class="modal-title-with-icon">
+              <span class="modal-title-icon">💾</span>
+              <div>
+                <h4>导出 SQL 脚本 (SQL 转储)</h4>
+                <div class="modal-subtitle">
+                  连接: <span class="highlight">{{ exportSqlModal.conn?.name || exportSqlModal.conn?.type }}</span>
+                  <span class="dot-sep">•</span>
+                  目标库: <span class="highlight">{{ exportSqlModal.database }}</span>
+                </div>
+              </div>
+            </div>
             <button class="modal-close" @click="exportSqlModal.visible = false">✕</button>
           </div>
-          <div class="modal-body">
-            <div class="form-row">
-              <label>数据表</label>
-              <input type="text" class="db-input" :value="`${exportSqlModal.database}.${exportSqlModal.table}`" disabled />
-            </div>
-            <div class="form-row">
-              <label>导出类型</label>
-              <div class="dump-type-options">
-                <label class="dump-radio-label">
-                  <input v-model="exportSqlModal.dumpType" type="radio" value="both" />
-                  <span>🌟 表结构 + 表数据 (完整备份)</span>
+
+          <div class="modal-body export-sql-modal-body">
+            <!-- 导出内容设置 (单选) -->
+            <div class="dump-section">
+              <div class="dump-section-header">
+                <label class="dump-section-title">1. 全局预设导出内容 (支持一键批量应用)</label>
+              </div>
+              <div class="dump-type-grid">
+                <div
+                  class="dump-type-card"
+                  :class="{ active: exportSqlModal.dumpType === 'both' }"
+                  @click="batchSetDumpType('both')"
+                >
+                  <div class="dump-card-header">
+                    <input type="radio" :checked="exportSqlModal.dumpType === 'both'" name="dumpType" />
+                    <span class="dump-card-icon">🌟</span>
+                    <span class="dump-card-title">表结构 + 表数据</span>
+                  </div>
+                  <div class="dump-card-desc">完整备份：导出建表 DDL 与 INSERT 数据行</div>
+                </div>
+
+                <div
+                  class="dump-type-card"
+                  :class="{ active: exportSqlModal.dumpType === 'structure' }"
+                  @click="batchSetDumpType('structure')"
+                >
+                  <div class="dump-card-header">
+                    <input type="radio" :checked="exportSqlModal.dumpType === 'structure'" name="dumpType" />
+                    <span class="dump-card-icon">📐</span>
+                    <span class="dump-card-title">仅导出表结构</span>
+                  </div>
+                  <div class="dump-card-desc">仅导出 CREATE TABLE 建表 DDL，无数据</div>
+                </div>
+
+                <div
+                  class="dump-type-card"
+                  :class="{ active: exportSqlModal.dumpType === 'data' }"
+                  @click="batchSetDumpType('data')"
+                >
+                  <div class="dump-card-header">
+                    <input type="radio" :checked="exportSqlModal.dumpType === 'data'" name="dumpType" />
+                    <span class="dump-card-icon">📄</span>
+                    <span class="dump-card-title">仅导出表数据</span>
+                  </div>
+                  <div class="dump-card-desc">仅生成 INSERT INTO 数据语句，不含建表</div>
+                </div>
+              </div>
+
+              <!-- 高级选项 (如 CREATE DATABASE & DROP TABLE) -->
+              <div class="dump-extra-options">
+                <label v-if="exportSqlModal.conn?.type === 'mysql'" class="dump-checkbox-label">
+                  <input v-model="exportSqlModal.createDb" type="checkbox" />
+                  <span>包含 <code>CREATE DATABASE IF NOT EXISTS</code> 建库语句与 <code>USE</code> 切换语句</span>
                 </label>
-                <label class="dump-radio-label">
-                  <input v-model="exportSqlModal.dumpType" type="radio" value="schema" />
-                  <span>📐 仅表结构 (CREATE TABLE DDL)</span>
-                </label>
-                <label class="dump-radio-label">
-                  <input v-model="exportSqlModal.dumpType" type="radio" value="data" />
-                  <span>📄 仅表数据 (INSERT INTO 语句)</span>
+                <label class="dump-checkbox-label">
+                  <input v-model="exportSqlModal.dropTable" type="checkbox" />
+                  <span>导出表结构时包含 <code>DROP TABLE IF EXISTS</code> 语句 (推荐)</span>
                 </label>
               </div>
             </div>
+
+            <!-- 数据表勾选与单表独立配置区域 -->
+            <div class="dump-section">
+              <div class="dump-table-header">
+                <label class="dump-section-title">
+                  2. 选择数据表并独立配置每表导出类型
+                  <span class="dump-count-badge">已选 {{ exportSqlModal.selectedTables.length }} / {{ exportSqlModal.availableTables.length }}</span>
+                </label>
+                <div class="dump-table-actions">
+                  <button type="button" class="dump-link-btn" @click="selectAllExportTables">全选</button>
+                  <span class="dump-sep">|</span>
+                  <button type="button" class="dump-link-btn" @click="deselectAllExportTables">清空</button>
+                  <span class="dump-sep">|</span>
+                  <button type="button" class="dump-link-btn" @click="invertExportTableSelection">反选</button>
+                </div>
+              </div>
+
+              <!-- 搜索过滤条与快捷批量设置条 -->
+              <div class="dump-filter-and-batch">
+                <div class="dump-search-bar">
+                  <span class="dump-search-icon">🔍</span>
+                  <input
+                    v-model="exportSqlModal.tableSearch"
+                    type="text"
+                    class="dump-search-input"
+                    placeholder="过滤表名或表备注..."
+                  />
+                  <button
+                    v-if="exportSqlModal.tableSearch"
+                    class="dump-search-clear"
+                    @click="exportSqlModal.tableSearch = ''"
+                  >✕</button>
+                </div>
+                <div class="dump-batch-tags">
+                  <span class="dump-batch-hint">快捷批量设为:</span>
+                  <button
+                    type="button"
+                    class="dump-batch-pill"
+                    :class="{ active: exportSqlModal.dumpType === 'both' }"
+                    @click="batchSetDumpType('both')"
+                  >🌟 结构+数据</button>
+                  <button
+                    type="button"
+                    class="dump-batch-pill"
+                    :class="{ active: exportSqlModal.dumpType === 'structure' }"
+                    @click="batchSetDumpType('structure')"
+                  >📐 仅结构</button>
+                  <button
+                    type="button"
+                    class="dump-batch-pill"
+                    :class="{ active: exportSqlModal.dumpType === 'data' }"
+                    @click="batchSetDumpType('data')"
+                  >📄 仅数据</button>
+                </div>
+              </div>
+
+              <!-- 表格列表容器 -->
+              <div class="dump-table-list-wrap">
+                <div v-if="exportSqlModal.loadingTables" class="dump-table-loading">
+                  <div class="tb-loading-spinner mini"></div>
+                  <span>正在读取数据表列表...</span>
+                </div>
+                <div v-else-if="!exportSqlModal.availableTables.length" class="dump-table-empty">
+                  <span>当前数据库下暂无可导出的数据表</span>
+                </div>
+                <div v-else-if="!filteredExportTables.length" class="dump-table-empty">
+                  <span>未匹配到符合「{{ exportSqlModal.tableSearch }}」的数据表</span>
+                </div>
+                <div v-else class="dump-table-list">
+                  <div
+                    v-for="tbl in filteredExportTables"
+                    :key="tbl.name"
+                    class="dump-table-item"
+                    :class="{ selected: exportSqlModal.selectedTables.includes(tbl.name) }"
+                    @click="toggleExportTable(tbl.name)"
+                  >
+                    <input
+                      type="checkbox"
+                      :checked="exportSqlModal.selectedTables.includes(tbl.name)"
+                      @click.stop="toggleExportTable(tbl.name)"
+                    />
+                    <span class="dump-table-icon">
+                      <svg class="table-svg-icon mini" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                        <line x1="3" y1="9" x2="21" y2="9"></line>
+                        <line x1="9" y1="9" x2="9" y2="20"></line>
+                      </svg>
+                    </span>
+                    <div class="dump-table-info-col">
+                      <div class="dump-table-main-row">
+                        <span class="dump-table-name" :title="tbl.name">{{ tbl.name }}</span>
+                        <span v-if="tbl.type === 'view'" class="dump-table-badge view">VIEW</span>
+                        <span class="dump-table-rows" v-if="tbl.rows !== undefined">{{ Number(tbl.rows).toLocaleString() }} 行</span>
+                      </div>
+                      <div v-if="tbl.comment" class="dump-table-comment" :title="tbl.comment">{{ tbl.comment }}</div>
+                    </div>
+
+                    <!-- 针对该单表独立的导出模式分段切换器 -->
+                    <div class="dump-item-seg-wrap" @click.stop>
+                      <button
+                        type="button"
+                        class="dump-seg-btn"
+                        :class="{ active: getTableDumpType(tbl.name) === 'both' }"
+                        title="导出表结构和数据"
+                        @click="setTableDumpType(tbl.name, 'both')"
+                      >
+                        结构+数据
+                      </button>
+                      <button
+                        type="button"
+                        class="dump-seg-btn"
+                        :class="{ active: getTableDumpType(tbl.name) === 'structure' }"
+                        title="仅导出表结构 (DDL)"
+                        @click="setTableDumpType(tbl.name, 'structure')"
+                      >
+                        仅结构
+                      </button>
+                      <button
+                        type="button"
+                        class="dump-seg-btn"
+                        :class="{ active: getTableDumpType(tbl.name) === 'data' }"
+                        title="仅导出表数据 (INSERT)"
+                        @click="setTableDumpType(tbl.name, 'data')"
+                      >
+                        仅数据
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="modal-footer">
-            <button class="tb-btn" @click="exportSqlModal.visible = false">取消</button>
-            <button class="tb-btn primary" :disabled="exportSqlModal.exporting" @click="submitExportSql">
-              {{ exportSqlModal.exporting ? '正在导出...' : '开始导出并下载' }}
-            </button>
+
+          <div class="modal-footer export-sql-modal-footer">
+            <div class="export-footer-summary">
+              已选 <strong class="text-accent">{{ exportSqlModal.selectedTables.length }}</strong> 张表
+              <span v-if="exportSqlModal.selectedTables.length" class="summary-breakdown">
+                (
+                <span v-if="exportTypeStats.bothCount" class="stat-badge both">结构+数据: {{ exportTypeStats.bothCount }}</span>
+                <span v-if="exportTypeStats.structCount" class="stat-badge struct">仅结构: {{ exportTypeStats.structCount }}</span>
+                <span v-if="exportTypeStats.dataCount" class="stat-badge data">仅数据: {{ exportTypeStats.dataCount }}</span>
+                )
+              </span>
+            </div>
+            <div class="footer-buttons">
+              <button class="tb-btn" @click="exportSqlModal.visible = false">取消</button>
+              <button
+                class="tb-btn primary"
+                :disabled="exportSqlModal.exporting || exportSqlModal.selectedTables.length === 0"
+                @click="submitExportSql"
+              >
+                <span v-if="exportSqlModal.exporting" class="btn-spinner"></span>
+                <span>{{ exportSqlModal.exporting ? '正在生成并导出 SQL...' : `导出所选 (${exportSqlModal.selectedTables.length}) 张表并下载` }}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -10358,19 +10718,538 @@ html[data-theme="dark"] .err-sql {
 }
 
 /* ============================================================
-   导出 SQL 弹窗
+   导出 SQL (SQL 转储) 弹窗高级样式
    ============================================================ */
-.dump-type-options {
+.export-sql-modal-card {
+  max-width: 680px;
+  width: 92vw;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.modal-title-icon {
+  font-size: 22px;
+}
+
+.modal-subtitle {
+  font-size: 11px;
+  color: var(--text-secondary, #64748b);
+  margin-top: 2px;
+}
+
+.modal-subtitle .highlight {
+  font-weight: 600;
+  color: var(--text-primary, #1e293b);
+}
+
+.modal-subtitle .dot-sep {
+  margin: 0 6px;
+  color: var(--border-color, #cbd5e1);
+}
+
+.export-sql-modal-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dump-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 6px;
 }
-.dump-radio-label {
+
+.dump-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dump-type-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.dump-type-card {
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-secondary, #f8fafc);
+  border-radius: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: none;
+}
+
+.dump-type-card:hover {
+  border-color: var(--primary-color, #3b82f6);
+  background: var(--bg-hover, #f1f5f9);
+}
+
+.dump-type-card.active {
+  border-color: var(--primary-color, #2563eb);
+  background: rgba(37, 99, 235, 0.06);
+  box-shadow: 0 0 0 1px var(--primary-color, #2563eb);
+}
+
+.dump-card-header {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+}
+
+.dump-card-header input[type="radio"] {
   cursor: pointer;
+  margin: 0;
+}
+
+.dump-card-icon {
+  font-size: 14px;
+}
+
+.dump-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+}
+
+.dump-card-desc {
+  font-size: 11px;
+  color: var(--text-secondary, #64748b);
+  line-height: 1.4;
+}
+
+.dump-extra-options {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-left: 2px;
+}
+
+.dump-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary, #475569);
+  cursor: pointer;
+  user-select: none;
+}
+
+.dump-checkbox-label code {
+  font-size: 11px;
+  padding: 1px 4px;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 3px;
+  color: #0284c7;
+}
+
+.dump-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dump-count-badge {
+  font-size: 11px;
+  font-weight: normal;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--primary-color, #2563eb);
+  margin-left: 8px;
+}
+
+.dump-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dump-link-btn {
+  background: none;
+  border: none;
+  font-size: 11px;
+  color: var(--primary-color, #2563eb);
+  cursor: pointer;
+  padding: 0 2px;
+  font-weight: 500;
+}
+
+.dump-link-btn:hover {
+  text-decoration: underline;
+}
+
+.dump-sep {
+  color: var(--border-color, #cbd5e1);
+  font-size: 11px;
+}
+
+.dump-filter-and-batch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dump-filter-and-batch .dump-search-bar {
+  flex: 1;
+  min-width: 180px;
+}
+
+.dump-batch-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dump-batch-hint {
+  font-size: 11px;
+  color: var(--text-secondary, #64748b);
+  white-space: nowrap;
+}
+
+.dump-batch-pill {
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-secondary, #f8fafc);
+  color: var(--text-secondary, #475569);
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.dump-batch-pill:hover {
+  background: var(--bg-hover, #f1f5f9);
+  border-color: var(--primary-color, #3b82f6);
+  color: var(--primary-color, #2563eb);
+}
+
+.dump-batch-pill.active {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: var(--primary-color, #2563eb);
+  color: var(--primary-color, #2563eb);
+  font-weight: 600;
+}
+
+.dump-table-info-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.dump-table-main-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dump-item-seg-wrap {
+  display: flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.05);
+  padding: 2px;
+  border-radius: 6px;
+  gap: 2px;
+  margin-left: 12px;
+}
+
+.dump-seg-btn {
+  border: none;
+  background: transparent;
+  padding: 3px 7px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  white-space: nowrap;
+}
+
+.dump-seg-btn:hover {
+  color: var(--text-primary, #1e293b);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.dump-seg-btn.active {
+  background: #ffffff;
+  color: #2563eb;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.summary-breakdown {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--text-secondary, #64748b);
+}
+
+.stat-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 600;
+  margin: 0 2px;
+}
+
+.stat-badge.both {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.stat-badge.struct {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.stat-badge.data {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.dump-search-bar {
+  display: flex;
+  align-items: center;
+  position: relative;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 6px;
+  background: var(--bg-primary, #ffffff);
+  padding: 4px 8px;
+  gap: 6px;
+}
+
+.dump-search-icon {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.dump-search-input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 12px;
+  width: 100%;
+  color: var(--text-primary, #0f172a);
+}
+
+.dump-search-clear {
+  background: none;
+  border: none;
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+  padding: 2px;
+}
+
+.dump-table-list-wrap {
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 6px;
+  background: var(--bg-primary, #ffffff);
+  min-height: 180px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.dump-table-loading,
+.dump-table-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 180px;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.dump-table-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dump-table-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-color, #f1f5f9);
+  cursor: pointer;
+  transition: background 0.12s ease;
+  user-select: none;
+}
+
+.dump-table-item:last-child {
+  border-bottom: none;
+}
+
+.dump-table-item:hover {
+  background: var(--bg-hover, #f8fafc);
+}
+
+.dump-table-item.selected {
+  background: rgba(37, 99, 235, 0.04);
+}
+
+.dump-table-icon {
+  display: flex;
+  align-items: center;
+  color: var(--text-secondary, #64748b);
+}
+
+.dump-table-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #1e293b);
+  white-space: nowrap;
+}
+
+.dump-table-badge.view {
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dump-table-comment {
+  font-size: 11px;
+  color: var(--text-secondary, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dump-table-rows {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
+
+.export-sql-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+}
+
+.export-footer-summary {
+  font-size: 12px;
+  color: var(--text-secondary, #64748b);
+}
+
+.export-footer-summary strong {
+  font-size: 13px;
+}
+
+.footer-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+/* 暗色主题适配 */
+html[data-theme="dark"] .dump-type-card {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .dump-type-card:hover {
+  background: #273549 !important;
+}
+
+html[data-theme="dark"] .dump-type-card.active {
+  background: rgba(59, 130, 246, 0.15) !important;
+  border-color: #3b82f6 !important;
+}
+
+html[data-theme="dark"] .dump-search-bar {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .dump-batch-pill {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .dump-batch-pill:hover {
+  background: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .dump-batch-pill.active {
+  background: rgba(59, 130, 246, 0.2) !important;
+  border-color: #3b82f6 !important;
+  color: #60a5fa !important;
+}
+
+html[data-theme="dark"] .dump-item-seg-wrap {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+html[data-theme="dark"] .dump-seg-btn {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .dump-seg-btn:hover {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .dump-seg-btn.active {
+  background: #1e293b !important;
+  color: #60a5fa !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
+}
+
+html[data-theme="dark"] .dump-table-list-wrap {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .dump-table-item {
+  border-bottom-color: #1e293b !important;
+}
+
+html[data-theme="dark"] .dump-table-item:hover {
+  background: #1e293b !important;
+}
+
+html[data-theme="dark"] .dump-table-item.selected {
+  background: rgba(59, 130, 246, 0.12) !important;
+}
+
+html[data-theme="dark"] .dump-table-name {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="dark"] .dump-checkbox-label code {
+  background: rgba(255, 255, 255, 0.08);
+  color: #38bdf8;
 }
 </style>
