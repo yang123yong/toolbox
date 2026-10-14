@@ -252,6 +252,36 @@ const showRenameModal = ref(false)
 const renameTargetNode = ref(null)
 const renameNewName = ref('')
 
+// 新建分组模态框
+const showNewFolderModal = ref(false)
+const newFolderTargetParentId = ref('')
+const newFolderName = ref('')
+
+// 通用确认模态框
+const confirmModal = reactive({
+  visible: false,
+  title: '确认操作',
+  message: '',
+  confirmText: '确定',
+  type: 'danger',
+  onConfirm: null,
+})
+
+function showConfirm({ title = '确认操作', message, confirmText = '确定', type = 'danger', onConfirm }) {
+  confirmModal.title = title
+  confirmModal.message = message
+  confirmModal.confirmText = confirmText
+  confirmModal.type = type
+  confirmModal.onConfirm = onConfirm
+  confirmModal.visible = true
+}
+
+function handleConfirmOk() {
+  const cb = confirmModal.onConfirm
+  confirmModal.visible = false
+  if (cb) cb()
+}
+
 // 格式化错误信息提示
 const formatErrorMsg = ref('')
 
@@ -606,17 +636,24 @@ function createNewProject() {
 function deleteProject(pId, e) {
   if (e) e.stopPropagation()
   if (projects.value.length <= 1) {
-    alert('至少需要保留一个项目！')
+    showToast('至少需要保留一个项目！', 'warning')
     return
   }
   const p = projects.value.find(item => item.id === pId)
-  if (!confirm(`确定要删除项目「${p ? p.name : ''}」吗？此操作不可逆！`)) return
-
-  projects.value = projects.value.filter(item => item.id !== pId)
-  if (activeProjectId.value === pId) {
-    activeProjectId.value = projects.value[0].id
-  }
-  saveToStorage()
+  showConfirm({
+    title: '删除项目确认',
+    message: `确定要彻底删除项目「${p ? p.name : ''}」吗？此操作不可逆！`,
+    confirmText: '确定删除',
+    type: 'danger',
+    onConfirm: () => {
+      projects.value = projects.value.filter(item => item.id !== pId)
+      if (activeProjectId.value === pId) {
+        activeProjectId.value = projects.value[0].id
+      }
+      saveToStorage()
+      showToast('项目已删除', 'info')
+    },
+  })
 }
 
 function exportProjectJson(project, e) {
@@ -641,7 +678,7 @@ function importProjectJson(e) {
     try {
       const parsed = JSON.parse(reader.result)
       if (!parsed.name || !Array.isArray(parsed.tree)) {
-        alert('导入失败：文件格式不符合项目结构！')
+        showToast('导入失败：文件格式不符合项目结构！', 'error')
         return
       }
       parsed.id = 'proj_' + Date.now()
@@ -651,9 +688,9 @@ function importProjectJson(e) {
       projects.value.push(parsed)
       saveToStorage()
       enterProject(parsed)
-      alert('项目导入成功！')
+      showToast('项目导入成功！', 'success')
     } catch (err) {
-      alert('解析 JSON 文件失败: ' + String(err))
+      showToast('解析 JSON 文件失败: ' + String(err), 'error')
     }
   }
   reader.readAsText(file)
@@ -680,7 +717,7 @@ function addEnvironment() {
 function removeEnvironment(envId) {
   if (!activeProject.value) return
   if (activeProject.value.environments.length <= 1) {
-    alert('项目至少需要保留一个环境配置！')
+    showToast('项目至少需要保留一个环境配置！', 'warning')
     return
   }
   activeProject.value.environments = activeProject.value.environments.filter(e => e.id !== envId)
@@ -845,19 +882,28 @@ function addNewApi(targetFolderId = '') {
 
 function addNewFolder(targetFolderId = '') {
   if (!activeProject.value) return
-  const name = prompt('请输入新分组目录名称:', '新建分组')
-  if (!name) return
+  newFolderTargetParentId.value = targetFolderId
+  newFolderName.value = '新建分组'
+  showNewFolderModal.value = true
+}
+
+function confirmAddNewFolder() {
+  const name = newFolderName.value.trim()
+  if (!name) {
+    showToast('分组名称不能为空', 'warning')
+    return
+  }
 
   const newFolder = {
     id: 'folder_' + Date.now(),
     type: 'folder',
-    name: name.trim(),
+    name: name,
     expanded: true,
     children: [],
   }
 
-  if (targetFolderId) {
-    const parentF = findNodeById(activeProject.value.tree, targetFolderId)
+  if (newFolderTargetParentId.value) {
+    const parentF = findNodeById(activeProject.value.tree, newFolderTargetParentId.value)
     if (parentF) {
       if (!parentF.children) parentF.children = []
       parentF.children.push(newFolder)
@@ -868,6 +914,8 @@ function addNewFolder(targetFolderId = '') {
   }
 
   saveToStorage()
+  showNewFolderModal.value = false
+  showToast('分组已创建', 'success')
 }
 
 function openRenameModal(node) {
@@ -914,26 +962,34 @@ function duplicateApi(node) {
 }
 
 function deleteNode(node) {
-  if (!confirm(`确定要删除「${node.name}」吗？`)) return
-  function remove(nodes) {
-    for (let i = 0; i < nodes.length; i++) {
-      if (nodes[i].id === node.id) {
-        nodes.splice(i, 1)
-        return true
+  showConfirm({
+    title: node.type === 'folder' ? '删除分组确认' : '删除接口确认',
+    message: `确定要删除「${node.name}」吗？${node.type === 'folder' ? '目录内的所有接口将一同被删除。' : ''}`,
+    confirmText: '确定删除',
+    type: 'danger',
+    onConfirm: () => {
+      function remove(nodes) {
+        for (let i = 0; i < nodes.length; i++) {
+          if (nodes[i].id === node.id) {
+            nodes.splice(i, 1)
+            return true
+          }
+          if (nodes[i].children && remove(nodes[i].children)) {
+            return true
+          }
+        }
+        return false
       }
-      if (nodes[i].children && remove(nodes[i].children)) {
-        return true
+
+      remove(activeProject.value.tree)
+      saveToStorage()
+
+      if (activeApiId.value === node.id) {
+        loadFirstApiNode()
       }
-    }
-    return false
-  }
-
-  remove(activeProject.value.tree)
-  saveToStorage()
-
-  if (activeApiId.value === node.id) {
-    loadFirstApiNode()
-  }
+      showToast('已删除', 'info')
+    },
+  })
 }
 
 function findNodeById(nodes, id) {
@@ -1256,7 +1312,7 @@ function parseAndImportCurl() {
     showCurlModal.value = false
     triggerTip('cURL 已导入')
   } catch (err) {
-    alert('解析 cURL 失败: ' + String(err))
+    showToast('解析 cURL 失败: ' + String(err), 'error')
   }
 }
 
@@ -1269,7 +1325,7 @@ async function sendRequest() {
   const eff = buildEffectiveRequestData()
   const targetUrl = eff.targetUrl
   if (!targetUrl) {
-    alert('请输入请求地址 (URL)')
+    showToast('请输入请求地址 (URL)', 'warning')
     return
   }
 
@@ -2665,6 +2721,52 @@ function getStatusBadgeClass(code) {
           </div>
         </div>
       </div>
+
+      <!-- 6. 新建分组目录弹窗 -->
+      <div v-if="showNewFolderModal" class="modal-backdrop" @click="showNewFolderModal = false">
+        <div class="modal-dialog small" @click.stop>
+          <div class="modal-header">
+            <h3>新建分组目录</h3>
+            <button class="modal-close-btn" @click="showNewFolderModal = false">✕</button>
+          </div>
+          <div class="modal-body">
+            <input
+              v-model="newFolderName"
+              type="text"
+              class="modal-input"
+              placeholder="请输入分组名称"
+              @keydown.enter="confirmAddNewFolder"
+              autofocus
+            />
+          </div>
+          <div class="modal-footer">
+            <button class="ghost-btn" @click="showNewFolderModal = false">取消</button>
+            <button class="primary-act-btn" @click="confirmAddNewFolder">确定创建</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. 通用确认弹窗 (替代浏览器原生 confirm) -->
+      <div v-if="confirmModal.visible" class="modal-backdrop" @click="confirmModal.visible = false">
+        <div class="modal-dialog small" @click.stop style="max-width: 400px;">
+          <div class="modal-header">
+            <h3 :style="{ color: confirmModal.type === 'danger' ? '#f87171' : 'inherit' }">{{ confirmModal.title }}</h3>
+            <button class="modal-close-btn" @click="confirmModal.visible = false">✕</button>
+          </div>
+          <div class="modal-body">
+            <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #94a3b8;">{{ confirmModal.message }}</p>
+          </div>
+          <div class="modal-footer">
+            <button class="ghost-btn" @click="confirmModal.visible = false">取消</button>
+            <button
+              :class="confirmModal.type === 'danger' ? 'danger-act-btn' : 'primary-act-btn'"
+              @click="handleConfirmOk"
+            >
+              {{ confirmModal.confirmText }}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </ToolLayout>
 </template>
@@ -3504,6 +3606,22 @@ function getStatusBadgeClass(code) {
 
 .primary-act-btn:hover {
   background: #0369a1;
+}
+
+.danger-act-btn {
+  background: #dc2626;
+  border: 1px solid #b91c1c;
+  color: #ffffff;
+  border-radius: 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.danger-act-btn:hover {
+  background: #b91c1c;
 }
 
 .normal-act-btn {

@@ -11,6 +11,7 @@ package builtin
 
 import (
 	"toolbox/internal/tools"
+	"toolbox/internal/tools/builtin/databaseclient"
 	"toolbox/internal/tools/builtin/hashcalc"
 	"toolbox/internal/tools/builtin/hexconvert"
 	"toolbox/internal/tools/builtin/hj212"
@@ -62,5 +63,6 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(modbusdebugger.New())
 	r.Register(mqttclient.New())
 	r.Register(redisclient.New())
+	r.Register(databaseclient.New())
 	r.Register(licenseissuer.New())
 }

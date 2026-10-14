@@ -338,6 +338,7 @@ function onKeydown(event) {
     if (event.key !== 'Escape') {
         return
     }
+    // Escape 只用于关闭顶层弹层（文档、快捷指令面板、模态框）或让输入失焦，绝不关闭标签页（关闭标签页由 Ctrl+W 负责）
     if (docViewerOpen.value) {
         docViewerOpen.value = false
         return
@@ -347,11 +348,14 @@ function onKeydown(event) {
         paletteQuery.value = ''
         return
     }
-    if (activeTabId.value !== 'home') {
-        closeTab(activeTabId.value)
+    // 若焦点处于输入元素上，按 Esc 仅失焦
+    const activeEl = document.activeElement
+    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
+        activeEl.blur()
         return
     }
-    if (view.value === 'list') {
+    // 首页列表模式下返回主界面
+    if (activeTabId.value === 'home' && view.value === 'list') {
         goHome()
     }
 }

@@ -28,6 +28,7 @@ export const toolComponents = {
     'modbus-debugger': defineAsyncComponent(() => import('./modbus-debugger/ModbusDebuggerTool.vue')),
     'mqtt-client': defineAsyncComponent(() => import('./mqtt-client/MQTTClientTool.vue')),
     'redis-client': defineAsyncComponent(() => import('./redis-client/RedisClientTool.vue')),
+    'database-client': defineAsyncComponent(() => import('./database-client/DatabaseClientTool.vue')),
     'license-issuer': defineAsyncComponent(() => import('./license-issuer/LicenseIssuerTool.vue')),
 }
 

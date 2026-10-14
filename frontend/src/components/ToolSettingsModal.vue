@@ -227,8 +227,14 @@ async function doApply(rawContent) {
   }
 }
 
-async function handleRevoke() {
-  if (!confirm('确定要清除当前安装的许可证吗？清除后将恢复试用或未授权状态。')) return
+const showRevokeConfirm = ref(false)
+
+function handleRevoke() {
+  showRevokeConfirm.value = true
+}
+
+async function executeRevoke() {
+  showRevokeConfirm.value = false
   actionError.value = ''
   actionSuccess.value = ''
   await revokeLicense()
@@ -673,6 +679,24 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           完成
         </button>
       </footer>
+
+      <!-- 移除授权二次确认弹窗 -->
+      <div v-if="showRevokeConfirm" class="settings-confirm-mask" @click.self="showRevokeConfirm = false">
+        <div class="settings-confirm-card">
+          <div class="confirm-card-header">
+            <span class="confirm-icon">⚠️</span>
+            <h4>清除商业授权凭证确认</h4>
+          </div>
+          <div class="confirm-card-body">
+            <p>确定要清除当前安装的许可证吗？</p>
+            <p class="confirm-tip">清除后软件将恢复为初始试用或未授权状态，高级功能将受到限制。</p>
+          </div>
+          <div class="confirm-card-footer">
+            <button class="btn-cancel" type="button" @click="showRevokeConfirm = false">取消</button>
+            <button class="btn-danger-confirm" type="button" @click="executeRevoke">确定清除</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -1804,5 +1828,77 @@ input:checked + .slider::before {
 .custom-scroll::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: 3px;
+}
+
+/* 许可证二次确认弹窗样式 */
+.settings-confirm-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  border-radius: 16px;
+}
+.settings-confirm-card {
+  width: 90%;
+  max-width: 400px;
+  background: var(--bg-card, #ffffff);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border-color, #e2e8f0);
+}
+.confirm-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.confirm-card-header .confirm-icon {
+  font-size: 18px;
+}
+.confirm-card-header h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #dc2626;
+}
+.confirm-card-body p {
+  margin: 0 0 6px 0;
+  font-size: 13.5px;
+  color: var(--text-color, #334155);
+}
+.confirm-card-body .confirm-tip {
+  font-size: 12px;
+  color: #94a3b8;
+  margin: 0;
+}
+.confirm-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+.confirm-card-footer .btn-cancel {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: transparent;
+  color: var(--text-color, #475569);
+  cursor: pointer;
+  font-size: 13px;
+}
+.confirm-card-footer .btn-danger-confirm {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
 }
 </style>
