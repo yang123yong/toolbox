@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDatabaseClient_SQLiteFlow(t *testing.T) {
@@ -266,5 +267,38 @@ func TestDatabaseClient_SQLiteFlow(t *testing.T) {
 	// logs 应该有 INSERT 数据，但没有建表 DDL
 	if strings.Contains(mixedSQL, "Table structure for `logs`") || !strings.Contains(mixedSQL, "Records of `logs`") {
 		t.Fatalf("Mixed dump: logs should have data only: %s", mixedSQL)
+	}
+
+	// 13. 测试 EXPLAIN 语句与错误 SQL 的优雅返回机制
+	// 13.1 正常 EXPLAIN
+	explainRes, err := tool.handleExecSQL(ctx, opts.ID, "main", "EXPLAIN SELECT * FROM logs;")
+	if err != nil {
+		t.Fatalf("EXPLAIN failed with error: %v", err)
+	}
+	qExplain, ok := explainRes.(*QueryResult)
+	if !ok || qExplain.Error != "" || !qExplain.IsQuery || len(qExplain.Rows) == 0 {
+		t.Fatalf("EXPLAIN should succeed with rows, got: %+v", explainRes)
+	}
+
+	// 14. 测试闲置超时与失效连接静默自动重连机制 (Keep-Alive & Auto-Reconnect)
+	// 模拟连接异常断开（手动关闭底层 *sql.DB，并将 lastUsed 设为很久以前）
+	c, err := tool.getConn(opts.ID)
+	if err != nil {
+		t.Fatalf("Failed to get connection: %v", err)
+	}
+	_ = c.db.Close()                               // 故意关闭底层物理连接句柄模拟网络故障/wait_timeout
+	c.lastUsed = time.Now().Add(-60 * time.Second) // 人工模拟闲置超过 30 秒
+
+	// 重新执行 SQL 查询，验证 getConn 会静默 Ping 检测并自动重连成功
+	reconRes, err := tool.handleExecSQL(ctx, opts.ID, "main", "SELECT COUNT(*) as cnt FROM users;")
+	if err != nil {
+		t.Fatalf("Silent auto-reconnect failed with error: %v", err)
+	}
+	qRecon, ok := reconRes.(*QueryResult)
+	if !ok || qRecon.Error != "" {
+		t.Fatalf("Query after silent reconnect should succeed, got error: %s", qRecon.Error)
+	}
+	if len(qRecon.Rows) == 0 {
+		t.Fatalf("Query after silent reconnect should return rows")
 	}
 }

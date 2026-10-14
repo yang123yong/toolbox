@@ -1,0 +1,199 @@
+<!-- SQL 查询控制台标签页组件：负责 SQL 语句编辑、分词光标执行、EXPLAIN 性能诊断分析与多结果集表格导出 -->
+<template>
+            <!-- 场景 3：SQL 查询控制台 Tab (type: 'sql-console') -->
+            <div
+              class="tab-pane sql-console-pane"
+            >
+              <!-- 顶部 SQL 操作条 -->
+              <div class="console-toolbar">
+                <button
+                  class="tb-btn primary"
+                  :disabled="currentTab.loading"
+                  :title="currentTab.selectedSql ? `执行选中的 SQL (${currentTab.selectedSql.length} 字符)` : '执行 SQL (Ctrl+Enter)'"
+                  @click="executeSql(currentTab)"
+                >
+                  <span v-if="currentTab.selectedSql">⚡ 执行选中 ({{ currentTab.selectedSql.length }}字)</span>
+                  <span v-else>⚡ 执行 (Ctrl+Enter)</span>
+                </button>
+                <button
+                  class="tb-btn"
+                  title="格式化与美化当前 SQL 语句"
+                  @click="prettifySql(currentTab)"
+                >
+                  ✨ 美化 SQL
+                </button>
+                <button class="tb-btn" @click="currentTab.sqlText = ''; updateSelectedSql(currentTab)">
+                  🧹 清空
+                </button>
+                <button
+                  class="tb-btn"
+                  :class="{ active: showSqlHistoryDrawer }"
+                  title="查看与复用执行历史"
+                  @click="$emit('toggleHistory')"
+                >
+                  📜 历史记录 <span v-if="globalSqlHistory.length" class="history-count-badge">{{ globalSqlHistory.length }}</span>
+                </button>
+                <button
+                  class="tb-btn"
+                  title="运行本地 .sql 脚本文件"
+                  @click="openExecSqlScriptModal({ id: currentTab.connId, name: currentTab.connName }, currentTab.database)"
+                >
+                  📁 运行 SQL 脚本
+                </button>
+
+                <div class="sql-templates ml-auto">
+                  <span class="tpl-label">常用模板:</span>
+                  <button class="tb-btn small" @click="insertTemplate(currentTab, 'select')">SELECT 100</button>
+                  <button class="tb-btn small" @click="insertTemplate(currentTab, 'count')">COUNT(*)</button>
+                  <button class="tb-btn small" @click="insertTemplate(currentTab, 'explain')">EXPLAIN</button>
+                </div>
+              </div>
+
+              <!-- SQL 编辑框 -->
+              <div class="sql-editor-wrap">
+                <textarea
+                  :ref="el => { if (el) sqlEditorRefs[currentTab.id] = el }"
+                  v-model="currentTab.sqlText"
+                  class="sql-textarea"
+                  placeholder="请输入 SQL 语句... 划选局部文本可仅执行选中片段，支持按 Ctrl + Enter 快捷执行"
+                  @select="updateSelectedSql(currentTab)"
+                  @mouseup="updateSelectedSql(currentTab)"
+                  @keyup="updateSelectedSql(currentTab)"
+                  @keydown="handleSqlKeydown($event, currentTab)"
+                ></textarea>
+              </div>
+
+              <!-- 执行结果区 -->
+              <div class="console-result-wrap">
+                <div v-if="currentTab.result" class="result-box">
+                  <!-- 报错信息 -->
+                  <div v-if="currentTab.result.error" class="result-error">
+                    ❌ 执行错误: {{ currentTab.result.error }}
+                  </div>
+
+                  <!-- 非 SELECT 结果 -->
+                  <div v-else-if="!currentTab.result.isQuery" class="result-summary">
+                    ✅ 执行成功！影响行数: <b>{{ currentTab.result.affectedRows }}</b>，最后插入 ID: <b>{{ currentTab.result.lastInsertId }}</b>，耗时: <b>{{ currentTab.result.executionMs }} ms</b>
+                  </div>
+
+                  <!-- SELECT 结果表格 -->
+                  <div v-else class="result-table-wrap">
+                    <!-- EXPLAIN 性能诊断解析卡片 -->
+                    <div v-if="getExplainDiagnostic(currentTab.result)" class="explain-diagnostic-card" :class="getExplainDiagnostic(currentTab.result).level">
+                      <div class="explain-diagnostic-header">
+                        <span class="diagnostic-badge" :class="getExplainDiagnostic(currentTab.result).level">
+                          {{ getExplainDiagnostic(currentTab.result).level === 'good' ? '🟢 性能优异' : (getExplainDiagnostic(currentTab.result).level === 'warning' ? '🟡 存在优化空间' : '🔴 发现性能风险') }}
+                        </span>
+                        <span class="diagnostic-summary">{{ getExplainDiagnostic(currentTab.result).summary }}</span>
+                        <button
+                          class="diagnostic-guide-btn"
+                          title="点击查看 EXPLAIN 执行计划深度解读指南"
+                          @click="openExplainGuide"
+                        >
+                          <span class="guide-btn-icon">!</span>
+                          <span>解读指南</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="result-stat-bar">
+                      <span>返回 <b>{{ currentTab.result.totalRows }}</b> 条记录，耗时 <b>{{ currentTab.result.executionMs }} ms</b></span>
+                      <div class="result-stat-actions ml-auto">
+                        <button
+                          class="tb-btn small"
+                          title="导出查询结果为 CSV 文件"
+                          @click="exportQueryResult(currentTab, 'csv')"
+                        >
+                          📥 导出 CSV
+                        </button>
+                        <!-- 复制 INSERT 下拉菜单 (含主键 / 不含主键) -->
+                        <div class="insert-dropdown-wrap">
+                          <button
+                            class="tb-btn small insert-dropdown-trigger"
+                            title="复制查询结果为 SQL INSERT 语句"
+                            @click.stop="toggleQueryResultInsertDropdown(currentTab)"
+                          >
+                            <span>📋 复制 INSERT</span>
+                            <span class="dropdown-caret">▾</span>
+                          </button>
+                          <div
+                            v-if="activeQueryResultInsertDropdownTabId === currentTab.id"
+                            class="insert-dropdown-menu right-aligned"
+                            @click.stop
+                          >
+                            <button class="dropdown-item" @click="handleCopyQueryResultInsert(currentTab, true)">
+                              <span class="item-icon">🔑</span>
+                              <div class="item-text">
+                                <span class="item-title">含主键 (完整数据)</span>
+                                <span class="item-desc">包含所有列与原主键值</span>
+                              </div>
+                            </button>
+                            <button class="dropdown-item" @click="handleCopyQueryResultInsert(currentTab, false)">
+                              <span class="item-icon">⚡</span>
+                              <div class="item-text">
+                                <span class="item-title">不含主键 (供自增插入)</span>
+                                <span class="item-desc">自动排除主键/自增ID列</span>
+                              </div>
+                            </button>
+                          </div>
+                        </div>
+                        <button
+                          class="tb-btn small"
+                          title="导出查询结果为 JSON 文件"
+                          @click="exportQueryResult(currentTab, 'json')"
+                        >
+                          📄 导出 JSON
+                        </button>
+                      </div>
+                    </div>
+                    <table class="db-data-table">
+                      <thead>
+                        <tr>
+                          <th v-for="col in currentTab.result.columns" :key="col">
+                            {{ col }}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(row, rIdx) in currentTab.result.rows" :key="rIdx">
+                          <td v-for="col in currentTab.result.columns" :key="col">
+                            <span v-if="row[col] === null" class="null-tag">NULL</span>
+                            <span v-else>{{ row[col] }}</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div v-else class="console-idle-tip">
+                  在上方输入 SQL 并点击「执行」或按 Ctrl+Enter 查看结果
+                </div>
+              </div>
+            </div>
+</template>
+
+<script setup>
+defineProps({
+  currentTab: { type: Object, required: true },
+  getConnectionById: { type: Function, required: true },
+  executeSql: { type: Function, default: () => {} },
+  prettifySql: { type: Function, default: () => {} },
+  openExecSqlScriptModal: { type: Function, default: () => {} },
+  insertTemplate: { type: Function, default: () => {} },
+  updateSelectedSql: { type: Function, default: () => {} },
+  handleSqlKeydown: { type: Function, default: () => {} },
+  exportQueryResult: { type: Function, default: () => {} },
+  toggleQueryResultInsertDropdown: { type: Function, default: () => {} },
+  handleCopyQueryResultInsert: { type: Function, default: () => {} },
+  getExplainDiagnostic: { type: Function, default: () => '' },
+  openExplainGuide: { type: Function, default: () => {} },
+  copy: { type: Function, default: () => {} },
+  showToast: { type: Function, default: () => {} },
+  sqlEditorRefs: { type: Object, default: () => ({}) },
+  showSqlHistoryDrawer: { type: Boolean, default: false },
+  globalSqlHistory: { type: Array, default: () => [] },
+  activeQueryResultInsertDropdownTabId: { type: String, default: '' },
+})
+
+defineEmits(['openHistory', 'toggleHistory'])
+</script>

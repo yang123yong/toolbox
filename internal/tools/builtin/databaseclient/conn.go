@@ -1,0 +1,250 @@
+// Package databaseclient 连接生命周期与连接池管理
+package databaseclient
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	_ "github.com/go-sql-driver/mysql"
+	_ "modernc.org/sqlite"
+)
+
+// activeConnection 活跃数据库连接运行时包装实例
+type activeConnection struct {
+	id       string         // 运行时唯一连接标识
+	dbType   string         // 数据库驱动类型: "mysql" 或 "sqlite"
+	db       *sql.DB        // 底层 database/sql 连接池句柄
+	options  ConnectOptions // 创建此连接时使用的原始配置信息
+	lastUsed time.Time      // 最后一次执行操作的时间戳（用于空闲检测）
+}
+
+// openDB 根据连接配置初始化驱动并打开底层 *sql.DB 连接池
+func openDB(opts ConnectOptions) (*sql.DB, error) {
+	dbType := strings.ToLower(strings.TrimSpace(opts.Type))
+	if dbType == "" {
+		dbType = "mysql"
+	}
+	timeoutSec := opts.Timeout / 1000
+	if timeoutSec <= 0 {
+		timeoutSec = 5
+	}
+
+	switch dbType {
+	case "sqlite", "sqlite3":
+		path := strings.TrimSpace(opts.FilePath)
+		if path == "" {
+			return nil, errors.New("SQLite 文件路径不能为空")
+		}
+		// 如果是相对路径，自动转换为操作系统绝对路径
+		if abs, err := filepath.Abs(path); err == nil {
+			path = abs
+		}
+		// 确保 SQLite 所在父级目录存在
+		if parent := filepath.Dir(path); parent != "" {
+			_ = os.MkdirAll(parent, 0755)
+		}
+		db, err := sql.Open("sqlite", path)
+		if err != nil {
+			return nil, fmt.Errorf("打开 SQLite 驱动失败: %w", err)
+		}
+		// 配置 SQLite 连接池与 WAL 模式，确保并发安全
+		db.SetMaxOpenConns(5) // 允许适度并发读，由 busy_timeout 协调写锁
+		db.SetMaxIdleConns(2)
+		_, _ = db.Exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")
+		return db, nil
+
+	case "mysql", "mariadb":
+		host := strings.TrimSpace(opts.Host)
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		port := opts.Port
+		if port <= 0 {
+			port = 3306
+		}
+		user := strings.TrimSpace(opts.Username)
+		if user == "" {
+			user = "root"
+		}
+		dbName := strings.TrimSpace(opts.Database)
+
+		// 格式: user:password@tcp(host:port)/dbname?charset=utf8mb4&parseTime=true&timeout=5s
+		var auth string
+		if opts.Password != "" {
+			auth = fmt.Sprintf("%s:%s", user, opts.Password)
+		} else {
+			auth = user
+		}
+		addr := fmt.Sprintf("tcp(%s:%d)", host, port)
+		dsn := fmt.Sprintf("%s@%s/%s?charset=utf8mb4&allowNativePasswords=true&checkConnLiveness=false&multiStatements=true&timeout=%ds&readTimeout=%ds&writeTimeout=%ds&parseTime=true",
+			auth, addr, dbName, timeoutSec, timeoutSec*2, timeoutSec*2)
+
+		db, err := sql.Open("mysql", dsn)
+		if err != nil {
+			return nil, fmt.Errorf("打开 MySQL 驱动失败: %w", err)
+		}
+		// 设置连接池连接复用参数
+		db.SetMaxOpenConns(10)
+		db.SetMaxIdleConns(5)
+		db.SetConnMaxLifetime(time.Minute * 10)
+		return db, nil
+
+	default:
+		return nil, fmt.Errorf("暂不支持的数据库类型: %s", dbType)
+	}
+}
+
+// handleTestConnect 测试指定参数的数据库网络与认证连通性
+func (t *Tool) handleTestConnect(ctx context.Context, opts ConnectOptions) (any, error) {
+	start := time.Now()
+	db, err := openDB(opts)
+	if err != nil {
+		return map[string]any{"ok": false, "connected": false, "error": err.Error()}, nil
+	}
+	defer db.Close()
+
+	timeoutCtx, cancel := context.WithTimeout(ctx, time.Duration(opts.Timeout+1000)*time.Millisecond)
+	defer cancel()
+
+	if err := db.PingContext(timeoutCtx); err != nil {
+		return map[string]any{
+			"ok":        false,
+			"connected": false,
+			"error":     fmt.Sprintf("连接失败: %v", err),
+		}, nil
+	}
+
+	latencyMs := time.Since(start).Milliseconds()
+	return map[string]any{
+		"ok":        true,
+		"connected": true,
+		"latencyMs": latencyMs,
+		"message":   fmt.Sprintf("连接成功，响应耗时 %d ms", latencyMs),
+	}, nil
+}
+
+// handleConnect 正式建立数据库连接并缓存到全局连接池中
+func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, error) {
+	connID := strings.TrimSpace(opts.ID)
+	if connID == "" {
+		connID = fmt.Sprintf("%s_%d", opts.Type, time.Now().UnixNano())
+		opts.ID = connID
+	}
+
+	t.mu.Lock()
+	// 如果已存在同名旧连接则先释放关闭
+	if old, exists := t.connections[connID]; exists && old.db != nil {
+		_ = old.db.Close()
+		delete(t.connections, connID)
+	}
+	t.mu.Unlock()
+
+	db, err := openDB(opts)
+	if err != nil {
+		return map[string]any{"ok": false, "connected": false, "error": err.Error()}, nil
+	}
+
+	timeoutCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
+	if err := db.PingContext(timeoutCtx); err != nil {
+		_ = db.Close()
+		return map[string]any{
+			"ok":        false,
+			"connected": false,
+			"error":     fmt.Sprintf("连接失败: %v", err),
+		}, nil
+	}
+
+	t.mu.Lock()
+	t.connections[connID] = &activeConnection{
+		id:       connID,
+		dbType:   opts.Type,
+		db:       db,
+		options:  opts,
+		lastUsed: time.Now(),
+	}
+	t.mu.Unlock()
+
+	return map[string]any{
+		"ok":        true,
+		"connected": true,
+		"connId":    connID,
+		"name":      opts.Name,
+		"type":      opts.Type,
+	}, nil
+}
+
+// handleDisconnect 主动断开并释放指定的数据库连接
+func (t *Tool) handleDisconnect(connID string) (any, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if c, exists := t.connections[connID]; exists {
+		if c.db != nil {
+			_ = c.db.Close()
+		}
+		delete(t.connections, connID)
+	}
+	return map[string]any{"ok": true}, nil
+}
+
+// getConn 从连接池中安全获取活跃连接包装对象，带有空闲心跳检测与静默自动重连 (Keep-Alive & Auto-Reconnect)
+func (t *Tool) getConn(connID string) (*activeConnection, error) {
+	t.mu.RLock()
+	c, exists := t.connections[connID]
+	t.mu.RUnlock()
+
+	if !exists || c == nil || c.db == nil {
+		return nil, fmt.Errorf("未找到连接实例或连接已释放: %s", connID)
+	}
+
+	// 如果距离上次使用超过 30 秒，先进行静默 Ping 检测连接有效性
+	// 防止由于 MySQL wait_timeout 或远程网络波动导致查询直接报 broken pipe / invalid connection
+	now := time.Now()
+	if now.Sub(c.lastUsed) > 30*time.Second {
+		pingCtx, pingCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		err := c.db.PingContext(pingCtx)
+		pingCancel()
+
+		// 若 Ping 失败，则尝试自动静默重连
+		if err != nil {
+			t.mu.Lock()
+			// 再次双重检查，避免并发重复重连
+			if cur, curExists := t.connections[connID]; curExists && cur.db != nil {
+				// 关闭旧失效连接
+				_ = cur.db.Close()
+				// 根据原连接 options 重新建立连接
+				newDB, openErr := openDB(cur.options)
+				if openErr == nil {
+					testCtx, testCancel := context.WithTimeout(context.Background(), 3*time.Second)
+					if pingErr := newDB.PingContext(testCtx); pingErr == nil {
+						cur.db = newDB
+						cur.lastUsed = time.Now()
+						testCancel()
+						t.mu.Unlock()
+						return cur, nil
+					}
+					testCancel()
+					_ = newDB.Close()
+				}
+			}
+			t.mu.Unlock()
+			// 如果静默重连依然失败，返回原始连接检测异常
+			return nil, fmt.Errorf("连接健康检测失败且自动重连失败: %w", err)
+		}
+	}
+
+	c.lastUsed = now
+	return c, nil
+}
+
+// fileExists 辅助函数：判断文件路径是否存在且不是目录
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
+}
