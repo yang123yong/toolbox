@@ -1,0 +1,205 @@
+/* viewport.css：内嵌网页浏览器视口容器、iframe 穿透、加载进度、沉浸全屏与老板键伪装 */
+
+/* 沉浸全屏模式：专为小说阅读优化，铺满整个桌面应用窗口 */
+.web-browser-container.is-immersive-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: var(--bg-card, #ffffff) !important;
+}
+
+/* 右下角悬浮退出胶囊：半透明磨砂，绝不遮挡网页顶部导航、搜索栏与分类 */
+.web-browser-container .immersive-bottom-exit {
+  position: fixed !important;
+  bottom: 24px !important;
+  right: 24px !important;
+  z-index: 100005 !important;
+  user-select: none !important;
+}
+
+.web-browser-container .exit-capsule-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  background: rgba(15, 23, 42, 0.65) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  color: #f1f5f9 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 6px 14px !important;
+  border-radius: 20px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+  opacity: 0.55 !important;
+  transition: all 0.2s ease !important;
+}
+
+.web-browser-container .exit-capsule-btn:hover {
+  opacity: 1 !important;
+  background: #ef4444 !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 20px rgba(239, 68, 68, 0.45) !important;
+}
+
+/* 主浏览视口区域（100% 自适应充满，不留任何边隙） */
+.web-browser-container .browser-viewport-wrapper {
+  flex: 1;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  overflow: hidden !important;
+  position: relative;
+  transition: opacity 0.2s;
+}
+
+.web-browser-container .browser-viewport-frame,
+.web-browser-container .browser-viewport-frame.mobile-viewport-mode {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  background: #ffffff;
+  overflow: hidden !important;
+}
+
+.web-browser-container .browser-viewport-frame.force-dark {
+  background: #21252b !important;
+}
+
+.web-browser-container .embedded-iframe,
+.web-browser-container .browser-viewport-frame.mobile-viewport-mode .embedded-iframe {
+  flex: 1;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  background: #21252b !important;
+  overflow-x: hidden !important;
+}
+
+.web-browser-container .browser-viewport-frame.force-dark .embedded-iframe {
+  background: #21252b !important;
+  filter: none !important;
+}
+
+/* 加载指示条 */
+.web-browser-container .browser-loading-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(59, 130, 246, 0.2);
+  z-index: 10;
+  overflow: hidden;
+}
+.web-browser-container .loading-progress {
+  width: 40%;
+  height: 100%;
+  background: #3b82f6;
+  animation: progressAnim 1.2s infinite ease-in-out;
+}
+@keyframes progressAnim {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* 空状态 */
+.web-browser-container .empty-browser-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #64748b;
+  padding: 20px;
+  text-align: center;
+}
+.web-browser-container .empty-icon {
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.web-browser-container .empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+  margin-bottom: 4px;
+}
+.web-browser-container .empty-sub {
+  font-size: 12px;
+  color: var(--text-dim, #64748b);
+  max-width: 380px;
+  line-height: 1.5;
+}
+
+/* 老板键伪装控制台 */
+.web-browser-container .boss-camouflage-view {
+  position: absolute;
+  inset: 0;
+  background: #0c1021;
+  color: #10b981;
+  font-family: 'Consolas', 'Courier New', monospace;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  z-index: 99;
+  cursor: pointer;
+  user-select: none;
+}
+.web-browser-container .cam-terminal-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #1e293b;
+  margin-bottom: 10px;
+}
+.web-browser-container .cam-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.web-browser-container .cam-dot.red { background: #ef4444; }
+.web-browser-container .cam-dot.yellow { background: #f59e0b; }
+.web-browser-container .cam-dot.green { background: #10b981; }
+.web-browser-container .cam-title {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-left: 6px;
+}
+.web-browser-container .cam-terminal-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.web-browser-container .cam-line.prompt {
+  color: #38bdf8;
+  margin-top: 8px;
+}
+.web-browser-container .blink {
+  animation: blinkAnim 0.8s infinite;
+}
+@keyframes blinkAnim {
+  50% { opacity: 0; }
+}
+.web-browser-container .cam-hint {
+  font-size: 11px;
+  color: #475569;
+  text-align: right;
+}

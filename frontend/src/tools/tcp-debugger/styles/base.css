@@ -1,0 +1,188 @@
+/* base.css: TCP调试工具基础布局网格、卡片容器、表单通用组件与按钮体系 */
+
+.tcp-debugger-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+/* 主主体网格：左右两栏布局，保持左配置、右日志的专业调试体验 */
+.tcp-debugger-layout .main-body-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 350px) minmax(0, 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  .tcp-debugger-layout .main-body-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tcp-debugger-layout .control-panel,
+.tcp-debugger-layout .logs-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.tcp-debugger-layout .logs-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+.tcp-debugger-layout .card-box {
+  background-color: var(--bg-panel, #223047);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.tcp-debugger-layout .card-title {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #eaf0f7);
+}
+
+.tcp-debugger-layout .form-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.tcp-debugger-layout .flex-1 { flex: 1; }
+.tcp-debugger-layout .flex-2 { flex: 2; }
+
+.tcp-debugger-layout .form-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tcp-debugger-layout .form-label {
+  font-size: 11px;
+  color: var(--text-dim, #93a3b8);
+}
+
+.tcp-debugger-layout .styled-input,
+.tcp-debugger-layout .styled-select {
+  padding: 6px 10px;
+  font-size: 13px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  background-color: var(--bg-elevated, #2a3a53);
+  color: var(--text, #eaf0f7);
+  outline: none;
+}
+
+.tcp-debugger-layout .styled-input:focus,
+.tcp-debugger-layout .styled-select:focus {
+  border-color: var(--accent, #5aa9ff);
+}
+
+.tcp-debugger-layout .action-btn-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tcp-debugger-layout .primary-btn {
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  background-color: #5aa9ff;
+  border: 1px solid #5aa9ff;
+  color: #0d1b2a;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tcp-debugger-layout .primary-btn:hover:not(:disabled) {
+  background-color: #3b82f6;
+}
+
+.tcp-debugger-layout .primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tcp-debugger-layout .danger-btn {
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  background-color: #ef4444;
+  border: 1px solid #ef4444;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tcp-debugger-layout .danger-btn:hover:not(:disabled) {
+  background-color: #dc2626;
+}
+
+.tcp-debugger-layout .danger-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tcp-debugger-layout .accent-btn {
+  padding: 7px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  background-color: #22c55e;
+  border: 1px solid #22c55e;
+  color: #052e16;
+  cursor: pointer;
+}
+
+.tcp-debugger-layout .accent-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 消息提示框 */
+.tcp-debugger-layout .alert-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.tcp-debugger-layout .error-alert {
+  background-color: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #f87171;
+}
+
+.tcp-debugger-layout .alert-icon { font-size: 14px; }
+.tcp-debugger-layout .alert-msg { flex: 1; word-break: break-all; }
+.tcp-debugger-layout .alert-close {
+  background: none;
+  border: none;
+  color: #f87171;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tcp-debugger-layout .divider {
+  border: none;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  margin: 14px 0;
+}

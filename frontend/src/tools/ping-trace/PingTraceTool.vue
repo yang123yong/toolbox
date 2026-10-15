@@ -42,7 +42,6 @@ const quickPresets = [
   { label: '腾讯 DNS', host: '119.29.29.29' },
   { label: '114 DNS', host: '114.114.114.114' },
   { label: 'Google DNS', host: '8.8.8.8' },
-  { label: '本地网关', host: '127.0.0.1' },
 ]
 
 // 业务 Composable: 连续 Ping

@@ -1,0 +1,21 @@
+/* theme.css：内嵌网页浏览器浅色与深色主题特定适配保障样式 */
+
+/* 浅色模式针对特定深底色背景的舒适反差保障 */
+html[data-theme="light"] .web-browser-container .browser-navbar {
+  background: #f8fafc;
+  border-bottom-color: #e2e8f0;
+}
+
+html[data-theme="light"] .web-browser-container .address-bar-wrap {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .web-browser-container .address-input {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .web-browser-container .more-dropdown-panel {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}

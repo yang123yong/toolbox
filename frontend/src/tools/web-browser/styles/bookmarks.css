@@ -1,0 +1,108 @@
+/* bookmarks.css：内嵌网页浏览器书签栏、收藏芯片与书签操作样式 */
+
+.web-browser-container .bookmarks-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  background: var(--bg-panel, #ffffff);
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.web-browser-container .bookmarks-scroll {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+}
+
+.web-browser-container .bookmark-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background: var(--bg-elevated, #f8fafc);
+  color: var(--text, #1e293b);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.web-browser-container .bookmark-chip:hover {
+  border-color: var(--accent, #3b82f6);
+  background: var(--btn-active-bg, #eff6ff);
+  color: var(--accent, #1d4ed8);
+}
+.web-browser-container .bookmark-chip.active {
+  background: var(--accent, #3b82f6);
+  color: #fff;
+  border-color: var(--accent, #3b82f6);
+}
+
+.web-browser-container .b-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.web-browser-container .b-del {
+  font-size: 13px;
+  margin-left: 2px;
+  color: var(--text-dim, #94a3b8);
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  line-height: 1;
+}
+.web-browser-container .b-del:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.web-browser-container .bookmarks-ops {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.web-browser-container .add-bookmark-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: var(--accent, #2563eb);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-weight: 500;
+  transition: opacity 0.15s;
+}
+.web-browser-container .add-bookmark-btn:hover {
+  opacity: 0.8;
+}
+
+.web-browser-container .reset-bookmark-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim, #64748b);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+.web-browser-container .reset-bookmark-btn:hover {
+  color: #ef4444;
+}

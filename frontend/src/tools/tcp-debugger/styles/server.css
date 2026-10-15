@@ -1,0 +1,60 @@
+/* server.css: TCP调试工具服务端面板、连入客户端表格、目标选择与广播推送样式 */
+
+.tcp-debugger-layout .tcp-server-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.tcp-debugger-layout .clients-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tcp-debugger-layout .clients-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-dim, #93a3b8);
+}
+
+.tcp-debugger-layout .empty-clients {
+  font-size: 12px;
+  color: var(--text-dim, #93a3b8);
+  padding: 12px;
+  text-align: center;
+  background: var(--bg, #1b2636);
+  border-radius: 6px;
+}
+
+.tcp-debugger-layout .clients-table-wrapper {
+  max-height: 140px;
+  overflow-y: auto;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 6px;
+}
+
+.tcp-debugger-layout .clients-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  text-align: left;
+}
+
+.tcp-debugger-layout .clients-table th {
+  padding: 6px 8px;
+  background: var(--bg-elevated, #2a3a53);
+  color: var(--text-dim, #93a3b8);
+}
+
+.tcp-debugger-layout .clients-table td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.05));
+}
+
+.tcp-debugger-layout .font-mono { font-family: monospace; }
+.tcp-debugger-layout .text-dim { color: var(--text-dim, #93a3b8); }
+.tcp-debugger-layout .text-danger { color: #f87171 !important; }
+
+.tcp-debugger-layout .mar-t { margin-top: 8px; }

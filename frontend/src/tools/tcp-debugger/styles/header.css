@@ -1,0 +1,82 @@
+/* header.css: TCP调试工具顶部模式切换选项卡、独立窗口触发按钮与在线指示灯样式 */
+
+.tcp-debugger-layout .mode-header-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tcp-debugger-layout .mode-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.tcp-debugger-layout .popout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background-color: var(--bg-panel);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tcp-debugger-layout .popout-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background-color: var(--bg-elevated);
+}
+
+.tcp-debugger-layout .mode-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  background-color: var(--bg-panel, #223047);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  color: var(--text-dim, #93a3b8);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tcp-debugger-layout .mode-tab-btn.active {
+  background-color: var(--bg-elevated, #2a3a53);
+  border-color: var(--accent, #5aa9ff);
+  color: var(--text, #eaf0f7);
+}
+
+.tcp-debugger-layout .status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #64748b;
+}
+
+.tcp-debugger-layout .status-indicator.online {
+  background-color: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+}
+
+.tcp-debugger-layout .spin-ring-sm {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

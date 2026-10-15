@@ -1,0 +1,143 @@
+/* navbar.css：内嵌网页浏览器顶部导航栏、智能地址栏与内嵌操作按钮样式 */
+
+/* 主控制栏：完全跟随工具箱主题 */
+.web-browser-container .browser-navbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--bg-panel, #f8fafc);
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  flex-shrink: 0;
+  overflow: visible !important;
+  position: relative;
+  z-index: 100;
+  white-space: nowrap;
+  --wails-draggable: drag;
+  -webkit-app-region: drag;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.web-browser-container .browser-navbar button,
+.web-browser-container .browser-navbar input,
+.web-browser-container .browser-navbar select,
+.web-browser-container .browser-navbar a {
+  --wails-draggable: no-drag;
+  -webkit-app-region: no-drag;
+}
+
+.web-browser-container .browser-navbar::-webkit-scrollbar {
+  height: 3px;
+}
+.web-browser-container .browser-navbar::-webkit-scrollbar-thumb {
+  background: var(--border, #cbd5e1);
+  border-radius: 2px;
+}
+
+.web-browser-container .nav-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* 地址栏 */
+.web-browser-container .address-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 160px;
+  max-width: 700px;
+  height: 28px;
+  background: var(--bg-input, #ffffff);
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 5px;
+  padding: 0 4px 0 6px;
+  flex-shrink: 1;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+.web-browser-container .address-bar-wrap:focus-within {
+  border-color: var(--accent, #3b82f6);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+.web-browser-container .engine-select {
+  border: none;
+  background: transparent;
+  color: var(--text-dim, #475569);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  padding-right: 2px;
+}
+
+.web-browser-container .address-input {
+  flex: 1;
+  min-width: 60px;
+  border: none;
+  background: transparent;
+  color: var(--text, #0f172a);
+  font-size: 12px;
+  outline: none;
+}
+.web-browser-container .address-input::placeholder {
+  color: var(--text-dim, #94a3b8);
+  font-size: 11px;
+}
+
+.web-browser-container .address-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-dim, #94a3b8);
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+.web-browser-container .address-inline-btn:hover {
+  color: var(--accent, #3b82f6);
+  background: var(--bg-panel, rgba(0, 0, 0, 0.05));
+}
+
+.web-browser-container .go-btn {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: none;
+  background: var(--accent, #3b82f6);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 0.15s;
+}
+.web-browser-container .go-btn:hover {
+  opacity: 0.88;
+}
+
+/* 响应式断点 */
+@media (max-width: 640px) {
+  .web-browser-container .engine-select {
+    display: none !important;
+  }
+  .web-browser-container .address-bar-wrap {
+    min-width: 110px !important;
+  }
+}
+
+@media (max-width: 440px) {
+  .web-browser-container .browser-navbar {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+}

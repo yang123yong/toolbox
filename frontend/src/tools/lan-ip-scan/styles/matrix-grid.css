@@ -1,0 +1,143 @@
+/* matrix-grid.css: 局域网 IP 扫描 254 节点矩阵网格、动态脉冲与状态颜色样式 */
+
+.lan-ip-scan-container .scan-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.lan-ip-scan-container .scan-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color, #2a384b);
+  padding-bottom: 8px;
+}
+
+.lan-ip-scan-container .subnet-title h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--accent, #40a9ff);
+  font-weight: 700;
+}
+
+.lan-ip-scan-container .filter-check-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.lan-ip-scan-container .link-btn {
+  background: transparent;
+  border: none;
+  color: var(--accent, #1890ff);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lan-ip-scan-container .link-btn.active {
+  font-weight: bold;
+}
+
+.lan-ip-scan-container .scanned-tag {
+  color: var(--accent, #40a9ff);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lan-ip-scan-container .checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text);
+  font-weight: 500;
+}
+.lan-ip-scan-container .checkbox-label input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: #1890ff;
+}
+
+.lan-ip-scan-container .grid-matrix-wrapper {
+  background: var(--bg-card, #16202c);
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #2a384b);
+}
+
+.lan-ip-scan-container .grid-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 5px;
+}
+
+.lan-ip-scan-container .grid-item {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+}
+
+.lan-ip-scan-container .grid-item:hover {
+  transform: translateY(-2px) scale(1.18);
+  z-index: 10;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+}
+
+.lan-ip-scan-container .grid-item.changed {
+  animation: pulse-changed-box 1.2s ease-in-out 2 alternate;
+  z-index: 20;
+}
+
+@keyframes pulse-changed-box {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.9);
+  }
+  50% {
+    transform: scale(1.22);
+    box-shadow: 0 0 18px 6px rgba(245, 158, 11, 1);
+    border-color: #f59e0b;
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.9);
+  }
+}
+
+.lan-ip-scan-container .grid-item.online {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border-color: #34d399;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25);
+}
+
+.lan-ip-scan-container .grid-item.offline {
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+  color: #ffffff;
+  border-color: #f87171;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.2);
+}
+
+.lan-ip-scan-container .grid-item.unscanned {
+  background: #1e293b;
+  color: #64748b;
+  border-color: #334155;
+}
+
+.lan-ip-scan-container .host-num {
+  font-size: 11px;
+}

@@ -1,0 +1,57 @@
+/* table-view.css: 局域网 IP 扫描列表视图、搜索筛选、数据表格与状态徽章样式 */
+
+.lan-ip-scan-container .list-view-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lan-ip-scan-container .search-input {
+  width: 100%;
+  max-width: 360px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #34485e);
+  background: var(--bg-input, #1c2836);
+  color: var(--text, #fff);
+}
+
+.lan-ip-scan-container .data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-card, #16202c);
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.lan-ip-scan-container .data-table th, 
+.lan-ip-scan-container .data-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color, #2a384b);
+  text-align: left;
+}
+
+.lan-ip-scan-container .data-table th {
+  background: var(--bg-header, #1f2d3d);
+  color: var(--text-dim, #a0aec0);
+  font-weight: 600;
+}
+
+.lan-ip-scan-container .td-center { text-align: center; }
+.lan-ip-scan-container .td-mono { font-family: monospace; }
+
+.lan-ip-scan-container .status-badge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+.lan-ip-scan-container .status-badge.online { background: rgba(16, 185, 129, 0.2); color: #10b981; }
+.lan-ip-scan-container .status-badge.offline { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+.lan-ip-scan-container .status-badge.unscanned { background: rgba(100, 116, 139, 0.2); color: #64748b; }
+
+.lan-ip-scan-container .empty-tip {
+  text-align: center;
+  color: var(--text-dim, #718096);
+  padding: 24px;
+}

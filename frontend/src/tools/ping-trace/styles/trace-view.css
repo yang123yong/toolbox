@@ -1,0 +1,151 @@
+/* trace-view.css: MTR路由追踪进度状态、跳数表格、丢包警示与单跳追踪操作样式 */
+
+.ping-trace-container .trace-view-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.ping-trace-container .trace-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ping-trace-container .trace-summary-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ping-trace-container .trace-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.ping-trace-container .progress-bar-bg {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.ping-trace-container .progress-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.ping-trace-container .progress-text {
+  font-size: 11.5px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.ping-trace-container .trace-table-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+}
+
+.ping-trace-container .trace-table-wrap {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 520px;
+}
+
+.ping-trace-container .mtr-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.ping-trace-container .mtr-table th {
+  position: sticky;
+  top: 0;
+  background-color: var(--bg-card);
+  color: var(--text-dim);
+  font-weight: 500;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  z-index: 2;
+  white-space: nowrap;
+}
+
+.ping-trace-container .mtr-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ping-trace-container .mtr-row:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.ping-trace-container .hop-badge {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ping-trace-container .loss-text.danger {
+  color: #f85149;
+  font-weight: 600;
+}
+
+.ping-trace-container .action-btn-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+}
+
+.ping-trace-container .btn-icon-sub {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.ping-trace-container .btn-icon-sub:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ping-trace-container .btn-icon-sub.ping:hover {
+  border-color: #3fb950;
+  color: #3fb950;
+  background: rgba(63, 185, 80, 0.1);
+}

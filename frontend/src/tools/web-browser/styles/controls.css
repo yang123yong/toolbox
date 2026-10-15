@@ -1,0 +1,199 @@
+/* controls.css：内嵌网页浏览器右侧功能区、小屏/深色开关、透明度滑块与更多操作面板样式 */
+
+.web-browser-container .feature-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+/* 强制深色按钮高亮状态 */
+.web-browser-container .dark-btn.is-active {
+  background: #312e81 !important;
+  border-color: #6366f1 !important;
+  color: #c7d2fe !important;
+  font-weight: 600;
+  box-shadow: 0 0 8px rgba(99, 102, 241, 0.4);
+}
+
+/* 小屏模式切换按钮高亮 */
+.web-browser-container .mobile-mode-btn.is-active {
+  background: rgba(16, 185, 129, 0.15) !important;
+  border-color: #10b981 !important;
+  color: #059669 !important;
+  font-weight: 600;
+}
+
+/* 摸鱼透明度内联控制条 */
+.web-browser-container .opacity-control-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.web-browser-container .inline-opacity-panel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: 5px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  animation: fadeInOpacity 0.15s ease-out;
+}
+
+@keyframes fadeInOpacity {
+  from {
+    opacity: 0;
+    transform: scaleX(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.web-browser-container .opacity-val-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent, #3b82f6);
+  min-width: 32px;
+  text-align: center;
+}
+
+.web-browser-container .opacity-slider {
+  width: 75px;
+  height: 4px;
+  accent-color: var(--accent, #3b82f6);
+  cursor: pointer;
+}
+
+.web-browser-container .opacity-quick-btn {
+  border: none;
+  background: var(--bg-panel, #f1f5f9);
+  color: var(--text-dim, #64748b);
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.web-browser-container .opacity-quick-btn:hover {
+  background: var(--accent, #3b82f6);
+  color: #ffffff;
+}
+
+/* 更多操作菜单浮层 */
+.web-browser-container .more-menu-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.web-browser-container .more-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  background: transparent;
+}
+
+.web-browser-container .more-dropdown-panel {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  width: 195px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  padding: 6px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: dropdownAnim 0.15s ease-out;
+}
+
+@keyframes dropdownAnim {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.web-browser-container .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--text, #1e293b);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+  user-select: none;
+}
+
+.web-browser-container .dropdown-item:hover {
+  background: var(--bg-panel, #f1f5f9);
+  color: var(--accent, #3b82f6);
+}
+
+.web-browser-container .d-icon {
+  font-size: 13px;
+  min-width: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.web-browser-container .dropdown-divider {
+  height: 1px;
+  background: var(--border, #e2e8f0);
+  margin: 4px 0;
+}
+
+.web-browser-container .refresh-dropdown-item {
+  cursor: default;
+}
+.web-browser-container .refresh-dropdown-item:hover {
+  background: transparent;
+  color: inherit;
+}
+
+.web-browser-container .dropdown-select {
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background: var(--bg-elevated, #ffffff);
+  color: var(--text, #1e293b);
+  font-size: 11px;
+  padding: 0 4px;
+  margin-left: auto;
+  cursor: pointer;
+}
+
+/* 响应式断点 */
+@media (max-width: 640px) {
+  .web-browser-container .btn-text {
+    display: none !important;
+  }
+  .web-browser-container .nav-icon-btn,
+  .web-browser-container .txt-btn {
+    padding: 0 6px !important;
+  }
+}
+
+@media (max-width: 440px) {
+  .web-browser-container .feature-controls {
+    gap: 3px;
+  }
+}

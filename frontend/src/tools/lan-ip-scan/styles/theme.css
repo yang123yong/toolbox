@@ -1,0 +1,70 @@
+/* theme.css: 局域网 IP 扫描浅色主题保障体系与高反差适配样式 */
+
+html[data-theme="light"] .lan-ip-scan-container .prefix-input,
+html[data-theme="light"] .lan-ip-scan-container .inline-field select,
+html[data-theme="light"] .lan-ip-scan-container .interval-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .grid-matrix-wrapper,
+html[data-theme="light"] .lan-ip-scan-container .data-table,
+html[data-theme="light"] .lan-ip-scan-container .modal-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .grid-item.unscanned {
+  background: #f1f5f9;
+  color: #94a3b8;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .data-table th {
+  background: #f8fafc;
+  color: #475569;
+  border-bottom-color: #e2e8f0;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .data-table td {
+  border-bottom-color: #f1f5f9;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .ip-context-menu {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+}
+
+html[data-theme="light"] .lan-ip-scan-container .menu-item {
+  color: #334155;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .menu-item:hover {
+  background: #1890ff;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .port-scan-win {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .port-scan-win-head,
+html[data-theme="light"] .lan-ip-scan-container .port-scan-win-body {
+  background: #f8fafc;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .ps-section {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .ps-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}

@@ -90,7 +90,7 @@ const pub = useMqttPublish({
 </script>
 
 <template>
-  <ToolLayout :tool="props.tool" @back="emit('back')" @open-doc="emit('open-doc')">
+  <ToolLayout :tool="props.tool" @back="emit('back')" @open-doc="emit('open-doc', $event)">
     <div class="mqtt-tool-container" @keydown="pub.handleKeydown">
       <!-- 1. 顶部连接控制面板与指标条 -->
       <MqttHeaderCard

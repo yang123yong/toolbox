@@ -274,7 +274,7 @@ watch(() => connections.isConnected.value, (connected) => {
 </script>
 
 <template>
-  <ToolLayout :tool="props.tool" @back="emit('back')" @open-doc="emit('open-doc')">
+  <ToolLayout :tool="props.tool" @back="emit('back')" @open-doc="emit('open-doc', $event)">
     <div class="ardm-container">
       <!-- 1. 左侧边栏 (多连接列表、DB 切换、键浏览器) -->
       <SidebarConnections

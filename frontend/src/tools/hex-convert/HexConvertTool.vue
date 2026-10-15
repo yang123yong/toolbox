@@ -539,7 +539,7 @@ calculateChecksums()
 </script>
 
 <template>
-  <ToolLayout :tool="tool" @back="emit('back')" @open-doc="emit('open-doc')">
+  <ToolLayout :tool="tool" @back="emit('back')" @open-doc="emit('open-doc', $event)">
     <div class="hex-conv-wrapper">
       <!-- 顶部切换 Tab 导航 -->
       <nav class="hex-tabs-nav">

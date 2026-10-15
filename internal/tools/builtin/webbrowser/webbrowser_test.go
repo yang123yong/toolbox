@@ -1,3 +1,4 @@
+// Package webbrowser webbrowser_test.go 针对内嵌浏览器元信息、代理防内嵌标头剥离及深色模式样式注入进行单元测试
 package webbrowser
 
 import (

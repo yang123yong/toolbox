@@ -1,0 +1,125 @@
+/* client.css: TCP调试工具客户端面板、连接统计信息条、发送选项与自动定时循环发送样式 */
+
+.tcp-debugger-layout .tcp-client-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.tcp-debugger-layout .tip-box {
+  font-size: 11px;
+  color: var(--text-dim, #93a3b8);
+  background-color: rgba(90, 169, 255, 0.08);
+  border: 1px dashed rgba(90, 169, 255, 0.2);
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.tcp-debugger-layout .conn-info-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-dim, #93a3b8);
+  background: var(--bg, #1b2636);
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.tcp-debugger-layout .text-online { color: #4ade80; }
+.tcp-debugger-layout .info-tag { font-family: monospace; }
+
+/* 发送卡片相关 */
+.tcp-debugger-layout .send-options-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.tcp-debugger-layout .format-radios {
+  display: flex;
+  gap: 12px;
+}
+
+.tcp-debugger-layout .radio-label,
+.tcp-debugger-layout .checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-dim, #93a3b8);
+  cursor: pointer;
+}
+
+.tcp-debugger-layout .template-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.tcp-debugger-layout .chip-title {
+  font-size: 11px;
+  color: var(--text-dim, #93a3b8);
+}
+
+.tcp-debugger-layout .micro-btn {
+  padding: 2px 7px !important;
+  font-size: 11px !important;
+  border-radius: 4px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  background: var(--bg-card, #1e293b);
+  color: var(--text-dim, #93a3b8);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.tcp-debugger-layout .micro-btn:hover {
+  border-color: var(--accent, #5aa9ff);
+  color: var(--text, #eaf0f7);
+}
+
+.tcp-debugger-layout .styled-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-family: monospace;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  background-color: var(--bg-elevated, #2a3a53);
+  color: var(--text, #eaf0f7);
+  outline: none;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.tcp-debugger-layout .send-bottom-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.tcp-debugger-layout .auto-send-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tcp-debugger-layout .number-input {
+  width: 60px;
+  padding: 3px 6px;
+  font-size: 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 4px;
+  background: var(--bg-elevated, #2a3a53);
+  color: var(--text, #eaf0f7);
+}
+
+.tcp-debugger-layout .unit-text {
+  font-size: 11px;
+  color: var(--text-dim, #93a3b8);
+}

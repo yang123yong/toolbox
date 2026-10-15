@@ -22,6 +22,10 @@ description: >-
 6. [全栈拆分避坑指南 (Anti-Patterns)](#六全栈拆分避坑指南-anti-patterns)
 7. [矢量图标与 UI 视觉规范 (Vector Icons & Sizing Precautions)](#七矢量图标与-ui-视觉规范-vector-icons--sizing-precautions)
 8. [刷新与数据操作的双重反馈规范 (User Feedback & Action Observability)](#八刷新与数据操作的双重反馈规范-user-feedback--action-observability)
+9. [组件拆分中的样式引入与作用域陷阱 (CSS Scoping & Child Component Traps)](#九组件拆分中的样式引入与作用域陷阱-css-scoping--child-component-traps)
+10. [拆分交付前的强制视觉验证规范 (Mandatory Browser Visual Verification)](#十拆分交付前的强制视觉验证规范-mandatory-browser-visual-verification)
+11. [CSS 样式模块化细粒度拆分规范 (Modular CSS Decomposition)](#十一css-样式模块化细粒度拆分规范-modular-css-decomposition)
+12. [全栈拆分标准九步闭环完整交付工作流 (End-to-End Splitting Workflow)](#十二全栈拆分标准九步闭环完整交付工作流-end-to-end-splitting-workflow)
 
 ---
 
@@ -328,5 +332,103 @@ graph LR
    - [ ] 左右/上下分栏比例是否符合预期，有无内容被挤压溢出或垂直拉伸；
    - [ ] 暗色（Dark）与浅色（Light）主题切换下文字与边框对比度是否清晰舒适；
    - [ ] 弹窗（Dialog/Modal）遮罩层、卡片圆角与操作按钮是否正常居中浮动。
+
+---
+
+## 十一、CSS 样式模块化细粒度拆分规范 (Modular CSS Decomposition)
+
+**严禁把一个工具的所有样式整体打包成一个 500~1000 行的大单体 CSS 文件！**
+单体 CSS 维护成本极高、容易产生样式死角与选择器冲突。样式表必须与前端子组件、UI 领域一一对应，实现细粒度模块化解耦。
+
+### 1. 标准样式目录结构 (`styles/`)
+每个前端工具目录下必须建立 `styles/` 子目录，拆分为以下标准模块：
+
+```text
+frontend/src/tools/<tool-name>/styles/
+├── <tool-name>.css        # 【主样式总入口】使用 @import 集中汇聚各模块，外部主组件仅需导入这一个入口文件
+├── base.css               # 【基础与布局】容器尺寸、flex 弹性骨架、通用图标基类、通用文字按钮 (.txt-btn)
+├── toolbar.css            # 【顶部/工具栏】搜索框、操作按钮、模式切换胶囊、参数输入与下拉选择
+├── content.css / table.css# 【主内容/表格】数据表格、代码高亮视口、卡片网格矩阵
+├── modals.css             # 【对话框与菜单】弹窗浮层、右键上下文菜单、抽屉抽拉面板
+└── theme.css              # 【双主题适配保障】浅色模式 (html[data-theme="light"]) 与深色模式的高反差强化
+```
+
+### 2. CSS 拆分三大铁律
+1. **体量约束**：拆分出的单个 CSS 文件体积原则上控制在 **100~250 行以内**，超过 300 行必须继续二次细化。
+2. **第一行强制规范注释**：
+   * 所有新创建的 `.css` 文件第一行**必须包含清晰的中文功能说明注释**，例如：
+     ```css
+     /* toolbar.css: 局域网 IP 扫描工具栏、操作按钮、轮询监控开关与状态指示样式 */
+     ```
+3. **主入口 `@import` 汇聚**：
+   * 主样式文件 `<tool-name>.css` 第一行写明入口总括注释，随后使用标准 CSS `@import` 汇集所有子样式表：
+     ```css
+     /* lan-ip-scan.css: 局域网 IP 扫描主样式入口，按模块导入工具栏、矩阵网格、列表表格、弹窗与主题样式 */
+     @import './toolbar.css';
+     @import './matrix-grid.css';
+     @import './table-view.css';
+     @import './modals.css';
+     @import './theme.css';
+     ```
+
+---
+
+## 十二、全栈拆分标准九步闭环完整交付工作流 (End-to-End Splitting Workflow)
+
+在对工具进行全栈重构与拆分时，**严禁只拆分了后端和前端 Vue 组件就草率交付！** 必须严格遵循以下 **九步闭环标准化交付清单**，步步推进、步步校验：
+
+```mermaid
+graph TD
+    S1[第 1 步：后端领域拆分] --> S2[第 2 步：后端自动化单测验证]
+    S2 --> S3[第 3 步：前端 Composables 业务解耦]
+    S3 --> S4[第 4 步：前端 UI 视图与子组件拆分]
+    S4 --> S5[第 5 步：CSS 样式按领域模块化细分]
+    S5 --> S6[第 6 步：全文件首行注释严格自检]
+    S6 --> S7[第 7 步：前端生产打包 build 锁死]
+    S7 --> S8[第 8 步：双主题与交互细节实景核验]
+    S8 --> S9[第 9 步：文档与注册元信息同步交付]
+```
+
+### 📋 九步闭环执行细则
+
+#### 第 1 步：后端领域拆分 (Backend Domain Decomposition)
+- 提取 `types.go`：统一存放所有的 Request/Response Payload、Action 常量、数据模型结构体；
+- 提取领域业务文件（如 `conn.go`, `scanner.go`, `storage.go`, `proxy.go` 等）；
+- 精简入口文件 `<tool>.go`，将核心主调度器精简为纯路由转发（建议 `< 120` 行）。
+
+#### 第 2 步：后端自动化单测验证 (Backend Test Verification)
+- 完善 `<tool>_test.go`，覆盖各核心 Action 与异常分支；
+- 必须运行 `go test -v ./internal/tools/builtin/<tool>/...`，**确保 100% PASS**。
+
+#### 第 3 步：前端 Composables 业务逻辑解耦 (Business Logic Separation)
+- 将状态管理与网络请求下沉至 `composables/useXxx.js`（纯 JS，无任何 template 依赖）；
+- 保持单向数据流与清晰的入参/出参，杜绝循环依赖。
+
+#### 第 4 步：前端 UI 视图切片与子组件化 (Component Decomposition)
+- 拆分为单一职责的子组件（如 `Navbar.vue`, `TableView.vue`, `DetailModal.vue`）；
+- 主入口组件 `<Tool>Tool.vue` 仅负责骨架布局与子组件装配，代码量精简至 **`< 250 行`**。
+
+#### 第 5 步：CSS 样式按领域模块化细分 (Modular CSS Splitting)
+- 在 `styles/` 下按模块创建独立 CSS 文件（如 `toolbar.css`, `matrix.css`, `modals.css`, `theme.css`）；
+- 严格限定在根命名空间下，禁止任何未加前缀的“裸选择器”；
+- 主样式入口 `<tool>.css` 通过 `@import` 汇聚。
+
+#### 第 6 步：全文件首行注释严格自检 (Mandatory First-Line Comments)
+- **铁律**：所有重构和新建的 Go、Vue、JS、CSS 文件的**第 1 行必须包含详实明确的中文功能注释**；
+- 必须执行自动化检测脚本，验证覆盖率必须达到 **100%**。
+
+#### 第 7 步：前端生产打包校验 (Production Build Lock)
+- 必须在终端执行 `npm run build`；
+- 确保 Vite 编译在几秒内顺利完成，**零 Error、零 Warning**。
+
+#### 第 8 步：双主题与交互细节实景核验 (Dual-Theme & Visual Details)
+- 检查浅色模式（`html[data-theme="light"]`）下的输入框、表格、文字对比度，杜绝任何发白或隐形文字；
+- 检查按钮文字防折行（`white-space: nowrap`）；
+- 检查图标是否全部升级为现代矢量 SVG 并具备固定宽高与 `flex-shrink: 0`。
+
+#### 第 9 步：文档与注册元信息同步交付 (Docs & Tool Metadata Sync)
+- 检查后端 `Info()` 中的版本号、特性描述（`Degraded`、`Tags`、`Keywords`）是否准确；
+- 检查 `docs/<tool>使用说明.md`，若重构涉及配置或功能变动，同步更新用户文档；
+- 向用户系统汇报前后端文件行数缩减对比、拆分架构与验证状态。
 
 

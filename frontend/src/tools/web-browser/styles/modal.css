@@ -1,0 +1,82 @@
+/* modal.css：内嵌网页浏览器收藏网址模态弹窗样式 */
+
+.web-browser-container .bookmark-modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.web-browser-container .bookmark-modal {
+  width: 340px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.web-browser-container .modal-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--text, #0f172a);
+}
+
+.web-browser-container .modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.web-browser-container .form-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.web-browser-container .form-item label {
+  font-size: 11px;
+  color: var(--text-dim, #64748b);
+}
+
+.web-browser-container .form-item input {
+  height: 30px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: 5px;
+  background: var(--bg-input, #ffffff);
+  color: var(--text, #0f172a);
+  padding: 0 8px;
+  font-size: 12px;
+  outline: none;
+}
+
+.web-browser-container .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.web-browser-container .modal-cancel-btn {
+  padding: 5px 12px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-dim, #64748b);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.web-browser-container .modal-confirm-btn {
+  padding: 5px 14px;
+  border: none;
+  border-radius: 5px;
+  background: var(--accent, #3b82f6);
+  color: #fff;
+  cursor: pointer;
+  font-size: 11px;
+}

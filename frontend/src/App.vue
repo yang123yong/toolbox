@@ -310,9 +310,10 @@ function handleSidebarSelect(payload) {
 
 // 打开使用说明文档弹窗
 function handleOpenDoc(path) {
-    if (!path) return
-    currentDocPath.value = path
     const tool = activeId.value ? byId.value[activeId.value] : null
+    const targetPath = path || tool?.docPath
+    if (!targetPath) return
+    currentDocPath.value = targetPath
     currentDocToolName.value = tool?.name || ''
     docViewerOpen.value = true
 }

@@ -1,0 +1,88 @@
+/* base.css：内嵌网页浏览器基础容器布局、通用文字按钮与矢量 SVG 图标样式 */
+
+/* 工具箱容器高度铺满重置 */
+.web-browser-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background: var(--bg-card, #ffffff);
+  color: var(--text, #090d16);
+  overflow: hidden;
+  position: relative;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* 通用高质量矢量 SVG 图标 */
+.web-browser-container .ui-svg {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.web-browser-container .ui-svg.mini {
+  width: 12px;
+  height: 12px;
+}
+.web-browser-container .ui-svg.nano {
+  width: 10px;
+  height: 10px;
+}
+.web-browser-container .ui-svg.large {
+  width: 42px;
+  height: 42px;
+  color: var(--text-dim, #64748b);
+}
+
+.web-browser-container .txt-btn .ui-svg {
+  margin-right: 4px;
+}
+.web-browser-container .nav-icon-btn .ui-svg,
+.web-browser-container .more-btn .ui-svg {
+  margin-right: 0;
+}
+.web-browser-container .more-btn .ui-svg {
+  margin-right: 4px;
+}
+
+/* 统一中文文字按钮：完美适配浅色/深色主题 */
+.web-browser-container .txt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong, #cbd5e1);
+  background: var(--bg-elevated, #ffffff);
+  color: var(--text, #1e293b);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+.web-browser-container .txt-btn:hover {
+  border-color: var(--accent, #3b82f6);
+  color: var(--accent, #3b82f6);
+}
+.web-browser-container .txt-btn.is-active {
+  background: var(--btn-active-bg, rgba(59, 130, 246, 0.15));
+  border-color: var(--accent, #3b82f6);
+  color: var(--accent, #2563eb);
+  font-weight: 600;
+}
+.web-browser-container .txt-btn.rotating {
+  color: var(--accent, #3b82f6);
+  font-weight: bold;
+}
+.web-browser-container .txt-btn:disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+  border-color: var(--border, #cbd5e1) !important;
+  color: var(--text-muted, #94a3b8) !important;
+  pointer-events: none !important;
+}
