@@ -130,7 +130,7 @@ func (t *Tool) Info() tools.Info {
 		Category:    tools.CatCommunication,
 		Tags:        []string{"MQTT", "物联网", "IoT", "PubSub", "发布订阅", "Broker"},
 		Keywords:    []string{"mqtt", "emqx", "mosquitto", "iot", "pubsub", "broker", "qos"},
-		Icon:        "plug",
+		Icon:        "mqtt",
 		Order:       215,
 		Runtime:     tools.RuntimeBackend,
 		Stage:       tools.StageStable,
