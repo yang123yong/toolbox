@@ -1,5 +1,7 @@
 <!-- TcpServerPanel.vue: TCP 服务端监听配置、服务启停、连入客户端连接管理及数据单发广播 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   server: {
     type: Object,
@@ -34,7 +36,10 @@ defineEmits([
 
 <template>
   <div class="card-box tcp-server-card">
-    <h3 class="card-title">🖥️ TCP 服务端监听配置</h3>
+    <h3 class="card-title">
+      <IconBase name="server" :size="16" />
+      <span>TCP 服务端监听配置</span>
+    </h3>
     <div class="form-row">
       <div class="form-item flex-2">
         <label class="form-label">监听地址 (Host)</label>
@@ -64,8 +69,14 @@ defineEmits([
         :disabled="runnerRunning"
         @click="$emit('start')"
       >
-        <span v-if="actionType === 'start-server'">⌛ 正在开启监听...</span>
-        <span v-else>▶ 开启 TCP 监听服务</span>
+        <span v-if="actionType === 'start-server'" class="btn-inline-content">
+          <span class="spin-ring-sm"></span>
+          <span>正在开启监听...</span>
+        </span>
+        <span v-else class="btn-inline-content">
+          <IconBase name="plug" :size="14" />
+          <span>开启 TCP 监听服务</span>
+        </span>
       </button>
       <button
         v-else
@@ -73,14 +84,20 @@ defineEmits([
         :disabled="runnerRunning"
         @click="$emit('stop')"
       >
-        <span v-if="actionType === 'stop-server'">⌛ 正在停止服务...</span>
-        <span v-else>⏹ 停止 TCP 监听服务</span>
+        <span v-if="actionType === 'stop-server'" class="btn-inline-content">
+          <span class="spin-ring-sm"></span>
+          <span>正在停止服务...</span>
+        </span>
+        <span v-else class="btn-inline-content">
+          <IconBase name="close" :size="13" />
+          <span>停止 TCP 监听服务</span>
+        </span>
       </button>
     </div>
 
     <!-- 即时错误反馈条 -->
     <div v-if="serverError" class="alert-box error-alert">
-      <span class="alert-icon">⚠️</span>
+      <IconBase name="close" :size="14" class="alert-icon" />
       <span class="alert-msg">{{ serverError }}</span>
       <button class="alert-close" @click="$emit('clear-error')">✕</button>
     </div>
@@ -125,14 +142,17 @@ defineEmits([
     <hr class="divider" />
 
     <!-- 服务端发送配置 -->
-    <h3 class="card-title">📤 向客户端推送数据</h3>
+    <h3 class="card-title">
+      <IconBase name="send" :size="16" />
+      <span>向客户端推送数据</span>
+    </h3>
 
     <div class="form-item">
       <label class="form-label">发送目标客户端</label>
       <select v-model="server.targetClientId" class="styled-select" :disabled="!server.running || runnerRunning">
-        <option value="all">📢 广播发送至所有客户端 (Broadcast All)</option>
+        <option value="all">广播发送至所有客户端 (Broadcast All)</option>
         <option v-for="c in server.clients" :key="c.id" :value="c.id">
-          🎯 仅发送给: {{ c.remoteAddr }}
+          仅发送给: {{ c.remoteAddr }}
         </option>
       </select>
     </div>
@@ -166,7 +186,10 @@ defineEmits([
         :disabled="!server.running || server.clients.length === 0 || runnerRunning"
         @click="$emit('send')"
       >
-        🚀 推送数据
+        <span class="btn-inline-content">
+          <IconBase name="send" :size="13" />
+          <span>推送数据</span>
+        </span>
       </button>
     </div>
   </div>

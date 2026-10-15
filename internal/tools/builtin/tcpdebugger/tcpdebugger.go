@@ -60,7 +60,7 @@ func (t *Tool) Info() tools.Info {
 			"tcp", "socket", "客户端", "服务端", "网络调试", "hex",
 			"十六进制", "网络通信", "tcp-debugger", "tcp-client", "tcp-server", "协议调试",
 		},
-		Icon:     "terminal",
+		Icon:     "network",
 		Order:    12,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,

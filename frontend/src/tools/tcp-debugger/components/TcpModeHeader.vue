@@ -43,7 +43,8 @@ defineEmits(['switch-mode', 'popout-client', 'popout-server'])
       :class="{ active: activeMode === 'client' }"
       @click="$emit('switch-mode', 'client')"
     >
-      💻 TCP 客户端 (Client)
+      <IconBase name="monitor" :size="15" />
+      <span>TCP 客户端 (Client)</span>
       <span class="status-indicator" :class="{ online: clientConnected }"></span>
     </button>
     <button
@@ -51,7 +52,8 @@ defineEmits(['switch-mode', 'popout-client', 'popout-server'])
       :class="{ active: activeMode === 'server' }"
       @click="$emit('switch-mode', 'server')"
     >
-      🖥️ TCP 服务端 (Server)
+      <IconBase name="server" :size="15" />
+      <span>TCP 服务端 (Server)</span>
       <span class="status-indicator" :class="{ online: serverRunning }"></span>
     </button>
 

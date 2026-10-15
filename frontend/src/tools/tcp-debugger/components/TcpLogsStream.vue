@@ -1,6 +1,7 @@
 <!-- TcpLogsStream.vue: TCP 通信交互日志流展示面板，支持客户端/服务端模式独立展示、收发方向筛选、格式切换与单条复制 -->
 <script setup>
 import { ref, watch, nextTick } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
   activeMode: {
@@ -82,7 +83,8 @@ defineExpose({
   <div class="card-box logs-card">
     <div class="logs-header">
       <div class="logs-title">
-        <span>{{ activeMode === 'server' ? '🖥️ 服务端交互日志流' : '💻 客户端交互日志流' }}</span>
+        <IconBase :name="activeMode === 'server' ? 'server' : 'monitor'" :size="16" />
+        <span>{{ activeMode === 'server' ? '服务端交互日志流' : '客户端交互日志流' }}</span>
         <span class="log-count-badge">
           {{ directionFilter !== 'all' ? `${logs.length} / ${totalCount} 条` : `${logs.length} 条` }}
         </span>
@@ -106,7 +108,8 @@ defineExpose({
             :class="{ active: directionFilter === 'rx' }"
             @click="$emit('update:directionFilter', 'rx')"
           >
-            ⬇ 接收
+            <IconBase name="arrow-down" :size="11" />
+            <span>接收</span>
           </button>
           <button
             type="button"
@@ -114,7 +117,8 @@ defineExpose({
             :class="{ active: directionFilter === 'tx' }"
             @click="$emit('update:directionFilter', 'tx')"
           >
-            ⬆ 发送
+            <IconBase name="arrow-up" :size="11" />
+            <span>发送</span>
           </button>
           <button
             type="button"
@@ -122,7 +126,8 @@ defineExpose({
             :class="{ active: directionFilter === 'sys' }"
             @click="$emit('update:directionFilter', 'sys')"
           >
-            ⚙ 系统
+            <IconBase name="activity" :size="11" />
+            <span>系统</span>
           </button>
         </div>
 
@@ -168,7 +173,8 @@ defineExpose({
           title="清空当前模式下的交互日志"
           @click="$emit('clear-logs')"
         >
-          🗑️ 清空
+          <IconBase name="trash" :size="12" />
+          <span>清空</span>
         </button>
       </div>
     </div>
@@ -192,11 +198,25 @@ defineExpose({
         <div class="log-row-meta">
           <span class="log-time">{{ log.time }}</span>
           <span class="badge-direction" :class="log.direction">
-            {{ log.direction === 'rx' ? '⬇ RX 接收' : log.direction === 'tx' ? '⬆ TX 发送' : '⚙ SYS 系统' }}
+            <template v-if="log.direction === 'rx'">
+              <IconBase name="arrow-down" :size="10" />
+              <span>RX 接收</span>
+            </template>
+            <template v-else-if="log.direction === 'tx'">
+              <IconBase name="arrow-up" :size="10" />
+              <span>TX 发送</span>
+            </template>
+            <template v-else>
+              <IconBase name="activity" :size="10" />
+              <span>SYS 系统</span>
+            </template>
           </span>
           <span class="log-remote">{{ log.remote }}</span>
           <span v-if="log.size" class="log-size">{{ log.size }} B</span>
-          <button type="button" class="copy-link" @click="$emit('copy-log', log)">复制内容</button>
+          <button type="button" class="copy-link" @click="$emit('copy-log', log)">
+            <IconBase name="copy" :size="11" />
+            <span>复制</span>
+          </button>
         </div>
 
         <div class="log-body">

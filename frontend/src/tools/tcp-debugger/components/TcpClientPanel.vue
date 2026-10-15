@@ -1,5 +1,7 @@
 <!-- TcpClientPanel.vue: TCP 客户端连接参数配置、建立/断开连接、数据发送与定时循环发送器 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   client: {
     type: Object,
@@ -35,7 +37,10 @@ defineEmits([
 
 <template>
   <div class="card-box tcp-client-card">
-    <h3 class="card-title">🌐 远程 Socket 连接参数</h3>
+    <h3 class="card-title">
+      <IconBase name="globe" :size="16" />
+      <span>远程 Socket 连接参数</span>
+    </h3>
     <div class="form-row">
       <div class="form-item flex-2">
         <label class="form-label">远程主机 (Host)</label>
@@ -67,8 +72,14 @@ defineEmits([
         :disabled="runnerRunning"
         @click="$emit('connect')"
       >
-        <span v-if="actionType === 'connect'">⌛ 正在建立连接...</span>
-        <span v-else>⚡ 建立 TCP 连接</span>
+        <span v-if="actionType === 'connect'" class="btn-inline-content">
+          <span class="spin-ring-sm"></span>
+          <span>正在建立连接...</span>
+        </span>
+        <span v-else class="btn-inline-content">
+          <IconBase name="plug" :size="14" />
+          <span>建立 TCP 连接</span>
+        </span>
       </button>
       <button
         v-else
@@ -76,21 +87,28 @@ defineEmits([
         :disabled="runnerRunning"
         @click="$emit('disconnect')"
       >
-        <span v-if="actionType === 'disconnect'">⌛ 正在断开连接...</span>
-        <span v-else>🔌 断开 TCP 连接</span>
+        <span v-if="actionType === 'disconnect'" class="btn-inline-content">
+          <span class="spin-ring-sm"></span>
+          <span>正在断开连接...</span>
+        </span>
+        <span v-else class="btn-inline-content">
+          <IconBase name="close" :size="13" />
+          <span>断开 TCP 连接</span>
+        </span>
       </button>
     </div>
 
     <!-- 即时错误反馈条 -->
     <div v-if="clientError" class="alert-box error-alert">
-      <span class="alert-icon">⚠️</span>
+      <IconBase name="close" :size="14" class="alert-icon" />
       <span class="alert-msg">{{ clientError }}</span>
       <button class="alert-close" @click="$emit('clear-error')">✕</button>
     </div>
 
     <!-- 提示条 -->
     <div v-if="!client.connected && !clientError" class="tip-box">
-      💡 提示：测试本地 TCP 通信时，可先切换到「TCP 服务端」标签开启监听，再发起连接。
+      <IconBase name="sparkle" :size="13" class="tip-icon" />
+      <span>提示：测试本地 TCP 通信时，可先切换到「TCP 服务端」标签开启监听，再发起连接。</span>
     </div>
 
     <div v-if="client.connected" class="conn-info-bar">
@@ -102,7 +120,10 @@ defineEmits([
     <hr class="divider" />
 
     <!-- 发送参数配置 -->
-    <h3 class="card-title">📤 客户端数据发送</h3>
+    <h3 class="card-title">
+      <IconBase name="send" :size="16" />
+      <span>客户端数据发送</span>
+    </h3>
 
     <div class="send-options-bar">
       <div class="format-radios">
@@ -155,7 +176,10 @@ defineEmits([
         :disabled="!client.connected || runnerRunning"
         @click="$emit('send')"
       >
-        🚀 发送数据
+        <span class="btn-inline-content">
+          <IconBase name="send" :size="13" />
+          <span>发送数据</span>
+        </span>
       </button>
     </div>
   </div>
