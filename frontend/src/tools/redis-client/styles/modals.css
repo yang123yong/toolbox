@@ -38,7 +38,7 @@
   to { transform: scale(1); opacity: 1; }
 }
 
-.dialog-header {
+.modal-dialog .dialog-header {
   padding: 12px 18px;
   border-bottom: 1px solid #ebeef5;
   display: flex;
@@ -46,7 +46,7 @@
   justify-content: space-between;
 }
 
-.dialog-header h3 {
+.modal-dialog .dialog-header h3 {
   margin: 0;
   font-size: 14.5px;
   font-weight: 600;
@@ -72,26 +72,26 @@
   color: #303133;
 }
 
-.dialog-body {
+.modal-dialog .dialog-body {
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.dialog-field {
+.modal-dialog .dialog-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.dialog-field label {
+.modal-dialog .dialog-field label {
   font-size: 12px;
   font-weight: 500;
   color: #606266;
 }
 
-.dialog-row {
+.modal-dialog .dialog-row {
   display: flex;
   gap: 10px;
 }
@@ -147,7 +147,7 @@
   gap: 8px;
 }
 
-.dialog-footer {
+.modal-dialog .dialog-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -156,7 +156,7 @@
   background: #fbfbfc;
 }
 
-.dialog-footer-right {
+.modal-dialog .dialog-footer-right {
   display: flex;
   gap: 8px;
 }

@@ -1,0 +1,296 @@
+import { ref, computed, nextTick } from 'vue'
+
+export function usePacketInspect({ copy, tableBodyRef }) {
+  const packets = ref([])
+  const selectedIndex = ref(-1)
+  const autoScroll = ref(true)
+  const searchKeyword = ref('')
+  const copySuccessMsg = ref('')
+
+  // 视图显示开关
+  const showBinaryData = ref(true)
+  const showTextData = ref(true)
+
+  // 协议树与高亮联动
+  const expandedNodes = ref(new Set())
+  const selectedNodeKey = ref('')
+  const highlightRange = ref({ start: -1, end: -1 })
+
+  // Payload 展示与复制
+  const payloadViewFormat = ref('text')
+  const copyDataSuccess = ref(false)
+
+  // 过滤后的数据包列表 (快速搜索过滤)
+  const filteredPackets = computed(() => {
+    const kw = searchKeyword.value.trim().toLowerCase()
+    let list = packets.value
+    if (kw) {
+      list = list.filter(p => {
+        return p.srcIP?.includes(kw) ||
+          p.dstIP?.includes(kw) ||
+          String(p.srcPort).includes(kw) ||
+          String(p.dstPort).includes(kw) ||
+          p.protoType?.toLowerCase().includes(kw) ||
+          p.flags?.toLowerCase().includes(kw) ||
+          p.summary?.toLowerCase().includes(kw)
+      })
+    }
+    // 限制 DOM 渲染节点数，只渲染最近 500 条数据包
+    if (list.length > 500) {
+      return list.slice(-500)
+    }
+    return list
+  })
+
+  // 当前选中的数据包
+  const currentPacket = computed(() => {
+    if (selectedIndex.value < 0 || packets.value.length === 0) return null
+    return packets.value.find(p => p.index === selectedIndex.value) || null
+  })
+
+  // 将 Base64 还原为原始字节数组
+  function getRawBytes(rawB64) {
+    if (!rawB64) return []
+    try {
+      const binStr = atob(rawB64)
+      const len = binStr.length
+      const arr = new Uint8Array(len)
+      for (let i = 0; i < len; i++) {
+        arr[i] = binStr.charCodeAt(i)
+      }
+      return arr
+    } catch (e) {
+      return []
+    }
+  }
+
+  // 动态计算十六进制与文本对照行 (支持区间高亮联动)
+  const hexDumpRows = computed(() => {
+    if (!currentPacket.value || !currentPacket.value.rawBytesB64) return []
+    const bytes = getRawBytes(currentPacket.value.rawBytesB64)
+    const rows = []
+    const hlStart = highlightRange.value.start
+    const hlEnd = highlightRange.value.end
+
+    for (let offset = 0; offset < bytes.length; offset += 16) {
+      const hexItems = []
+      const asciiItems = []
+
+      for (let j = 0; j < 16; j++) {
+        const byteIdx = offset + j
+        if (byteIdx < bytes.length) {
+          const b = bytes[byteIdx]
+          const isHl = hlStart >= 0 && hlEnd > hlStart && byteIdx >= hlStart && byteIdx < hlEnd
+          const hexStr = b.toString(16).toUpperCase().padStart(2, '0')
+          const charStr = (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.'
+
+          hexItems.push({
+            byteIdx,
+            hex: hexStr,
+            isHighlighted: isHl,
+            exists: true,
+          })
+          asciiItems.push({
+            byteIdx,
+            char: charStr,
+            isHighlighted: isHl,
+            exists: true,
+          })
+        } else {
+          hexItems.push({
+            byteIdx,
+            hex: '  ',
+            isHighlighted: false,
+            exists: false,
+          })
+          asciiItems.push({
+            byteIdx,
+            char: ' ',
+            isHighlighted: false,
+            exists: false,
+          })
+        }
+      }
+
+      rows.push({
+        offsetStr: offset.toString(16).toUpperCase().padStart(4, '0'),
+        hexItems,
+        asciiItems,
+      })
+    }
+
+    return rows
+  })
+
+  const payloadDisplayContent = computed(() => {
+    if (!currentPacket.value || currentPacket.value.payloadLen <= 0) return ''
+    if (payloadViewFormat.value === 'hex') {
+      return currentPacket.value.payloadHex || ''
+    }
+    return currentPacket.value.payloadText || ''
+  })
+
+  function copyPayloadData() {
+    if (!payloadDisplayContent.value) return
+    copy(payloadDisplayContent.value)
+    copyDataSuccess.value = true
+    setTimeout(() => { copyDataSuccess.value = false }, 2000)
+  }
+
+  function cleanLabel(label) {
+    if (!label) return ''
+    return label.replace(/^\[[-+]\]\s*/, '')
+  }
+
+  function selectPacket(index) {
+    selectedIndex.value = index
+    const pkt = packets.value.find(p => p.index === index) || null
+    if (!pkt) return
+
+    // 默认协议结构只展开 Data 节点，并高亮右侧 Data 字节
+    const dataNode = pkt.tree?.find(n => n.label && n.label.includes('Data'))
+    if (dataNode && dataNode.start >= 0 && dataNode.end > dataNode.start) {
+      expandedNodes.value = new Set([dataNode.label])
+      selectedNodeKey.value = dataNode.label
+      highlightRange.value = { start: dataNode.start, end: dataNode.end }
+    } else {
+      expandedNodes.value = new Set()
+      selectedNodeKey.value = ''
+      highlightRange.value = { start: -1, end: -1 }
+    }
+  }
+
+  function scrollToBottom() {
+    if (tableBodyRef && tableBodyRef.value) {
+      tableBodyRef.value.scrollTop = tableBodyRef.value.scrollHeight
+    }
+  }
+
+  async function setPackets(newPackets) {
+    const prevLen = packets.value.length
+    packets.value = newPackets
+
+    if (selectedIndex.value === -1 && packets.value.length > 0) {
+      selectPacket(packets.value[0].index)
+    }
+
+    if (autoScroll.value && packets.value.length > prevLen) {
+      await nextTick()
+      scrollToBottom()
+    }
+  }
+
+  function clearPackets() {
+    packets.value = []
+    selectedIndex.value = -1
+    selectedNodeKey.value = ''
+    highlightRange.value = { start: -1, end: -1 }
+  }
+
+  function prevPacket() {
+    if (filteredPackets.value.length === 0) return
+    const curIdx = filteredPackets.value.findIndex(p => p.index === selectedIndex.value)
+    if (curIdx > 0) {
+      selectPacket(filteredPackets.value[curIdx - 1].index)
+    }
+  }
+
+  function nextPacket() {
+    if (filteredPackets.value.length === 0) return
+    const curIdx = filteredPackets.value.findIndex(p => p.index === selectedIndex.value)
+    if (curIdx >= 0 && curIdx < filteredPackets.value.length - 1) {
+      selectPacket(filteredPackets.value[curIdx + 1].index)
+    }
+  }
+
+  function expandAllTree() {
+    if (!currentPacket.value?.tree) return
+    const set = new Set()
+    function collect(nodes) {
+      for (const n of nodes) {
+        set.add(n.label)
+        if (n.children) collect(n.children)
+      }
+    }
+    collect(currentPacket.value.tree)
+    expandedNodes.value = set
+  }
+
+  function collapseAllTree() {
+    expandedNodes.value = new Set()
+  }
+
+  function toggleTreeNode(label) {
+    if (expandedNodes.value.has(label)) {
+      expandedNodes.value.delete(label)
+    } else {
+      expandedNodes.value.add(label)
+    }
+  }
+
+  function onTreeNodeClick(node) {
+    selectedNodeKey.value = node.label
+    if (node.start >= 0 && node.end > node.start) {
+      highlightRange.value = { start: node.start, end: node.end }
+    } else {
+      highlightRange.value = { start: -1, end: -1 }
+    }
+  }
+
+  function onByteClick(byteIdx) {
+    if (byteIdx < 0) return
+    highlightRange.value = { start: byteIdx, end: byteIdx + 1 }
+  }
+
+  function copySelectedSummary() {
+    if (!currentPacket.value) return
+    copy(currentPacket.value.summary)
+    copySuccessMsg.value = '会话已复制'
+    setTimeout(() => { copySuccessMsg.value = '' }, 2000)
+  }
+
+  function handleExport() {
+    if (packets.value.length === 0) return
+    const data = JSON.stringify(packets.value, null, 2)
+    const blob = new Blob([data], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `packets_${Date.now()}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return {
+    packets,
+    selectedIndex,
+    autoScroll,
+    searchKeyword,
+    copySuccessMsg,
+    showBinaryData,
+    showTextData,
+    expandedNodes,
+    selectedNodeKey,
+    highlightRange,
+    payloadViewFormat,
+    copyDataSuccess,
+    filteredPackets,
+    currentPacket,
+    hexDumpRows,
+    payloadDisplayContent,
+    copyPayloadData,
+    cleanLabel,
+    selectPacket,
+    setPackets,
+    clearPackets,
+    prevPacket,
+    nextPacket,
+    expandAllTree,
+    collapseAllTree,
+    toggleTreeNode,
+    onTreeNodeClick,
+    onByteClick,
+    copySelectedSummary,
+    handleExport,
+  }
+}
