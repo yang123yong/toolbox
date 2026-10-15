@@ -1,0 +1,390 @@
+/* ==================== 响应面板 (Response Panel) ==================== */
+.response-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #161b22;
+  overflow: hidden;
+}
+
+.response-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: #1f2735;
+  border-bottom: 1px solid #2d3748;
+}
+
+.resp-status-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.resp-label {
+  font-size: 12px;
+  font-weight: bold;
+  color: #94a3b8;
+}
+
+.status-code-badge {
+  font-size: 11px;
+  font-weight: bold;
+  padding: 2px 8px;
+  border-radius: 3px;
+}
+
+.metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #141a24;
+  border: 1px solid #2d3748;
+  color: #cbd5e1;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-family: "JetBrains Mono", monospace;
+}
+
+.metric-icon {
+  width: 12px;
+  height: 12px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.resp-idle-text {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.resp-action-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.resp-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #252e40;
+  border: 1px solid #3b485e;
+  color: #cbd5e1;
+  border-radius: 3px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.resp-act-btn .btn-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.resp-act-btn:hover {
+  background: #334155;
+  color: #fff;
+}
+
+.copy-tip-msg {
+  color: #4ade80;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.response-tabs-header {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #2d3748;
+  background: #1a2230;
+}
+
+.resp-tab-btn {
+  padding: 5px 14px;
+  background: none;
+  border: none;
+  font-size: 12px;
+  color: #94a3b8;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.resp-tab-btn.active {
+  color: #38bdf8;
+  border-bottom-color: #38bdf8;
+  font-weight: 600;
+  background: #161b22;
+}
+
+.response-body-wrapper {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.response-empty-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  gap: 12px;
+  padding: 40px;
+}
+
+.empty-icon-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: #1e2838;
+  border: 1px solid #334155;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.empty-icon-svg {
+  width: 28px;
+  height: 28px;
+  color: #38bdf8;
+}
+
+.shortcut-tip {
+  font-size: 11px;
+  color: #475569;
+}
+
+.response-error-card {
+  margin: 16px;
+  padding: 12px 16px;
+  background: #451a1a;
+  border: 1px solid #7f1d1d;
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: #fecaca;
+}
+
+.err-icon-wrap {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: rgba(220, 38, 38, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.err-icon-svg {
+  width: 20px;
+  height: 20px;
+  color: #f87171;
+}
+
+.err-text h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: #fca5a5;
+}
+
+.err-text p {
+  margin: 0;
+  font-size: 12px;
+  font-family: "JetBrains Mono", monospace;
+  word-break: break-all;
+}
+
+.resp-tab-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+.resp-sub-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.view-mode-tabs {
+  display: flex;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.mode-btn {
+  background: #1e293b;
+  border: none;
+  color: #94a3b8;
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.mode-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.content-type-badge {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.code-view-box {
+  flex: 1;
+  min-height: 0;
+  background: #12171f;
+  border: 1px solid #283344;
+  border-radius: 4px;
+  overflow: auto;
+  padding: 8px;
+}
+
+.code-pre {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.preview-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.preview-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.preview-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+/* Headers 表格 */
+.resp-headers-table, .resp-cookies-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.resp-headers-table th, .resp-cookies-table th {
+  text-align: left;
+  background: #19212e;
+  border-bottom: 1px solid #2d3748;
+  padding: 6px 8px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.resp-headers-table td, .resp-cookies-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid #202a3a;
+  word-break: break-all;
+}
+
+.header-name-cell {
+  width: 260px;
+  color: #38bdf8;
+  font-weight: 500;
+}
+
+.header-val-cell {
+  color: #cbd5e1;
+}
+
+.cookie-name-cell {
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+.empty-cookies-tip {
+  padding: 30px;
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* Timeline 视图 */
+.timeline-panel {
+  gap: 12px;
+}
+
+.timeline-summary {
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.timeline-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.phase-name {
+  width: 180px;
+  color: #94a3b8;
+}
+
+.bar-track {
+  flex: 1;
+  height: 12px;
+  background: #141a24;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 6px;
+}
+
+.bar-fill.dns { background: #38bdf8; }
+.bar-fill.tcp { background: #10b981; }
+.bar-fill.tls { background: #8b5cf6; }
+.bar-fill.ttfb { background: #f59e0b; }
+.bar-fill.download { background: #ec4899; }
+
+.phase-val {
+  width: 60px;
+  text-align: right;
+  color: #cbd5e1;
+  font-size: 11px;
+}

@@ -20,6 +20,7 @@ description: >-
 4. [后端领域拆分规范 (Go Backend Domain Decomposition)](#四后端领域拆分规范-go-backend-domain-decomposition)
 5. [后端标准四步拆分工作流](#五后端标准四步拆分工作流)
 6. [全栈拆分避坑指南 (Anti-Patterns)](#六全栈拆分避坑指南-anti-patterns)
+7. [矢量图标与 UI 视觉规范 (Vector Icons & Sizing Precautions)](#七矢量图标与-ui-视觉规范-vector-icons--sizing-precautions)
 
 ---
 
@@ -150,6 +151,73 @@ graph LR
 | :--- | :--- |
 | ❌ 前端不同 Composable 之间产生相互 `import` 的循环引用 | ✅ 建立单向数据流；若需要跨模块协同，在根组件或通过全局状态事件通信 |
 | ❌ 拆分时破坏 Vue 响应式（例如解构 `const { rows } = dataState`） | ✅ 使用 `toRefs(dataState)` 或直接通过 `dataState.rows` 访问 |
+| ❌ 子组件 emit 时将 props 中的只读代理（shallowReadonly 数组/对象）直接回传父级执行原地突变（`.splice()` / `.push()`），导致操作失效或响应式断裂 | ✅ 子组件仅 emit 语义化事件与行索引/Key（如 `emit('remove-row', index)`），由持有原始响应式状态（`reactive`/`ref`）的父级或 Composable 执行状态修改；或通过 `v-model` 标准双向绑定 |
+| ❌ 图标未设固定宽高或缺少 `flex-shrink: 0`，父级未设置 `white-space: nowrap` 导致窄屏或紧凑容器下文字换行、图标被挤压变形 | ✅ 图标统一设置 `flex-shrink: 0` 与显式像素宽高（如 `14px`），外层按钮统一 `inline-flex` + `white-space: nowrap` + `align-items: center`，杜绝变形与错位 |
 | ❌ 后端在同一 package 下随意增加复杂子包导致循环依赖（import cycle） | ✅ 优先利用 Go 同 package 多文件拆分；无特殊需求不随意划分微型 package |
 | ❌ 后端各领域方法中使用全局无锁裸写共享 map | ✅ 明确并发所有权，连接池和全局实例集中由 `t.mu` 保护，读写锁粒度最小化 |
 | ❌ 拆分后未运行单测就直接交付 | ✅ 必须通过前后端双重自动化验证（`npm run build` + `test-db-client.mjs` + `go test`） |
+
+---
+
+## 七、矢量图标与 UI 视觉规范 (Vector Icons & Sizing Precautions)
+
+在复杂桌面端工具应用（如 Database Client、Redis Client、HTTP 调试等）中，高密度的按钮、表格操作项与标签页大量依赖图标。若缺乏严谨的尺寸、弹性与色彩约束，极易引发布局错位、图标拉伸压扁或主题对比度崩塌。
+
+### 1. 严格尺寸与弹性防变形（Flex-Shrink 约束）
+
+* **显式宽高定义**：
+  * 每个 `<svg>` 标签必须声明 `viewBox`（如 `viewBox="0 0 24 24"`）以及原生属性 `width="14"`、`height="14"`；
+  * CSS 样式中必须强制声明尺寸与防挤压：
+    ```css
+    .icon-svg,
+    .btn-icon svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0; /* 核心：防止父级 flex 布局空间不足时将图标压缩为椭圆或扁线 */
+    }
+    ```
+* **推荐的阶梯尺寸规范**：
+  * **微型操作/表格行内按钮 (Mini Actions)**：`12px ~ 13px`，间距 `gap: 4px`；
+  * **常规工具栏/Tab 标签 (Toolbar & Tabs)**：`14px ~ 15px`，间距 `gap: 6px`；
+  * **主导航/首屏卡片 (Nav & Hero Icons)**：`16px ~ 20px`，间距 `gap: 8px`；
+  * **缺省空状态 (Empty State)**：`32px ~ 48px`，居中独立容器。
+
+### 2. 按钮防文字折行约束（Text Wrap Prevention）
+
+在紧凑侧边栏、可拖拽分栏（Splitter）或自适应卡片中，按钮文字折行会导致高度撑开、UI 视觉瞬间崩塌：
+
+```css
+/* 规范的标准按钮布局模板 */
+.action-btn,
+.add-row-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap; /* 核心：严格禁止文字折行，保证一行排布 */
+  overflow: hidden;
+  text-overflow: ellipsis; /* 超长时优雅截断而非折行换行 */
+}
+```
+
+### 3. 图标色彩继承与主题适配（Theme & Contrast）
+
+* **使用 `currentColor` 实现自动变色**：
+  * SVG 内部的 `stroke` 或 `fill` 属性应设为 `currentColor`，使其随父级文本的 `color` 及 `:hover` / `:active` 状态自动变色，避免为每个状态单独编写多份 SVG 代码。
+* **双主题对比度基线**：
+  * **深色模式 (Dark Theme)**：
+    * 常规/弱化图标：`#94a3b8` (Slate 400)；
+    * 悬停/激活图标：`#38bdf8` (Sky 400) 或 `#ffffff`；
+    * 危险/删除操作：`#f87171` (Red 400)。
+  * **浅色模式 (Light Theme)**：
+    * 常规/弱化图标：`#64748b` (Slate 500) 或 `#475569`；
+    * 悬停/激活图标：`#0284c7` (Sky 600)；
+    * 危险/删除操作：`#ef4444` (Red 500)，背景悬停 `#fee2e2`。
+
+### 4. 几何线宽与渲染平滑度 (Geometric Consistency)
+
+* **一致的描边与拐角**：
+  * 线性图标统一采用 `stroke-width="2"`、`stroke-linecap="round"`、`stroke-linejoin="round"`；
+  * 避免同一界面中混用不同粗细或同时出现 1px 发丝线与 2.5px 粗线条；
+* **清晰度渲染优化**：
+  * 在全局样式中可加入 `shape-rendering: geometricPrecision;`，确保在各类高分屏或缩放比例下图标边缘平滑不产生毛刺。

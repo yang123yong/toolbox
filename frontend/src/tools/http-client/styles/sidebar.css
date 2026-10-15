@@ -1,0 +1,539 @@
+/* ==================== 视图 2：项目工作区 (Workspace) ==================== */
+.project-workspace-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 顶部导航条 (带返回与右上角 Base URL 设置) */
+.workspace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: #1b2332;
+  border-bottom: 1px solid #2d3748;
+  flex-shrink: 0;
+}
+
+.ws-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.back-hub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #252e40;
+  border: 1px solid #3b485e;
+  color: #cbd5e1;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.back-hub-btn:hover {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.ws-divider {
+  color: #475569;
+}
+
+.ws-project-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-icon-svg {
+  width: 15px;
+  height: 15px;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.ws-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+/* 右上角：全局 Base URL 设置组件 */
+.ws-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.top-env-widget {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #141a24;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.env-status-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+.env-status-badge:hover {
+  background: #1e2636;
+}
+
+.env-bulb {
+  color: #10b981;
+  font-size: 10px;
+}
+
+.env-title {
+  font-size: 11px;
+  font-weight: bold;
+  color: #38bdf8;
+  white-space: nowrap;
+}
+
+.env-url-tag {
+  font-size: 11px;
+  color: #94a3b8;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.env-params-count-pill {
+  background: #0369a1;
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.env-quick-dropdown {
+  background: #1b2332;
+  border: 1px solid #3b485e;
+  border-radius: 3px;
+  color: #cbd5e1;
+  font-size: 11px;
+  padding: 2px 6px;
+  outline: none;
+  cursor: pointer;
+}
+
+.env-settings-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #20293a;
+  border: 1px solid #3b485e;
+  color: #cbd5e1;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.env-settings-btn:hover {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+/* 双栏排版 */
+.workspace-body-flex {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ==================== 接口树侧边栏 (Sidebar) ==================== */
+.apifox-sidebar {
+  width: 280px;
+  min-width: 240px;
+  max-width: 340px;
+  background: #181f2a;
+  border-right: 1px solid #2d3748;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.sidebar-nav-tabs {
+  display: flex;
+  border-bottom: 1px solid #2d3748;
+}
+
+.s-nav-btn {
+  flex: 1;
+  background: #1a202c;
+  border: none;
+  padding: 7px 0;
+  font-size: 12px;
+  color: #94a3b8;
+  cursor: pointer;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+}
+
+.s-nav-btn.active {
+  color: #38bdf8;
+  border-bottom-color: #38bdf8;
+  background: #1e2636;
+  font-weight: 600;
+}
+
+.sidebar-tree-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tree-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #283344;
+}
+
+.tree-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  background: #141a24;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  padding: 3px 6px;
+  min-width: 0;
+}
+
+.search-mini-svg {
+  width: 12px;
+  height: 12px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.tree-search-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #e2e8f0;
+  font-size: 11px;
+  padding: 0;
+  outline: none;
+  min-width: 0;
+}
+
+.tree-add-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.add-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #252e40;
+  border: 1px solid #3b485e;
+  color: #cbd5e1;
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.add-mini-btn:hover {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+.mini-btn-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.tree-scroll-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.tree-empty-tip {
+  padding: 24px 16px;
+  color: #64748b;
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* 树节点样式 */
+.tree-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #cbd5e1;
+  position: relative;
+}
+
+.tree-folder-row:hover {
+  background: #20293a;
+}
+
+.folder-arrow-svg {
+  width: 12px;
+  height: 12px;
+  color: #64748b;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.folder-arrow-svg.open {
+  transform: rotate(90deg);
+}
+
+.folder-svg-icon {
+  width: 14px;
+  height: 14px;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.folder-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.folder-count {
+  font-size: 10px;
+  color: #64748b;
+}
+
+.tree-children-box {
+  padding-left: 14px;
+}
+
+.tree-api-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #cbd5e1;
+  border-left: 2px solid transparent;
+}
+
+.tree-api-row:hover {
+  background: #20293a;
+}
+
+.tree-api-row.active {
+  background: #1e3a5f;
+  border-left-color: #0284c7;
+  color: #ffffff;
+}
+
+.method-badge {
+  font-size: 10px;
+  font-weight: bold;
+  font-family: "JetBrains Mono", monospace;
+  padding: 0 4px;
+  border-radius: 2px;
+}
+
+.method-badge.small {
+  width: 32px;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.api-name-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-hover-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.tree-folder-row:hover .node-hover-actions,
+.tree-api-row:hover .node-hover-actions {
+  display: flex;
+}
+
+.tree-act-btn {
+  background: #252d3d;
+  border: 1px solid #3b485e;
+  color: #94a3b8;
+  font-size: 10px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.tree-act-btn svg {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+}
+
+.tree-act-btn:hover {
+  background: #38bdf8;
+  color: #000;
+}
+
+.tree-act-btn.del:hover {
+  background: #ef4444;
+  color: #fff;
+}
+
+/* 历史记录视图 */
+.sidebar-history-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.history-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #94a3b8;
+  border-bottom: 1px solid #283344;
+}
+
+.ghost-link.danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: #f87171;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ghost-link.danger .btn-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.history-scroll-wrapper {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.history-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid #1f2736;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.history-item-row:hover {
+  background: #20293a;
+}
+
+.history-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.hist-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cbd5e1;
+}
+
+.history-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hist-code {
+  font-weight: bold;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
+.code-2xx {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+.code-3xx {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+.code-4xx, .code-5xx, .code-error {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.hist-time {
+  color: #64748b;
+  font-size: 10px;
+}
