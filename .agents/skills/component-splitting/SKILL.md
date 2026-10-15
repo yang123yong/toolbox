@@ -21,6 +21,7 @@ description: >-
 5. [后端标准四步拆分工作流](#五后端标准四步拆分工作流)
 6. [全栈拆分避坑指南 (Anti-Patterns)](#六全栈拆分避坑指南-anti-patterns)
 7. [矢量图标与 UI 视觉规范 (Vector Icons & Sizing Precautions)](#七矢量图标与-ui-视觉规范-vector-icons--sizing-precautions)
+8. [刷新与数据操作的双重反馈规范 (User Feedback & Action Observability)](#八刷新与数据操作的双重反馈规范-user-feedback--action-observability)
 
 ---
 
@@ -155,7 +156,10 @@ graph LR
 | ❌ 图标未设固定宽高或缺少 `flex-shrink: 0`，父级未设置 `white-space: nowrap` 导致窄屏或紧凑容器下文字换行、图标被挤压变形 | ✅ 图标统一设置 `flex-shrink: 0` 与显式像素宽高（如 `14px`），外层按钮统一 `inline-flex` + `white-space: nowrap` + `align-items: center`，杜绝变形与错位 |
 | ❌ 后端在同一 package 下随意增加复杂子包导致循环依赖（import cycle） | ✅ 优先利用 Go 同 package 多文件拆分；无特殊需求不随意划分微型 package |
 | ❌ 后端各领域方法中使用全局无锁裸写共享 map | ✅ 明确并发所有权，连接池和全局实例集中由 `t.mu` 保护，读写锁粒度最小化 |
+| ❌ 用户主动点击的“刷新 / 重新加载 / 同步”采用静默执行（无按钮 loading、无图标旋转、无结果提示），数据无变化时导致用户误以为系统卡死或点击失效 | ✅ 必须实现双重反馈规范：① 按钮与图标挂载 360° 旋转动效（锁定最小 350~450ms 动效时长），期间禁用防重复提交；② 请求完成弹出全局明确的 Toast 提示（附带最新数据概览或状态说明） |
 | ❌ 拆分后未运行单测就直接交付 | ✅ 必须通过前后端双重自动化验证（`npm run build` + `test-db-client.mjs` + `go test`） |
+| ❌ 在父组件 `<style scoped>` 中用 `@import` 引入公共 CSS，导致 scoped hash 阻断子组件选择器，样式全盘丢失 | ✅ 在 `<script setup>` 顶部直接 `import './styles/xxx.css'`，并由外层业务类名（如 `.iptool-container`）做命名空间隔离 |
+| ❌ 拆分完成仅凭 `npm run build` 成功就直接交卷，忽略真实排版渲染 | ✅ 交付前必须通过真实浏览器（`browser_subagent`）实地加载页面并截屏核验，确保按键、表格、分栏视觉效果 100% 正常 |
 
 ---
 
@@ -221,3 +225,108 @@ graph LR
   * 避免同一界面中混用不同粗细或同时出现 1px 发丝线与 2.5px 粗线条；
 * **清晰度渲染优化**：
   * 在全局样式中可加入 `shape-rendering: geometricPrecision;`，确保在各类高分屏或缩放比例下图标边缘平滑不产生毛刺。
+
+---
+
+## 八、刷新与数据操作的双重反馈规范 (User Feedback & Action Observability)
+
+在全栈或富客户端应用中，用户对主动触发的命令操作（特别是“重新加载 / 刷新 / 同步 / 重新连接”）对系统响应敏感度极高。如果后端或本地数据未发生改变，且前端缺少显式微交互和状态反馈，用户会判定为“功能失效”、“假死”或“点击无效”。
+
+因此，**所有涉及“刷新 / 重新获取数据”的操作，必须无条件遵循以下双重反馈机制**：
+
+### 1. 视觉动效反馈 (Visual Animation & Anti-Spam)
+
+* **旋转加载动画**：
+  * 按钮内的刷新/重试矢量 SVG 图标必须在加载状态（`isReloading || isLoading`）期间动态挂载旋转样式（如 `.spin-rotate`）；
+  * 必须配置平滑的关键帧动画：
+    ```css
+    @keyframes btn-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-rotate {
+      animation: btn-spin 0.65s linear infinite;
+    }
+    ```
+* **最小视觉感知时长（Minimum Perceptual Duration）**：
+  * 本地或极快接口（< 50ms）必须在 `finally` 中保留 **350ms ~ 450ms** 的平滑延迟解除旋转状态，防止旋转动画一闪而过导致肉眼无法捕捉；
+* **防重入与禁用保护**：
+  * 刷新进行中按钮必须置为 `:disabled="isReloading"` 并添加 `:class="{ 'is-loading': isReloading }"`（降低不透明度或改变鼠标为 `wait`），杜绝重复狂点导致后台并发请求风暴。
+
+### 2. 结果状态反馈 (Result Toast Notifications)
+
+* **成功加载必须提供明确 Toast**：
+  * 即使数据无实质变更，也必须弹出轻量级的全局成功提示，例如：
+    * `showToast("已刷新「" + keyName + "」数据 (大小: " + size + ", TTL: " + ttl + ")", "success")`
+    * `showToast("已刷新连接列表与状态", "success")`
+* **异常与过期主动拦截**：
+  * 若目标在服务器端已不存在或已过期，严禁吞掉异常，必须主动抛出警告级别 Toast（如 `showToast("目标数据在服务器上已不存在或已过期", "warn")`），并安全关闭关联的 Tab 或清理过期选项；
+  * 若网络或接口异常，必须明确提示 `showToast("刷新失败: " + err.message, "error")`。
+
+---
+
+## 九、组件拆分中的样式引入与作用域陷阱 (CSS Scoping & Child Component Traps)
+
+当将超大单体 Vue 组件拆分为多个子组件（如 `Toolbar.vue`、`Table.vue`、`Panel.vue`）并外置公共 CSS 时，极易出现**全局样式全盘失效、UI 塌陷成原生 HTML** 的严重事故。
+
+### 1. 致命陷阱：父组件 `<style scoped>` 无法作用于子组件内部
+
+* **错误反例 ❌**：
+  ```html
+  <!-- SocketSnifferTool.vue (父组件) -->
+  <template>
+    <div class="iptool-container">
+      <SnifferToolbar /> <!-- 子组件内部包含 class="action-btn" -->
+      <PacketTable />    <!-- 子组件内部包含 class="packet-table" -->
+    </div>
+  </template>
+
+  <style scoped>
+  /* 致命错误！该 import 会被编译为带有父组件 data-v-xxxx 的限定选择器 */
+  /* 例如: .action-btn[data-v-xxxx] */
+  /* 但子组件内部节点只有自己的 data-v-yyyy，根本无法匹配，导致所有子组件样式丢失！ */
+  @import './styles/socket-sniffer.css';
+  </style>
+  ```
+
+### 2. 规范正解：Script 顶层导入与业务命名空间隔离
+
+* **正确做法 ✅**：
+  1. **在 `<script setup>` 顶部直接以 ES Module 导入**：
+     ```html
+     <script setup>
+     // 直接导入样式，避免 scoped 属性破坏子组件内部选择器匹配
+     import './styles/socket-sniffer.css'
+     </script>
+     ```
+  2. **使用顶层业务专属类名进行命名空间隔离**：
+     CSS 文件内部所有规则必须包裹在顶层容器类名下（如 `.iptool-container .action-btn`），从根源杜绝全局样式污染，同时确保所有深层子组件、弹窗、下拉列表均能 100% 继承完整样式设计。
+
+### 3. 严格命名空间防护，严禁任何“裸选择器”（No Naked Selectors）
+* **事故警示 ❌**：在抽离公共样式时，严禁出现未经业务命名空间前缀限定的常见通用类名，例如：
+  * `.nav-item` / `.nav-item.active`（会直接覆盖主框架 SideBar 侧边栏的选中高亮样式，将其染成黑块！）
+  * `.dialog-body` / `.dialog-header` / `.dialog-footer`（会直接污染其它工具模态框，强制覆盖其排列方向和间距！）
+  * `.action-btn` / `.btn-text` / `.active-badge`
+* **正确做法 ✅**：所有业务样式选择器必须 100% 以专属父级为根（如 `.filter-dialog .nav-item`、`.iptool-container .action-btn`），保证离开组件根容器后在全局无任何副作用。
+
+---
+
+## 十、拆分交付前的强制视觉验证规范 (Mandatory Browser Visual Verification)
+
+**绝不能仅凭 `npm run build` 构建成功就判定拆分完成并向用户交付！**
+`npm run build` 仅能验证 JavaScript/Vue 语法正确性与模块导入导出合法性，**无法检测任何 CSS 选择器命中失败、作用域隔离穿透失效或 UI 容器塌陷**。
+
+### 1. 强制验证工作流
+每次完成一个组件的重构拆分后，必须按以下三步进行视觉检验：
+1. **确认服务运行**：检查本地 Vite/开发服务器（如 `http://localhost:5173`）处于活跃监听状态；
+2. **浏览器实景核对**：
+   - 借助 `browser_subagent` 或无头浏览器直接导航至该工具路由/标签页；
+   - 触发一次渲染，捕获真实页面高精度截图；
+3. **关键视觉检查清单 (Visual Checklist)**：
+   - [ ] 顶部工具栏按钮背景色、边框、图标与文字是否水平居中对齐；
+   - [ ] 表格/树形结构是否有正确的行列边框、背景交替色与高亮选中行；
+   - [ ] 左右/上下分栏比例是否符合预期，有无内容被挤压溢出或垂直拉伸；
+   - [ ] 暗色（Dark）与浅色（Light）主题切换下文字与边框对比度是否清晰舒适；
+   - [ ] 弹窗（Dialog/Modal）遮罩层、卡片圆角与操作按钮是否正常居中浮动。
+
+

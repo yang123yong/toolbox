@@ -282,28 +282,70 @@ export function useKeyDetail({
     }
   }
 
-  // 刷新当前正在查看的 Key 数据
-  async function refreshActiveKey() {
-    if (!activeKeyName.value) return
-    const res = await silentRun({ action: 'get-key', key: activeKeyName.value })
-    if (res && res.exists) {
-      activeKeyDetail.value.ttl = res.ttl
-      activeKeyDetail.value.size = res.size
-      editTtlVal.value = res.ttl
-      if (res.type === 'string' && !res.isBinary) {
-        try {
-          if (stringFormat.value === 'JSON') {
-            const p = JSON.parse(res.value)
-            stringEditValue.value = JSON.stringify(p, null, 2)
+  const isReloading = ref(false)
+
+  // 刷新当前正在查看的 Key 数据 (提供旋转动效与明确 Toast 反馈)
+  async function refreshActiveKey(keyName) {
+    const kName = keyName || activeKeyName.value
+    if (!kName || isReloading.value) return
+    isReloading.value = true
+
+    try {
+      const res = await silentRun({ action: 'get-key', key: kName })
+      if (res && res.exists) {
+        activeKeyDetail.value = res
+        editTtlVal.value = res.ttl
+        editingKeyName.value = kName
+
+        if (res.type === 'string') {
+          const raw = String(res.value ?? '')
+          if (res.isBinary) {
+            stringEditValue.value = raw
+            stringFormat.value = 'Hex'
           } else {
-            stringEditValue.value = String(res.value ?? '')
+            try {
+              const parsed = JSON.parse(raw)
+              stringFormat.value = 'JSON'
+              stringEditValue.value = JSON.stringify(parsed, null, 2)
+            } catch {
+              stringFormat.value = 'Text'
+              stringEditValue.value = raw
+            }
           }
-        } catch {
-          stringEditValue.value = String(res.value ?? '')
+        } else if (res.type === 'hash') {
+          const obj = res.value || {}
+          hashFields.value = Object.keys(obj).map(f => ({ field: f, value: String(obj[f]) }))
+        } else if (res.type === 'list') {
+          listItems.value = [...(res.value || [])]
+        } else if (res.type === 'set') {
+          setMembers.value = [...(res.value || [])]
+        } else if (res.type === 'zset') {
+          zsetMembers.value = (res.value || []).map(item => ({
+            member: item.member,
+            score: item.score,
+          }))
+        } else if (res.type === 'stream') {
+          streamEntries.value = res.value || []
         }
-      } else if (res.type !== 'string') {
-        activeKeyDetail.value.value = res.value
+
+        const sizeStr = res.type === 'string' ? `${res.size}B` : `${res.size}项`
+        const ttlStr = res.ttl === -1 ? '永久' : `${res.ttl}s`
+        showToast(`已刷新「${kName}」数据 (大小: ${sizeStr}, TTL: ${ttlStr})`, 'success')
+      } else {
+        activeKeyDetail.value = null
+        showToast(`Key「${kName}」在服务器上已不存在或已过期`, 'warn')
+        if (keyList && keyList.value) {
+          keyList.value = keyList.value.filter(k => k.key !== kName)
+        }
+        const tabId = `key_${activeConnId.value || 'default'}`
+        closeTab(tabId)
       }
+    } catch (err) {
+      showToast(`重新加载失败: ${err?.message || err}`, 'error')
+    } finally {
+      setTimeout(() => {
+        isReloading.value = false
+      }, 400)
     }
   }
 
@@ -523,6 +565,7 @@ export function useKeyDetail({
     filteredHashFields,
     selectKey,
     refreshActiveKey,
+    isReloading,
     saveActiveKey,
     updateTtl,
     executeRename,

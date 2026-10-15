@@ -14,7 +14,7 @@
           @keydown.enter="executeRename"
         />
         <button class="btn-inline-apply" title="确认重命名该 Key" @click="executeRename">
-          <svg class="mini-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <svg class="mini-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
         </button>
@@ -42,19 +42,34 @@
           title="删除该 Key (Delete)"
           @click="deleteKey(activeKeyName)"
         >
-          <svg class="square-tool-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M3 6h18"></path>
+          <svg class="square-tool-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            <line x1="10" y1="11" x2="10" y2="17"></line>
+            <line x1="14" y1="11" x2="14" y2="17"></line>
           </svg>
         </button>
         <button
           class="btn-tool-square green"
+          :class="{ 'is-loading': isReloading }"
+          :disabled="isReloading"
           title="重新加载 (Reload)"
-          @click="selectKey(activeKeyName)"
+          @click="refreshActiveKey ? refreshActiveKey(activeKeyName) : selectKey(activeKeyName)"
         >
-          <svg class="square-tool-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M23 4v6h-6"></path>
-            <path d="M1 20v-6h6"></path>
+          <svg
+            class="square-tool-svg"
+            :class="{ 'spin-rotate': isReloading }"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
             <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
           </svg>
         </button>
@@ -63,9 +78,9 @@
           title="复制原始数据"
           @click="copy(stringEditValue || JSON.stringify(activeKeyDetail.value), '已复制原始数据')"
         >
-          <svg class="square-tool-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <polyline points="16 18 22 12 16 6"></polyline>
-            <polyline points="8 6 2 12 8 18"></polyline>
+          <svg class="square-tool-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
           </svg>
         </button>
       </div>
@@ -369,10 +384,12 @@ defineProps({
   activeKeyName: { type: String, required: true },
   activeKeyDetail: { type: Object, required: true },
   isSaving: { type: Boolean, default: false },
+  isReloading: { type: Boolean, default: false },
 
   // 数据格式与状态
   copy: { type: Function, required: true },
   selectKey: { type: Function, required: true },
+  refreshActiveKey: { type: Function, default: null },
   deleteKey: { type: Function, required: true },
   updateTtl: { type: Function, required: true },
   executeRename: { type: Function, required: true },
