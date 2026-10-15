@@ -1,3 +1,4 @@
+// Package lanipscan 自动化单元测试：验证网卡发现、前缀解析、CSV 导出与扫描调度
 package lanipscan
 
 import (
@@ -75,4 +76,11 @@ func TestGetInterfaces(t *testing.T) {
 func TestSendARPWithSrcIP(t *testing.T) {
 	mac1, ok1, rtt1 := sendARPWin("192.168.11.1")
 	t.Logf("SendARP 192.168.11.1 -> ok: %v, mac: %s, rtt: %dms", ok1, mac1, rtt1)
+}
+
+func TestParsePortList(t *testing.T) {
+	ports := parsePortList("80, 443, 8080-8081; 22")
+	if len(ports) < 3 {
+		t.Errorf("expected at least 3 ports parsed, got %d", len(ports))
+	}
 }

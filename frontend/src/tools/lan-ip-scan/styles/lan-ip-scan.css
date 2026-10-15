@@ -1,0 +1,905 @@
+/* lan-ip-scan.css: 局域网 IP 扫描独立样式表，隔离于 .lan-ip-scan-container 命名空间，内建深浅双主题适配 */
+
+.lan-ip-scan-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.lan-ip-scan-container .scan-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.lan-ip-scan-container .toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lan-ip-scan-container .meta-group {
+  justify-content: space-between;
+  border-top: 1px dashed var(--border-color, #2a384b);
+  padding-top: 8px;
+}
+
+.lan-ip-scan-container .inline-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lan-ip-scan-container .prefix-input {
+  width: 130px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #34485e);
+  background: var(--bg-input, #1c2836);
+  color: var(--text, #e1e7ed);
+}
+
+.lan-ip-scan-container .inline-field select {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #34485e);
+  background: var(--bg-input, #1c2836);
+  color: var(--text, #e1e7ed);
+  outline: none;
+  font-size: 13px;
+}
+
+.lan-ip-scan-container .btn-start {
+  background: #1890ff;
+  color: #fff;
+  border: none;
+  padding: 5px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lan-ip-scan-container .btn-start:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lan-ip-scan-container .btn-stop {
+  background: #f5222d;
+  color: #fff;
+  border: none;
+  padding: 5px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lan-ip-scan-container .btn-stop:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lan-ip-scan-container .btn-monitor {
+  background: #059669;
+  color: #fff;
+  border: none;
+  padding: 5px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: all 0.3s ease;
+}
+.lan-ip-scan-container .btn-monitor:hover {
+  background: #10b981;
+}
+.lan-ip-scan-container .btn-monitor:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.lan-ip-scan-container .btn-monitor.active {
+  background: #dc2626;
+  animation: pulse-monitor-btn 1.5s infinite alternate;
+}
+
+@keyframes pulse-monitor-btn {
+  0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4); }
+  100% { box-shadow: 0 0 8px 3px rgba(220, 38, 38, 0.8); }
+}
+
+.lan-ip-scan-container .monitor-dot {
+  width: 8px;
+  height: 8px;
+  background: #ffffff;
+  border-radius: 50%;
+  display: inline-block;
+  animation: blink-dot 0.8s infinite alternate;
+}
+
+@keyframes blink-dot {
+  0% { opacity: 0.3; }
+  100% { opacity: 1; }
+}
+
+.lan-ip-scan-container .legend-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lan-ip-scan-container .box-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+.lan-ip-scan-container .box-dot.green { background: #10b981; }
+.lan-ip-scan-container .box-dot.red { background: #ef4444; }
+.lan-ip-scan-container .box-dot.yellow { background: #f59e0b; }
+
+.lan-ip-scan-container .view-toggle {
+  display: flex;
+  border: 1px solid var(--border-color, #34485e);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.lan-ip-scan-container .toggle-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-dim, #a0aec0);
+  padding: 4px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lan-ip-scan-container .toggle-btn.active {
+  background: var(--accent, #2b3e55);
+  color: #fff;
+  font-weight: bold;
+}
+
+.lan-ip-scan-container .summary-counter {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.lan-ip-scan-container .txt-green { color: #10b981; }
+.lan-ip-scan-container .txt-red { color: #ef4444; }
+
+.lan-ip-scan-container .scan-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.lan-ip-scan-container .scan-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color, #2a384b);
+  padding-bottom: 8px;
+}
+
+.lan-ip-scan-container .subnet-title h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--accent, #40a9ff);
+  font-weight: 700;
+}
+
+.lan-ip-scan-container .filter-check-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.lan-ip-scan-container .link-btn {
+  background: transparent;
+  border: none;
+  color: var(--accent, #1890ff);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lan-ip-scan-container .link-btn.active {
+  font-weight: bold;
+}
+
+.lan-ip-scan-container .scanned-tag {
+  color: var(--accent, #40a9ff);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lan-ip-scan-container .checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text);
+  font-weight: 500;
+}
+.lan-ip-scan-container .checkbox-label input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: #1890ff;
+}
+
+.lan-ip-scan-container .status-text-badge {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.lan-ip-scan-container .status-text-badge.running {
+  color: var(--accent, #40a9ff);
+  font-weight: 600;
+  animation: pulse-text 1s infinite alternate;
+}
+.lan-ip-scan-container .status-text-badge.idle {
+  color: var(--text-dim, #64748b);
+  font-weight: 500;
+}
+
+@keyframes pulse-text {
+  0% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+/* 矩阵网格 css */
+.lan-ip-scan-container .grid-matrix-wrapper {
+  background: var(--bg-card, #16202c);
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #2a384b);
+}
+
+.lan-ip-scan-container .grid-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 5px;
+}
+
+.lan-ip-scan-container .grid-item {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.3s ease, border-color 0.3s ease, transform 0.2s ease;
+}
+
+.lan-ip-scan-container .grid-item:hover {
+  transform: translateY(-2px) scale(1.18);
+  z-index: 10;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+}
+
+.lan-ip-scan-container .grid-item.changed {
+  animation: pulse-changed-box 1.2s ease-in-out 2 alternate;
+  z-index: 20;
+}
+
+@keyframes pulse-changed-box {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.9);
+  }
+  50% {
+    transform: scale(1.22);
+    box-shadow: 0 0 18px 6px rgba(245, 158, 11, 1);
+    border-color: #f59e0b;
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.9);
+  }
+}
+
+.lan-ip-scan-container .grid-item.online {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  border-color: #34d399;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25);
+}
+
+.lan-ip-scan-container .grid-item.offline {
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+  color: #ffffff;
+  border-color: #f87171;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.2);
+}
+
+.lan-ip-scan-container .grid-item.unscanned {
+  background: #1e293b;
+  color: #64748b;
+  border-color: #334155;
+}
+
+.lan-ip-scan-container .host-num {
+  font-size: 11px;
+}
+
+/* 列表视图 */
+.lan-ip-scan-container .list-view-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lan-ip-scan-container .search-input {
+  width: 100%;
+  max-width: 360px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #34485e);
+  background: var(--bg-input, #1c2836);
+  color: var(--text, #fff);
+}
+
+.lan-ip-scan-container .data-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-card, #16202c);
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.lan-ip-scan-container .data-table th, 
+.lan-ip-scan-container .data-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color, #2a384b);
+  text-align: left;
+}
+
+.lan-ip-scan-container .data-table th {
+  background: var(--bg-header, #1f2d3d);
+  color: var(--text-dim, #a0aec0);
+  font-weight: 600;
+}
+
+.lan-ip-scan-container .td-center { text-align: center; }
+.lan-ip-scan-container .td-mono { font-family: monospace; }
+
+.lan-ip-scan-container .status-badge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+.lan-ip-scan-container .status-badge.online { background: rgba(16, 185, 129, 0.2); color: #10b981; }
+.lan-ip-scan-container .status-badge.offline { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+.lan-ip-scan-container .status-badge.unscanned { background: rgba(100, 116, 139, 0.2); color: #64748b; }
+
+.lan-ip-scan-container .empty-tip {
+  text-align: center;
+  color: var(--text-dim, #718096);
+  padding: 24px;
+}
+
+/* 弹窗样式 */
+.lan-ip-scan-container .modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.lan-ip-scan-container .modal-card {
+  background: var(--bg-panel, #1a2634);
+  border-radius: 8px;
+  width: 380px;
+  border: 1px solid var(--border-strong, #34485e);
+  overflow: hidden;
+  box-shadow: var(--shadow, 0 10px 25px rgba(0, 0, 0, 0.5));
+}
+
+.lan-ip-scan-container .modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--bg-elevated, #223246);
+  border-bottom: 1px solid var(--border, #34485e);
+}
+.lan-ip-scan-container .modal-head h4 { margin: 0; font-size: 15px; color: var(--text, #fff); font-weight: 700; }
+
+.lan-ip-scan-container .modal-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  background: var(--bg-panel, #1a2634);
+}
+
+.lan-ip-scan-container .detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.lan-ip-scan-container .detail-row .label { color: var(--text-dim, #a0aec0); font-weight: 500; }
+.lan-ip-scan-container .detail-row .val { color: var(--text, #fff); font-weight: 600; }
+.lan-ip-scan-container .font-mono { font-family: monospace; }
+
+.lan-ip-scan-container .modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--bg-panel, #1a2634);
+  border-top: 1px solid var(--border, #34485e);
+}
+
+/* 右键上下文菜单样式（对齐参考截图） */
+.lan-ip-scan-container .ip-context-menu {
+  position: fixed;
+  z-index: 3000;
+  width: 195px;
+  background: var(--bg-panel, #1c2836);
+  border: 1px solid var(--border-strong, #34485e);
+  border-radius: 6px;
+  box-shadow: var(--shadow, 0 8px 24px rgba(0, 0, 0, 0.5));
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--text, #e2e8f0);
+  user-select: none;
+  animation: menu-fade-in 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes menu-fade-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.lan-ip-scan-container .menu-header {
+  padding: 6px 14px;
+  font-weight: bold;
+  color: var(--accent, #40a9ff);
+  font-family: monospace;
+  font-size: 13px;
+}
+
+.lan-ip-scan-container .menu-divider {
+  height: 1px;
+  background: var(--border, #2a384b);
+  margin: 4px 0;
+}
+
+.lan-ip-scan-container .menu-item {
+  padding: 6px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text, #cbd5e1);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lan-ip-scan-container .menu-item:hover {
+  background: var(--accent, #1890ff);
+  color: #ffffff;
+}
+
+.lan-ip-scan-container .btn-copied {
+  background: rgba(16, 185, 129, 0.25) !important;
+  color: #10b981 !important;
+  border-color: #10b981 !important;
+  font-weight: 600 !important;
+}
+
+/* 统一 UI 风格的端口扫描弹窗样式 */
+.lan-ip-scan-container .port-scan-modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3500;
+  font-family: inherit;
+}
+
+.lan-ip-scan-container .port-scan-win {
+  width: 740px;
+  background: var(--bg-panel, #1e293b);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+  box-shadow: var(--shadow, 0 20px 40px rgba(0, 0, 0, 0.6));
+  border-radius: 10px;
+  overflow: hidden;
+  color: var(--text, #eaf0f7);
+  display: flex;
+  flex-direction: column;
+}
+
+.lan-ip-scan-container .port-scan-win-head {
+  height: 44px;
+  background: var(--bg-elevated, #16202c);
+  border-bottom: 1px solid var(--border, #2a384b);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16px;
+  user-select: none;
+}
+
+.lan-ip-scan-container .win-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent, #40a9ff);
+}
+
+.lan-ip-scan-container .win-icon {
+  font-size: 16px;
+}
+
+.lan-ip-scan-container .win-btn-close {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: none;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim, #94a3b8);
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.lan-ip-scan-container .win-btn-close:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.lan-ip-scan-container .port-scan-win-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--bg-panel, #16202c);
+  font-size: 13px;
+}
+
+.lan-ip-scan-container .ps-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-card, rgba(255, 255, 255, 0.025));
+  border: 1px solid var(--border, #243447);
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.lan-ip-scan-container .ps-section-title {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--accent, #38bdf8);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lan-ip-scan-container .ps-section-title::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  background: var(--accent, #38bdf8);
+  border-radius: 2px;
+}
+
+.lan-ip-scan-container .ps-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.lan-ip-scan-container .ps-label {
+  font-size: 13px;
+  color: var(--text-dim, #94a3b8);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lan-ip-scan-container .ps-sep {
+  font-size: 13px;
+  color: var(--text-dim, #64748b);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.lan-ip-scan-container .ps-input {
+  background: var(--bg-input, #0f172a);
+  border: 1px solid var(--border, #2d3e52);
+  color: var(--text, #f1f5f9);
+  font-size: 13px;
+  padding: 4px 8px;
+  height: 28px;
+  border-radius: 4px;
+  box-sizing: border-box;
+  font-family: monospace, sans-serif;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  outline: none;
+  flex-shrink: 0;
+}
+
+.lan-ip-scan-container .ps-input:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+.lan-ip-scan-container .ps-input::-webkit-outer-spin-button,
+.lan-ip-scan-container .ps-input::-webkit-inner-spin-button,
+.lan-ip-scan-container .interval-input::-webkit-outer-spin-button,
+.lan-ip-scan-container .interval-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.lan-ip-scan-container .ps-input[type="number"],
+.lan-ip-scan-container .interval-input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.lan-ip-scan-container .interval-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lan-ip-scan-container .interval-input {
+  width: 52px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #34485e);
+  background: var(--bg-input, #1c2836);
+  color: var(--text-color, #e1e7ed);
+  text-align: center;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lan-ip-scan-container .interval-input:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+.lan-ip-scan-container .interval-unit {
+  font-size: 13px;
+  color: var(--text-dim, #94a3b8);
+}
+
+.lan-ip-scan-container .ip-domain-input { width: 130px; }
+.lan-ip-scan-container .num-input { width: 62px; }
+.lan-ip-scan-container .timeout-input { width: 52px; }
+.lan-ip-scan-container .ports-list-input { width: 150px; }
+.lan-ip-scan-container .subnet-input { width: 115px; }
+.lan-ip-scan-container .num-input-small { width: 52px; }
+.lan-ip-scan-container .ports-short-input { width: 120px; }
+
+.lan-ip-scan-container .ip-cidr-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.lan-ip-scan-container .octet-input {
+  width: 50px;
+  padding: 4px 2px;
+  text-align: center;
+}
+
+.lan-ip-scan-container .tcp-timeout-label {
+  margin-left: 6px;
+}
+
+.lan-ip-scan-container .ps-btn {
+  border: none;
+  height: 28px;
+  padding: 0 14px;
+  min-width: 58px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lan-ip-scan-container .ps-btn.btn-scan {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+}
+.lan-ip-scan-container .ps-btn.btn-scan:hover:not(:disabled) {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.4);
+}
+
+.lan-ip-scan-container .ps-btn.btn-stop {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+}
+.lan-ip-scan-container .ps-btn.btn-stop:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f87171 0%, #ef4444 100%);
+  box-shadow: 0 4px 10px rgba(239, 68, 68, 0.4);
+}
+
+.lan-ip-scan-container .ps-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.lan-ip-scan-container .ps-results-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lan-ip-scan-container .ps-results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #e2e8f0);
+}
+
+.lan-ip-scan-container .ps-copy-btn {
+  background: transparent;
+  border: 1px solid var(--border-color, #334155);
+  color: #38bdf8;
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.lan-ip-scan-container .ps-copy-btn:hover {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: #38bdf8;
+}
+
+.lan-ip-scan-container .ps-results-textarea {
+  width: 100%;
+  height: 240px;
+  background: #090d14;
+  border: 1px solid var(--border-color, #243447);
+  color: #4ade80;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12.5px;
+  padding: 10px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  resize: vertical;
+  line-height: 1.5;
+  outline: none;
+}
+
+.lan-ip-scan-container .ps-results-textarea::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.lan-ip-scan-container .ps-results-textarea::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+.lan-ip-scan-container .ps-results-textarea::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+/* =================== 浅色主题保障体系 (Light Theme Baseline) =================== */
+html[data-theme="light"] .lan-ip-scan-container .prefix-input,
+html[data-theme="light"] .lan-ip-scan-container .inline-field select,
+html[data-theme="light"] .lan-ip-scan-container .interval-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .grid-matrix-wrapper,
+html[data-theme="light"] .lan-ip-scan-container .data-table,
+html[data-theme="light"] .lan-ip-scan-container .modal-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .grid-item.unscanned {
+  background: #f1f5f9;
+  color: #94a3b8;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .data-table th {
+  background: #f8fafc;
+  color: #475569;
+  border-bottom-color: #e2e8f0;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .data-table td {
+  border-bottom-color: #f1f5f9;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .ip-context-menu {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+}
+
+html[data-theme="light"] .lan-ip-scan-container .menu-item {
+  color: #334155;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .menu-item:hover {
+  background: #1890ff;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .port-scan-win {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .port-scan-win-head,
+html[data-theme="light"] .lan-ip-scan-container .port-scan-win-body {
+  background: #f8fafc;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .ps-section {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .lan-ip-scan-container .ps-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
