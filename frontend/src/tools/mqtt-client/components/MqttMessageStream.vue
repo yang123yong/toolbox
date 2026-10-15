@@ -1,5 +1,8 @@
+<!-- MQTT 消息流式接收面板：支持主题/内容即时搜索、报文暂停接收、清空、自动滚屏跟随与消息复制引用 -->
 <script setup>
-defineProps({
+import { ref, watch, nextTick, onMounted } from 'vue'
+
+const props = defineProps({
   filteredLogs: {
     type: Array,
     required: true,
@@ -53,6 +56,42 @@ const emit = defineEmits([
   'copy-payload',
   'quote-publish',
 ])
+
+const containerRef = ref(null)
+
+function scrollToBottom() {
+  nextTick(() => {
+    if (containerRef.value) {
+      containerRef.value.scrollTop = containerRef.value.scrollHeight
+    }
+  })
+}
+
+// 当新消息进入且开启自动滚屏时，滚到最新
+watch(
+  () => props.filteredLogs.length,
+  (newLen, oldLen) => {
+    if (props.autoScroll && newLen > (oldLen || 0)) {
+      scrollToBottom()
+    }
+  }
+)
+
+// 当用户勾选自动滚屏时，立刻滚到底部
+watch(
+  () => props.autoScroll,
+  (val) => {
+    if (val) {
+      scrollToBottom()
+    }
+  }
+)
+
+onMounted(() => {
+  if (props.autoScroll) {
+    scrollToBottom()
+  }
+})
 </script>
 
 <template>
@@ -152,7 +191,7 @@ const emit = defineEmits([
     </div>
 
     <!-- 消息流列表 -->
-    <div class="stream-list-container">
+    <div ref="containerRef" class="stream-list-container">
       <div v-if="filteredLogs.length === 0" class="empty-logs-hint">
         <div class="empty-icon">
           <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

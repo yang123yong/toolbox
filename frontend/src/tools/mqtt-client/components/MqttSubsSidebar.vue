@@ -1,3 +1,4 @@
+<!-- MQTT 主题订阅侧边栏组件：展示订阅主题清单、QoS 级别徽章、专属主题色彩圆盘与快捷取消订阅操作 -->
 <script setup>
 defineProps({
   subscriptions: {

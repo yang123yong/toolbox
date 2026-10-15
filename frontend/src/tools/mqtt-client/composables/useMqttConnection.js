@@ -1,3 +1,4 @@
+// 业务逻辑组合式函数：负责 MQTT 连接参数配置、密码可见性切换、随机 Client ID 生成与断线重连生命周期管理
 import { reactive, ref, onMounted, onUnmounted, watch } from 'vue'
 
 export function useMqttConnection({ run, silentRun, isActive, showToast, onStatusSync, onDisconnectCleanup }) {

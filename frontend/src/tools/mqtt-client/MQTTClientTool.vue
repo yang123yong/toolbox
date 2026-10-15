@@ -1,3 +1,4 @@
+<!-- MQTT 调试客户端：顶层主容器，负责连接状态管理、主题订阅侧边栏、消息流水流式展示与发布面板协同 -->
 <script setup>
 import { computed, inject, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'

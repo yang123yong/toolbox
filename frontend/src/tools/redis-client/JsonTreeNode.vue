@@ -1,3 +1,4 @@
+<!-- Redis JSON 可视化树节点组件：支持 JSON 键值折叠展开、类型高亮与就地复制 -->
 <script setup>
 import { computed, ref } from 'vue'
 

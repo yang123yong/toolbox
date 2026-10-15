@@ -1,3 +1,4 @@
+// 业务逻辑组合式函数：负责 MQTT 主题订阅列表维护、专属主题色彩映射、新增订阅表单校验与退订处理
 import { ref, reactive } from 'vue'
 
 export function useMqttSubscriptions({ run, showToast, onStatusApply }) {

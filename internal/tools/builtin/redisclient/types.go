@@ -1,3 +1,4 @@
+// Package redisclient 统一存放 Redis 请求 Payload、KeyInfo、ServerInfo 等领域模型与操作常量
 package redisclient
 
 // Action 常量定义

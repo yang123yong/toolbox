@@ -1,3 +1,4 @@
+/* MQTT 客户端独立样式表：命名空间隔离于 .mqtt-tool-container，包含深浅双主题色盘与高对比度适配 */
 .mqtt-tool-container,
 .modal-backdrop {
   --text-main: var(--text, #eaf0f7);

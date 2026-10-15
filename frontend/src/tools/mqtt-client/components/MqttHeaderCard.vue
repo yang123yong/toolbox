@@ -1,3 +1,4 @@
+<!-- MQTT 顶部连接配置卡片：负责 Broker 协议/地址/端口输入、Client ID 随机生成、高级配置折叠与连接状态控制 -->
 <script setup>
 defineProps({
   config: {

@@ -1,3 +1,4 @@
+<!-- Redis Key 树节点组件：递归渲染键前缀目录层级、数据类型徽章、TTL 倒计时与右键快捷操作 -->
 <script setup>
 defineProps({
   node: {

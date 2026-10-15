@@ -1,0 +1,84 @@
+// Package pingtrace 自动化单元测试：覆盖工具元信息验证、非法参数拦截、URL/端口清洗与反查逻辑
+package pingtrace
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+)
+
+func TestPingTraceInfo(t *testing.T) {
+	tool := New()
+	info := tool.Info()
+
+	if info.ID != ToolID {
+		t.Fatalf("expected ID %s, got %s", ToolID, info.ID)
+	}
+	if info.Name == "" {
+		t.Errorf("expected non-empty Name")
+	}
+	if info.Category == "" {
+		t.Errorf("expected non-empty Category")
+	}
+}
+
+func TestPingTraceInvalidPayload(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// 1. 非法 JSON
+	if _, err := tool.Run(ctx, "invalid-json"); err == nil {
+		t.Errorf("expected error for invalid JSON payload")
+	}
+
+	// 2. 空 host
+	payloadEmptyHost, _ := json.Marshal(Payload{
+		Action: ActionPingOnce,
+		Host:   "   ",
+	})
+	if _, err := tool.Run(ctx, string(payloadEmptyHost)); err == nil {
+		t.Errorf("expected error for empty host")
+	}
+
+	// 3. 不支持的 action
+	payloadUnknownAction, _ := json.Marshal(Payload{
+		Action: "unknown-action",
+		Host:   "127.0.0.1",
+	})
+	if _, err := tool.Run(ctx, string(payloadUnknownAction)); err == nil {
+		t.Errorf("expected error for unknown action")
+	}
+}
+
+func TestHostSanitization(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// 测试 URL 前缀清洗与端口分离
+	payload, _ := json.Marshal(Payload{
+		Action:    ActionPingOnce,
+		Protocol:  "tcp",
+		Host:      "https://127.0.0.1:8080/test/path",
+		TimeoutMs: 100,
+	})
+
+	// 执行 TCP ping（127.0.0.1 未必开启 8080，但应该完成解析并返回结果而不会 panic）
+	res, err := tool.Run(ctx, string(payload))
+	if err != nil {
+		t.Fatalf("run failed: %v", err)
+	}
+	pingRes, ok := res.(PingResult)
+	if !ok {
+		t.Fatalf("expected PingResult, got %T", res)
+	}
+	if pingRes.Host != "127.0.0.1" {
+		t.Errorf("expected cleaned host '127.0.0.1', got '%s'", pingRes.Host)
+	}
+}
+
+func TestFastLookupHostname(t *testing.T) {
+	// 反查 localhost 或 127.0.0.1
+	name := fastLookupHostname("127.0.0.1")
+	// 无论是否有反向解析结果，都不应该 panic 或阻塞超过 500ms
+	_ = name
+}

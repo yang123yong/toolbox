@@ -1,3 +1,4 @@
+// Package redisclient 负责 String, Hash, List, Set, ZSet 等 5 种核心数据类型的值读取与原地修改
 package redisclient
 
 import (

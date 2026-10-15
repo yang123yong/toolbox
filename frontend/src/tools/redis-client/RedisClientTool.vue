@@ -1,3 +1,4 @@
+<!-- Redis 管理工具：顶层容器主组件，负责数据库键空间管理、树状 Key 浏览、多数据类型查看与控制台协同 -->
 <script setup>
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'

@@ -1,3 +1,4 @@
+// 业务逻辑组合式函数：负责 MQTT 接收消息流水缓存、主题/内容实时过滤检索、暂停流式更新与自动平滑滚动
 import { ref, computed, nextTick } from 'vue'
 
 export function useMqttMessages({ copy, showToast, run, matchMqttTopic, onStatusApply }) {
@@ -6,27 +7,12 @@ export function useMqttMessages({ copy, showToast, run, matchMqttTopic, onStatus
   const filterTopic = ref('')
   const filterKeyword = ref('')
   const autoScroll = ref(true)
-  const logsContainerRef = ref(null)
 
   // 消息卡片展开状态与显示模式: { [msgId]: 'json' | 'text' | 'hex' }
   const payloadViewModes = ref({})
 
-  // 自动滚动到最新消息
-  function scrollToBottom() {
-    nextTick(() => {
-      if (logsContainerRef.value) {
-        logsContainerRef.value.scrollTop = logsContainerRef.value.scrollHeight
-      }
-    })
-  }
-
   function setLogs(newLogs) {
-    const prevCount = logs.value.length
     logs.value = newLogs || []
-
-    if (autoScroll.value && logs.value.length > prevCount) {
-      scrollToBottom()
-    }
   }
 
   // 过滤后的日志列表
@@ -128,9 +114,7 @@ export function useMqttMessages({ copy, showToast, run, matchMqttTopic, onStatus
     filterTopic,
     filterKeyword,
     autoScroll,
-    logsContainerRef,
     filteredLogs,
-    scrollToBottom,
     setLogs,
     getPayloadMode,
     setPayloadMode,

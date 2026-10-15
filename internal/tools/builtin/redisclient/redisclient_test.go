@@ -1,3 +1,4 @@
+// Package redisclient 自动化单元测试：覆盖元信息校验、非法参数拦截与命令分发安全
 package redisclient
 
 import (

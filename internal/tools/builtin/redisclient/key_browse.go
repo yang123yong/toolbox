@@ -1,3 +1,4 @@
+// Package redisclient 负责基于 SCAN 的分批键空间检索、Key 过滤与键前缀目录树结构构建
 package redisclient
 
 import (

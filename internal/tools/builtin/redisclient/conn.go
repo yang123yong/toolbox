@@ -1,3 +1,4 @@
+// Package redisclient 负责 Redis 客户端连接池维护、AUTH 认证与实例生命周期管理
 package redisclient
 
 import (

@@ -1,3 +1,4 @@
+// Package redisclient 负责 INFO 服务器诊断指标采集、内存消耗分析与客户端连接数监控
 package redisclient
 
 import (

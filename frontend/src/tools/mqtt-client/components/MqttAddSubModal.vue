@@ -1,3 +1,4 @@
+<!-- MQTT 新增订阅弹窗组件：支持通配符主题输入、QoS 等级选择与 8 种高辨识度专属主题标识色彩挑选 -->
 <script setup>
 defineProps({
   show: {

@@ -1,3 +1,4 @@
+// Package databaseclient 自动化单元测试：验证各驱动注册、连接池并发与 SQL 语法解析
 package databaseclient
 
 import (

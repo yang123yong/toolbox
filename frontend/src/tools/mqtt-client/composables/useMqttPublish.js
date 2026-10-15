@@ -1,3 +1,4 @@
+// 业务逻辑组合式函数：负责 MQTT 报文发布表单状态、JSON 语法格式化、发布历史回溯与消息发送调度
 import { reactive } from 'vue'
 
 export function useMqttPublish({ run, showToast, isConnected, onStatusApply }) {

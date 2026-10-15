@@ -1,3 +1,4 @@
+<!-- MQTT 消息发布面板：支持发布主题输入、QoS 与 Retain 勾选、JSON 格式化校验及历史发布快捷调用 -->
 <script setup>
 defineProps({
   publishForm: {

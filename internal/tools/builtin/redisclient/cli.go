@@ -1,3 +1,4 @@
+// Package redisclient 负责 Redis 交互式 CLI 命令解析、分词执行与纯文本结果集格式化
 package redisclient
 
 import (

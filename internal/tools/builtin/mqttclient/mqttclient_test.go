@@ -1,3 +1,4 @@
+// Package mqttclient 自动化单元测试：验证元信息、参数反序列化与非法 Action 拦截
 package mqttclient
 
 import (
