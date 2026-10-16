@@ -59,7 +59,8 @@
                   <div class="ddl-header">
                     <h4 class="section-title">建表语句 (DDL)</h4>
                     <button class="tb-btn small" @click="copy(currentTab.schema.ddl); showToast('已复制建表 DDL', 'success')">
-                      📋 复制 DDL
+                      <IconBase name="copy" :size="12" />
+                      <span>复制 DDL</span>
                     </button>
                   </div>
                   <pre class="ddl-block"><code>{{ currentTab.schema.ddl }}</code></pre>
@@ -69,6 +70,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   currentTab: { type: Object, required: true },
   copy: { type: Function, required: true },

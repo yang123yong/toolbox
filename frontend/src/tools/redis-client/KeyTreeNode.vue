@@ -1,5 +1,6 @@
 <!-- Redis Key 树节点组件：递归渲染键前缀目录层级、数据类型徽章、TTL 倒计时与右键快捷操作 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
 defineProps({
   node: {
     type: Object,
@@ -34,7 +35,7 @@ const emit = defineEmits(['toggle-node', 'select-key'])
         {{ expandedNodes.has(node.path) ? '▾' : '▸' }}
       </span>
       <span class="dir-folder-ico">
-        {{ expandedNodes.has(node.path) ? '📂' : '📁' }}
+        <IconBase name="folder" :size="13" />
       </span>
       <span class="dir-title-text font-mono" :title="node.name">
         {{ node.name }}

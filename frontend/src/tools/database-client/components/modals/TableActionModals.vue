@@ -90,12 +90,17 @@
       >
         <div class="db-modal-card alert-modal">
           <div class="modal-header warning-header">
-            <h4>🧹 清空表数据确认</h4>
+            <h4 style="display: inline-flex; align-items: center; gap: 6px;">
+              <IconBase name="trash" :size="16" />
+              <span>清空表数据确认</span>
+            </h4>
             <button class="modal-close" @click="truncateModal.visible = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="alert-box warning-box">
-              <div class="alert-icon">⚠️</div>
+              <div class="alert-icon">
+                <IconBase name="alert" :size="24" />
+              </div>
               <div class="alert-content">
                 <div class="alert-title">确定要清空表「{{ truncateModal.table }}」中的所有数据吗？</div>
                 <div class="alert-desc">
@@ -103,8 +108,9 @@
                 </div>
               </div>
             </div>
-            <div class="danger-highlight-tip">
-              ⚠️ 注意：清空操作不可逆，请核对表名无误后再继续！
+            <div class="danger-highlight-tip" style="display: flex; align-items: center; gap: 6px;">
+              <IconBase name="alert" :size="13" />
+              <span>注意：清空操作不可逆，请核对表名无误后再继续！</span>
             </div>
           </div>
           <div class="modal-footer">
@@ -128,12 +134,17 @@
       >
         <div class="db-modal-card alert-modal">
           <div class="modal-header danger-header">
-            <h4>🗑️ 删除数据表确认</h4>
+            <h4 style="display: inline-flex; align-items: center; gap: 6px;">
+              <IconBase name="trash" :size="16" />
+              <span>删除数据表确认</span>
+            </h4>
             <button class="modal-close" @click="dropModal.visible = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="alert-box danger-box">
-              <div class="alert-icon">🔥</div>
+              <div class="alert-icon">
+                <IconBase name="alert" :size="24" />
+              </div>
               <div class="alert-content">
                 <div class="alert-title">确定要彻底删除数据表「{{ dropModal.table }}」吗？</div>
                 <div class="alert-desc">
@@ -141,8 +152,9 @@
                 </div>
               </div>
             </div>
-            <div class="danger-highlight-tip critical">
-              ⛔ 极高风险：删除表后无法恢复，已打开的关联标签页将同步关闭！
+            <div class="danger-highlight-tip critical" style="display: flex; align-items: center; gap: 6px;">
+              <IconBase name="alert" :size="13" />
+              <span>极高风险：删除表后无法恢复，已打开的关联标签页将同步关闭！</span>
             </div>
           </div>
           <div class="modal-footer">
@@ -166,12 +178,17 @@
       >
         <div class="db-modal-card alert-modal">
           <div class="modal-header danger-header">
-            <h4>🗑️ 删除记录确认</h4>
+            <h4 style="display: inline-flex; align-items: center; gap: 6px;">
+              <IconBase name="trash" :size="16" />
+              <span>删除记录确认</span>
+            </h4>
             <button class="modal-close" @click="deleteRowModal.visible = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="alert-box danger-box">
-              <div class="alert-icon">⚠️</div>
+              <div class="alert-icon">
+                <IconBase name="alert" :size="24" />
+              </div>
               <div class="alert-content">
                 <div class="alert-title">确定要删除选中的 {{ deleteRowModal.count }} 条记录吗？</div>
                 <div class="alert-desc">
@@ -179,8 +196,9 @@
                 </div>
               </div>
             </div>
-            <div class="danger-highlight-tip">
-              ⚠️ 注意：删除后对应记录将被永久清除，请确认无误后再执行。
+            <div class="danger-highlight-tip" style="display: flex; align-items: center; gap: 6px;">
+              <IconBase name="alert" :size="13" />
+              <span>注意：删除后对应记录将被永久清除，请确认无误后再执行。</span>
             </div>
           </div>
           <div class="modal-footer">
@@ -204,21 +222,27 @@
       >
         <div class="db-modal-card alert-modal">
           <div class="modal-header danger-header">
-            <h4>🗑️ 移除数据库连接确认</h4>
+            <h4 style="display: inline-flex; align-items: center; gap: 6px;">
+              <IconBase name="trash" :size="16" />
+              <span>移除数据库连接确认</span>
+            </h4>
             <button class="modal-close" @click="deleteConnModal.visible = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="alert-box danger-box">
-              <div class="alert-icon">🔌</div>
+              <div class="alert-icon">
+                <IconBase name="plug" :size="24" />
+              </div>
               <div class="alert-content">
                 <div class="alert-title">确定要移除连接「{{ deleteConnModal.conn?.name }}」吗？</div>
                 <div class="alert-desc">
-                  移除后将断开当前连接，并关闭与该连接关联的所有标签页；该连接配置将从本地书签列表中清除。
+                  移除后将断开当前连接，并关闭与该连接关联的所有标签页；该连接配置将从本地书谱列表中清除。
                 </div>
               </div>
             </div>
-            <div class="danger-highlight-tip">
-              💡 提示：此操作仅移除工具箱本地保存的连接配置，不会影响远程数据库本身及其实际数据。
+            <div class="danger-highlight-tip" style="display: flex; align-items: center; gap: 6px;">
+              <IconBase name="sparkle" :size="13" />
+              <span>提示：此操作仅移除工具箱本地保存的连接配置，不会影响远程数据库本身及其实际数据。</span>
             </div>
           </div>
           <div class="modal-footer">
@@ -241,12 +265,17 @@
       >
         <div class="db-modal-card alert-modal">
           <div class="modal-header warning-header">
-            <h4>⚠️ 放弃未保存变更确认</h4>
+            <h4 style="display: inline-flex; align-items: center; gap: 6px;">
+              <IconBase name="alert" :size="16" />
+              <span>放弃未保存变更确认</span>
+            </h4>
             <button class="modal-close" @click="discardChangesModal.visible = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="alert-box warning-box">
-              <div class="alert-icon">📝</div>
+              <div class="alert-icon">
+                <IconBase name="edit" :size="24" />
+              </div>
               <div class="alert-content">
                 <div class="alert-title">确定要放弃所有未保存的修改吗？</div>
                 <div class="alert-desc">
@@ -254,8 +283,9 @@
                 </div>
               </div>
             </div>
-            <div class="danger-highlight-tip">
-              ⚠️ 注意：放弃后草稿数据将丢失，且无法撤销。
+            <div class="danger-highlight-tip" style="display: flex; align-items: center; gap: 6px;">
+              <IconBase name="alert" :size="13" />
+              <span>注意：放弃后草稿数据将丢失，且无法撤销。</span>
             </div>
           </div>
           <div class="modal-footer">
@@ -278,7 +308,7 @@
       >
         <div class="db-modal-card small">
           <div class="modal-header">
-            <h4>➕ 新建数据库 (CREATE DATABASE)</h4>
+            <h4>新建数据库 (CREATE DATABASE)</h4>
             <button class="modal-close" @click="createDbModal.visible = false">✕</button>
           </div>
           <div class="modal-body">
@@ -345,12 +375,17 @@
       >
         <div class="db-modal-card alert-modal">
           <div class="modal-header danger-header">
-            <h4>🗑️ 删除数据库确认 (DROP DATABASE)</h4>
+            <h4 style="display: inline-flex; align-items: center; gap: 6px;">
+              <IconBase name="trash" :size="16" />
+              <span>删除数据库确认 (DROP DATABASE)</span>
+            </h4>
             <button class="modal-close" @click="dropDbModal.visible = false">✕</button>
           </div>
           <div class="modal-body">
             <div class="alert-box danger-box">
-              <div class="alert-icon">⚠️</div>
+              <div class="alert-icon">
+                <IconBase name="alert" :size="24" />
+              </div>
               <div class="alert-content">
                 <div class="alert-title">确定要彻底删除数据库「{{ dropDbModal.database }}」吗？</div>
                 <div class="alert-desc">
@@ -386,6 +421,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   renameModal: { type: Object, required: true },
   copyModal: { type: Object, required: true },

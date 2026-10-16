@@ -12,21 +12,24 @@
                     :class="{ active: currentTab.activeSubTab === 'columns' }"
                     @click="currentTab.activeSubTab = 'columns'"
                   >
-                    <span>📋 字段定义 ({{ currentTab.columns.length }})</span>
+                    <IconBase name="table" :size="13" />
+                    <span>字段定义 ({{ currentTab.columns.length }})</span>
                   </button>
                   <button
                     class="capsule-btn"
                     :class="{ active: currentTab.activeSubTab === 'indexes' }"
                     @click="currentTab.activeSubTab = 'indexes'"
                   >
-                    <span>⚡ 索引管理 ({{ currentTab.indexes.length }})</span>
+                    <IconBase name="lightning" :size="13" />
+                    <span>索引管理 ({{ currentTab.indexes.length }})</span>
                   </button>
                   <button
                     class="capsule-btn"
                     :class="{ active: currentTab.activeSubTab === 'options' }"
                     @click="currentTab.activeSubTab = 'options'"
                   >
-                    <span>⚙️ 表属性</span>
+                    <IconBase name="settings" :size="13" />
+                    <span>表属性</span>
                   </button>
                 </div>
 
@@ -37,7 +40,8 @@
                     title="在末尾追加新字段"
                     @click="addDesignColumn(currentTab)"
                   >
-                    ➕ 添加字段
+                    <IconBase name="plus" :size="13" />
+                    <span>添加字段</span>
                   </button>
                   <button
                     v-if="currentTab.activeSubTab === 'indexes'"
@@ -45,7 +49,8 @@
                     title="创建新索引"
                     @click="addDesignIndex(currentTab)"
                   >
-                    ➕ 添加索引
+                    <IconBase name="plus" :size="13" />
+                    <span>添加索引</span>
                   </button>
                   <button
                     class="tb-btn primary"
@@ -53,7 +58,8 @@
                     :disabled="currentTab.saving"
                     @click="handleSaveDesignTab(currentTab)"
                   >
-                    💾 保存结构 (Ctrl+S)
+                    <IconBase name="save" :size="13" />
+                    <span>保存结构 (Ctrl+S)</span>
                   </button>
                 </div>
               </div>
@@ -81,10 +87,16 @@
                       <tr v-for="(col, idx) in currentTab.columns" :key="col._id">
                         <td class="col-seq">{{ idx + 1 }}</td>
                         <td class="col-actions">
-                          <button class="mini-tool-btn" title="在此行后插入" @click="addDesignColumn(currentTab, idx)">➕</button>
-                          <button class="mini-tool-btn danger" title="删除该字段" @click="removeDesignColumn(currentTab, idx)">🗑️</button>
-                          <button class="mini-tool-btn" :disabled="idx === 0" title="上移" @click="moveDesignColumnUp(currentTab, idx)">▲</button>
-                          <button class="mini-tool-btn" :disabled="idx === currentTab.columns.length - 1" title="下移" @click="moveDesignColumnDown(currentTab, idx)">▼</button>
+                          <div class="col-actions-wrap">
+                            <button class="mini-tool-btn" title="在此行后插入" @click="addDesignColumn(currentTab, idx)">
+                              <IconBase name="plus" :size="11" />
+                            </button>
+                            <button class="mini-tool-btn danger" title="删除该字段" @click="removeDesignColumn(currentTab, idx)">
+                              <IconBase name="trash" :size="11" />
+                            </button>
+                            <button class="mini-tool-btn" :disabled="idx === 0" title="上移" @click="moveDesignColumnUp(currentTab, idx)">▲</button>
+                            <button class="mini-tool-btn" :disabled="idx === currentTab.columns.length - 1" title="下移" @click="moveDesignColumnDown(currentTab, idx)">▼</button>
+                          </div>
                         </td>
                         <td>
                           <input
@@ -163,7 +175,7 @@
                 <!-- 2. 索引管理 -->
                 <div v-if="currentTab.activeSubTab === 'indexes'" class="design-grid-wrap">
                   <div v-if="!currentTab.indexes.length" class="design-empty-hint">
-                    暂无索引，请点击上方「➕ 添加索引」建立单列或多列联合索引。
+                    暂无索引，请点击上方「添加索引」建立单列或多列联合索引。
                   </div>
                   <table v-else class="design-table">
                     <thead>
@@ -181,14 +193,16 @@
                       <tr v-for="(idxItem, idxIndex) in currentTab.indexes" :key="idxItem._id">
                         <td class="col-seq">{{ idxIndex + 1 }}</td>
                         <td class="col-actions">
-                          <button
-                            class="mini-tool-btn danger"
-                            :disabled="idxItem.type === 'PRIMARY' || idxItem.name === 'PRIMARY'"
-                            title="删除该索引"
-                            @click="removeDesignIndex(currentTab, idxIndex)"
-                          >
-                            🗑️
-                          </button>
+                          <div class="col-actions-wrap">
+                            <button
+                              class="mini-tool-btn danger"
+                              :disabled="idxItem.type === 'PRIMARY' || idxItem.name === 'PRIMARY'"
+                              title="删除该索引"
+                              @click="removeDesignIndex(currentTab, idxIndex)"
+                            >
+                              <IconBase name="trash" :size="11" />
+                            </button>
+                          </div>
                         </td>
                         <td>
                           <input
@@ -238,7 +252,7 @@
                               title="点击勾选或搜索包含字段"
                               @click.stop="openIndexColPicker(idxItem, $event)"
                             >
-                              <span class="trigger-icon">⚙️</span>
+                              <IconBase name="settings" :size="12" class="trigger-icon" />
                               <span class="trigger-text">{{ (idxItem.columns || []).length ? '配置字段' : '选择字段' }}</span>
                               <span class="badge-count">{{ (idxItem.columns || []).length }}/{{ currentTab.columns.length }}</span>
                             </button>
@@ -261,7 +275,10 @@
                 <!-- 3. 表属性面板 (与保存弹窗保持一致) -->
                 <div v-if="currentTab.activeSubTab === 'options'" class="design-options-form">
                   <div class="design-modal-options-section design-options-pane-card">
-                    <div class="section-badge-title">📦 表基本信息与属性设置</div>
+                    <div class="section-badge-title">
+                      <IconBase name="package" :size="13" />
+                      <span>表基本信息与属性设置</span>
+                    </div>
                     <div class="save-options-grid">
                       <div class="modal-form-item col-span-2">
                         <label class="modal-form-lbl">
@@ -343,7 +360,10 @@
                   <div class="modal-body design-save-modal-body">
                     <!-- 表基本信息与属性配置 -->
                     <div class="design-modal-options-section">
-                      <div class="section-badge-title">📦 表基本信息与属性设置</div>
+                      <div class="section-badge-title">
+                        <IconBase name="package" :size="13" />
+                        <span>表基本信息与属性设置</span>
+                      </div>
                       <div class="save-options-grid">
                         <div class="modal-form-item col-span-2">
                           <label class="modal-form-lbl">
@@ -429,7 +449,8 @@
                       :disabled="!currentTab.previewModal.sqlText"
                       @click="copy(currentTab.previewModal.sqlText); showToast('已复制待执行 DDL', 'success')"
                     >
-                      📋 复制 SQL
+                      <IconBase name="copy" :size="13" />
+                      <span>复制 SQL</span>
                     </button>
                     <button class="tb-btn" @click="currentTab.previewModal.visible = false">取消</button>
                     <button
@@ -437,7 +458,8 @@
                       :disabled="currentTab.saving"
                       @click="confirmExecuteDesignSql(currentTab)"
                     >
-                      {{ currentTab.saving ? '⏳ 执行中...' : '⚡ 确认保存 / 执行' }}
+                      <IconBase v-if="!currentTab.saving" name="lightning" :size="13" />
+                      <span>{{ currentTab.saving ? '执行中...' : '确认保存 / 执行' }}</span>
                     </button>
                   </div>
                 </div>
@@ -458,7 +480,7 @@
         >
           <div class="popover-header">
             <div class="popover-title">
-              <span class="popover-icon">⚡</span>
+              <IconBase name="lightning" :size="13" class="popover-icon" />
               <span>配置索引包含字段</span>
               <span class="idx-target-name">[{{ colPickerState.idxItem.name || '未命名索引' }}]</span>
             </div>
@@ -531,6 +553,7 @@
 
 <script setup>
 import { ref, reactive, computed, nextTick } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 import { MYSQL_TYPE_GROUPS, MYSQL_ENGINES, ALL_KNOWN_MYSQL_TYPES } from '../../composables/useTableDesigner.js'
 
 const props = defineProps({

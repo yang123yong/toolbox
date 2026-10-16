@@ -264,7 +264,10 @@
           <div class="sql-history-drawer">
             <div class="drawer-header">
               <div class="header-left">
-                <span class="drawer-title">📜 SQL 执行历史</span>
+                <span class="drawer-title" style="display: inline-flex; align-items: center; gap: 6px;">
+                  <IconBase name="history" :size="16" />
+                  <span>SQL 执行历史</span>
+                </span>
                 <span class="drawer-subtitle">保留最近 {{ globalSqlHistory.length }} 条记录</span>
               </div>
               <div class="header-right">
@@ -311,13 +314,16 @@
                 <pre class="item-sql"><code>{{ h.sql }}</code></pre>
                 <div class="item-actions">
                   <button class="action-btn" title="将此 SQL 替换当前编辑器内容" @click="applySqlHistory(h.sql, 'replace'); showSqlHistoryDrawer = false">
-                    ✏️ 填入编辑器
+                    <IconBase name="edit" :size="12" />
+                    <span>填入编辑器</span>
                   </button>
                   <button class="action-btn" title="将此 SQL 追加到当前编辑器末尾" @click="applySqlHistory(h.sql, 'append'); showSqlHistoryDrawer = false">
-                    ➕ 追加
+                    <IconBase name="plus" :size="12" />
+                    <span>追加</span>
                   </button>
                   <button class="action-btn" title="复制 SQL 到剪贴板" @click="copy(h.sql); showToast('已复制 SQL 到剪贴板', 'success')">
-                    📋 复制
+                    <IconBase name="copy" :size="12" />
+                    <span>复制</span>
                   </button>
                   <button class="action-btn del-btn ml-auto" title="删除此条记录" @click="removeSqlHistoryItem(hIdx)">
                     ✕
@@ -500,6 +506,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   contextMenu: { type: Object, required: true },
   rowContextMenu: { type: Object, required: true },

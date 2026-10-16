@@ -4,11 +4,11 @@
           <!-- 侧边栏顶部快捷操作条 (新建连接) -->
           <div class="sidebar-top-bar">
             <button class="sidebar-new-btn primary" title="新建 MySQL 实例连接" @click="openAddConnModal('mysql')">
-              <span class="btn-ico">➕</span>
+              <IconBase name="plus" :size="13" class="btn-ico" />
               <span>新建 MySQL</span>
             </button>
             <button class="sidebar-new-btn secondary" title="打开本地 SQLite 文件数据库" @click="openAddConnModal('sqlite')">
-              <span class="btn-ico">📂</span>
+              <IconBase name="folder" :size="13" class="btn-ico" />
               <span>打开 SQLite</span>
             </button>
           </div>
@@ -51,8 +51,8 @@
                 </span>
 
                 <span class="conn-icon" :class="conn.type">
-                  <template v-if="conn.type === 'sqlite'">🗄️</template>
-                  <template v-else>🐬</template>
+                  <IconBase v-if="conn.type === 'sqlite'" name="folder" :size="14" />
+                  <IconBase v-else name="database" :size="14" />
                 </span>
 
                 <span class="conn-name" :title="conn.name">{{ conn.name }}</span>
@@ -74,7 +74,7 @@
                     title="新建数据库 (CREATE DATABASE)"
                     @click.stop="openCreateDbModal(conn)"
                   >
-                    ➕
+                    <IconBase name="plus" :size="11" />
                   </button>
                   <button
                     v-if="getConnState(conn.id).isConnected"
@@ -82,7 +82,7 @@
                     title="新建 SQL 查询"
                     @click="openSqlConsoleTab(conn)"
                   >
-                    ⚡
+                    <IconBase name="lightning" :size="11" />
                   </button>
                   <button
                     v-if="getConnState(conn.id).isConnected"
@@ -90,21 +90,21 @@
                     title="断开连接"
                     @click="disconnectConn(conn.id)"
                   >
-                    🔌
+                    <IconBase name="plug" :size="11" />
                   </button>
                   <button
                     class="tiny-icon-btn"
                     title="编辑连接"
                     @click="openEditConnModal(conn)"
                   >
-                    ✏️
+                    <IconBase name="edit" :size="11" />
                   </button>
                   <button
                     class="tiny-icon-btn danger"
                     title="删除连接"
                     @click="deleteConn(conn)"
                   >
-                    🗑️
+                    <IconBase name="trash" :size="11" />
                   </button>
                 </div>
               </div>
@@ -115,7 +115,8 @@
                 class="conn-error-badge"
               >
                 <div class="conn-error-text" :title="getConnState(conn.id).error">
-                  ⚠️ {{ getConnState(conn.id).error }}
+                  <IconBase name="alert" :size="12" />
+                  <span>{{ getConnState(conn.id).error }}</span>
                 </div>
                 <button class="conn-fix-btn" @click.stop="openEditConnModal(conn)">
                   修改配置
@@ -166,7 +167,7 @@
                       title="在此库新建查询"
                       @click.stop="openSqlConsoleTab(conn, dbName)"
                     >
-                      ⚡
+                      <IconBase name="lightning" :size="11" />
                     </button>
                     <button
                       v-if="conn.type === 'mysql'"
@@ -174,7 +175,7 @@
                       title="在此库新建数据表"
                       @click.stop="openNewTableDesignTab(conn, dbName)"
                     >
-                      ➕
+                      <IconBase name="plus" :size="11" />
                     </button>
                   </div>
 
@@ -227,7 +228,7 @@
                           title="管理表: 重命名 / 复制 / 清空 / 删除 (也可直接鼠标右键)"
                           @click.stop="openTableContextMenu($event, conn, dbName, table.name)"
                         >
-                          ⚙️
+                          <IconBase name="settings" :size="11" />
                         </button>
                       </div>
                     </div>
@@ -251,6 +252,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   connectionFilter: { type: String, default: '' },
   filteredConnections: { type: Array, default: () => [] },

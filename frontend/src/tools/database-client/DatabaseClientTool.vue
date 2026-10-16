@@ -6,6 +6,7 @@ import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
 import { RunTool } from '@wailsjs/go/main/App'
+import IconBase from '@/components/IconBase.vue'
 
 // 导入拆分的子组件
 import SidebarConnections from './components/SidebarConnections.vue'
@@ -80,6 +81,43 @@ const activeRightTabId = ref('')
 const currentTab = computed(() => {
   return openTabs.value.find(t => t.id === activeRightTabId.value) || null
 })
+
+// Tab 栏 DOM 引用与自动滚动处理
+const tabsListRef = ref(null)
+
+function scrollToActiveTab() {
+  nextTick(() => {
+    if (!tabsListRef.value || !activeRightTabId.value) return
+    const activeEl = tabsListRef.value.querySelector(`[data-tab-id="${CSS.escape(activeRightTabId.value)}"]`) ||
+      tabsListRef.value.querySelector('.tab-item.active')
+    if (activeEl) {
+      activeEl.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'nearest',
+      })
+    }
+  })
+}
+
+// 监听当前活跃 Tab 的变化，平滑自动滚动到视图区域
+watch(activeRightTabId, () => {
+  scrollToActiveTab()
+})
+
+// 监听打开标签页数量变化（如新开 Tab）
+watch(() => openTabs.value.length, () => {
+  scrollToActiveTab()
+})
+
+// 支持鼠标滚轮在 Tab 栏横向平滑滚动
+function handleTabsWheel(e) {
+  if (!tabsListRef.value) return
+  if (e.deltaY !== 0) {
+    e.preventDefault()
+    tabsListRef.value.scrollLeft += e.deltaY
+  }
+}
 
 // 树节点选中高亮状态
 const selectedTreeKey = ref('')
@@ -968,10 +1006,11 @@ function exportResultSetJson(tab) {
         <div class="db-main">
           <!-- 标签页栏 -->
           <div class="tabs-header">
-            <div class="tabs-list">
+            <div class="tabs-list" ref="tabsListRef" @wheel="handleTabsWheel">
               <div
                 v-for="tab in openTabs"
                 :key="tab.id"
+                :data-tab-id="tab.id"
                 class="tab-item"
                 :class="{ active: activeRightTabId === tab.id }"
                 @click="activeRightTabId = tab.id"
@@ -992,9 +1031,15 @@ function exportResultSetJson(tab) {
                       <line x1="9" y1="9" x2="9" y2="20"></line>
                     </svg>
                   </template>
-                  <template v-else-if="tab.type === 'table-schema'">📐</template>
-                  <template v-else-if="tab.type === 'table-design'">🛠️</template>
-                  <template v-else>⚡</template>
+                  <template v-else-if="tab.type === 'table-schema'">
+                    <IconBase name="columns" :size="13" />
+                  </template>
+                  <template v-else-if="tab.type === 'table-design'">
+                    <IconBase name="settings" :size="13" />
+                  </template>
+                  <template v-else>
+                    <IconBase name="lightning" :size="13" />
+                  </template>
                 </span>
                 <span class="tab-title">{{ tab.title }}</span>
                 <button
@@ -1034,7 +1079,9 @@ function exportResultSetJson(tab) {
           <div class="tabs-content">
             <!-- 场景 0：无打开的 Tab 时的欢迎空状态 -->
             <div v-if="!currentTab" class="empty-workspace">
-              <div class="empty-icon">🗄️</div>
+              <div class="empty-icon">
+                <IconBase name="database" :size="48" />
+              </div>
               <h3>欢迎使用 Toolbox 数据库工作台</h3>
               <p>请在左侧连接列表中选择一个表浏览数据，或点击上方「新建查询」执行 SQL 脚本。</p>
             </div>

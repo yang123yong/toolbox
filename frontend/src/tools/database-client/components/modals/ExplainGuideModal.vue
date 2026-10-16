@@ -1,6 +1,7 @@
 <!-- EXPLAIN 执行结果深度解读指南：支持独立浮动窗(可拖拽并排对照)、右侧抽屉、居中模态三种模式 -->
 <script setup>
 import { onUnmounted, reactive, ref } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 
 const visible = ref(false)
 const activeTab = ref('quick') // 'quick' | 'type' | 'extra' | 'cases'
@@ -77,7 +78,9 @@ defineExpose({
         <!-- 头部 -->
         <div class="modal-header">
           <div class="explain-guide-modal-title">
-            <span class="guide-title-icon">💡</span>
+            <span class="guide-title-icon">
+              <IconBase name="sparkle" :size="18" />
+            </span>
             <div class="guide-title-text">
               <h4>EXPLAIN 执行计划深度解读指南</h4>
               <span class="guide-title-sub">对照当前查询结果，快速排查索引失效与性能瓶颈</span>
@@ -105,16 +108,20 @@ defineExpose({
         <!-- 导航与正文 -->
         <div class="explain-guide-nav">
           <button class="guide-nav-item" :class="{ active: activeTab === 'quick' }" @click="activeTab = 'quick'">
-            🔍 核心速查 (4步走)
+            <IconBase name="search" :size="13" />
+            <span>核心速查 (4步走)</span>
           </button>
           <button class="guide-nav-item" :class="{ active: activeTab === 'type' }" @click="activeTab = 'type'">
-            ⚡ type 访问类型梯队
+            <IconBase name="lightning" :size="13" />
+            <span>type 访问类型梯队</span>
           </button>
           <button class="guide-nav-item" :class="{ active: activeTab === 'extra' }" @click="activeTab = 'extra'">
-            ⚠️ Extra 关键信息与避坑
+            <IconBase name="alert" :size="13" />
+            <span>Extra 关键信息与避坑</span>
           </button>
           <button class="guide-nav-item" :class="{ active: activeTab === 'cases' }" @click="activeTab = 'cases'">
-            🎯 典型优化实战案例
+            <IconBase name="star" :size="13" />
+            <span>典型优化实战案例</span>
           </button>
         </div>
 
@@ -321,16 +328,20 @@ defineExpose({
         <!-- 导航 -->
         <div class="explain-guide-nav">
           <button class="guide-nav-item" :class="{ active: activeTab === 'quick' }" @click="activeTab = 'quick'">
-            🔍 核心速查 (4步)
+            <IconBase name="search" :size="13" />
+            <span>核心速查 (4步)</span>
           </button>
           <button class="guide-nav-item" :class="{ active: activeTab === 'type' }" @click="activeTab = 'type'">
-            ⚡ type 梯队
+            <IconBase name="lightning" :size="13" />
+            <span>type 梯队</span>
           </button>
           <button class="guide-nav-item" :class="{ active: activeTab === 'extra' }" @click="activeTab = 'extra'">
-            ⚠️ Extra 避坑
+            <IconBase name="alert" :size="13" />
+            <span>Extra 避坑</span>
           </button>
           <button class="guide-nav-item" :class="{ active: activeTab === 'cases' }" @click="activeTab = 'cases'">
-            🎯 优化案例
+            <IconBase name="star" :size="13" />
+            <span>优化案例</span>
           </button>
         </div>
 
@@ -481,10 +492,22 @@ defineExpose({
         </div>
 
         <div class="explain-guide-nav">
-          <button class="guide-nav-item" :class="{ active: activeTab === 'quick' }" @click="activeTab = 'quick'">🔍 速查</button>
-          <button class="guide-nav-item" :class="{ active: activeTab === 'type' }" @click="activeTab = 'type'">⚡ type</button>
-          <button class="guide-nav-item" :class="{ active: activeTab === 'extra' }" @click="activeTab = 'extra'">⚠️ Extra</button>
-          <button class="guide-nav-item" :class="{ active: activeTab === 'cases' }" @click="activeTab = 'cases'">🎯 案例</button>
+          <button class="guide-nav-item" :class="{ active: activeTab === 'quick' }" @click="activeTab = 'quick'">
+            <IconBase name="search" :size="12" />
+            <span>速查</span>
+          </button>
+          <button class="guide-nav-item" :class="{ active: activeTab === 'type' }" @click="activeTab = 'type'">
+            <IconBase name="lightning" :size="12" />
+            <span>type</span>
+          </button>
+          <button class="guide-nav-item" :class="{ active: activeTab === 'extra' }" @click="activeTab = 'extra'">
+            <IconBase name="alert" :size="12" />
+            <span>Extra</span>
+          </button>
+          <button class="guide-nav-item" :class="{ active: activeTab === 'cases' }" @click="activeTab = 'cases'">
+            <IconBase name="star" :size="12" />
+            <span>案例</span>
+          </button>
         </div>
 
         <div class="modal-body explain-guide-body scrollable">

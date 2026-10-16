@@ -20,12 +20,10 @@ description: >-
 4. [后端领域拆分规范 (Go Backend Domain Decomposition)](#四后端领域拆分规范-go-backend-domain-decomposition)
 5. [后端标准四步拆分工作流](#五后端标准四步拆分工作流)
 6. [全栈拆分避坑指南 (Anti-Patterns)](#六全栈拆分避坑指南-anti-patterns)
-7. [矢量图标与 UI 视觉规范 (Vector Icons & Sizing Precautions)](#七矢量图标与-ui-视觉规范-vector-icons--sizing-precautions)
-8. [刷新与数据操作的双重反馈规范 (User Feedback & Action Observability)](#八刷新与数据操作的双重反馈规范-user-feedback--action-observability)
-9. [组件拆分中的样式引入与作用域陷阱 (CSS Scoping & Child Component Traps)](#九组件拆分中的样式引入与作用域陷阱-css-scoping--child-component-traps)
-10. [拆分交付前的强制视觉验证规范 (Mandatory Browser Visual Verification)](#十拆分交付前的强制视觉验证规范-mandatory-browser-visual-verification)
-11. [CSS 样式模块化细粒度拆分规范 (Modular CSS Decomposition)](#十一css-样式模块化细粒度拆分规范-modular-css-decomposition)
-12. [全栈拆分标准九步闭环完整交付工作流 (End-to-End Splitting Workflow)](#十二全栈拆分标准九步闭环完整交付工作流-end-to-end-splitting-workflow)
+7. [组件拆分中的样式引入与作用域陷阱 (CSS Scoping & Child Component Traps)](#七组件拆分中的样式引入与作用域陷阱-css-scoping--child-component-traps)
+8. [CSS 样式模块化细粒度拆分规范 (Modular CSS Decomposition)](#八css-样式模块化细粒度拆分规范-modular-css-decomposition)
+9. [拆分后加载协同技能：移交 ui-optimization 专项优化](#九拆分后加载协同技能移交-ui-optimization-专项优化)
+10. [全栈拆分标准九步闭环完整交付工作流 (End-to-End Splitting Workflow)](#十全栈拆分标准九步闭环完整交付工作流-end-to-end-splitting-workflow)
 
 ---
 
@@ -167,109 +165,7 @@ graph LR
 
 ---
 
-## 七、矢量图标与 UI 视觉规范 (Vector Icons & Sizing Precautions)
-
-在复杂桌面端工具应用（如 Database Client、Redis Client、HTTP 调试等）中，高密度的按钮、表格操作项与标签页大量依赖图标。若缺乏严谨的尺寸、弹性与色彩约束，极易引发布局错位、图标拉伸压扁或主题对比度崩塌。
-
-### 1. 严格尺寸与弹性防变形（Flex-Shrink 约束）
-
-* **显式宽高定义**：
-  * 每个 `<svg>` 标签必须声明 `viewBox`（如 `viewBox="0 0 24 24"`）以及原生属性 `width="14"`、`height="14"`；
-  * CSS 样式中必须强制声明尺寸与防挤压：
-    ```css
-    .icon-svg,
-    .btn-icon svg {
-      width: 14px;
-      height: 14px;
-      flex-shrink: 0; /* 核心：防止父级 flex 布局空间不足时将图标压缩为椭圆或扁线 */
-    }
-    ```
-* **推荐的阶梯尺寸规范**：
-  * **微型操作/表格行内按钮 (Mini Actions)**：`12px ~ 13px`，间距 `gap: 4px`；
-  * **常规工具栏/Tab 标签 (Toolbar & Tabs)**：`14px ~ 15px`，间距 `gap: 6px`；
-  * **主导航/首屏卡片 (Nav & Hero Icons)**：`16px ~ 20px`，间距 `gap: 8px`；
-  * **缺省空状态 (Empty State)**：`32px ~ 48px`，居中独立容器。
-
-### 2. 按钮防文字折行约束（Text Wrap Prevention）
-
-在紧凑侧边栏、可拖拽分栏（Splitter）或自适应卡片中，按钮文字折行会导致高度撑开、UI 视觉瞬间崩塌：
-
-```css
-/* 规范的标准按钮布局模板 */
-.action-btn,
-.add-row-mini-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap; /* 核心：严格禁止文字折行，保证一行排布 */
-  overflow: hidden;
-  text-overflow: ellipsis; /* 超长时优雅截断而非折行换行 */
-}
-```
-
-### 3. 图标色彩继承与主题适配（Theme & Contrast）
-
-* **使用 `currentColor` 实现自动变色**：
-  * SVG 内部的 `stroke` 或 `fill` 属性应设为 `currentColor`，使其随父级文本的 `color` 及 `:hover` / `:active` 状态自动变色，避免为每个状态单独编写多份 SVG 代码。
-* **双主题对比度基线**：
-  * **深色模式 (Dark Theme)**：
-    * 常规/弱化图标：`#94a3b8` (Slate 400)；
-    * 悬停/激活图标：`#38bdf8` (Sky 400) 或 `#ffffff`；
-    * 危险/删除操作：`#f87171` (Red 400)。
-  * **浅色模式 (Light Theme)**：
-    * 常规/弱化图标：`#64748b` (Slate 500) 或 `#475569`；
-    * 悬停/激活图标：`#0284c7` (Sky 600)；
-    * 危险/删除操作：`#ef4444` (Red 500)，背景悬停 `#fee2e2`。
-
-### 4. 几何线宽与渲染平滑度 (Geometric Consistency)
-
-* **一致的描边与拐角**：
-  * 线性图标统一采用 `stroke-width="2"`、`stroke-linecap="round"`、`stroke-linejoin="round"`；
-  * 避免同一界面中混用不同粗细或同时出现 1px 发丝线与 2.5px 粗线条；
-* **清晰度渲染优化**：
-  * 在全局样式中可加入 `shape-rendering: geometricPrecision;`，确保在各类高分屏或缩放比例下图标边缘平滑不产生毛刺。
-
----
-
-## 八、刷新与数据操作的双重反馈规范 (User Feedback & Action Observability)
-
-在全栈或富客户端应用中，用户对主动触发的命令操作（特别是“重新加载 / 刷新 / 同步 / 重新连接”）对系统响应敏感度极高。如果后端或本地数据未发生改变，且前端缺少显式微交互和状态反馈，用户会判定为“功能失效”、“假死”或“点击无效”。
-
-因此，**所有涉及“刷新 / 重新获取数据”的操作，必须无条件遵循以下双重反馈机制**：
-
-### 1. 视觉动效反馈 (Visual Animation & Anti-Spam)
-
-* **旋转加载动画**：
-  * 按钮内的刷新/重试矢量 SVG 图标必须在加载状态（`isReloading || isLoading`）期间动态挂载旋转样式（如 `.spin-rotate`）；
-  * 必须配置平滑的关键帧动画：
-    ```css
-    @keyframes btn-spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-    .spin-rotate {
-      animation: btn-spin 0.65s linear infinite;
-    }
-    ```
-* **最小视觉感知时长（Minimum Perceptual Duration）**：
-  * 本地或极快接口（< 50ms）必须在 `finally` 中保留 **350ms ~ 450ms** 的平滑延迟解除旋转状态，防止旋转动画一闪而过导致肉眼无法捕捉；
-* **防重入与禁用保护**：
-  * 刷新进行中按钮必须置为 `:disabled="isReloading"` 并添加 `:class="{ 'is-loading': isReloading }"`（降低不透明度或改变鼠标为 `wait`），杜绝重复狂点导致后台并发请求风暴。
-
-### 2. 结果状态反馈 (Result Toast Notifications)
-
-* **成功加载必须提供明确 Toast**：
-  * 即使数据无实质变更，也必须弹出轻量级的全局成功提示，例如：
-    * `showToast("已刷新「" + keyName + "」数据 (大小: " + size + ", TTL: " + ttl + ")", "success")`
-    * `showToast("已刷新连接列表与状态", "success")`
-* **异常与过期主动拦截**：
-  * 若目标在服务器端已不存在或已过期，严禁吞掉异常，必须主动抛出警告级别 Toast（如 `showToast("目标数据在服务器上已不存在或已过期", "warn")`），并安全关闭关联的 Tab 或清理过期选项；
-  * 若网络或接口异常，必须明确提示 `showToast("刷新失败: " + err.message, "error")`。
-
----
-
-## 九、组件拆分中的样式引入与作用域陷阱 (CSS Scoping & Child Component Traps)
+## 七、组件拆分中的样式引入与作用域陷阱 (CSS Scoping & Child Component Traps)
 
 当将超大单体 Vue 组件拆分为多个子组件（如 `Toolbar.vue`、`Table.vue`、`Panel.vue`）并外置公共 CSS 时，极易出现**全局样式全盘失效、UI 塌陷成原生 HTML** 的严重事故。
 
@@ -315,27 +211,7 @@ graph LR
 
 ---
 
-## 十、拆分交付前的强制视觉验证规范 (Mandatory Browser Visual Verification)
-
-**绝不能仅凭 `npm run build` 构建成功就判定拆分完成并向用户交付！**
-`npm run build` 仅能验证 JavaScript/Vue 语法正确性与模块导入导出合法性，**无法检测任何 CSS 选择器命中失败、作用域隔离穿透失效或 UI 容器塌陷**。
-
-### 1. 强制验证工作流
-每次完成一个组件的重构拆分后，必须按以下三步进行视觉检验：
-1. **确认服务运行**：检查本地 Vite/开发服务器（如 `http://localhost:5173`）处于活跃监听状态；
-2. **浏览器实景核对**：
-   - 借助 `browser_subagent` 或无头浏览器直接导航至该工具路由/标签页；
-   - 触发一次渲染，捕获真实页面高精度截图；
-3. **关键视觉检查清单 (Visual Checklist)**：
-   - [ ] 顶部工具栏按钮背景色、边框、图标与文字是否水平居中对齐；
-   - [ ] 表格/树形结构是否有正确的行列边框、背景交替色与高亮选中行；
-   - [ ] 左右/上下分栏比例是否符合预期，有无内容被挤压溢出或垂直拉伸；
-   - [ ] 暗色（Dark）与浅色（Light）主题切换下文字与边框对比度是否清晰舒适；
-   - [ ] 弹窗（Dialog/Modal）遮罩层、卡片圆角与操作按钮是否正常居中浮动。
-
----
-
-## 十一、CSS 样式模块化细粒度拆分规范 (Modular CSS Decomposition)
+## 八、CSS 样式模块化细粒度拆分规范 (Modular CSS Decomposition)
 
 **严禁把一个工具的所有样式整体打包成一个 500~1000 行的大单体 CSS 文件！**
 单体 CSS 维护成本极高、容易产生样式死角与选择器冲突。样式表必须与前端子组件、UI 领域一一对应，实现细粒度模块化解耦。
@@ -373,7 +249,23 @@ frontend/src/tools/<tool-name>/styles/
 
 ---
 
-## 十二、全栈拆分标准九步闭环完整交付工作流 (End-to-End Splitting Workflow)
+## 九、拆分后加载协同技能：移交 ui-optimization 专项优化
+
+在完成“组件、业务逻辑 Composables、后端 Go 领域文件与 CSS 模块”的解耦拆分后，**必须立即触发并移交专门的 UI 优化技能 `ui-optimization`**。
+
+### 职责边界与协作分工
+
+| 阶段 / 技能 | 核心职责与边界 (Boundary) | 产出物 |
+| :--- | :--- | :--- |
+| **阶段 1：`component-splitting` (本技能)** | 专注**架构解耦与体量压缩**：<br>1. 后端多文件领域切分 (`types.go`, `conn.go` 等)<br>2. 业务状态逻辑下沉抽离 Composables (`useXxx.js`)<br>3. 巨石单文件模板切片拆分子组件 (`/components/`)<br>4. 样式按领域模块化建立 `styles/` 目录 | 代码结构高内聚低耦合、单文件行数缩减 60%~80%、无循环依赖 |
+| **阶段 2：`ui-optimization` (专项技能)** | 专注**微观视觉质感与图标防御**：<br>1. 纯方块按钮“三锁法则”(`padding: 0 !important`, `flex-shrink: 0`)<br>2. 彻底清剿 Emoji 替换为 `<IconBase>` 矢量图标<br>3. 双色主题“成对法则”杜绝白底白字<br>4. 工具栏操作区小窗防折行与平滑横滚支持<br>5. 刷新操作的 360° 旋转动效与双重感知反馈 | 零变形图标、双主题无缝切换、紧凑排版防爆框、高质感微交互 |
+
+> [!TIP]
+> **流水线执行指令**：当步骤 1~7 编译通过后，直接加载读取 `.agents/skills/ui-optimization/SKILL.md`，执行全面的 UI 与图标专项防护。
+
+---
+
+## 十、全栈拆分标准九步闭环完整交付工作流 (End-to-End Splitting Workflow)
 
 在对工具进行全栈重构与拆分时，**严禁只拆分了后端和前端 Vue 组件就草率交付！** 必须严格遵循以下 **九步闭环标准化交付清单**，步步推进、步步校验：
 
@@ -385,7 +277,7 @@ graph TD
     S4 --> S5[第 5 步：CSS 样式按领域模块化细分]
     S5 --> S6[第 6 步：全文件首行注释严格自检]
     S6 --> S7[第 7 步：前端生产打包 build 锁死]
-    S7 --> S8[第 8 步：双主题与交互细节实景核验]
+    S7 --> S8[第 8 步：加载 ui-optimization 专项精修与实景核验]
     S8 --> S9[第 9 步：文档与注册元信息同步交付]
 ```
 
@@ -421,10 +313,14 @@ graph TD
 - 必须在终端执行 `npm run build`；
 - 确保 Vite 编译在几秒内顺利完成，**零 Error、零 Warning**。
 
-#### 第 8 步：双主题与交互细节实景核验 (Dual-Theme & Visual Details)
-- 检查浅色模式（`html[data-theme="light"]`）下的输入框、表格、文字对比度，杜绝任何发白或隐形文字；
-- 检查按钮文字防折行（`white-space: nowrap`）；
-- 检查图标是否全部升级为现代矢量 SVG 并具备固定宽高与 `flex-shrink: 0`。
+#### 第 8 步：加载 ui-optimization 专项优化技能执行实景视觉核验 (UI Optimization Handoff)
+- **激活移交**：加载读取 `.agents/skills/ui-optimization/SKILL.md`；
+- **图标保护**：纯方块按钮锁定 `padding: 0 !important; flex-shrink: 0 !important;`，SVG 显式指定宽高；
+- **全量无 Emoji**：检查所有界面、弹窗、树节点，将字符 Emoji 全部替换为 `<IconBase>` 矢量图标；
+- **双色防白底白字**：检查浅色模式（`html[data-theme="light"]`）下的输入框、表格、文字对比度，设置背景时必须成对声明 `color`；
+- **小窗防折行**：操作按钮强制 `white-space: nowrap`，工具栏容器提供平滑水平横滚支持；
+- **双重微反馈**：对刷新/重载操作挂载 360° 旋转动效与成功 Toast；
+- **浏览器实景核对**：借助 `browser_subagent` 或无头浏览器截屏，确认排版与质感 100% 符合预期。
 
 #### 第 9 步：文档与注册元信息同步交付 (Docs & Tool Metadata Sync)
 - 检查后端 `Info()` 中的版本号、特性描述（`Degraded`、`Tags`、`Keywords`）是否准确；

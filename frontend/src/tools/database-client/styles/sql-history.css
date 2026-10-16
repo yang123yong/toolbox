@@ -27,6 +27,8 @@
 .col-visibility-wrap {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .col-visibility-popover {
   position: absolute;

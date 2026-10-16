@@ -188,7 +188,8 @@
       </button>
 
       <span v-if="activeKeyDetail.truncated" class="trunc-pill">
-        ⚠️ 仅展示前部分项，保存将受截断保护
+        <IconBase name="alert" :size="12" />
+        <span>仅展示前部分项，保存将受截断保护</span>
       </span>
     </div>
 
@@ -215,7 +216,10 @@
           v-else-if="stringFormat === 'JSON' && jsonViewMode === 'tree' && parsedJsonObject === null"
           class="json-error-fallback"
         >
-          <div class="json-err-title">⚠️ 当前内容无法解析为有效的 JSON 树</div>
+          <div class="json-err-title">
+            <IconBase name="alert" :size="14" />
+            <span>当前内容无法解析为有效的 JSON 树</span>
+          </div>
           <div class="json-err-desc font-mono">{{ jsonValidateState?.error || 'JSON 语法错误' }}</div>
           <button class="btn-switch-code" @click="jsonViewMode = 'code'">切换至 Code 视图排查修改</button>
         </div>
@@ -379,6 +383,7 @@
 
 <script setup>
 import JsonTreeNode from '../../JsonTreeNode.vue'
+import IconBase from '@/components/IconBase.vue'
 
 defineProps({
   activeKeyName: { type: String, required: true },

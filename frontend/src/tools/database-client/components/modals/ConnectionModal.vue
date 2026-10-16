@@ -17,7 +17,8 @@
               :class="{ active: connForm.type === 'mysql' }"
               @click="connForm.type = 'mysql'"
             >
-              🐬 MySQL / MariaDB
+              <IconBase name="database" :size="15" />
+              <span>MySQL / MariaDB</span>
             </button>
             <button
               type="button"
@@ -25,7 +26,8 @@
               :class="{ active: connForm.type === 'sqlite' }"
               @click="connForm.type = 'sqlite'"
             >
-              🗄️ SQLite
+              <IconBase name="file" :size="15" />
+              <span>SQLite 本地文件</span>
             </button>
           </div>
         </div>
@@ -92,7 +94,8 @@
           :disabled="isTesting"
           @click="handleTest"
         >
-          {{ isTesting ? '测试中...' : '🔌 测试连接' }}
+          <IconBase v-if="!isTesting" name="lightning" :size="13" />
+          <span>{{ isTesting ? '测试中...' : '测试连接' }}</span>
         </button>
         <button class="tb-btn" @click="visible = false">取消</button>
         <button class="tb-btn primary" @click="handleSave">保存并连接</button>
@@ -103,6 +106,7 @@
 
 <script setup>
 import { ref, reactive } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
   silentRun: {

@@ -158,6 +158,11 @@ html[data-theme="dark"] .type-btn {
   border-color: #334155 !important;
   color: #cbd5e1 !important;
 }
+html[data-theme="dark"] .type-btn:hover:not(.active) {
+  background: #334155 !important;
+  border-color: #475569 !important;
+  color: #f1f5f9 !important;
+}
 html[data-theme="dark"] .type-btn.active {
   background: #1e3a8a !important;
   border-color: #3b82f6 !important;
@@ -173,8 +178,54 @@ html[data-theme="dark"] .conn-node.active {
   background: rgba(59, 130, 246, 0.2) !important;
 }
 
+/* 库展开与高亮暗黑适配 */
+html[data-theme="dark"] .database-node-wrap.is-expanded {
+  background: rgba(2, 132, 199, 0.08) !important;
+  border-color: rgba(56, 189, 248, 0.25) !important;
+}
+html[data-theme="dark"] .database-node-wrap.is-expanded > .db-node {
+  background: rgba(2, 132, 199, 0.2) !important;
+  color: #38bdf8 !important;
+  border-bottom-color: rgba(56, 189, 248, 0.2) !important;
+}
+html[data-theme="dark"] .db-node.active {
+  background: rgba(2, 132, 199, 0.28) !important;
+  color: #38bdf8 !important;
+}
+
+/* 库与表名上的微型操作按钮暗黑适配 */
+html[data-theme="dark"] .tiny-icon-btn {
+  color: #94a3b8 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+html[data-theme="dark"] .tiny-icon-btn:hover {
+  color: #60a5fa !important;
+  background: rgba(96, 165, 250, 0.18) !important;
+  border-color: rgba(96, 165, 250, 0.3) !important;
+}
+html[data-theme="dark"] .tiny-icon-btn.danger:hover {
+  color: #f87171 !important;
+  background: rgba(248, 113, 113, 0.2) !important;
+  border-color: rgba(248, 113, 113, 0.35) !important;
+}
+
 html[data-theme="dark"] .table-item {
   color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .table-item.active {
+  background: rgba(37, 99, 235, 0.25) !important;
+  border-left-color: #3b82f6 !important;
+  color: #93c5fd !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .table-item.active .tbl-name {
+  color: #93c5fd !important;
+}
+html[data-theme="dark"] .table-item.active .active-table-badge {
+  background: rgba(37, 99, 235, 0.35) !important;
+  color: #bfdbfe !important;
+  border-color: #3b82f6 !important;
 }
 html[data-theme="dark"] .tbl-name {
   color: #f8fafc !important;
@@ -192,7 +243,7 @@ html[data-theme="dark"] .db-title {
 
 html[data-theme="dark"] .tiny-btn {
   background: #1e293b !important;
-  color: #e2e8f0 !important;
+  color: #cbd5e1 !important;
   border-color: #475569 !important;
 }
 html[data-theme="dark"] .tiny-btn:hover {
@@ -239,5 +290,29 @@ html[data-theme="dark"] .collation-tag {
 }
 html[data-theme="dark"] .overview-row:hover {
   background: #1e293b !important;
+}
+
+html[data-theme="dark"] .cell-detail-hover-btn {
+  background: #1e293b !important;
+  border-color: #475569 !important;
+  color: #93c5fd !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
+}
+html[data-theme="dark"] .cell-detail-hover-btn:hover {
+  background: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.5) !important;
+}
+
+html[data-theme="dark"] .tabs-list::-webkit-scrollbar-thumb,
+html[data-theme="dark"] .pane-toolbar::-webkit-scrollbar-thumb,
+html[data-theme="dark"] .console-toolbar::-webkit-scrollbar-thumb {
+  background: #334155 !important;
+}
+html[data-theme="dark"] .tabs-list::-webkit-scrollbar-thumb:hover,
+html[data-theme="dark"] .pane-toolbar::-webkit-scrollbar-thumb:hover,
+html[data-theme="dark"] .console-toolbar::-webkit-scrollbar-thumb:hover {
+  background: #475569 !important;
 }
 

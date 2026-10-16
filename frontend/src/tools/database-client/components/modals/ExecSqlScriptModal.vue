@@ -1,6 +1,7 @@
 <!-- 运行 SQL 脚本文件弹窗：负责选取本地 .sql 文件、流式批处理执行、进度条展示及错误语句列表排查 -->
 <script setup>
 import { reactive } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
 
 const props = defineProps({
@@ -115,7 +116,10 @@ defineExpose({
   >
     <div class="db-modal-card" style="max-width: 620px;">
       <div class="modal-header">
-        <h4>📁 运行本地 .sql 脚本文件</h4>
+        <h4 style="display: inline-flex; align-items: center; gap: 6px;">
+          <IconBase name="file" :size="16" />
+          <span>运行本地 .sql 脚本文件</span>
+        </h4>
         <button class="modal-close" @click="modal.visible = false">✕</button>
       </div>
       <div class="modal-body">
@@ -151,7 +155,10 @@ defineExpose({
         <!-- 执行完成后的报告卡片 -->
         <div v-if="modal.report" class="script-report-card">
           <div class="report-header" :class="modal.report.failed === 0 ? 'success' : 'has-errors'">
-            <span>{{ modal.report.failed === 0 ? '🎉 脚本全部执行成功！' : '⚠️ 脚本执行完成（存在报错）' }}</span>
+            <span style="display: inline-flex; align-items: center; gap: 6px;">
+              <IconBase :name="modal.report.failed === 0 ? 'check' : 'alert'" :size="14" />
+              <span>{{ modal.report.failed === 0 ? '脚本全部执行成功！' : '脚本执行完成（存在报错）' }}</span>
+            </span>
             <span class="report-ms">耗时: {{ modal.report.executionMs }} ms</span>
           </div>
           <div class="report-stats">

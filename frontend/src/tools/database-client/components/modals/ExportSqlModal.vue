@@ -1,6 +1,7 @@
 <!-- 导出 SQL 脚本弹窗：负责数据库与数据表转储配置（支持按表多选、每表独立配置结构/数据/两者、包含建库语句等）及文件下载 -->
 <script setup>
 import { computed, reactive } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
 
 const props = defineProps({
@@ -247,7 +248,9 @@ defineExpose({
     <div class="db-modal-card export-sql-modal-card">
       <div class="modal-header">
         <div class="modal-title-with-icon">
-          <span class="modal-title-icon">💾</span>
+          <span class="modal-title-icon">
+            <IconBase name="download" :size="18" />
+          </span>
           <div>
             <h4>导出 SQL 脚本 (SQL 转储)</h4>
             <div class="modal-subtitle">
@@ -274,7 +277,7 @@ defineExpose({
             >
               <div class="dump-card-header">
                 <input type="radio" :checked="modal.dumpType === 'both'" name="dumpType" />
-                <span class="dump-card-icon">🌟</span>
+                <IconBase name="sparkle" :size="16" class="dump-card-icon" />
                 <span class="dump-card-title">表结构 + 表数据</span>
               </div>
               <div class="dump-card-desc">完整备份：导出建表 DDL 与 INSERT 数据行</div>
@@ -287,7 +290,7 @@ defineExpose({
             >
               <div class="dump-card-header">
                 <input type="radio" :checked="modal.dumpType === 'structure'" name="dumpType" />
-                <span class="dump-card-icon">📐</span>
+                <IconBase name="table" :size="16" class="dump-card-icon" />
                 <span class="dump-card-title">仅导出表结构</span>
               </div>
               <div class="dump-card-desc">仅导出 CREATE TABLE 建表 DDL，无数据</div>
@@ -300,7 +303,7 @@ defineExpose({
             >
               <div class="dump-card-header">
                 <input type="radio" :checked="modal.dumpType === 'data'" name="dumpType" />
-                <span class="dump-card-icon">📄</span>
+                <IconBase name="file" :size="16" class="dump-card-icon" />
                 <span class="dump-card-title">仅导出表数据</span>
               </div>
               <div class="dump-card-desc">仅生成 INSERT INTO 数据语句，不含建表</div>
@@ -339,7 +342,7 @@ defineExpose({
           <!-- 搜索过滤条与快捷批量设置条 -->
           <div class="dump-filter-and-batch">
             <div class="dump-search-bar">
-              <span class="dump-search-icon">🔍</span>
+              <IconBase name="search" :size="13" class="dump-search-icon" />
               <input
                 v-model="modal.tableSearch"
                 type="text"
@@ -359,19 +362,28 @@ defineExpose({
                 class="dump-batch-pill"
                 :class="{ active: modal.dumpType === 'both' }"
                 @click="batchSetDumpType('both')"
-              >🌟 结构+数据</button>
+              >
+                <IconBase name="sparkle" :size="11" />
+                <span>结构+数据</span>
+              </button>
               <button
                 type="button"
                 class="dump-batch-pill"
                 :class="{ active: modal.dumpType === 'structure' }"
                 @click="batchSetDumpType('structure')"
-              >📐 仅结构</button>
+              >
+                <IconBase name="table" :size="11" />
+                <span>仅结构</span>
+              </button>
               <button
                 type="button"
                 class="dump-batch-pill"
                 :class="{ active: modal.dumpType === 'data' }"
                 @click="batchSetDumpType('data')"
-              >📄 仅数据</button>
+              >
+                <IconBase name="file" :size="11" />
+                <span>仅数据</span>
+              </button>
             </div>
           </div>
 

@@ -6,13 +6,15 @@
               class="tab-pane table-data-pane"
             >
               <!-- 顶部工具栏 -->
-              <div class="pane-toolbar">
+              <div class="pane-toolbar" @wheel.passive="handleToolbarWheel">
                 <div class="tool-group">
                   <button class="tb-btn" title="刷新数据" @click="fetchTableData(currentTab)">
-                    🔄 刷新
+                    <IconBase name="refresh" :size="13" />
+                    <span>刷新</span>
                   </button>
                   <button class="tb-btn primary" title="在列表底部插入新行" @click="addNewDraftRow(currentTab)">
-                    ➕ 新增行
+                    <IconBase name="plus" :size="13" />
+                    <span>新增行</span>
                   </button>
                   <button
                     v-if="getPendingChangeCount(currentTab) > 0"
@@ -21,7 +23,8 @@
                     :disabled="currentTab.loading"
                     @click="submitAllChanges(currentTab)"
                   >
-                    💾 提交变更 ({{ getPendingChangeCount(currentTab) }})
+                    <IconBase name="save" :size="13" />
+                    <span>提交变更 ({{ getPendingChangeCount(currentTab) }})</span>
                   </button>
                   <button
                     v-if="getPendingChangeCount(currentTab) > 0"
@@ -30,7 +33,8 @@
                     :disabled="currentTab.loading"
                     @click="discardAllChanges(currentTab)"
                   >
-                    ↩ 放弃更改
+                    <IconBase name="undo" :size="13" />
+                    <span>放弃更改</span>
                   </button>
                   <button
                     class="tb-btn"
@@ -38,7 +42,8 @@
                     title="复制选中的多行数据 (支持 Shift 连续多选，或直接使用快捷键 Ctrl+C)"
                     @click="copySelectedRowsData(currentTab)"
                   >
-                    📋 复制行 ({{ currentTab.selectedRows.length }})
+                    <IconBase name="copy" :size="13" />
+                    <span>复制行 ({{ currentTab.selectedRows.length }})</span>
                   </button>
                   <button
                     class="tb-btn danger"
@@ -46,7 +51,8 @@
                     title="删除选中行"
                     @click="openDeleteRowsModal(currentTab)"
                   >
-                    🗑️ 删除 ({{ currentTab.selectedRows.length }})
+                    <IconBase name="trash" :size="13" />
+                    <span>删除 ({{ currentTab.selectedRows.length }})</span>
                   </button>
                 </div>
 
@@ -213,7 +219,7 @@
                               :title="rule.useDateComponent ? '当前为日期选择组件，点击切换为普通文本输入' : '点击切换为日期选择组件'"
                               @click="toggleRuleDateComponent(rule)"
                             >
-                              <span class="capsule-icon">{{ rule.useDateComponent ? '📅' : '🔤' }}</span>
+                              <IconBase :name="rule.useDateComponent ? 'clock' : 'text'" :size="12" class="capsule-icon" />
                               <span class="capsule-label">{{ rule.useDateComponent ? '日期' : '文本' }}</span>
                             </button>
 
@@ -279,7 +285,6 @@
                       <!-- 底部操作栏 -->
                       <div class="filter-popover-footer">
                         <button class="footer-btn add-btn" @click="addFilterRule(currentTab)">
-                          <span>➕</span>
                           <span>新增条件</span>
                         </button>
 
@@ -297,14 +302,15 @@
                 </div>
 
                 <div class="tool-group ml-auto">
-                  <!-- 👁️ 列显示/隐藏筛选下拉卡片 -->
+                  <!-- 列显示/隐藏筛选下拉卡片 -->
                   <div class="col-visibility-wrap">
                     <button
                       class="tb-btn"
                       :title="`设置列显示状态 (当前显示 ${getDisplayedColumns(currentTab).length}/${currentTab.columns.length} 列)`"
                       @click.stop="toggleColVisibilityDropdown(currentTab)"
                     >
-                      <span>👁️ 显示列 ({{ getDisplayedColumns(currentTab).length }}/{{ currentTab.columns.length }})</span>
+                      <IconBase name="eye" :size="13" />
+                      <span>显示列 ({{ getDisplayedColumns(currentTab).length }}/{{ currentTab.columns.length }})</span>
                       <span class="dropdown-caret">▾</span>
                     </button>
                     <div
@@ -341,7 +347,7 @@
                             :disabled="currentTab.primaryKeys.includes(col)"
                             @change="toggleColumnVisible(currentTab, col)"
                           />
-                          <span v-if="currentTab.primaryKeys.includes(col)" class="pk-icon" title="主键列默认常显">🔑</span>
+                          <IconBase v-if="currentTab.primaryKeys.includes(col)" name="key" :size="11" class="pk-icon" title="主键列默认常显" />
                           <span class="col-name" :title="col">{{ col }}</span>
                         </label>
                       </div>
@@ -354,7 +360,8 @@
                     :title="currentTab.filter ? `基于当前表与筛选条件 (${currentTab.filter}) 打开新建查询` : '基于当前表打开新建 SQL 查询'"
                     @click="openQueryForTable(currentTab)"
                   >
-                    ⚡ 新建查询
+                    <IconBase name="lightning" :size="13" />
+                    <span>新建查询</span>
                   </button>
 
                   <!-- 导出与复制 -->
@@ -363,14 +370,16 @@
                     :title="currentTab.selectedRows?.length ? `导出选中的 ${currentTab.selectedRows.length} 条数据为 CSV` : '导出当前页全部数据为 CSV'"
                     @click="exportDataAs(currentTab, 'csv')"
                   >
-                    📥 导出 CSV{{ currentTab.selectedRows?.length ? ` (${currentTab.selectedRows.length})` : '' }}
+                    <IconBase name="download" :size="13" />
+                    <span>导出 CSV{{ currentTab.selectedRows?.length ? ` (${currentTab.selectedRows.length})` : '' }}</span>
                   </button>
                   <button
                     class="tb-btn"
                     :title="currentTab.selectedRows?.length ? `导出选中的 ${currentTab.selectedRows.length} 条数据为 JSON 文件` : '导出当前页全部数据为 JSON 文件'"
                     @click="exportDataAs(currentTab, 'json')"
                   >
-                    📄 导出 JSON{{ currentTab.selectedRows?.length ? ` (${currentTab.selectedRows.length})` : '' }}
+                    <IconBase name="file" :size="13" />
+                    <span>导出 JSON{{ currentTab.selectedRows?.length ? ` (${currentTab.selectedRows.length})` : '' }}</span>
                   </button>
                   <!-- 复制 INSERT 下拉菜单 (含主键 / 不含主键) -->
                   <div class="insert-dropdown-wrap">
@@ -379,7 +388,8 @@
                       :title="currentTab.selectedRows?.length ? `复制选中的 ${currentTab.selectedRows.length} 条记录 INSERT 语句` : '复制当前页全部数据 INSERT 语句'"
                       @click.stop="toggleInsertDropdown(currentTab)"
                     >
-                      <span>📋 复制 INSERT{{ currentTab.selectedRows?.length ? ` (${currentTab.selectedRows.length})` : '' }}</span>
+                      <IconBase name="copy" :size="13" />
+                      <span>复制 INSERT{{ currentTab.selectedRows?.length ? ` (${currentTab.selectedRows.length})` : '' }}</span>
                       <span class="dropdown-caret">▾</span>
                     </button>
                     <div
@@ -388,14 +398,14 @@
                       @click.stop
                     >
                       <button class="dropdown-item" @click="handleCopyInsert(currentTab, true)">
-                        <span class="item-icon">🔑</span>
+                        <IconBase name="key" :size="13" class="item-icon" />
                         <div class="item-text">
                           <span class="item-title">含主键 (完整备份)</span>
                           <span class="item-desc">包含所有字段与主键值，适用于备份或克隆</span>
                         </div>
                       </button>
                       <button class="dropdown-item" @click="handleCopyInsert(currentTab, false)">
-                        <span class="item-icon">⚡</span>
+                        <IconBase name="lightning" :size="13" class="item-icon" />
                         <div class="item-text">
                           <span class="item-title">不含主键 (供自增插入)</span>
                           <span class="item-desc">自动排除主键列，插入时由数据库自增生成</span>
@@ -410,7 +420,8 @@
                     title="查看此表结构"
                     @click="openTableSchemaTab({ id: currentTab.connId, name: currentTab.connName }, currentTab.database, currentTab.table)"
                   >
-                    📐 表结构
+                    <IconBase name="table" :size="13" />
+                    <span>表结构</span>
                   </button>
                 </div>
               </div>
@@ -442,7 +453,7 @@
                         @click="handleSort(currentTab, col)"
                       >
                         <span class="col-title">
-                          <span v-if="currentTab.primaryKeys.includes(col)" class="pk-badge" title="主键">🔑</span>
+                          <IconBase v-if="currentTab.primaryKeys.includes(col)" name="key" :size="11" class="pk-badge" title="主键" />
                           {{ col }}
                         </span>
                         <span v-if="currentTab.sortCol === col" class="sort-icon">
@@ -514,7 +525,7 @@
                             title="查看/编辑大文本或格式化 JSON (也可双击单元格)"
                             @click.stop="openCellDetailModal(currentTab, rowIdx, col)"
                           >
-                            🔍
+                            <IconBase name="search" :size="12" />
                           </button>
                         </template>
                       </td>
@@ -558,7 +569,7 @@
                     </tr>
                     <tr v-else-if="!currentTab.rows.length && (!currentTab.newDraftRows || !currentTab.newDraftRows.length)">
                       <td :colspan="(getDisplayedColumns(currentTab).length || 4) + 1" class="empty-td">
-                        暂无符合条件的数据行 (可点击上方“➕ 新增行”添加)
+                        暂无符合条件的数据行 (可点击上方“新增行”添加)
                       </td>
                     </tr>
                   </tbody>
@@ -666,6 +677,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 import { FILTER_OPERATORS } from '../../composables/useTableData.js'
 
 const colVisibilityFilterText = ref('')
@@ -731,4 +743,12 @@ defineProps({
   handlePageSizeChange: { type: Function, default: () => {} },
   handlePageChange: { type: Function, default: () => {} },
 })
+
+function handleToolbarWheel(e) {
+  const el = e.currentTarget
+  if (!el) return
+  if (e.deltaY !== 0) {
+    el.scrollLeft += e.deltaY
+  }
+}
 </script>

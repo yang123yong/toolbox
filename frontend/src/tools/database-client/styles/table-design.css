@@ -42,6 +42,7 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
+  gap: 5px !important;
   padding: 4px 12px !important;
   font-size: 12px !important;
   font-weight: 500 !important;
@@ -183,13 +184,20 @@
   font-weight: 500 !important;
 }
 
+.design-table td.col-actions,
 .col-actions {
+  text-align: center !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+  padding: 2px 4px !important;
+}
+
+.col-actions-wrap {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   gap: 2px !important;
-  white-space: nowrap !important;
-  width: 100% !important;
+  vertical-align: middle !important;
 }
 
 .table-design-pane button.mini-tool-btn,

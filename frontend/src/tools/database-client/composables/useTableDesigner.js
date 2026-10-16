@@ -26,7 +26,7 @@ export const MYSQL_NO_LENGTH_TYPES = new Set([
 
 export const MYSQL_TYPE_GROUPS = [
   {
-    group: '⭐ 常用类型 (Common)',
+    group: '常用推荐类型 (Common)',
     types: [
       { value: 'INT', label: 'INT (常用标准整数, 长度 11)' },
       { value: 'BIGINT', label: 'BIGINT (大整数/主键推荐, 长度 20)' },
@@ -41,7 +41,7 @@ export const MYSQL_TYPE_GROUPS = [
     ]
   },
   {
-    group: '🔢 整数数值型 (Numeric)',
+    group: '整数数值型 (Numeric)',
     types: [
       { value: 'TINYINT', label: 'TINYINT (1字节, 默认长度 4)' },
       { value: 'SMALLINT', label: 'SMALLINT (2字节, 默认长度 6)' },
@@ -56,7 +56,7 @@ export const MYSQL_TYPE_GROUPS = [
     ]
   },
   {
-    group: '🔤 字符串与文本型 (String/Text)',
+    group: '字符串与文本型 (String/Text)',
     types: [
       { value: 'VARCHAR', label: 'VARCHAR (变长文本, 默认长度 255)' },
       { value: 'CHAR', label: 'CHAR (定长字符串, 默认长度 32)' },
@@ -70,7 +70,7 @@ export const MYSQL_TYPE_GROUPS = [
     ]
   },
   {
-    group: '📅 日期与时间型 (Date/Time)',
+    group: '日期与时间型 (Date/Time)',
     types: [
       { value: 'DATETIME', label: 'DATETIME (日期时间, 1000~9999年)' },
       { value: 'TIMESTAMP', label: 'TIMESTAMP (时间戳, 1970~2038年)' },
@@ -80,7 +80,7 @@ export const MYSQL_TYPE_GROUPS = [
     ]
   },
   {
-    group: '💾 二进制与对象 (Binary/Blob)',
+    group: '二进制与对象 (Binary/Blob)',
     types: [
       { value: 'BLOB', label: 'BLOB (二进制对象 64KB)' },
       { value: 'TINYBLOB', label: 'TINYBLOB (微型二进制 255B)' },
@@ -91,7 +91,7 @@ export const MYSQL_TYPE_GROUPS = [
     ]
   },
   {
-    group: '🌐 空间地理型 (Spatial)',
+    group: '空间地理型 (Spatial)',
     types: [
       { value: 'GEOMETRY', label: 'GEOMETRY (几何数据)' },
       { value: 'POINT', label: 'POINT (坐标点)' },
@@ -768,16 +768,16 @@ function refreshDesignModalSql(tab) {
   const tblName = (tab.table || '').trim()
   if (!tblName) {
     tab.previewModal.sqlList = []
-    tab.previewModal.sqlText = '-- ⚠️ 请先在上方填写数据表名称以生成 DDL 语句'
+    tab.previewModal.sqlText = '-- 提示: 请先在上方填写数据表名称以生成 DDL 语句'
     return
   }
   try {
     const sqlList = generateDesignSql(tab)
     tab.previewModal.sqlList = sqlList
-    tab.previewModal.sqlText = sqlList.length > 0 ? sqlList.join('\n\n') : '-- ⚠️ 未检测到任何结构或属性变动'
+    tab.previewModal.sqlText = sqlList.length > 0 ? sqlList.join('\n\n') : '-- 提示: 未检测到任何结构或属性变动'
   } catch (err) {
     tab.previewModal.sqlList = []
-    tab.previewModal.sqlText = `-- ⚠️ 无法生成 DDL: ${err.message}`
+    tab.previewModal.sqlText = `-- 错误: 无法生成 DDL: ${err.message}`
   }
 }
 

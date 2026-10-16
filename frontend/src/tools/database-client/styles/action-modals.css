@@ -121,6 +121,8 @@ html[data-theme="dark"] .view-svg-icon {
 .insert-dropdown-wrap {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .insert-dropdown-trigger {

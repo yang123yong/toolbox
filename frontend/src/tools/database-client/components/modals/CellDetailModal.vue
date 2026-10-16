@@ -1,6 +1,7 @@
 <!-- 单元格详情弹窗：负责长文本大视窗查看与编辑、JSON 智能格式化/压缩、空值置位与暂存修改 -->
 <script setup>
 import { reactive } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 
@@ -177,7 +178,10 @@ defineExpose({
     <div class="db-modal-card large cell-detail-modal-card">
       <div class="modal-header">
         <div class="header-title-wrap">
-          <h4>🔍 单元格详情: <code>{{ modal.col }}</code> (第 {{ modal.rowIdx + 1 }} 行)</h4>
+          <h4 style="display: inline-flex; align-items: center; gap: 6px;">
+            <IconBase name="search" :size="15" />
+            <span>单元格详情: <code>{{ modal.col }}</code> (第 {{ modal.rowIdx + 1 }} 行)</span>
+          </h4>
           <span class="cell-status-tag" :class="modal.isNull ? 'null-status' : 'val-status'">
             {{ modal.isNull ? 'NULL (空值)' : `${modal.val.length} 字符` }}
           </span>
@@ -187,10 +191,12 @@ defineExpose({
       </div>
       <div class="cell-detail-toolbar">
         <button class="tb-btn small" title="格式化多行 JSON 缩进" :disabled="modal.isNull" @click="formatCellDetailJson">
-          ✨ 格式化 JSON
+          <IconBase name="sparkle" :size="12" />
+          <span>格式化 JSON</span>
         </button>
         <button class="tb-btn small" title="压缩为单行 JSON" :disabled="modal.isNull" @click="minifyCellDetailJson">
-          📦 压缩 JSON
+          <IconBase name="package" :size="12" />
+          <span>压缩 JSON</span>
         </button>
         <button class="tb-btn small" title="设为数据库 NULL 空值" @click="setCellDetailNull">
           ∅ 设为 NULL
@@ -199,7 +205,8 @@ defineExpose({
           ＂＂ 设为空文本 ("")
         </button>
         <button class="tb-btn small ml-auto" title="复制当前文本内容" @click="copyCellDetailContent">
-          📋 复制全文
+          <IconBase name="copy" :size="12" />
+          <span>复制全文</span>
         </button>
       </div>
       <div class="modal-body">

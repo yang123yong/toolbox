@@ -12,18 +12,21 @@
                   :title="currentTab.selectedSql ? `执行选中的 SQL (${currentTab.selectedSql.length} 字符)` : '执行 SQL (Ctrl+Enter)'"
                   @click="executeSql(currentTab)"
                 >
-                  <span v-if="currentTab.selectedSql">⚡ 执行选中 ({{ currentTab.selectedSql.length }}字)</span>
-                  <span v-else>⚡ 执行 (Ctrl+Enter)</span>
+                  <IconBase name="lightning" :size="13" />
+                  <span v-if="currentTab.selectedSql">执行选中 ({{ currentTab.selectedSql.length }}字)</span>
+                  <span v-else>执行 (Ctrl+Enter)</span>
                 </button>
                 <button
                   class="tb-btn"
                   title="格式化与美化当前 SQL 语句"
                   @click="prettifySql(currentTab)"
                 >
-                  ✨ 美化 SQL
+                  <IconBase name="sparkle" :size="13" />
+                  <span>美化 SQL</span>
                 </button>
                 <button class="tb-btn" @click="currentTab.sqlText = ''; updateSelectedSql(currentTab)">
-                  🧹 清空
+                  <IconBase name="trash" :size="13" />
+                  <span>清空</span>
                 </button>
                 <button
                   class="tb-btn"
@@ -31,14 +34,17 @@
                   title="查看与复用执行历史"
                   @click="$emit('toggleHistory')"
                 >
-                  📜 历史记录 <span v-if="globalSqlHistory.length" class="history-count-badge">{{ globalSqlHistory.length }}</span>
+                  <IconBase name="history" :size="13" />
+                  <span>历史记录</span>
+                  <span v-if="globalSqlHistory.length" class="history-count-badge">{{ globalSqlHistory.length }}</span>
                 </button>
                 <button
                   class="tb-btn"
                   title="运行本地 .sql 脚本文件"
                   @click="openExecSqlScriptModal({ id: currentTab.connId, name: currentTab.connName }, currentTab.database)"
                 >
-                  📁 运行 SQL 脚本
+                  <IconBase name="file" :size="13" />
+                  <span>运行 SQL 脚本</span>
                 </button>
 
                 <div class="sql-templates ml-auto">
@@ -67,13 +73,15 @@
               <div class="console-result-wrap">
                 <div v-if="currentTab.result" class="result-box">
                   <!-- 报错信息 -->
-                  <div v-if="currentTab.result.error" class="result-error">
-                    ❌ 执行错误: {{ currentTab.result.error }}
+                  <div v-if="currentTab.result.error" class="result-error" style="display: flex; align-items: center; gap: 6px;">
+                    <IconBase name="close" :size="14" />
+                    <span>执行错误: {{ currentTab.result.error }}</span>
                   </div>
 
                   <!-- 非 SELECT 结果 -->
-                  <div v-else-if="!currentTab.result.isQuery" class="result-summary">
-                    ✅ 执行成功！影响行数: <b>{{ currentTab.result.affectedRows }}</b>，最后插入 ID: <b>{{ currentTab.result.lastInsertId }}</b>，耗时: <b>{{ currentTab.result.executionMs }} ms</b>
+                  <div v-else-if="!currentTab.result.isQuery" class="result-summary" style="display: flex; align-items: center; gap: 6px;">
+                    <IconBase name="check" :size="14" />
+                    <span>执行成功！影响行数: <b>{{ currentTab.result.affectedRows }}</b>，最后插入 ID: <b>{{ currentTab.result.lastInsertId }}</b>，耗时: <b>{{ currentTab.result.executionMs }} ms</b></span>
                   </div>
 
                   <!-- SELECT 结果表格 -->
@@ -82,7 +90,7 @@
                     <div v-if="getExplainDiagnostic(currentTab.result)" class="explain-diagnostic-card" :class="getExplainDiagnostic(currentTab.result).level">
                       <div class="explain-diagnostic-header">
                         <span class="diagnostic-badge" :class="getExplainDiagnostic(currentTab.result).level">
-                          {{ getExplainDiagnostic(currentTab.result).level === 'good' ? '🟢 性能优异' : (getExplainDiagnostic(currentTab.result).level === 'warning' ? '🟡 存在优化空间' : '🔴 发现性能风险') }}
+                          {{ getExplainDiagnostic(currentTab.result).level === 'good' ? '● 性能优异' : (getExplainDiagnostic(currentTab.result).level === 'warning' ? '▲ 存在优化空间' : '✕ 发现性能风险') }}
                         </span>
                         <span class="diagnostic-summary">{{ getExplainDiagnostic(currentTab.result).summary }}</span>
                         <button
@@ -103,7 +111,8 @@
                           title="导出查询结果为 CSV 文件"
                           @click="exportQueryResult(currentTab, 'csv')"
                         >
-                          📥 导出 CSV
+                          <IconBase name="download" :size="13" />
+                          <span>导出 CSV</span>
                         </button>
                         <!-- 复制 INSERT 下拉菜单 (含主键 / 不含主键) -->
                         <div class="insert-dropdown-wrap">
@@ -112,7 +121,8 @@
                             title="复制查询结果为 SQL INSERT 语句"
                             @click.stop="toggleQueryResultInsertDropdown(currentTab)"
                           >
-                            <span>📋 复制 INSERT</span>
+                            <IconBase name="copy" :size="13" />
+                            <span>复制 INSERT</span>
                             <span class="dropdown-caret">▾</span>
                           </button>
                           <div
@@ -121,14 +131,14 @@
                             @click.stop
                           >
                             <button class="dropdown-item" @click="handleCopyQueryResultInsert(currentTab, true)">
-                              <span class="item-icon">🔑</span>
+                              <IconBase name="key" :size="13" class="item-icon" />
                               <div class="item-text">
                                 <span class="item-title">含主键 (完整数据)</span>
                                 <span class="item-desc">包含所有列与原主键值</span>
                               </div>
                             </button>
                             <button class="dropdown-item" @click="handleCopyQueryResultInsert(currentTab, false)">
-                              <span class="item-icon">⚡</span>
+                              <IconBase name="lightning" :size="13" class="item-icon" />
                               <div class="item-text">
                                 <span class="item-title">不含主键 (供自增插入)</span>
                                 <span class="item-desc">自动排除主键/自增ID列</span>
@@ -141,7 +151,8 @@
                           title="导出查询结果为 JSON 文件"
                           @click="exportQueryResult(currentTab, 'json')"
                         >
-                          📄 导出 JSON
+                          <IconBase name="file" :size="13" />
+                          <span>导出 JSON</span>
                         </button>
                       </div>
                     </div>
@@ -173,6 +184,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   currentTab: { type: Object, required: true },
   getConnectionById: { type: Function, required: true },

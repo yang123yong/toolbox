@@ -31,13 +31,25 @@ html[data-theme="dark"] .btn-new-conn:hover {
 }
 
 html[data-theme="dark"] .btn-icon-square {
-  background: rgba(90, 169, 255, 0.12) !important;
-  border-color: rgba(90, 169, 255, 0.25) !important;
-  color: #5aa9ff !important;
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .btn-icon-square:not(:disabled) {
+  background: rgba(59, 130, 246, 0.15) !important;
+  border-color: rgba(59, 130, 246, 0.35) !important;
+  color: #60a5fa !important;
 }
 html[data-theme="dark"] .btn-icon-square:hover:not(:disabled) {
-  background: #409eff !important;
+  background: #2563eb !important;
+  border-color: #3b82f6 !important;
   color: #ffffff !important;
+}
+html[data-theme="dark"] .btn-icon-square:disabled {
+  opacity: 0.5 !important;
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #64748b !important;
 }
 
 html[data-theme="dark"] .input-search-conn {
@@ -498,6 +510,15 @@ html[data-theme="dark"] .dialog-header {
 html[data-theme="dark"] .dialog-header h3 {
   color: #f8fafc !important;
 }
+html[data-theme="dark"] .dlg-title-with-icon .title-svg {
+  color: #60a5fa !important;
+}
+html[data-theme="dark"] .dlg-title-with-icon.danger .title-svg {
+  color: #f87171 !important;
+}
+html[data-theme="dark"] .dlg-title-with-icon .danger-title {
+  color: #f87171 !important;
+}
 html[data-theme="dark"] .btn-dialog-close {
   color: #94a3b8 !important;
 }
@@ -532,4 +553,18 @@ html[data-theme="dark"] .btn-dlg-cancel {
 html[data-theme="dark"] .btn-dlg-cancel:hover {
   background: rgba(255, 255, 255, 0.1) !important;
   color: #ffffff !important;
+}
+
+html[data-theme="dark"] .dlg-warning-banner {
+  background: rgba(239, 68, 68, 0.12) !important;
+  border-color: rgba(239, 68, 68, 0.28) !important;
+  color: #fca5a5 !important;
+}
+
+html[data-theme="dark"] .dlg-warning-banner .warn-banner-icon {
+  color: #f87171 !important;
+}
+
+html[data-theme="dark"] .dlg-warning-banner .warn-banner-text b {
+  color: #fca5a5 !important;
 }

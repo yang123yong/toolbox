@@ -64,29 +64,53 @@
 }
 
 .btn-icon-square {
-  background: #ecf5ff;
-  border: 1px solid #d9ecff;
-  border-radius: 4px;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  width: 32px !important;
+  min-width: 32px !important;
+  max-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   cursor: pointer;
-  color: #409eff;
-  transition: all 0.15s;
+  color: #475569;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+  transition: all 0.15s ease;
+}
+.btn-icon-square:not(:disabled) {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #2563eb;
 }
 .btn-icon-square:hover:not(:disabled) {
-  background: #409eff;
+  background: #2563eb;
+  border-color: #1d4ed8;
   color: #ffffff;
 }
 .btn-icon-square:disabled {
-  opacity: 0.4;
+  opacity: 0.65;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #64748b;
   cursor: not-allowed;
 }
 .square-svg-ico {
-  width: 15px;
-  height: 15px;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
+  max-width: 16px !important;
+  max-height: 16px !important;
+  flex-shrink: 0 !important;
+  display: block !important;
+  stroke: currentColor !important;
 }
 
 /* 连接搜索框 */

@@ -5,6 +5,7 @@ import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
+import IconBase from '@/components/IconBase.vue'
 
 // Composables 领域逻辑拆分
 import { useRedisConnections } from './composables/useRedisConnections.js'
@@ -368,7 +369,7 @@ watch(() => connections.isConnected.value, (connected) => {
           <!-- Auto Refresh 动态轮询开关 -->
           <div class="auto-refresh-switch">
             <label :class="['auto-ref-label', { active: connections.autoRefreshServer.value }]">
-              <span v-if="connections.isAutoRefreshing.value" class="refresh-live-spin">🔄</span>
+              <span v-if="connections.isAutoRefreshing.value" class="refresh-live-spin"><IconBase name="refresh" :size="12" /></span>
               <span>实时刷新</span>
               <span v-if="connections.autoRefreshServer.value" class="refresh-cycle-badge font-mono">{{ connections.autoRefreshInterval.value }}s</span>
             </label>
@@ -461,7 +462,7 @@ watch(() => connections.isConnected.value, (connected) => {
 
           <!-- 4.2 连接失败 (Failed) 诊断排错与一键重试卡片 -->
           <div v-else-if="connections.failedConnId.value && !connections.isConnected.value" class="conn-feedback-card failed">
-            <div class="feedback-err-icon">⚠️</div>
+            <div class="feedback-err-icon"><IconBase name="alert" :size="24" /></div>
             <h4 class="feedback-title-err">Redis 连接失败</h4>
             <div class="feedback-sub font-mono">{{ connections.lastAttemptedConn.value?.name || `${connections.lastAttemptedConn.value?.host}:${connections.lastAttemptedConn.value?.port}` }}</div>
             <div class="feedback-err-box font-mono">{{ connections.connectionError.value }}</div>
@@ -489,7 +490,7 @@ watch(() => connections.isConnected.value, (connected) => {
                 <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
               </svg>
             </div>
-            <p>{{ connections.isConnected.value ? '请在左侧选择要查看或编辑的 Key，或点击顶部 🏠 查看服务信息' : '请先在左侧选择或新建一个 Redis 连接' }}</p>
+            <p>{{ connections.isConnected.value ? '请在左侧选择要查看或编辑的 Key，或点击顶部「服务信息」查看服务状态' : '请先在左侧选择或新建一个 Redis 连接' }}</p>
           </div>
         </div>
       </main>

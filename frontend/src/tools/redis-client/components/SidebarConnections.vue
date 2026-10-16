@@ -17,7 +17,7 @@
       </button>
       <button
         class="btn-icon-square"
-        title="慢查询日志 (Slowlog)"
+        :title="isConnected ? '慢查询日志 (Slowlog)' : '慢查询日志 (连接实例后可用)'"
         :disabled="!isConnected"
         @click="openSlowlogModal"
       >
@@ -28,7 +28,7 @@
       </button>
       <button
         class="btn-icon-square"
-        title="活跃客户端监控 (Client List)"
+        :title="isConnected ? '活跃客户端监控 (Client List)' : '活跃客户端监控 (连接实例后可用)'"
         :disabled="!isConnected"
         @click="openClientListModal"
       >

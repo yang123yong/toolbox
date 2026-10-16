@@ -18,10 +18,12 @@
                     <span class="db-meta-count">{{ (getConnState(currentTab.connId).tablesMap[currentTab.database] || []).length }} 个表/视图</span>
                   </div>
                   <button class="tb-btn" title="刷新表列表" @click="refreshDbOverviewTables(currentTab)">
-                    🔄 刷新
+                    <IconBase name="refresh" :size="13" />
+                    <span>刷新</span>
                   </button>
                   <button class="tb-btn primary" title="在此库新建查询" @click="openSqlConsoleTab({ id: currentTab.connId, name: currentTab.connName }, currentTab.database)">
-                    ⚡ 新建查询
+                    <IconBase name="lightning" :size="13" />
+                    <span>新建查询</span>
                   </button>
                   <button
                     v-if="getConnectionById(currentTab.connId)?.type === 'mysql'"
@@ -29,27 +31,32 @@
                     title="在此库下设计新建数据表"
                     @click="openNewTableDesignTab({ id: currentTab.connId, name: currentTab.connName }, currentTab.database)"
                   >
-                    ➕ 新建数据表
+                    <IconBase name="plus" :size="13" />
+                    <span>新建数据表</span>
                   </button>
                   <button
                     class="tb-btn"
                     title="导出数据库 SQL 脚本（结构与数据）"
                     @click="openExportDatabaseSqlModal({ id: currentTab.connId, name: currentTab.connName }, currentTab.database)"
                   >
-                    💾 导出 SQL
+                    <IconBase name="download" :size="13" />
+                    <span>导出 SQL</span>
                   </button>
                   <button
                     class="tb-btn"
                     title="运行本地 .sql 脚本文件"
                     @click="openExecSqlScriptModal({ id: currentTab.connId, name: currentTab.connName }, currentTab.database)"
                   >
-                    📁 运行 SQL 脚本
+                    <IconBase name="file" :size="13" />
+                    <span>运行 SQL 脚本</span>
                   </button>
                 </div>
 
                 <div class="tool-group ml-auto">
                   <div class="filter-box">
-                    <span class="filter-label">🔍</span>
+                    <span class="filter-label">
+                      <IconBase name="search" :size="12" />
+                    </span>
                     <input
                       v-model="currentTab.filter"
                       type="text"
@@ -149,7 +156,7 @@
                           title="管理表: 重命名 / 复制 / 清空 / 删除 (也可直接鼠标右键)"
                           @click.stop="openTableContextMenu($event, { id: currentTab.connId, name: currentTab.connName }, currentTab.database, tbl.name)"
                         >
-                          ⚙️
+                          <IconBase name="settings" :size="12" />
                         </button>
                       </td>
                     </tr>
@@ -174,6 +181,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 const props = defineProps({
   currentTab: { type: Object, required: true },
   getConnState: { type: Function, required: true },
