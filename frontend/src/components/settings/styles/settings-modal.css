@@ -1,0 +1,5 @@
+/* settings-modal.css: 设置弹窗主样式入口，汇聚模态框基础骨架、外观主题、工具展示与软件授权模块 */
+@import './modal-base.css';
+@import './tab-appearance.css';
+@import './tab-tools.css';
+@import './tab-license.css';

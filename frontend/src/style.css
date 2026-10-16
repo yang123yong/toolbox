@@ -1,3 +1,4 @@
+/* style.css: 全局基础与工具样式定义，支持明暗主题、响应式栅格与紧凑模式布局 */
 :root,
 html[data-theme="dark"],
 body[data-theme="dark"] {
@@ -764,12 +765,13 @@ select option {
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding: 10px 18px 14px 18px;
+    padding: 6px 16px 12px 16px;
     transition: padding 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.content.compact-mode {
-    padding: 4px 16px 10px 16px;
+.content.compact-mode,
+.content:has(.tool-head.is-compact) {
+    padding: 4px 16px 8px 16px;
 }
 
 .tab-pane-home {
@@ -1597,7 +1599,7 @@ select option {
 .tool-page {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     flex: 1;
     min-height: 0;
     height: 100%;
@@ -1611,7 +1613,7 @@ select option {
 }
 
 .tool-page.standalone-mode {
-    gap: 10px;
+    gap: 8px;
     height: 100%;
 }
 
@@ -1619,7 +1621,8 @@ select option {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding-bottom: 12px;
+    padding-top: 0;
+    padding-bottom: 8px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1627,7 +1630,9 @@ select option {
 
 .tool-head.is-compact {
     gap: 8px;
-    padding-bottom: 6px;
+    padding-top: 0;
+    padding-bottom: 4px;
+    margin: 0;
 }
 
 .tool-head.is-compact .tool-head-icon {
@@ -1636,8 +1641,15 @@ select option {
     border-radius: 6px;
 }
 
+.tool-head.is-compact .icon-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+}
+
 .tool-head.is-compact .tool-head-text h2 {
-    font-size: 14.5px;
+    font-size: 14px;
+    line-height: 1.2;
     margin: 0;
     cursor: default;
 }
@@ -1650,9 +1662,9 @@ select option {
     display: grid;
     flex-shrink: 0;
     place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 9px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
     background-color: var(--bg-elevated);
     color: var(--accent);
     transition: all 0.2s ease;
@@ -1667,15 +1679,17 @@ select option {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 4px;
-    font-size: 17px;
+    margin: 0 0 2px;
+    font-size: 16px;
+    line-height: 1.25;
     transition: font-size 0.2s ease;
 }
 
 .tool-head-text p {
     margin: 0;
     color: var(--text-dim);
-    font-size: 12.5px;
+    font-size: 12px;
+    line-height: 1.35;
 }
 
 .tool-head-meta {
