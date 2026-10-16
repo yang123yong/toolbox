@@ -1,3 +1,4 @@
+<!-- ToolLayout.vue: 工具通用五段式/自定义容器，支持标题栏折叠紧凑模式、状态栏、快捷键与独立窗口唤起 -->
 <script setup>
 import {computed, inject, onMounted, onUnmounted, ref, useSlots} from 'vue'
 import IconBase from '@/components/IconBase.vue'
@@ -55,7 +56,7 @@ const props = defineProps({
 const emit = defineEmits(['back', 'run', 'clear', 'open-doc'])
 
 const slots = useSlots()
-const {favorites, toggleFavorite, theme, toggleTheme} = usePreferences()
+const {favorites, toggleFavorite, theme, toggleTheme, compactHeader, toggleCompactHeader} = usePreferences()
 const {copied, copy} = useClipboard()
 
 const isStandalone = inject('isStandalone', ref(false))
@@ -99,31 +100,34 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <section class="tool-page" :class="{ 'standalone-mode': isStandalone }">
     <!-- A 标题栏（独立窗口模式下隐藏，只保留主体功能） -->
-    <header v-if="!hideHeader && !isStandalone" class="tool-head">
+    <header v-if="!hideHeader && !isStandalone" class="tool-head" :class="{ 'is-compact': compactHeader }">
       <button v-if="!isStandalone" class="icon-btn" type="button" title="返回" @click="$emit('back')">
         <IconBase name="back" :size="16"/>
       </button>
 
-      <span class="tool-head-icon"><IconBase :name="tool.icon" :size="18"/></span>
+      <span class="tool-head-icon" :title="compactHeader ? tool.name : ''">
+        <IconBase :name="tool.icon" :size="compactHeader ? 15 : 18"/>
+      </span>
 
       <div class="tool-head-text">
-        <h2>
+        <h2 :title="compactHeader ? (tool.name + '：' + tool.description) : ''">
           {{ tool.name }}
           <span v-if="stageText" :class="['badge', tool.stage === 'beta' ? 'badge-beta' : 'badge-plain']">
             {{ stageText }}
           </span>
         </h2>
-        <p>{{ tool.description }}</p>
+        <p v-if="!compactHeader">{{ tool.description }}</p>
       </div>
 
       <div class="tool-head-meta">
-        <span class="chip">{{ tool.categoryName }}</span>
-        <span v-if="runtimeText" class="chip">{{ runtimeText }}</span>
-        <span v-if="tool.version" class="chip chip-mono">v{{ tool.version }}</span>
+        <span v-if="!compactHeader" class="chip">{{ tool.categoryName }}</span>
+        <span v-if="runtimeText && !compactHeader" class="chip">{{ runtimeText }}</span>
+        <span v-if="tool.version && !compactHeader" class="chip chip-mono">v{{ tool.version }}</span>
         <button
             v-if="tool.docPath"
             class="ghost small"
             type="button"
+            title="打开使用说明"
             @click="$emit('open-doc', tool.docPath)"
         >
           使用说明
@@ -147,6 +151,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             @click="toggleFavorite(tool.id)"
         >
           <IconBase :name="isFavorite ? 'star-on' : 'star'" :size="16"/>
+        </button>
+        <button
+            class="icon-btn collapse-toggle-btn"
+            type="button"
+            :title="compactHeader ? '展开工具说明' : '收起工具说明 (紧凑模式)'"
+            @click="toggleCompactHeader"
+        >
+          <IconBase :name="compactHeader ? 'chevron-down' : 'chevron-up'" :size="15"/>
         </button>
       </div>
     </header>

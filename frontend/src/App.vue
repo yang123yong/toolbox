@@ -1,3 +1,4 @@
+<!-- App.vue: 工具箱前端主入口视图，组装标题栏、侧边栏导航、顶栏搜索、标签栏与各工具视图路由 -->
 <script setup>
 import {computed, onMounted, onUnmounted, provide, ref, watch} from 'vue'
 import SideBar from '@/components/SideBar.vue'
@@ -19,7 +20,7 @@ import {WindowSetTitle} from '@wailsjs/runtime/runtime'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
 const {allCatalog, catalog, navGroups, byId, error, load, search} = useCatalog()
-const {favorites, recent, collapsed, isToolVisible, toggleFavorite, pushRecent, prune, toggleCollapsed} = usePreferences()
+const {favorites, recent, collapsed, isToolVisible, toggleFavorite, pushRecent, prune, toggleCollapsed, compactHeader} = usePreferences()
 const {toastMessage, toastType, toastVisible, showToast} = useToast()
 const {licenseStatus, loadLicenseStatus} = useLicense()
 
@@ -408,7 +409,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             @close-all="closeAll"
         />
 
-        <main class="content">
+        <main class="content" :class="{ 'compact-mode': compactHeader }">
           <p v-if="error" class="tip tip-error">{{ error }}</p>
           <p v-else-if="notice" class="tip">{{ notice }}</p>
 

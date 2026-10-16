@@ -11,6 +11,7 @@ const KEY_COLLAPSED = 'toolbox.nav.collapsed'
 const KEY_THEME = 'toolbox.preferences.theme'
 export const DEFAULT_VISIBLE_TOOLS = ['quick-notepad', 'hj212', 'tcp-debugger', 'sys-info', 'hash-calc', 'text-diff']
 const KEY_VISIBLE_TOOLS = 'toolbox.preferences.visible_tools_v3'
+const KEY_COMPACT_HEADER = 'toolbox.preferences.compact_header'
 
 // 最近使用最多保留的条数
 const RECENT_LIMIT = 12
@@ -67,11 +68,19 @@ function writeList(key, list) {
     }
 }
 
+function getInitialCompactHeader() {
+    try {
+        return window.localStorage.getItem(KEY_COMPACT_HEADER) === '1'
+    } catch (e) {}
+    return false
+}
+
 const favorites = ref(readList(KEY_FAVORITES))
 const recent = ref(readList(KEY_RECENT))
 const visibleTools = ref(readVisibleTools())
 const collapsed = ref(window.localStorage.getItem(KEY_COLLAPSED) === '1')
 const theme = ref(getInitialTheme())
+const compactHeader = ref(getInitialCompactHeader())
 
 // 模块初始化时立刻挂载主题属性
 applyTheme(theme.value)
@@ -92,6 +101,11 @@ watch(theme, (value) => {
     } catch (e) {}
     applyTheme(value)
 }, {immediate: true})
+watch(compactHeader, (value) => {
+    try {
+        window.localStorage.setItem(KEY_COMPACT_HEADER, value ? '1' : '0')
+    } catch (e) {}
+})
 
 export function usePreferences() {
     function isFavorite(id) {
@@ -202,6 +216,9 @@ export function usePreferences() {
         pushRecent,
         clearRecent,
         prune,
+        compactHeader,
+        setCompactHeader: (val) => { compactHeader.value = !!val },
+        toggleCompactHeader: () => { compactHeader.value = !compactHeader.value },
         toggleCollapsed,
     }
 }

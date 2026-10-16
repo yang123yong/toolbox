@@ -33,6 +33,7 @@ const ICONS = {
     grid: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
     chevron: ['M9 6l6 6-6 6'],
     'chevron-down': ['M6 9l6 6 6-6'],
+    'chevron-up': ['M18 15l-6-6-6 6'],
     back: ['M19 12H5', 'M11 6l-6 6 6 6'],
     copy: ['M8 8h12v12H8z', 'M16 4H5a1 1 0 0 0-1 1v11h3'],
     check: ['M5 12.5l4.5 4.5L19 6.5'],

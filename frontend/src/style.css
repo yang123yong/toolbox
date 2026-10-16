@@ -764,7 +764,12 @@ select option {
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding: 16px 20px;
+    padding: 10px 18px 14px 18px;
+    transition: padding 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.content.compact-mode {
+    padding: 4px 16px 10px 16px;
 }
 
 .tab-pane-home {
@@ -1597,6 +1602,12 @@ select option {
     min-height: 0;
     height: 100%;
     overflow: hidden;
+    transition: gap 0.15s ease;
+}
+
+.compact-mode .tool-page,
+.tool-page:has(.tool-head.is-compact) {
+    gap: 8px;
 }
 
 .tool-page.standalone-mode {
@@ -1611,6 +1622,28 @@ select option {
     padding-bottom: 12px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tool-head.is-compact {
+    gap: 8px;
+    padding-bottom: 6px;
+}
+
+.tool-head.is-compact .tool-head-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+}
+
+.tool-head.is-compact .tool-head-text h2 {
+    font-size: 14.5px;
+    margin: 0;
+    cursor: default;
+}
+
+.tool-head.is-compact .tool-head-meta {
+    gap: 6px;
 }
 
 .tool-head-icon {
@@ -1622,6 +1655,7 @@ select option {
     border-radius: 9px;
     background-color: var(--bg-elevated);
     color: var(--accent);
+    transition: all 0.2s ease;
 }
 
 .tool-head-text {
@@ -1635,6 +1669,7 @@ select option {
     gap: 8px;
     margin: 0 0 4px;
     font-size: 17px;
+    transition: font-size 0.2s ease;
 }
 
 .tool-head-text p {

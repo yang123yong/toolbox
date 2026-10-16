@@ -1,3 +1,4 @@
+<!-- ToolSettingsModal.vue: 全局设置弹窗，包含主题外观、工作区紧凑模式、工具展示管理与授权许可证 -->
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import IconBase from '@/components/IconBase.vue'
@@ -27,7 +28,7 @@ const emit = defineEmits(['close'])
 // 工具与分类
 const { allCatalog, categories } = useCatalog()
 // 主题与显示偏好
-const { theme, setTheme, isToolVisible, setToolVisible, setAllToolsVisible, resetVisibleTools } = usePreferences()
+const { theme, setTheme, isToolVisible, setToolVisible, setAllToolsVisible, resetVisibleTools, compactHeader, toggleCompactHeader } = usePreferences()
 // 软件许可证授权
 const { licenseStatus, licenseLoading, applyLicense, revokeLicense, loadLicenseStatus } = useLicense()
 // 剪贴板与提示
@@ -385,6 +386,29 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                 <span class="radio-indicator" :class="{ checked: theme === 'light' }"></span>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- 工作区说明与布局偏好 -->
+        <div class="section-card">
+          <div class="section-title-wrap">
+            <h4 class="section-title">工作区说明与布局</h4>
+            <span class="section-subtitle">自定义工具顶部说明卡片的展示形式，释放垂直工作区空间</span>
+          </div>
+
+          <div class="setting-row-item">
+            <div class="setting-row-info">
+              <span class="setting-row-title">工具头部紧凑模式 (收起详细说明)</span>
+              <span class="setting-row-desc">默认将所有工具顶部的说明卡片收缩为极简单行，最大化扩充核心操作区与日志流视界</span>
+            </div>
+            <label class="switch-control" :title="compactHeader ? '点击切换为标准展开' : '点击切换为紧凑折叠'">
+              <input
+                type="checkbox"
+                :checked="compactHeader"
+                @change="toggleCompactHeader"
+              />
+              <span class="slider"></span>
+            </label>
           </div>
         </div>
       </div>
@@ -1446,6 +1470,34 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   display: flex;
   align-items: center;
   flex-shrink: 0;
+}
+
+.setting-row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background-color: var(--bg-card, #1e293b);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  margin-top: 10px;
+}
+
+.setting-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setting-row-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #f8fafc);
+}
+
+.setting-row-desc {
+  font-size: 11.5px;
+  color: var(--text-dim, #94a3b8);
 }
 
 /* 开关控件 Switch */
