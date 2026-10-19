@@ -556,9 +556,19 @@ html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
 .col-header {
   cursor: pointer;
   user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 .col-header:hover {
-  background: #e2e8f0;
+  background: var(--bg-hover, #e2e8f0);
+}
+.col-header:hover .col-title {
+  color: #1d4ed8;
+}
+.col-header.sorted {
+  background: rgba(59, 130, 246, 0.08);
+}
+.col-header.sorted:hover {
+  background: rgba(59, 130, 246, 0.15);
 }
 .col-checkbox {
   width: 32px;

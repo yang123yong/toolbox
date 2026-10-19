@@ -105,6 +105,18 @@ html[data-theme="dark"] .db-data-table thead,
 html[data-theme="dark"] .schema-table th {
   background: #1e293b !important;
 }
+html[data-theme="dark"] .col-header:hover {
+  background: #334155 !important;
+}
+html[data-theme="dark"] .col-header:hover .col-title {
+  color: #93c5fd !important;
+}
+html[data-theme="dark"] .col-header.sorted {
+  background: rgba(59, 130, 246, 0.2) !important;
+}
+html[data-theme="dark"] .col-header.sorted:hover {
+  background: rgba(59, 130, 246, 0.3) !important;
+}
 html[data-theme="dark"] .db-data-table th,
 html[data-theme="dark"] .db-data-table td,
 html[data-theme="dark"] .schema-table th,
