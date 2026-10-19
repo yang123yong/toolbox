@@ -245,7 +245,7 @@ defineProps({
             type="button"
             @click="toggleRuleEnabled(rule)"
           >
-            <IconBase :name="rule.enabled ? 'eye' : 'eye-off'" :size="15" />
+            <IconBase :name="rule.enabled ? 'eye' : 'eye-off'" :size="14" />
           </button>
 
           <!-- 5. 删除此行图标 -->
@@ -255,7 +255,7 @@ defineProps({
             type="button"
             @click="removeFilterRule(currentTab, rIdx)"
           >
-            <IconBase name="trash" :size="13" />
+            <IconBase name="trash" :size="14" />
           </button>
         </div>
       </div>

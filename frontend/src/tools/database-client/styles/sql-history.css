@@ -33,7 +33,7 @@
 .col-visibility-popover {
   position: absolute;
   top: calc(100% + 4px);
-  left: 0;
+  right: 0;
   z-index: 1200;
   min-width: 240px;
   max-width: 300px;

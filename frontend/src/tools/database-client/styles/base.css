@@ -761,12 +761,11 @@ html[data-theme="dark"] .tab-close-btn:hover {
   padding: 6px 12px;
   background: var(--bg-secondary, #f8fafc);
   border-bottom: 1px solid var(--border-color, #e2e8f0);
-  overflow-x: auto;
-  overflow-y: hidden;
-  white-space: nowrap;
+  position: relative;
+  z-index: 20;
+  overflow: visible;
   flex-shrink: 0;
   min-height: 44px;
-  scrollbar-width: thin;
 }
 .pane-toolbar::-webkit-scrollbar {
   height: 3px;

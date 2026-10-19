@@ -294,16 +294,16 @@ function handleGlobalPointerDown(e) {
   closeRowContextMenu()
   closeDbContextMenu()
 
-  // 若点击在筛选浮窗内或触发按钮上，不关闭筛选浮窗
-  if (e?.target?.closest && (e.target.closest('.filter-popover-card') || e.target.closest('.where-filter-trigger'))) {
-    return
-  }
-  if (currentTab.value && currentTab.value.showFilterPopover) {
+  // 若点击不在筛选浮窗内且不在触发按钮上，关闭筛选浮窗
+  const isInsideWhere = Boolean(e?.target?.closest && (e.target.closest('.filter-popover-card') || e.target.closest('.where-filter-trigger')))
+  if (!isInsideWhere && currentTab.value && currentTab.value.showFilterPopover) {
     currentTab.value.showFilterPopover = false
   }
 
-  if (closeAllDropdowns && (!e?.target?.closest || (!e.target.closest('.insert-dropdown-wrap') && !e.target.closest('.col-visibility-wrap')))) {
-    closeAllDropdowns();
+  // 若点击不在列显示/插入下拉内，关闭下拉
+  const isInsideDropdown = Boolean(e?.target?.closest && (e.target.closest('.insert-dropdown-wrap') || e.target.closest('.col-visibility-wrap') || e.target.closest('.col-visibility-popover')))
+  if (!isInsideDropdown && closeAllDropdowns) {
+    closeAllDropdowns()
   }
 }
 
