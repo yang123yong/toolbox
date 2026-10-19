@@ -4,7 +4,9 @@
     <div class="db-modal-card">
       <div class="modal-header">
         <h3>{{ isEditing ? '编辑连接' : (connForm.type === 'mysql' ? '新建 MySQL 连接' : '打开 SQLite 文件') }}</h3>
-        <button class="modal-close" @click="visible = false">✕</button>
+        <button class="modal-close" @click="visible = false">
+          <IconBase name="close" :size="14" />
+        </button>
       </div>
 
       <div class="modal-body">

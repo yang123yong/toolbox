@@ -1,8 +1,10 @@
-<!-- 导出 SQL 脚本弹窗：负责数据库与数据表转储配置（支持按表多选、每表独立配置结构/数据/两者、包含建库语句等）及文件下载 -->
+<!-- 导出 SQL 脚本弹窗总装组件：汇聚全局转储模式设置、每表独立转储配置清单及 .sql 文件生成下载 -->
 <script setup>
 import { computed, reactive } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
+import ExportGlobalConfig from './export-sql/ExportGlobalConfig.vue'
+import ExportTableList from './export-sql/ExportTableList.vue'
 
 const props = defineProps({
   silentRun: {
@@ -260,208 +262,30 @@ defineExpose({
             </div>
           </div>
         </div>
-        <button class="modal-close" @click="modal.visible = false">✕</button>
+        <button class="modal-close" type="button" @click="modal.visible = false">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
 
       <div class="modal-body export-sql-modal-body">
-        <!-- 导出内容设置 (单选) -->
-        <div class="dump-section">
-          <div class="dump-section-header">
-            <label class="dump-section-title">1. 全局预设导出内容 (支持一键批量应用)</label>
-          </div>
-          <div class="dump-type-grid">
-            <div
-              class="dump-type-card"
-              :class="{ active: modal.dumpType === 'both' }"
-              @click="batchSetDumpType('both')"
-            >
-              <div class="dump-card-header">
-                <input type="radio" :checked="modal.dumpType === 'both'" name="dumpType" />
-                <IconBase name="sparkle" :size="16" class="dump-card-icon" />
-                <span class="dump-card-title">表结构 + 表数据</span>
-              </div>
-              <div class="dump-card-desc">完整备份：导出建表 DDL 与 INSERT 数据行</div>
-            </div>
+        <!-- 1. 导出内容全局预设设置 -->
+        <ExportGlobalConfig
+          :modal="modal"
+          :batch-set-dump-type="batchSetDumpType"
+        />
 
-            <div
-              class="dump-type-card"
-              :class="{ active: modal.dumpType === 'structure' }"
-              @click="batchSetDumpType('structure')"
-            >
-              <div class="dump-card-header">
-                <input type="radio" :checked="modal.dumpType === 'structure'" name="dumpType" />
-                <IconBase name="table" :size="16" class="dump-card-icon" />
-                <span class="dump-card-title">仅导出表结构</span>
-              </div>
-              <div class="dump-card-desc">仅导出 CREATE TABLE 建表 DDL，无数据</div>
-            </div>
-
-            <div
-              class="dump-type-card"
-              :class="{ active: modal.dumpType === 'data' }"
-              @click="batchSetDumpType('data')"
-            >
-              <div class="dump-card-header">
-                <input type="radio" :checked="modal.dumpType === 'data'" name="dumpType" />
-                <IconBase name="file" :size="16" class="dump-card-icon" />
-                <span class="dump-card-title">仅导出表数据</span>
-              </div>
-              <div class="dump-card-desc">仅生成 INSERT INTO 数据语句，不含建表</div>
-            </div>
-          </div>
-
-          <!-- 高级选项 (如 CREATE DATABASE & DROP TABLE) -->
-          <div class="dump-extra-options">
-            <label v-if="modal.conn?.type === 'mysql'" class="dump-checkbox-label">
-              <input v-model="modal.createDb" type="checkbox" />
-              <span>包含 <code>CREATE DATABASE IF NOT EXISTS</code> 建库语句与 <code>USE</code> 切换语句</span>
-            </label>
-            <label class="dump-checkbox-label">
-              <input v-model="modal.dropTable" type="checkbox" />
-              <span>导出表结构时包含 <code>DROP TABLE IF EXISTS</code> 语句 (推荐)</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- 数据表勾选与单表独立配置区域 -->
-        <div class="dump-section">
-          <div class="dump-table-header">
-            <label class="dump-section-title">
-              2. 选择数据表并独立配置每表导出类型
-              <span class="dump-count-badge">已选 {{ modal.selectedTables.length }} / {{ modal.availableTables.length }}</span>
-            </label>
-            <div class="dump-table-actions">
-              <button type="button" class="dump-link-btn" @click="selectAllExportTables">全选</button>
-              <span class="dump-sep">|</span>
-              <button type="button" class="dump-link-btn" @click="deselectAllExportTables">清空</button>
-              <span class="dump-sep">|</span>
-              <button type="button" class="dump-link-btn" @click="invertExportTableSelection">反选</button>
-            </div>
-          </div>
-
-          <!-- 搜索过滤条与快捷批量设置条 -->
-          <div class="dump-filter-and-batch">
-            <div class="dump-search-bar">
-              <IconBase name="search" :size="13" class="dump-search-icon" />
-              <input
-                v-model="modal.tableSearch"
-                type="text"
-                class="dump-search-input"
-                placeholder="过滤表名或表备注..."
-              />
-              <button
-                v-if="modal.tableSearch"
-                class="dump-search-clear"
-                @click="modal.tableSearch = ''"
-              >✕</button>
-            </div>
-            <div class="dump-batch-tags">
-              <span class="dump-batch-hint">快捷批量设为:</span>
-              <button
-                type="button"
-                class="dump-batch-pill"
-                :class="{ active: modal.dumpType === 'both' }"
-                @click="batchSetDumpType('both')"
-              >
-                <IconBase name="sparkle" :size="11" />
-                <span>结构+数据</span>
-              </button>
-              <button
-                type="button"
-                class="dump-batch-pill"
-                :class="{ active: modal.dumpType === 'structure' }"
-                @click="batchSetDumpType('structure')"
-              >
-                <IconBase name="table" :size="11" />
-                <span>仅结构</span>
-              </button>
-              <button
-                type="button"
-                class="dump-batch-pill"
-                :class="{ active: modal.dumpType === 'data' }"
-                @click="batchSetDumpType('data')"
-              >
-                <IconBase name="file" :size="11" />
-                <span>仅数据</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 表格列表容器 -->
-          <div class="dump-table-list-wrap">
-            <div v-if="modal.loadingTables" class="dump-table-loading">
-              <div class="tb-loading-spinner mini"></div>
-              <span>正在读取数据表列表...</span>
-            </div>
-            <div v-else-if="!modal.availableTables.length" class="dump-table-empty">
-              <span>当前数据库下暂无可导出的数据表</span>
-            </div>
-            <div v-else-if="!filteredExportTables.length" class="dump-table-empty">
-              <span>未匹配到符合「{{ modal.tableSearch }}」的数据表</span>
-            </div>
-            <div v-else class="dump-table-list">
-              <div
-                v-for="tbl in filteredExportTables"
-                :key="tbl.name"
-                class="dump-table-item"
-                :class="{ selected: modal.selectedTables.includes(tbl.name) }"
-                @click="toggleExportTable(tbl.name)"
-              >
-                <input
-                  type="checkbox"
-                  :checked="modal.selectedTables.includes(tbl.name)"
-                  @click.stop="toggleExportTable(tbl.name)"
-                />
-                <span class="dump-table-icon">
-                  <svg class="table-svg-icon mini" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                    <line x1="3" y1="9" x2="21" y2="9"></line>
-                    <line x1="9" y1="9" x2="9" y2="20"></line>
-                  </svg>
-                </span>
-                <div class="dump-table-info-col">
-                  <div class="dump-table-main-row">
-                    <span class="dump-table-name" :title="tbl.name">{{ tbl.name }}</span>
-                    <span v-if="tbl.type === 'view'" class="dump-table-badge view">VIEW</span>
-                    <span class="dump-table-rows" v-if="tbl.rows !== undefined">{{ Number(tbl.rows).toLocaleString() }} 行</span>
-                  </div>
-                  <div v-if="tbl.comment" class="dump-table-comment" :title="tbl.comment">{{ tbl.comment }}</div>
-                </div>
-
-                <!-- 针对该单表独立的导出模式分段切换器 -->
-                <div class="dump-item-seg-wrap" @click.stop>
-                  <button
-                    type="button"
-                    class="dump-seg-btn"
-                    :class="{ active: getTableDumpType(tbl.name) === 'both' }"
-                    title="导出表结构和数据"
-                    @click="setTableDumpType(tbl.name, 'both')"
-                  >
-                    结构+数据
-                  </button>
-                  <button
-                    type="button"
-                    class="dump-seg-btn"
-                    :class="{ active: getTableDumpType(tbl.name) === 'structure' }"
-                    title="仅导出表结构 (DDL)"
-                    @click="setTableDumpType(tbl.name, 'structure')"
-                  >
-                    仅结构
-                  </button>
-                  <button
-                    type="button"
-                    class="dump-seg-btn"
-                    :class="{ active: getTableDumpType(tbl.name) === 'data' }"
-                    title="仅导出表数据 (INSERT)"
-                    @click="setTableDumpType(tbl.name, 'data')"
-                  >
-                    仅数据
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <!-- 2. 数据表勾选与单表独立配置区域 -->
+        <ExportTableList
+          :modal="modal"
+          :filtered-export-tables="filteredExportTables"
+          :select-all-export-tables="selectAllExportTables"
+          :deselect-all-export-tables="deselectAllExportTables"
+          :invert-export-table-selection="invertExportTableSelection"
+          :batch-set-dump-type="batchSetDumpType"
+          :toggle-export-table="toggleExportTable"
+          :get-table-dump-type="getTableDumpType"
+          :set-table-dump-type="setTableDumpType"
+        />
       </div>
 
       <div class="modal-footer export-sql-modal-footer">
@@ -476,9 +300,10 @@ defineExpose({
           </span>
         </div>
         <div class="footer-buttons">
-          <button class="tb-btn" @click="modal.visible = false">取消</button>
+          <button class="tb-btn" type="button" @click="modal.visible = false">取消</button>
           <button
             class="tb-btn primary"
+            type="button"
             :disabled="modal.exporting || modal.selectedTables.length === 0"
             @click="submitExportSql"
           >

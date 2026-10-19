@@ -90,7 +90,14 @@
                     <div v-if="getExplainDiagnostic(currentTab.result)" class="explain-diagnostic-card" :class="getExplainDiagnostic(currentTab.result).level">
                       <div class="explain-diagnostic-header">
                         <span class="diagnostic-badge" :class="getExplainDiagnostic(currentTab.result).level">
-                          {{ getExplainDiagnostic(currentTab.result).level === 'good' ? '● 性能优异' : (getExplainDiagnostic(currentTab.result).level === 'warning' ? '▲ 存在优化空间' : '✕ 发现性能风险') }}
+                          <IconBase
+                            :name="getExplainDiagnostic(currentTab.result).level === 'good' ? 'check' : (getExplainDiagnostic(currentTab.result).level === 'warning' ? 'alert' : 'close')"
+                            :size="12"
+                            style="margin-right: 4px;"
+                          />
+                          <span>
+                            {{ getExplainDiagnostic(currentTab.result).level === 'good' ? '性能优异' : (getExplainDiagnostic(currentTab.result).level === 'warning' ? '存在优化空间' : '发现性能风险') }}
+                          </span>
                         </span>
                         <span class="diagnostic-summary">{{ getExplainDiagnostic(currentTab.result).summary }}</span>
                         <button
@@ -98,7 +105,7 @@
                           title="点击查看 EXPLAIN 执行计划深度解读指南"
                           @click="openExplainGuide"
                         >
-                          <span class="guide-btn-icon">!</span>
+                          <IconBase name="alert-circle" :size="12" class="guide-btn-icon" />
                           <span>解读指南</span>
                         </button>
                       </div>

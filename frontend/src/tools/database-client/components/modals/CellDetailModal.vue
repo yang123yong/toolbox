@@ -187,7 +187,9 @@ defineExpose({
           </span>
           <span v-if="modal.isValidJson" class="cell-status-tag json-status">合法 JSON</span>
         </div>
-        <button class="modal-close" @click="modal.visible = false">✕</button>
+        <button class="modal-close" @click="modal.visible = false">
+          <IconBase name="close" :size="14" />
+        </button>
       </div>
       <div class="cell-detail-toolbar">
         <button class="tb-btn small" title="格式化多行 JSON 缩进" :disabled="modal.isNull" @click="formatCellDetailJson">

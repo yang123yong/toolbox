@@ -120,7 +120,9 @@ defineExpose({
           <IconBase name="file" :size="16" />
           <span>运行本地 .sql 脚本文件</span>
         </h4>
-        <button class="modal-close" @click="modal.visible = false">✕</button>
+        <button class="modal-close" @click="modal.visible = false">
+          <IconBase name="close" :size="14" />
+        </button>
       </div>
       <div class="modal-body">
         <div class="form-row-grid">

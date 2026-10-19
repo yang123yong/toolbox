@@ -1,5 +1,7 @@
 <!-- MQTT 新增订阅弹窗组件：支持通配符主题输入、QoS 等级选择与 8 种高辨识度专属主题标识色彩挑选 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   show: {
     type: Boolean,
@@ -26,7 +28,9 @@ const emit = defineEmits([
     <div class="modal-card">
       <div class="modal-header">
         <h3>新增主题订阅</h3>
-        <button class="modal-close-btn" type="button" @click="emit('close')">✕</button>
+        <button class="modal-close-btn" type="button" @click="emit('close')">
+          <IconBase name="close" :size="14" />
+        </button>
       </div>
 
       <div class="modal-body">
@@ -73,20 +77,12 @@ const emit = defineEmits([
               type="button"
               @click="newSub.color = c"
             >
-              <svg
+              <IconBase
                 v-if="newSub.color === c"
+                name="check"
+                :size="12"
                 class="color-check-icon"
-                viewBox="0 0 24 24"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="#ffffff"
-                stroke-width="3.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
+              />
             </button>
           </div>
         </div>

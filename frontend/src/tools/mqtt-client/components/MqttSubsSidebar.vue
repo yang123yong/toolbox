@@ -1,5 +1,7 @@
 <!-- MQTT 主题订阅侧边栏组件：展示订阅主题清单、QoS 级别徽章、专属主题色彩圆盘与快捷取消订阅操作 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   subscriptions: {
     type: Array,
@@ -31,7 +33,8 @@ const emit = defineEmits([
         <span class="count-badge">{{ subscriptions.length }}</span>
       </div>
       <button class="btn-primary btn-sm" type="button" @click="emit('open-add-modal')">
-        + 新增订阅
+        <IconBase name="plus" :size="12" />
+        <span>新增订阅</span>
       </button>
     </div>
 
@@ -39,14 +42,10 @@ const emit = defineEmits([
     <div class="subs-list-wrap">
       <div v-if="subscriptions.length === 0" class="empty-subs-hint">
         <div class="empty-icon">
-          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4.93 19.07a10 10 0 0 1 0-14.14M19.07 4.93a10 10 0 0 1 0 14.14"/>
-            <path d="M7.76 16.24a6 6 0 0 1 0-8.48M16.24 7.76a6 6 0 0 1 0 8.48"/>
-            <circle cx="12" cy="12" r="2" fill="currentColor"/>
-          </svg>
+          <IconBase name="mqtt" :size="32" />
         </div>
         <div>暂无订阅主题</div>
-        <div class="empty-sub-tip">点击右上角「+ 新增订阅」或下方快捷主题开始接收消息</div>
+        <div class="empty-sub-tip">点击右上角「新增订阅」或下方快捷主题开始接收消息</div>
 
         <div class="quick-subs-box">
           <div class="quick-title">快捷预设主题:</div>
@@ -89,7 +88,7 @@ const emit = defineEmits([
               type="button"
               @click="emit('unsubscribe', sub.topic)"
             >
-              ✕
+              <IconBase name="close" :size="10" />
             </button>
           </div>
         </div>
