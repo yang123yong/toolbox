@@ -1,0 +1,23 @@
+/* base.css: 端口占用排查容器尺寸、弹性骨架与基础排版样式 */
+
+.port-inspector-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 12px;
+  overflow: hidden;
+  padding: 4px;
+}
+
+.port-inspector-container .spinning {
+  animation: port-spin 1s linear infinite;
+}
+
+@keyframes port-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

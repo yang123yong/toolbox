@@ -1,0 +1,54 @@
+/* theme.css: 浅色与深色模式高反差对比度强化及双主题保障 */
+
+html[data-theme="light"] .port-inspector-container .export-btn {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #334155;
+}
+
+html[data-theme="light"] .port-inspector-container .export-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(29, 78, 216, 0.08);
+}
+
+html[data-theme="light"] .port-inspector-container .sortable-th:hover {
+  background-color: rgba(15, 23, 42, 0.04);
+  color: #0f172a;
+}
+
+html[data-theme="light"] .port-inspector-container .sortable-th.active {
+  color: #1d4ed8;
+}
+
+html[data-theme="light"] .port-inspector-container .sort-icon.active {
+  color: #1d4ed8;
+}
+
+html[data-theme="light"] .port-inspector-container .port-row:hover {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+html[data-theme="light"] .port-inspector-container .btn-icon {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #334155;
+}
+
+html[data-theme="light"] .port-inspector-container .btn-icon:hover {
+  background: rgba(29, 78, 216, 0.08);
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
+html[data-theme="light"] .port-inspector-container .btn-icon.btn-web:hover {
+  border-color: #0284c7;
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+html[data-theme="light"] .port-inspector-container .btn-icon.btn-folder:hover {
+  border-color: #d97706;
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.1);
+}

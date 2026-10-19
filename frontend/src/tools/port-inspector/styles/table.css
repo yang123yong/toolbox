@@ -1,0 +1,338 @@
+/* table.css: 端口数据表格、排序列头、协议/状态徽章与行内操作按钮样式 */
+
+.port-inspector-container .table-card {
+  flex: 1;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.port-inspector-container .table-responsive {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.port-inspector-container .port-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.port-inspector-container .port-table th {
+  position: sticky;
+  top: 0;
+  background-color: var(--bg-card);
+  color: var(--text-dim);
+  font-weight: 500;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  z-index: 2;
+  white-space: nowrap;
+}
+
+.port-inspector-container .sortable-th {
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s ease;
+}
+
+.port-inspector-container .sortable-th:hover {
+  background-color: var(--bg-hover, rgba(255, 255, 255, 0.05));
+  color: var(--text);
+}
+
+.port-inspector-container .sortable-th.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.port-inspector-container .th-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.port-inspector-container .sort-icon {
+  font-size: 11px;
+  color: var(--text-dim);
+  opacity: 0.4;
+  transition: all 0.15s;
+  user-select: none;
+}
+
+.port-inspector-container .sort-icon.active {
+  opacity: 1;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.port-inspector-container .port-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.port-inspector-container .port-row:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+/* 协议标识徽章 */
+.port-inspector-container .proto-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.port-inspector-container .proto-badge.tcp {
+  background: rgba(88, 166, 255, 0.15);
+  color: #58a6ff;
+  border: 1px solid rgba(88, 166, 255, 0.3);
+}
+
+.port-inspector-container .proto-badge.udp {
+  background: rgba(188, 140, 255, 0.15);
+  color: #bc8cff;
+  border: 1px solid rgba(188, 140, 255, 0.3);
+}
+
+/* 本地地址与端口号 */
+.port-inspector-container .local-addr-cell {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.port-inspector-container .port-num {
+  font-family: Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.port-inspector-container .addr-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: Consolas, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.port-inspector-container .foreign-addr-cell {
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.port-inspector-container .foreign-addr-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  cursor: default;
+}
+
+/* 状态徽章 */
+.port-inspector-container .state-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.port-inspector-container .state-badge.listening {
+  background: rgba(63, 185, 80, 0.15);
+  color: #3fb950;
+  border: 1px solid rgba(63, 185, 80, 0.3);
+}
+
+.port-inspector-container .state-badge.established {
+  background: rgba(88, 166, 255, 0.15);
+  color: #58a6ff;
+  border: 1px solid rgba(88, 166, 255, 0.3);
+}
+
+.port-inspector-container .state-badge.other {
+  background: var(--code-bg);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
+/* PID */
+.port-inspector-container .pid-badge {
+  font-family: Consolas, monospace;
+  background: var(--code-bg);
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+/* 进程名与路径 */
+.port-inspector-container .proc-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.port-inspector-container .proc-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.port-inspector-container .proc-name {
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.port-inspector-container .proc-path {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  display: block;
+  opacity: 0.85;
+}
+
+.port-inspector-container .sys-tag {
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(210, 153, 34, 0.15);
+  color: #d29922;
+  border: 1px solid rgba(210, 153, 34, 0.3);
+  flex-shrink: 0;
+}
+
+/* 操作按钮 */
+.port-inspector-container .btn-group-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.port-inspector-container .btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  box-sizing: border-box;
+  flex-shrink: 0 !important;
+}
+
+.port-inspector-container .btn-icon svg {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  display: block;
+  flex-shrink: 0;
+}
+
+.port-inspector-container .btn-icon:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-subtle, rgba(59, 130, 246, 0.1));
+}
+
+.port-inspector-container .btn-icon.btn-web:hover {
+  border-color: #0284c7;
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.12);
+}
+
+.port-inspector-container .btn-icon.btn-folder:hover {
+  border-color: #d97706;
+  color: #d97706;
+  background: rgba(217, 119, 6, 0.12);
+}
+
+.port-inspector-container .btn-kill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(248, 81, 73, 0.3);
+  background: rgba(248, 81, 73, 0.1);
+  color: #f85149;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.2;
+}
+
+.port-inspector-container .btn-kill:hover:not(:disabled) {
+  background: #f85149;
+  color: #ffffff;
+}
+
+.port-inspector-container .btn-kill:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.port-inspector-container .empty-cell {
+  text-align: center;
+  padding: 40px !important;
+  color: var(--text-dim);
+}
+
+.port-inspector-container .loading-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}

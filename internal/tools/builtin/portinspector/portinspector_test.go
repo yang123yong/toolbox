@@ -1,3 +1,4 @@
+// portinspector_test.go: 端口占用排查单元测试集合
 package portinspector
 
 import (
