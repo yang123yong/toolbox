@@ -1,4 +1,4 @@
-/* json-formatter.css: JSON 格式化与交互树双栏自适应布局样式 */
+/* json-formatter.css: JSON 格式化工具单框全屏交互布局样式 */
 
 .json-formatter-container {
   display: flex;
@@ -9,24 +9,5 @@
   box-sizing: border-box;
   padding: 10px 14px 14px 14px;
   overflow: hidden;
-}
-
-.json-dual-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
   flex: 1;
-  min-height: 0;
-  height: 100%;
-}
-
-@media (max-width: 960px) {
-  .json-dual-columns {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow-y: auto;
-  }
-  .json-formatter-container {
-    overflow-y: auto;
-  }
 }
