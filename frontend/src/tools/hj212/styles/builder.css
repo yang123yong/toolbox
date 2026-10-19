@@ -1,0 +1,221 @@
+/* builder.css: HJ212 报文组包面板与 CP 数据区参数表格样式 */
+
+.hj212-container .cp-section-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--bg-panel);
+}
+
+.hj212-container .cp-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hj212-container .cp-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hj212-container .cp-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hj212-container .cp-mode-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+}
+
+.hj212-container .cp-mode-btn {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hj212-container .cp-mode-btn:hover {
+  color: var(--text);
+}
+
+.hj212-container .cp-mode-btn.active {
+  background: var(--accent);
+  color: var(--btn-text, #ffffff);
+  font-weight: 600;
+}
+
+.hj212-container .cp-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hj212-container .cp-params-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hj212-container .cp-table-wrap {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel);
+}
+
+.hj212-container .cp-params-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.hj212-container .cp-params-table th {
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.hj212-container .cp-params-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.hj212-container .cp-params-table tr:last-child td {
+  border-bottom: none;
+}
+
+.hj212-container .cp-params-table tr.row-disabled {
+  opacity: 0.5;
+}
+
+.hj212-container .cp-checkbox {
+  cursor: pointer;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}
+
+.hj212-container .cp-input {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg, var(--bg-panel));
+  color: var(--text);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.hj212-container .cp-input:focus {
+  border-color: var(--accent);
+}
+
+.hj212-container .cp-select {
+  width: 100%;
+  padding: 6px 6px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input-bg, var(--bg-panel));
+  color: var(--text);
+  outline: none;
+  cursor: pointer;
+}
+
+.hj212-container .cp-select option {
+  background: var(--bg-panel);
+  color: var(--text);
+}
+
+.hj212-container .cp-select:focus {
+  border-color: var(--accent);
+}
+
+.hj212-container .cp-del-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hj212-container .cp-del-btn:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.hj212-container .cp-preview-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.hj212-container .preview-label {
+  color: var(--text-dim);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.hj212-container .preview-content {
+  color: var(--accent);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  word-break: break-all;
+}
+
+.hj212-container .cp-raw-box textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg, var(--bg-panel));
+  color: var(--text);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 13px;
+  outline: none;
+  resize: vertical;
+  line-height: 1.55;
+  box-sizing: border-box;
+}
+
+.hj212-container .cp-raw-box textarea:focus {
+  border-color: var(--accent);
+}

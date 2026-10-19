@@ -1,3 +1,4 @@
+// w200pwatch_test.go: 欧孚 W200P 腕表协议报文编解码单元测试集合
 package w200pwatch
 
 import (

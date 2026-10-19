@@ -1,0 +1,9 @@
+/* parser.css: HJ212 报文解析面板、字段拆解表格与参数详情样式 */
+
+.hj212-container .panel-parse .sub-title {
+  margin-top: 14px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}

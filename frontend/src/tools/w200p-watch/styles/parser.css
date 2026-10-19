@@ -1,0 +1,63 @@
+/* parser.css: 预设示例栏、解析卡片、数据拆解表格与标签徽章样式 */
+
+.w200p-container .sample-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--bg-elevated);
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+.w200p-container .sample-label {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.w200p-container .sample-btn {
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+.w200p-container .pkt-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.w200p-container .pkt-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.w200p-container .pkt-title {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--accent);
+}
+
+.w200p-container .dir-badge {
+  background: rgba(90, 169, 255, 0.15);
+  color: var(--accent);
+  border: 1px solid rgba(90, 169, 255, 0.3);
+}
+
+.w200p-container .val-cell {
+  color: var(--accent);
+}
+
+.w200p-container .hex-cell {
+  color: #a855f7;
+}
+
+.w200p-container .table-wrap {
+  overflow-x: auto;
+}

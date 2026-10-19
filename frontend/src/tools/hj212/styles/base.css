@@ -1,0 +1,27 @@
+/* base.css: HJ212 协议工具通用容器、代码块与头部操作栏样式 */
+
+.hj212-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hj212-container .block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hj212-container .block-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hj212-container .hex-wrap {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  line-height: 1.6;
+}

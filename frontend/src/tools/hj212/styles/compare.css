@@ -1,0 +1,12 @@
+/* compare.css: HJ212 批量报文对照面板与校验状态标识样式 */
+
+.hj212-container .panel-compare .data-table td.reason {
+  color: var(--text-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.hj212-container .panel-compare .data-table td.mono {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 12.5px;
+}

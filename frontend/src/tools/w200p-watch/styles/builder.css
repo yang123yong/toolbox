@@ -1,0 +1,42 @@
+/* builder.css: 报文构建表单网格、选择器与生成结果样式 */
+
+.w200p-container .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.w200p-container .form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.w200p-container .form-grid label.full {
+  grid-column: 1 / -1;
+}
+
+.w200p-container .form-grid input,
+.w200p-container .form-grid select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.w200p-container .form-grid select option {
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+
+.w200p-container .form-grid input:focus,
+.w200p-container .form-grid select:focus {
+  border-color: var(--accent);
+}

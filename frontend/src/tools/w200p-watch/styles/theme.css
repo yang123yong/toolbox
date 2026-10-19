@@ -1,0 +1,51 @@
+/* theme.css: 浅色与深色模式高反差对比度强化及双主题保障 */
+
+html[data-theme="light"] .w200p-container .form-grid label {
+  color: #090d16 !important;
+}
+
+html[data-theme="light"] .w200p-container .form-grid input,
+html[data-theme="light"] .w200p-container .form-grid select {
+  background: #ffffff !important;
+  color: #090d16 !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}
+
+html[data-theme="light"] .w200p-container .form-grid select option {
+  background-color: #ffffff !important;
+  color: #090d16 !important;
+}
+
+html[data-theme="light"] .w200p-container .mono-box {
+  background: #ffffff !important;
+  color: #090d16 !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme="light"] .w200p-container .sample-bar {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="light"] .w200p-container .sample-label {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .w200p-container .pkt-card {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="light"] .w200p-container .sub-title {
+  color: #090d16 !important;
+}
+
+html[data-theme="light"] .w200p-container .dir-badge {
+  background: rgba(29, 78, 216, 0.1) !important;
+  color: #1d4ed8 !important;
+  border-color: rgba(29, 78, 216, 0.25) !important;
+}
+
+html[data-theme="light"] .w200p-container .hex-cell {
+  color: #7e22ce !important;
+}

@@ -1,0 +1,28 @@
+/* theme.css: HJ212 工具明暗主题自适应与对比度优化样式 */
+
+html[data-theme="light"] .hj212-container .cp-params-table th {
+  background: var(--bg-hover, #f1f5f9);
+  color: var(--text-dim, #64748b);
+}
+
+html[data-theme="light"] .hj212-container .cp-preview-bar {
+  background: var(--code-bg, #f8fafc);
+  border-color: var(--border, #e2e8f0);
+}
+
+html[data-theme="light"] .hj212-container .cp-del-btn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+html[data-theme="dark"] .hj212-container .cp-params-table th {
+  background: var(--bg-elevated, #1e293b);
+  color: var(--text-dim, #94a3b8);
+}
+
+html[data-theme="dark"] .hj212-container .cp-del-btn:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.4);
+}
