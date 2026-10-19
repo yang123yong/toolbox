@@ -1,5 +1,5 @@
-// useJsonFormatter.js: JSON 格式化与双栏交互状态管理，提供实时解析校验、树形路径展开折叠、搜索过滤与压缩转义
-import { ref, computed } from 'vue'
+// useJsonFormatter.js: JSON 格式化与交互状态管理，提供实时解析校验、树形折叠、属性过滤自动跳转定位与压缩转义
+import { ref, computed, watch, nextTick } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useToast } from '@/composables/useToast.js'
 
@@ -37,6 +37,7 @@ export function useJsonFormatter() {
   const indent = ref(2)
   const viewMode = ref('tree') // 'tree' | 'code'
   const searchQuery = ref('')
+  const currentMatchIndex = ref(0)
   const collapsedPaths = ref(new Set())
 
   // 解析状态计算
@@ -111,6 +112,117 @@ export function useJsonFormatter() {
     }
   })
 
+  // 搜索属性与键名匹配集
+  const searchMatches = computed(() => {
+    const query = searchQuery.value.trim().toLowerCase()
+    if (!query || !isValid.value || !parsedData.value) return []
+    const matches = []
+
+    function traverse(obj, curPath, keyName) {
+      let isMatch = false
+      if (keyName !== undefined && String(keyName).toLowerCase().includes(query)) {
+        isMatch = true
+      } else if (obj !== null && typeof obj !== 'object' && String(obj).toLowerCase().includes(query)) {
+        isMatch = true
+      }
+
+      if (isMatch) {
+        matches.push(curPath)
+      }
+
+      if (obj && typeof obj === 'object') {
+        if (Array.isArray(obj)) {
+          obj.forEach((item, idx) => {
+            traverse(item, `${curPath}[${idx}]`, idx)
+          })
+        } else {
+          Object.entries(obj).forEach(([k, v]) => {
+            traverse(v, `${curPath}.${k}`, k)
+          })
+        }
+      }
+    }
+
+    traverse(parsedData.value, '$', undefined)
+    return matches
+  })
+
+  const activeMatchPath = computed(() => {
+    if (searchMatches.value.length === 0) return ''
+    const idx = Math.min(Math.max(0, currentMatchIndex.value), searchMatches.value.length - 1)
+    return searchMatches.value[idx] || ''
+  })
+
+  // 提取路径的所有祖先路径，以确保其被展开
+  function getAncestors(targetPath) {
+    const ancestors = []
+    let cur = ''
+    const regex = /(\$|(?:\.[^.[\]]+)|(?:\[\d+\]))/g
+    let match
+    while ((match = regex.exec(targetPath)) !== null) {
+      cur += match[0]
+      if (cur !== targetPath) {
+        ancestors.push(cur)
+      }
+    }
+    return ancestors
+  }
+
+  // 自动展开目标节点的父层并平滑滚动定位
+  function jumpToActiveMatch() {
+    const target = activeMatchPath.value
+    if (!target) return
+
+    // 1. 确保所有父层折叠路径被展开，使目标节点能够被渲染在 DOM 中
+    const ancestors = getAncestors(target)
+    if (ancestors.length > 0 && collapsedPaths.value.size > 0) {
+      const next = new Set(collapsedPaths.value)
+      let changed = false
+      ancestors.forEach((anc) => {
+        if (next.has(anc)) {
+          next.delete(anc)
+          changed = true
+        }
+      })
+      if (changed) {
+        collapsedPaths.value = next
+      }
+    }
+
+    // 2. 在 DOM 更新后自动平滑滚动并居中聚焦
+    nextTick(() => {
+      setTimeout(() => {
+        try {
+          const el = document.querySelector(`[data-node-path="${CSS.escape(target)}"]`)
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+        } catch {
+          // 容错处理
+        }
+      }, 60)
+    })
+  }
+
+  function nextMatch() {
+    if (searchMatches.value.length <= 1) return
+    currentMatchIndex.value = (currentMatchIndex.value + 1) % searchMatches.value.length
+    jumpToActiveMatch()
+  }
+
+  function prevMatch() {
+    if (searchMatches.value.length <= 1) return
+    currentMatchIndex.value = (currentMatchIndex.value - 1 + searchMatches.value.length) % searchMatches.value.length
+    jumpToActiveMatch()
+  }
+
+  watch(searchQuery, (newVal) => {
+    currentMatchIndex.value = 0
+    if (newVal.trim()) {
+      jumpToActiveMatch()
+    }
+  })
+
   // 路径展开与折叠控制
   function togglePath(path) {
     const next = new Set(collapsedPaths.value)
@@ -159,7 +271,6 @@ export function useJsonFormatter() {
       return
     }
 
-    // 后端执行（记录执行耗时与日志）
     run({
       input: inputText.value,
       indent: Number(indent.value),
@@ -221,13 +332,11 @@ export function useJsonFormatter() {
     const raw = inputText.value.trim()
     if (!raw) return
     try {
-      // 若包含外层引号则直接 parse，否则包裹后再 parse
       const candidate = raw.startsWith('"') && raw.endsWith('"') ? raw : `"${raw}"`
       const unescaped = JSON.parse(candidate)
       inputText.value = unescaped
       showToast('已去除反斜杠转义', 'success', 1500)
     } catch {
-      // 备用基础正则反转义
       const replaced = raw
         .replace(/\\"/g, '"')
         .replace(/\\\\/g, '\\')
@@ -248,6 +357,7 @@ export function useJsonFormatter() {
   function clearAll() {
     inputText.value = ''
     searchQuery.value = ''
+    currentMatchIndex.value = 0
     collapsedPaths.value = new Set()
     runner.result = null
     runner.status = 'idle'
@@ -261,6 +371,11 @@ export function useJsonFormatter() {
     indent,
     viewMode,
     searchQuery,
+    currentMatchIndex,
+    searchMatches,
+    activeMatchPath,
+    nextMatch,
+    prevMatch,
     collapsedPaths,
     parsedResult,
     isValid,

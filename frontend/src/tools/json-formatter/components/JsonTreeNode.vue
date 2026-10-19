@@ -1,4 +1,4 @@
-<!-- JsonTreeNode.vue: JSON 可视化交互树节点组件，支持层级展开折叠、类型高亮、JSONPath 复制与子树快速提取 -->
+<!-- JsonTreeNode.vue: 仿 Redis 交互式 JSON 树状节点递归组件，支持层级折叠展开、类型徽标与路径复制 -->
 <script setup>
 import { computed } from 'vue'
 import IconBase from '@/components/IconBase.vue'
@@ -29,6 +29,10 @@ const props = defineProps({
     default: '$',
   },
   searchQuery: {
+    type: String,
+    default: '',
+  },
+  activeMatchPath: {
     type: String,
     default: '',
   },
@@ -79,6 +83,11 @@ const isMatchSearch = computed(() => {
   return false
 })
 
+// 当前聚焦的高亮匹配节点
+const isActiveMatch = computed(() => {
+  return Boolean(props.path && props.path === props.activeMatchPath)
+})
+
 function toggleCollapse() {
   if (!isCollapsible.value) return
   emit('toggle-path', props.path)
@@ -106,8 +115,13 @@ function copyPath() {
     <div
       :class="[
         'node-row',
-        { collapsible: isCollapsible, 'is-highlight': isMatchSearch }
+        {
+          collapsible: isCollapsible,
+          'is-highlight': isMatchSearch,
+          'is-active-match': isActiveMatch,
+        }
       ]"
+      :data-node-path="path"
       :style="{ paddingLeft: `${depth * 18}px` }"
       @click="toggleCollapse"
     >
@@ -158,12 +172,14 @@ function copyPath() {
           <IconBase name="copy" :size="11" />
           <span>复制</span>
         </button>
+
         <button
           class="btn-row-action"
           type="button"
-          :title="`复制 JSONPath: ${path}`"
+          :title="`复制完整路径: ${path}`"
           @click="copyPath"
         >
+          <IconBase name="split" :size="11" />
           <span>路径</span>
         </button>
       </div>
@@ -181,6 +197,7 @@ function copyPath() {
         :collapsed-paths="collapsedPaths"
         :path="isArray ? `${path}[${childKey}]` : `${path}.${childKey}`"
         :search-query="searchQuery"
+        :active-match-path="activeMatchPath"
         @toggle-path="$emit('toggle-path', $event)"
         @copy="(val, msg) => $emit('copy', val, msg)"
       />
@@ -224,6 +241,13 @@ function copyPath() {
 .node-row.is-highlight {
   background: rgba(245, 158, 11, 0.16) !important;
   outline: 1px dashed rgba(245, 158, 11, 0.4);
+}
+
+.node-row.is-active-match {
+  background: rgba(245, 158, 11, 0.28) !important;
+  outline: 1.5px solid #f59e0b !important;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  border-radius: 4px;
 }
 
 .tree-arrow {
@@ -300,51 +324,50 @@ function copyPath() {
   word-break: break-all;
 }
 
-.type-string {
+.node-val.type-string {
   color: #16a34a;
 }
 
-.type-number {
+.node-val.type-number {
   color: #2563eb;
 }
 
-.type-boolean {
-  color: #ea580c;
+.node-val.type-boolean {
+  color: #d97706;
   font-weight: 600;
 }
 
-.type-null {
-  color: #64748b;
+.node-val.type-null {
+  color: #94a3b8;
   font-style: italic;
 }
 
+/* 悬浮操作小工具组 */
 .row-actions {
-  margin-left: auto;
-  opacity: 0;
-  display: inline-flex;
+  display: none;
   align-items: center;
   gap: 4px;
+  margin-left: auto;
   padding-left: 12px;
-  transition: opacity 0.15s ease;
 }
 
 .node-row:hover .row-actions {
-  opacity: 1;
+  display: inline-flex;
 }
 
 .btn-row-action {
-  background: var(--bg-btn-ghost, rgba(0, 0, 0, 0.05));
-  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-  color: var(--text-secondary, #475569);
-  font-size: 11px;
-  cursor: pointer;
-  padding: 1px 6px;
-  border-radius: 3px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  line-height: 16px;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
   transition: all 0.15s ease;
+  line-height: 16px;
 }
 
 .btn-row-action:hover {
@@ -408,5 +431,16 @@ function copyPath() {
   background: #3b82f6;
   border-color: #3b82f6;
   color: #ffffff;
+}
+
+:global(html[data-theme="dark"] .json-tree-node .node-row.is-highlight) {
+  background: rgba(234, 179, 8, 0.2) !important;
+  outline-color: rgba(234, 179, 8, 0.5);
+}
+
+:global(html[data-theme="dark"] .json-tree-node .node-row.is-active-match) {
+  background: rgba(245, 158, 11, 0.35) !important;
+  outline-color: #f59e0b !important;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
 }
 </style>

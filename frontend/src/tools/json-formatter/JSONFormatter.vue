@@ -23,6 +23,11 @@ const {
   indent,
   viewMode,
   searchQuery,
+  currentMatchIndex,
+  searchMatches,
+  activeMatchPath,
+  nextMatch,
+  prevMatch,
   collapsedPaths,
   isValid,
   parsedData,
@@ -80,12 +85,16 @@ async function handleCopyNode(val, msg) {
     <template #toolbar>
       <JsonToolbar
         v-model:view-mode="viewMode"
-        v-model:search-query="searchQuery"
         v-model:indent="indent"
+        v-model:search-query="searchQuery"
+        :search-matches="searchMatches"
+        :current-match-index="currentMatchIndex"
         :is-valid="isValid"
         :parse-error="parseError"
         :stats="stats"
         :has-input="Boolean(inputText.trim())"
+        @next-match="nextMatch"
+        @prev-match="prevMatch"
         @format="formatCode()"
         @compact="compactCode()"
         @escape="escapeString"
@@ -108,6 +117,7 @@ async function handleCopyNode(val, msg) {
         :parse-error="parseError"
         :collapsed-paths="collapsedPaths"
         :search-query="searchQuery"
+        :active-match-path="activeMatchPath"
         :has-input="Boolean(inputText.trim())"
         @update:view-mode="viewMode = $event"
         @toggle-path="togglePath"

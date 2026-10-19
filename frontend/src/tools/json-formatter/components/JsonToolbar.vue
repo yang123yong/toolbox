@@ -1,4 +1,4 @@
-<!-- JsonToolbar.vue: JSON 格式化工具统一顶部操作栏，支持视图模式切换、格式化、压缩、转义、节点折叠与属性过滤 -->
+<!-- JsonToolbar.vue: JSON 格式化工具统一顶部操作栏，支持视图模式切换、格式化、压缩、折叠与属性过滤精准跳转 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 
@@ -14,6 +14,14 @@ defineProps({
   searchQuery: {
     type: String,
     default: '',
+  },
+  searchMatches: {
+    type: Array,
+    default: () => [],
+  },
+  currentMatchIndex: {
+    type: Number,
+    default: 0,
   },
   isValid: {
     type: Boolean,
@@ -37,6 +45,8 @@ defineEmits([
   'update:viewMode',
   'update:indent',
   'update:searchQuery',
+  'next-match',
+  'prev-match',
   'format',
   'compact',
   'escape',
@@ -130,7 +140,7 @@ defineEmits([
         <span>去转义</span>
       </button>
 
-      <!-- 树状视图专属控制：折叠全部、展开全部与快速属性过滤搜索 -->
+      <!-- 树状视图专属控制：折叠全部、展开全部与精准属性搜索自动定位跳转器 -->
       <template v-if="viewMode === 'tree' && hasInput && isValid">
         <div class="toolbar-divider"></div>
 
@@ -154,24 +164,49 @@ defineEmits([
           <span>全部折叠</span>
         </button>
 
-        <div class="search-filter-wrap">
+        <!-- 属性搜索与即时定位跳转控件 -->
+        <div class="search-filter-wrap" title="输入属性或键名，自动展开层级并平滑跳转聚焦">
           <IconBase name="search" :size="12" class="search-ico" />
           <input
             :value="searchQuery"
             type="text"
             class="search-filter-input font-mono"
-            placeholder="过滤属性/键名..."
+            placeholder="搜索属性并自动跳转..."
             @input="$emit('update:searchQuery', $event.target.value)"
+            @keydown.enter.exact.prevent="$emit('next-match')"
+            @keydown.shift.enter.prevent="$emit('prev-match')"
           />
-          <button
-            v-if="searchQuery"
-            class="btn-clear-search"
-            type="button"
-            title="清空搜索"
-            @click="$emit('update:searchQuery', '')"
-          >
-            ×
-          </button>
+          <div v-if="searchQuery.trim()" class="search-actions">
+            <span :class="['match-counter', { 'no-match': searchMatches.length === 0 }]">
+              {{ searchMatches.length > 0 ? `${currentMatchIndex + 1}/${searchMatches.length}` : '无匹配' }}
+            </span>
+            <button
+              class="btn-search-nav"
+              type="button"
+              title="跳转至上一个匹配项 (Shift + Enter)"
+              :disabled="searchMatches.length <= 1"
+              @click="$emit('prev-match')"
+            >
+              ▲
+            </button>
+            <button
+              class="btn-search-nav"
+              type="button"
+              title="跳转至下一个匹配项 (Enter)"
+              :disabled="searchMatches.length <= 1"
+              @click="$emit('next-match')"
+            >
+              ▼
+            </button>
+            <button
+              class="btn-clear-search"
+              type="button"
+              title="清空搜索"
+              @click="$emit('update:searchQuery', '')"
+            >
+              ×
+            </button>
+          </div>
         </div>
       </template>
     </div>
@@ -229,231 +264,5 @@ defineEmits([
 </template>
 
 <style scoped>
-.json-toolbar-container {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.toolbar-left-group,
-.toolbar-right-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-/* 仿 Redis 键详情样式的单选分段控制器，杜绝按钮内部垂直断行 */
-.view-mode-toggle {
-  display: inline-flex;
-  align-items: center;
-  background: var(--bg-hover, #f0f2f5);
-  padding: 2px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color, #cbd5e1);
-  height: 28px;
-  box-sizing: border-box;
-  flex-shrink: 0;
-}
-
-.btn-toggle-item {
-  background: none;
-  border: none;
-  height: 22px;
-  padding: 0 10px;
-  font-size: 12px;
-  color: var(--text-secondary, #64748b);
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  line-height: 1;
-}
-
-.btn-toggle-item:hover {
-  color: var(--text-primary, #0f172a);
-}
-
-.btn-toggle-item.active {
-  background: var(--bg-primary, #ffffff);
-  color: var(--brand-primary, #3b82f6);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-.toolbar-inline-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-secondary, #475569);
-  white-space: nowrap;
-}
-
-.custom-select {
-  padding: 3px 8px;
-  border-radius: 4px;
-  border: 1px solid var(--border-color, #cbd5e1);
-  background: var(--bg-primary, #ffffff);
-  color: var(--text-primary, #0f172a);
-  font-size: 12px;
-  cursor: pointer;
-  outline: none;
-  height: 28px;
-  box-sizing: border-box;
-}
-
-.toolbar-divider {
-  width: 1px;
-  height: 18px;
-  background: var(--border-color, rgba(0, 0, 0, 0.1));
-  margin: 0 2px;
-  flex-shrink: 0;
-}
-
-/* 属性搜索过滤输入框 */
-.search-filter-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.search-ico {
-  position: absolute;
-  left: 8px;
-  color: var(--text-dim, #94a3b8);
-  pointer-events: none;
-}
-
-.search-filter-input {
-  height: 28px;
-  padding: 0 24px 0 26px;
-  border: 1px solid var(--border-color, #cbd5e1);
-  border-radius: 4px;
-  font-size: 12px;
-  background: var(--bg-primary, #ffffff);
-  color: var(--text-primary, #0f172a);
-  outline: none;
-  width: 140px;
-  transition: all 0.15s ease;
-  box-sizing: border-box;
-}
-
-.search-filter-input:focus {
-  width: 180px;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
-}
-
-.btn-clear-search {
-  position: absolute;
-  right: 6px;
-  background: none;
-  border: none;
-  color: var(--text-dim, #94a3b8);
-  font-size: 14px;
-  cursor: pointer;
-  line-height: 1;
-  padding: 0 2px;
-}
-
-.btn-clear-search:hover {
-  color: var(--text-primary, #0f172a);
-}
-
-.status-indicator-box {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 12px;
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.status-pill.status-valid {
-  background: rgba(16, 185, 129, 0.12);
-  color: #059669;
-  border: 1px solid rgba(16, 185, 129, 0.25);
-}
-
-.status-pill.status-invalid {
-  background: rgba(239, 68, 68, 0.12);
-  color: #dc2626;
-  border: 1px solid rgba(239, 68, 68, 0.25);
-}
-
-.stat-pill {
-  font-size: 11.5px;
-  color: var(--text-dim, #64748b);
-  background: var(--bg-hover, rgba(0, 0, 0, 0.04));
-  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
-  padding: 4px 8px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-
-/* 暗黑模式自适应 */
-:global(html[data-theme="dark"] .view-mode-toggle) {
-  background: #1e293b;
-  border-color: rgba(255, 255, 255, 0.12);
-}
-
-:global(html[data-theme="dark"] .btn-toggle-item) {
-  color: #94a3b8;
-}
-
-:global(html[data-theme="dark"] .btn-toggle-item:hover) {
-  color: #f1f5f9;
-}
-
-:global(html[data-theme="dark"] .btn-toggle-item.active) {
-  background: #0f172a;
-  color: #38bdf8;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-:global(html[data-theme="dark"] .custom-select),
-:global(html[data-theme="dark"] .search-filter-input) {
-  border-color: rgba(255, 255, 255, 0.15);
-  background: #1e293b;
-  color: #f1f5f9;
-}
-
-:global(html[data-theme="dark"] .toolbar-divider) {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-:global(html[data-theme="dark"] .status-pill.status-valid) {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34d399;
-  border-color: rgba(16, 185, 129, 0.3);
-}
-
-:global(html[data-theme="dark"] .status-pill.status-invalid) {
-  background: rgba(239, 68, 68, 0.18);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.3);
-}
-
-:global(html[data-theme="dark"] .stat-pill) {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
-}
+@import '../styles/json-toolbar.css';
 </style>

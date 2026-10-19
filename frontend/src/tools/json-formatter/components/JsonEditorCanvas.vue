@@ -33,6 +33,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  activeMatchPath: {
+    type: String,
+    default: '',
+  },
   hasInput: {
     type: Boolean,
     default: false,
@@ -135,6 +139,7 @@ function handleKeydown(e) {
             :collapsed-paths="collapsedPaths"
             path="$"
             :search-query="searchQuery"
+            :active-match-path="activeMatchPath"
             @toggle-path="$emit('toggle-path', $event)"
             @copy="(val, msg) => $emit('copy', val, msg)"
           />
