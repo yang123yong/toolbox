@@ -1,3 +1,4 @@
+// 快捷记事本编辑输入防抖、撤销重做历史栈与 Markdown 渲染 Composable
 import { computed, ref, watch } from 'vue'
 
 export function useNotepadEditor({ state, activeFile, getNodeDisplayName, triggerSave, flushSave, editorTextarea, lineNumbersEl }) {

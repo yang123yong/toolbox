@@ -1,3 +1,4 @@
+// 快捷记事本核心树结构、标签页状态流转与本地持久化组合式函数
 import { computed, reactive, watch, onUnmounted } from 'vue'
 
 export function useNotepadState(runner) {

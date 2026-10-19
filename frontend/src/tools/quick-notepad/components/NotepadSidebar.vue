@@ -1,3 +1,4 @@
+<!-- 快捷记事本左侧目录树、全局搜索与回收站导航侧边栏组件 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 

@@ -1,3 +1,4 @@
+<!-- 快捷记事本文本/Markdown 编辑视口与分屏预览容器组件 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 

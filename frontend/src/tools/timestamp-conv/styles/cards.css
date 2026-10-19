@@ -1,0 +1,131 @@
+/* 时间戳转换卡片外框、表单输入行与预设按钮样式 */
+.card-box {
+  background: var(--bg-card, #16202c);
+  border: 1px solid var(--border, #2a384b);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.card-head {
+  padding: 12px 16px;
+  background: var(--bg-header, #192333);
+  border-bottom: 1px solid var(--border, #2a384b);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #f1f5f9);
+}
+
+.card-icon {
+  color: var(--accent, #38bdf8);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.preset-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.card-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.field-label {
+  font-size: 13px;
+  color: var(--text-dim, #94a3b8);
+  white-space: nowrap;
+}
+
+.ts-input {
+  background: var(--bg-input, #0f172a);
+  border: 1px solid var(--border, #2d3e52);
+  color: var(--text, #f1f5f9);
+  font-size: 13px;
+  padding: 6px 10px;
+  height: 32px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 200px;
+  font-family: Consolas, Monaco, monospace;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ts-input:focus {
+  border-color: var(--accent, #38bdf8);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+.ts-select {
+  background: var(--bg-input, #0f172a);
+  border: 1px solid var(--border, #2d3e52);
+  color: var(--text, #f1f5f9);
+  font-size: 13px;
+  padding: 0 8px;
+  height: 32px;
+  border-radius: 6px;
+  outline: none;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+  color: #ffffff;
+  border: none;
+  padding: 0 16px;
+  height: 32px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(24, 144, 255, 0.3);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #40a9ff 0%, #1890ff 100%);
+}
+
+.error-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}

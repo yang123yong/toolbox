@@ -1,0 +1,127 @@
+<!-- Unix 时间戳转换为日期时间卡片组件 -->
+<script setup>
+import IconBase from '@/components/IconBase.vue'
+
+defineProps({
+  tsState: {
+    type: Object,
+    required: true,
+  },
+})
+
+const emit = defineEmits(['convert', 'use-current-ts', 'copy'])
+</script>
+
+<template>
+  <div class="card-box">
+    <div class="card-head">
+      <div class="card-title">
+        <span class="card-icon">
+          <IconBase name="clock" :size="16" />
+        </span>
+        <span>Unix 时间戳 ➔ 日期时间 (Timestamp to Date)</span>
+      </div>
+      <button class="ghost small" type="button" @click="emit('use-current-ts')">
+        <IconBase name="clock" :size="12" />
+        <span>填入当前时间戳</span>
+      </button>
+    </div>
+
+    <div class="card-body">
+      <div class="form-row">
+        <label class="field-label">时间戳：</label>
+        <input
+          v-model="tsState.input"
+          type="text"
+          class="ts-input"
+          placeholder="请输入 10 位(秒) / 13 位(毫秒) 时间戳..."
+          @keyup.enter="emit('convert')"
+        />
+
+        <label class="field-label">单位：</label>
+        <select v-model="tsState.unit" class="ts-select" @change="emit('convert')">
+          <option value="auto">自动识别 (Auto)</option>
+          <option value="s">秒 (s)</option>
+          <option value="ms">毫秒 (ms)</option>
+          <option value="us">微秒 (µs)</option>
+          <option value="ns">纳秒 (ns)</option>
+        </select>
+
+        <label class="field-label">时区：</label>
+        <select v-model="tsState.timezone" class="ts-select" @change="emit('convert')">
+          <option value="local">本地时区 (Local)</option>
+          <option value="UTC">UTC (协调世界时)</option>
+          <option value="Asia/Shanghai">北京时间 (UTC+8)</option>
+          <option value="Asia/Tokyo">东京 (UTC+9)</option>
+          <option value="Europe/London">伦敦 (UTC+0)</option>
+          <option value="America/New_York">纽约 (UTC-5)</option>
+        </select>
+
+        <button class="btn-primary" type="button" @click="emit('convert')">
+          <IconBase name="arrow-down" :size="13" />
+          <span>转换日期</span>
+        </button>
+      </div>
+
+      <div v-if="tsState.error" class="error-tip">
+        <IconBase name="alert-circle" :size="14" />
+        <span>{{ tsState.error }}</span>
+      </div>
+
+      <!-- 转换结果网格 -->
+      <div v-if="tsState.result" class="result-grid">
+        <div class="res-item">
+          <span class="res-label">格式化日期时间 (Y-m-d H:i:s.ms)</span>
+          <div class="res-val-box">
+            <span class="res-val font-mono highlight">{{ tsState.result.formatted }}</span>
+            <button
+              class="copy-btn"
+              type="button"
+              @click="emit('copy', tsState.result.formatted, '格式化日期时间')"
+            >
+              <IconBase name="copy" :size="11" />
+              <span>复制</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="res-item">
+          <span class="res-label">ISO 8601 (RFC 3339)</span>
+          <div class="res-val-box">
+            <span class="res-val font-mono">{{ tsState.result.iso8601 }}</span>
+            <button
+              class="copy-btn"
+              type="button"
+              @click="emit('copy', tsState.result.iso8601, 'ISO 8601')"
+            >
+              <IconBase name="copy" :size="11" />
+              <span>复制</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="res-item">
+          <span class="res-label">RFC 2822 / 1123 格式</span>
+          <div class="res-val-box">
+            <span class="res-val font-mono">{{ tsState.result.rfc2822 }}</span>
+            <button
+              class="copy-btn"
+              type="button"
+              @click="emit('copy', tsState.result.rfc2822, 'RFC 2822')"
+            >
+              <IconBase name="copy" :size="11" />
+              <span>复制</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="res-item">
+          <span class="res-label">星期 / 年中第几天</span>
+          <div class="res-val-box">
+            <span class="res-val">{{ tsState.result.dayOfWeek }} (第 {{ tsState.result.dayOfYear }} 天) · 时区标识 [{{ tsState.result.timezoneName }}]</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,12 @@
+/* 时间戳转换工具容器与全局等宽字体基类样式 */
+.ts-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+  position: relative;
+}
+
+.font-mono {
+  font-family: Consolas, Monaco, monospace;
+}

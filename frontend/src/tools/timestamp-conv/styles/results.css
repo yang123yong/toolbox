@@ -1,0 +1,67 @@
+/* 时间戳转换结果多列网格、高亮数值与复制按钮样式 */
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.result-grid.grid-4 {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.res-item {
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--border, #243447);
+  padding: 10px 12px;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.res-label {
+  font-size: 12px;
+  color: var(--text-dim, #64748b);
+  font-weight: 500;
+}
+
+.res-val-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.res-val {
+  font-size: 13.5px;
+  color: var(--text, #f1f5f9);
+  word-break: break-all;
+}
+
+.res-val.highlight {
+  color: var(--code-color, #10b981);
+  font-weight: 700;
+}
+
+.copy-btn {
+  background: var(--code-bg, transparent);
+  border: 1px solid var(--border, #334155);
+  color: var(--accent, #38bdf8);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.copy-btn:hover {
+  background: var(--btn-active-bg, rgba(56, 189, 248, 0.15));
+  border-color: var(--accent, #38bdf8);
+}

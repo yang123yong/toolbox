@@ -1,3 +1,4 @@
+<!-- 快捷记事本主视图容器组件，负责协调目录树、标签页、编辑器与模态弹窗系统 -->
 <script setup>
 import { onMounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
@@ -11,16 +12,12 @@ import { useNotepadState } from './composables/useNotepadState.js'
 import { useNotepadEditor } from './composables/useNotepadEditor.js'
 import { useNotepadModals } from './composables/useNotepadModals.js'
 
-import IconBase from '@/components/IconBase.vue'
+import NotepadToolbar from './components/NotepadToolbar.vue'
 import NotepadSidebar from './components/NotepadSidebar.vue'
 import NotepadTabs from './components/NotepadTabs.vue'
 import NotepadEditor from './components/NotepadEditor.vue'
 import NotepadContextMenu from './components/NotepadContextMenu.vue'
-import CreateModal from './components/modals/CreateModal.vue'
-import RenameModal from './components/modals/RenameModal.vue'
-import MoveModal from './components/modals/MoveModal.vue'
-import DeleteModal from './components/modals/DeleteModal.vue'
-import TrashModal from './components/modals/TrashModal.vue'
+import NotepadModals from './components/modals/NotepadModals.vue'
 
 defineProps({
   tool: {
@@ -70,7 +67,6 @@ const {
 const editorTextarea = ref(null)
 const lineNumbersEl = ref(null)
 const previewContainerEl = ref(null)
-const fileImportInput = ref(null)
 
 const notepadEditor = useNotepadEditor({
   state,
@@ -122,19 +118,10 @@ const {
 } = notepadModals
 
 // 4. 文件导入触发
-function triggerFileImport() {
-  if (fileImportInput.value) {
-    fileImportInput.value.click()
-  }
-}
-
-async function onFileImportSelected(e) {
-  const files = e.target.files
-  if (!files || files.length === 0) return
+async function handleImportFiles(files) {
   for (let i = 0; i < files.length; i++) {
     await importFile(files[i])
   }
-  e.target.value = ''
 }
 
 function copyContent() {
@@ -158,51 +145,11 @@ onMounted(() => {
     @open-doc="emit('open-doc', $event)"
   >
     <template #toolbar>
-      <button class="ghost" type="button" @click="triggerFileImport">
-        <IconBase name="upload" :size="14" />
-        <span>导入文件</span>
-      </button>
-      <button class="ghost" type="button" @click="exportZipPackage">
-        <IconBase name="package" :size="14" />
-        <span>打包导出 Zip</span>
-      </button>
-
-      <input
-        ref="fileImportInput"
-        type="file"
-        multiple
-        accept=".txt,.md,.json,.csv,.log,.go,.js,.html,.css"
-        style="display: none"
-        @change="onFileImportSelected"
+      <NotepadToolbar
+        v-model:view-mode="state.viewMode"
+        @export-zip="exportZipPackage"
+        @import-files="handleImportFiles"
       />
-
-      <!-- 编辑/分屏/预览 模式切换 -->
-      <div class="view-mode-toggle">
-        <button
-          class="mode-btn"
-          :class="{ active: state.viewMode === 'edit' }"
-          @click="state.viewMode = 'edit'"
-        >
-          <IconBase name="edit" :size="13" />
-          <span>编辑</span>
-        </button>
-        <button
-          class="mode-btn"
-          :class="{ active: state.viewMode === 'split' }"
-          @click="state.viewMode = 'split'"
-        >
-          <IconBase name="split" :size="13" />
-          <span>分屏</span>
-        </button>
-        <button
-          class="mode-btn"
-          :class="{ active: state.viewMode === 'preview' }"
-          @click="state.viewMode = 'preview'"
-        >
-          <IconBase name="eye" :size="13" />
-          <span>预览</span>
-        </button>
-      </div>
     </template>
 
     <div :class="['notepad-tree-layout', { 'theme-light': theme === 'light' }]">
@@ -280,41 +227,16 @@ onMounted(() => {
       @delete-hard="openDeleteModal($event, 'hard')"
     />
 
-    <!-- 新建目录/笔记弹窗 -->
-    <CreateModal
-      :modal="modals.create"
-      @close="modals.create.visible = false"
-      @confirm="confirmCreate"
-    />
-
-    <!-- 重命名弹窗 -->
-    <RenameModal
-      :modal="modals.rename"
-      @close="modals.rename.visible = false"
-      @confirm="saveRename"
-    />
-
-    <!-- 移动目录弹窗 -->
-    <MoveModal
-      :modal="modals.move"
+    <!-- 弹窗组件群聚合 -->
+    <NotepadModals
+      :modals="modals"
       :folder-options="folderOptions"
       :get-node-display-name="getNodeDisplayName"
-      @close="modals.move.visible = false"
-      @confirm="saveMove"
-    />
-
-    <!-- 删除确认弹窗 -->
-    <DeleteModal
-      :modal="modals.delete"
-      @close="modals.delete.visible = false"
-      @confirm="confirmDelete"
-    />
-
-    <!-- 回收站管理弹窗 -->
-    <TrashModal
-      :modal="modals.trash"
       :trash="state.trash"
-      @close="modals.trash.visible = false"
+      @confirm-create="confirmCreate"
+      @save-rename="saveRename"
+      @save-move="saveMove"
+      @confirm-delete="confirmDelete"
       @empty-trash="emptyTrash"
       @restore-item="restoreTrashItem"
     />

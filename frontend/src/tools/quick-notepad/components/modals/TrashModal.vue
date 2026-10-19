@@ -1,3 +1,4 @@
+<!-- 快捷记事本回收站条目列表与恢复清空管理弹窗组件 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 

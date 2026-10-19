@@ -1,3 +1,4 @@
+// 快捷记事本模态弹窗与右键菜单调度业务 Composable
 import { reactive, computed, onMounted, onUnmounted } from 'vue'
 
 export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner, triggerSave }) {

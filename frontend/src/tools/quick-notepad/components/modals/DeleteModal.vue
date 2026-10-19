@@ -1,3 +1,4 @@
+<!-- 快捷记事本软删除与彻底删除确认弹窗组件 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 

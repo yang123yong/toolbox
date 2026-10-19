@@ -1,4 +1,8 @@
+<!-- HTTP 客户端环境管理与全局参数配置弹窗组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+import EnvParamsTable from './EnvParamsTable.vue'
+
 defineProps({
   visible: {
     type: Boolean,
@@ -47,14 +51,20 @@ const emit = defineEmits([
           <h3>环境与全局参数设置 (Base URL / Headers / Params / 变量)</h3>
           <span class="modal-desc-sub">统一配置前置服务地址与全局参数，该环境下的所有接口在发送时将自动继承与合并</span>
         </div>
-        <button class="modal-close-btn" @click="emit('close')">✕</button>
+        <button class="modal-close-btn" @click="emit('close')">
+          <IconBase name="close" :size="14" />
+        </button>
       </div>
+
       <div class="modal-body env-advanced-body">
         <!-- 左侧：环境列表 -->
         <aside class="env-modal-sidebar">
           <div class="env-side-header">
             <span>环境列表</span>
-            <button class="env-add-mini-btn" title="新增环境" @click="emit('add-env')">+ 新增</button>
+            <button class="env-add-mini-btn" title="新增环境" @click="emit('add-env')">
+              <IconBase name="plus" :size="12" />
+              <span>新增</span>
+            </button>
           </div>
           <div class="env-side-list">
             <div
@@ -74,7 +84,7 @@ const emit = defineEmits([
                 title="删除环境"
                 @click.stop="emit('remove-env', env.id)"
               >
-                ✕
+                <IconBase name="close" :size="12" />
               </button>
             </div>
           </div>
@@ -144,174 +154,43 @@ const emit = defineEmits([
           </div>
 
           <!-- Tab 1: 全局 Headers -->
-          <div v-if="envModalTab === 'headers'" class="env-tab-content">
-            <div class="env-content-tip">
-              💡 此环境下的所有接口发送时，均会自动附带下列全局 Header（接口中定义的同名 Header 将覆盖全局设置）。
-            </div>
-            <div class="env-table-wrapper">
-              <table class="env-params-table font-mono">
-                <thead>
-                  <tr>
-                    <th style="width: 44px">启用</th>
-                    <th style="width: 32%">参数名 (Header Name)</th>
-                    <th style="width: 38%">参数值 (Header Value)</th>
-                    <th>说明</th>
-                    <th style="width: 44px"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(item, idx) in selectedModalEnv.headers" :key="idx">
-                    <td style="text-align: center">
-                      <input v-model="item.enabled" type="checkbox" @change="emit('save')" />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.key"
-                        type="text"
-                        placeholder="如: Authorization / Token"
-                        @input="emit('param-input', selectedModalEnv.headers, idx)"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.value"
-                        type="text"
-                        placeholder="如: Bearer {{token}}"
-                        @input="emit('param-input', selectedModalEnv.headers, idx)"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.desc"
-                        type="text"
-                        placeholder="说明"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td style="text-align: center">
-                      <button class="row-del-btn" title="删除" @click="emit('remove-env-row', selectedModalEnv.headers, idx)">✕</button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <EnvParamsTable
+            v-if="envModalTab === 'headers'"
+            :items="selectedModalEnv.headers"
+            key-placeholder="如: Authorization / Token"
+            val-placeholder="如: Bearer {{token}}"
+            tip="💡 此环境下的所有接口发送时，均会自动附带下列全局 Header（接口中定义的同名 Header 将覆盖全局设置）。"
+            @param-input="emit('param-input', $event.items, $event.idx)"
+            @remove-row="emit('remove-env-row', $event.items, $event.idx)"
+            @save="emit('save')"
+          />
 
           <!-- Tab 2: 全局 Params (Query) -->
-          <div v-if="envModalTab === 'params'" class="env-tab-content">
-            <div class="env-content-tip">
-              💡 此环境下的所有接口发送时，均会自动将下列 Query 参数拼接到 URL 尾部（接口定义的同名参数优先）。
-            </div>
-            <div class="env-table-wrapper">
-              <table class="env-params-table font-mono">
-                <thead>
-                  <tr>
-                    <th style="width: 44px">启用</th>
-                    <th style="width: 32%">参数名 (Key)</th>
-                    <th style="width: 38%">参数值 (Value)</th>
-                    <th>说明</th>
-                    <th style="width: 44px"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(item, idx) in selectedModalEnv.params" :key="idx">
-                    <td style="text-align: center">
-                      <input v-model="item.enabled" type="checkbox" @change="emit('save')" />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.key"
-                        type="text"
-                        placeholder="如: appId / tenantId"
-                        @input="emit('param-input', selectedModalEnv.params, idx)"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.value"
-                        type="text"
-                        placeholder="参数值 (支持 {{变量}})"
-                        @input="emit('param-input', selectedModalEnv.params, idx)"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.desc"
-                        type="text"
-                        placeholder="说明"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td style="text-align: center">
-                      <button class="row-del-btn" title="删除" @click="emit('remove-env-row', selectedModalEnv.params, idx)">✕</button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <EnvParamsTable
+            v-else-if="envModalTab === 'params'"
+            :items="selectedModalEnv.params"
+            key-placeholder="如: appId / tenantId"
+            val-placeholder="参数值 (支持 {{变量}})"
+            tip="💡 此环境下的所有接口发送时，均会自动将下列 Query 参数拼接到 URL 尾部（接口定义的同名参数优先）。"
+            @param-input="emit('param-input', $event.items, $event.idx)"
+            @remove-row="emit('remove-env-row', $event.items, $event.idx)"
+            @save="emit('save')"
+          />
 
           <!-- Tab 3: 环境变量 (Variables) -->
-          <div v-if="envModalTab === 'variables'" class="env-tab-content">
-            <div class="env-content-tip">
-              💡 可以在接口的 URL、Header、Query 参数或 Request Body 中使用 <code>&#123;&#123;变量名&#125;&#125;</code> 动态引用下列变量值。
-            </div>
-            <div class="env-table-wrapper">
-              <table class="env-params-table font-mono">
-                <thead>
-                  <tr>
-                    <th style="width: 44px">启用</th>
-                    <th style="width: 32%">变量名 (无需加&#123;&#123;&#125;&#125;)</th>
-                    <th style="width: 38%">变量值 (Value)</th>
-                    <th>说明</th>
-                    <th style="width: 44px"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(item, idx) in selectedModalEnv.variables" :key="idx">
-                    <td style="text-align: center">
-                      <input v-model="item.enabled" type="checkbox" @change="emit('save')" />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.key"
-                        type="text"
-                        placeholder="如: token / userId"
-                        @input="emit('param-input', selectedModalEnv.variables, idx)"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.value"
-                        type="text"
-                        placeholder="变量值"
-                        @input="emit('param-input', selectedModalEnv.variables, idx)"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td>
-                      <input
-                        v-model="item.desc"
-                        type="text"
-                        placeholder="说明"
-                        @change="emit('save')"
-                      />
-                    </td>
-                    <td style="text-align: center">
-                      <button class="row-del-btn" title="删除" @click="emit('remove-env-row', selectedModalEnv.variables, idx)">✕</button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <EnvParamsTable
+            v-else-if="envModalTab === 'variables'"
+            :items="selectedModalEnv.variables"
+            key-placeholder="如: token / userId"
+            val-placeholder="变量值"
+            tip="💡 可以在接口的 URL、Header、Query 参数或 Request Body 中使用 <code>{{变量名}}</code> 动态引用下列变量值。"
+            @param-input="emit('param-input', $event.items, $event.idx)"
+            @remove-row="emit('remove-env-row', $event.items, $event.idx)"
+            @save="emit('save')"
+          />
         </main>
       </div>
+
       <div class="modal-footer">
         <span class="footer-tip">已自动保存环境与全局参数</span>
         <button class="primary-act-btn" @click="emit('close')">完成</button>

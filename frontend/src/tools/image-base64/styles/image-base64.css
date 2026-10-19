@@ -1,0 +1,98 @@
+/* 图片与 Base64 工具聚合样式与浅色主题适配 */
+@import './base.css';
+@import './toolbar.css';
+@import './dropzone.css';
+@import './preview.css';
+
+/* 浅色模式适配 (Light Theme Customization) */
+html[data-theme="light"] .tab-nav {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .tab-btn {
+  color: #64748b;
+}
+
+html[data-theme="light"] .tab-btn:hover {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .tab-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .drop-zone {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .drop-zone:hover {
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+
+html[data-theme="light"] .drop-text,
+html[data-theme="light"] .card-title,
+html[data-theme="light"] .meta-val {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .card-box {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme="light"] .card-head {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .card-icon,
+html[data-theme="light"] .drop-icon,
+html[data-theme="light"] .meta-val.highlight {
+  color: #0284c7;
+}
+
+html[data-theme="light"] .preview-box {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+}
+
+html[data-theme="light"] .code-textarea,
+html[data-theme="light"] .code-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #047857;
+}
+
+html[data-theme="light"] .b64-textarea {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .tag-badge {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html[data-theme="light"] .tag-badge.mime {
+  background: #e0f2fe;
+  border-color: #bae6fd;
+  color: #0284c7;
+}
+
+html[data-theme="light"] .copy-btn {
+  border-color: #cbd5e1;
+  color: #0284c7;
+}
+
+html[data-theme="light"] .copy-btn:hover {
+  background: #e0f2fe;
+  border-color: #0284c7;
+}

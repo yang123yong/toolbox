@@ -1,0 +1,176 @@
+/* 文本差异对比视口、并排/行内差异表格与增删高亮样式 */
+.stats-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stat-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.stat-badge.add {
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.stat-badge.del {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.stat-badge.same {
+  background: var(--code-bg, rgba(255, 255, 255, 0.04));
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
+.diff-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.diff-viewport {
+  max-height: 520px;
+  overflow-y: auto;
+  overflow-x: auto;
+  background: var(--bg-panel);
+}
+
+/* 并排视图样式 (Side-by-Side) */
+.split-diff-table {
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.split-diff-header {
+  display: flex;
+  background: var(--bg-header, rgba(255, 255, 255, 0.02));
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.split-col-head {
+  flex: 1;
+  padding: 6px 14px;
+}
+
+.split-col-head.left {
+  border-right: 1px solid var(--border);
+}
+
+.split-diff-row {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.split-half {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.split-half.left {
+  border-right: 1px solid var(--border);
+}
+
+.line-num {
+  width: 44px;
+  padding: 2px 8px;
+  text-align: right;
+  color: var(--text-dim);
+  user-select: none;
+  flex-shrink: 0;
+  background: var(--bg-header, rgba(255, 255, 255, 0.02));
+  border-right: 1px solid var(--border);
+  font-size: 11.5px;
+  font-family: var(--font-mono, monospace);
+}
+
+.line-sign {
+  width: 20px;
+  text-align: center;
+  user-select: none;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.line-code {
+  flex: 1;
+  padding: 2px 8px;
+  user-select: text;
+}
+
+/* 差异高亮颜色 - 深色模式 */
+.split-half.delete,
+.unified-diff-row.delete {
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+}
+
+.split-half.delete .line-sign,
+.unified-diff-row.delete .line-sign {
+  color: #ef4444;
+}
+
+.split-half.insert,
+.unified-diff-row.insert {
+  background: rgba(34, 197, 94, 0.15);
+  color: #86efac;
+}
+
+.split-half.insert .line-sign,
+.unified-diff-row.insert .line-sign {
+  color: #22c55e;
+}
+
+.split-half.empty {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* 统一视图样式 (Unified) */
+.unified-diff-table {
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.unified-diff-row {
+  display: flex;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border);
+}
+
+.unified-diff-row .line-num {
+  width: 44px;
+}
+
+.unified-diff-row .line-num.old {
+  border-right: none;
+}
+
+.unified-diff-row .line-num.new {
+  border-right: 1px solid var(--border);
+}
+
+.empty-diff {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 13.5px;
+}

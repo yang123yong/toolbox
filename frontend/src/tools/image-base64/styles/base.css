@@ -1,0 +1,90 @@
+/* 图片与 Base64 工具卡片基础、标签与全局布局样式 */
+.img-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+  position: relative;
+}
+
+.tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card-box {
+  background: var(--bg-card, #16202c);
+  border: 1px solid var(--border, #2a384b);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-head {
+  padding: 12px 16px;
+  background: var(--bg-header, #192333);
+  border-bottom: 1px solid var(--border, #2a384b);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #f1f5f9);
+}
+
+.card-icon {
+  color: var(--accent, #38bdf8);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.file-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tag-badge {
+  background: var(--code-bg, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--border, #2a384b);
+  color: var(--text, #f1f5f9);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tag-badge.mime {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--accent, #38bdf8);
+  border-color: rgba(37, 99, 235, 0.3);
+  font-weight: 600;
+}
+
+.preset-btns {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.card-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.font-mono {
+  font-family: Consolas, Monaco, monospace;
+}

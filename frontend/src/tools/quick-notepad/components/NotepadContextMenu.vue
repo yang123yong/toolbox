@@ -1,3 +1,4 @@
+<!-- 快捷记事本树节点右键上下文快捷操作菜单组件 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 

@@ -1,3 +1,4 @@
+<!-- 快捷记事本新建笔记或分类目录弹窗组件 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 

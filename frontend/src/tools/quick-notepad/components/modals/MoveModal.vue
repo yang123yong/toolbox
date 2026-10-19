@@ -1,3 +1,4 @@
+<!-- 快捷记事本移动节点归属目录弹窗组件 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 

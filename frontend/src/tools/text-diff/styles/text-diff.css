@@ -1,0 +1,76 @@
+/* 文本对比工具样式聚合入口与浅色主题适配 */
+@import './base.css';
+@import './toolbar.css';
+@import './inputs.css';
+@import './diff-view.css';
+
+/* 浅色模式适配 - 保证高清晰度与对比度 */
+html[data-theme="light"] .card-box {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+html[data-theme="light"] .card-head,
+html[data-theme="light"] .split-diff-header,
+html[data-theme="light"] .line-num {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme="light"] .diff-viewport {
+  background: #ffffff;
+}
+
+html[data-theme="light"] .split-diff-row,
+html[data-theme="light"] .unified-diff-row {
+  border-bottom-color: rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="light"] .styled-textarea {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #090d16;
+}
+
+html[data-theme="light"] .card-icon {
+  color: #0284c7;
+}
+
+html[data-theme="light"] .stat-badge.add {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #86efac;
+}
+
+html[data-theme="light"] .stat-badge.del {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+html[data-theme="light"] .split-half.delete,
+html[data-theme="light"] .unified-diff-row.delete {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+html[data-theme="light"] .split-half.delete .line-sign,
+html[data-theme="light"] .unified-diff-row.delete .line-sign {
+  color: #dc2626;
+}
+
+html[data-theme="light"] .split-half.insert,
+html[data-theme="light"] .unified-diff-row.insert {
+  background: #dcfce7;
+  color: #166534;
+}
+
+html[data-theme="light"] .split-half.insert .line-sign,
+html[data-theme="light"] .unified-diff-row.insert .line-sign {
+  color: #16a34a;
+}
+
+html[data-theme="light"] .split-half.empty {
+  background: #f1f5f9;
+}

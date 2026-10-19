@@ -1,3 +1,4 @@
+<!-- 快捷记事本多标签页浏览与关闭管理组件 -->
 <script setup>
 import { ref, reactive, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import IconBase from '@/components/IconBase.vue'
