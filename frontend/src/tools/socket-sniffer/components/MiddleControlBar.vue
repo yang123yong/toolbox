@@ -1,3 +1,4 @@
+<!-- 抓包视图中部分割与面板折叠控制条组件 -->
 <script setup>
 defineProps({
   currentPacket: {

@@ -43,7 +43,7 @@
   border-color: #3b82f6;
 }
 
-.clear-btn {
+.search-box .clear-btn {
   position: absolute;
   right: 8px;
   background: transparent;

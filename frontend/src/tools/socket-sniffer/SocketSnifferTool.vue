@@ -1,3 +1,4 @@
+<!-- 网络套接字抓包嗅探主工具组件，支持实时封包捕获、过滤、协议树解析与十六进制转储 -->
 <script setup>
 import { computed, inject, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'

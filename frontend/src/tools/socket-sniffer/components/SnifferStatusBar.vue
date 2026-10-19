@@ -1,3 +1,4 @@
+<!-- 抓包状态指示与封包收发吞吐量实时统计栏组件 -->
 <script setup>
 defineProps({
   status: {

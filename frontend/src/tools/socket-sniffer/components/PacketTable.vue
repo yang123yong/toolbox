@@ -1,4 +1,7 @@
+<!-- 抓包封包列表视口与实时关键字过滤表格组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   filteredPackets: {
     type: Array,
@@ -33,7 +36,9 @@ const emit = defineEmits([
   <div class="iptool-upper">
     <div class="table-tools">
       <div class="quick-search">
-        <span class="search-icon">🔍</span>
+        <span class="search-icon">
+          <IconBase name="search" :size="13" />
+        </span>
         <input
           :value="searchKeyword"
           type="text"

@@ -1,3 +1,4 @@
+<!-- 抓包封包十六进制与 ASCII 原始转储视口组件 -->
 <script setup>
 defineProps({
   currentPacket: {

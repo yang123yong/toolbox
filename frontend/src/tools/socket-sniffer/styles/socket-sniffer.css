@@ -84,6 +84,11 @@
   background: #5c2424;
 }
 
+.iptool-container .clear-btn {
+  position: relative;
+  right: auto;
+}
+
 .iptool-container .filter-btn{
   position: relative;
 }

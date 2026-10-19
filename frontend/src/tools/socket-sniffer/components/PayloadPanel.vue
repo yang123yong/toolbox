@@ -1,3 +1,4 @@
+<!-- 抓包应用层载荷内容高亮与复制面板组件 -->
 <script setup>
 defineProps({
   currentPacket: {

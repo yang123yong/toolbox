@@ -1,3 +1,4 @@
+// 抓包核心运行状态、网卡嗅探通信与事件轮询 Composable
 import { reactive, ref, onMounted, onUnmounted, watch } from 'vue'
 import { RelaunchAsAdmin } from '@wailsjs/go/main/App'
 

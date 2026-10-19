@@ -1,3 +1,4 @@
+<!-- 抓包网络协议层级树状解析面板组件 (Ethernet/IP/TCP/UDP) -->
 <script setup>
 defineProps({
   currentPacket: {

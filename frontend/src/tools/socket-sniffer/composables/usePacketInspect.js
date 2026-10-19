@@ -1,3 +1,4 @@
+// 抓包封包树状结构深度解析与十六进制转储查看 Composable
 import { ref, computed, nextTick } from 'vue'
 
 export function usePacketInspect({ copy, tableBodyRef }) {
