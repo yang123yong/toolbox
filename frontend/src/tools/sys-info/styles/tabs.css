@@ -1,0 +1,232 @@
+/* 系统信息各 Tab 详情面板（硬件配置、磁盘列表与网卡设备）样式 */
+.tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.info-section {
+  background: var(--bg-card, #16202c);
+  border: 1px solid var(--border-color, #2a384b);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-head h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--accent, #38bdf8);
+  font-weight: 600;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 10px;
+}
+
+.info-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.02));
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #243447);
+}
+
+.info-label {
+  font-size: 12px;
+  color: var(--text-dim, #64748b);
+}
+
+.info-val {
+  font-size: 13px;
+  color: var(--text, #f1f5f9);
+  word-break: break-all;
+}
+
+/* 磁盘卡片视图 */
+.disk-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.disk-card {
+  background: var(--bg-card, #16202c);
+  border: 1px solid var(--border, #2a384b);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: all 0.2s ease;
+}
+
+.disk-card:hover {
+  border-color: var(--accent, #38bdf8);
+}
+
+.disk-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.disk-drive-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text, #f1f5f9);
+}
+
+.disk-icon {
+  color: var(--accent, #38bdf8);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.disk-percent-tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #fff;
+  font-weight: 600;
+}
+
+.disk-progress {
+  height: 8px;
+  background: var(--bg-input, #0f172a);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.disk-progress-fill {
+  height: 100%;
+  transition: width 0.4s ease;
+}
+
+.disk-stats {
+  display: flex;
+  justify-content: space-between;
+}
+
+.stat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-dim, #64748b);
+}
+
+.stat-val {
+  font-size: 13px;
+  color: var(--text, #f1f5f9);
+  font-weight: 600;
+}
+
+.stat-val.green {
+  color: #10b981;
+}
+
+/* 网卡卡片 */
+.net-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.net-card {
+  background: var(--bg-card, #16202c);
+  border: 1px solid var(--border, #2a384b);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: all 0.2s ease;
+}
+
+.net-card:hover {
+  border-color: var(--accent, #38bdf8);
+}
+
+.net-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent, #40a9ff);
+  border-bottom: 1px dashed var(--border, #2a384b);
+  padding-bottom: 8px;
+}
+
+.net-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.net-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.net-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.net-label {
+  color: var(--text-dim, #64748b);
+  font-size: 12px;
+}
+
+.net-val {
+  color: var(--text, #f1f5f9);
+}
+
+.ip-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ip-tag {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: monospace;
+}
+
+.ip-tag.ipv4 {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.ip-tag.ipv6 {
+  background: rgba(168, 85, 247, 0.15);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+}

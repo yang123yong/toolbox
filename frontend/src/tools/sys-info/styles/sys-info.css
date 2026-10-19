@@ -1,0 +1,68 @@
+/* 系统信息工具样式聚合入口与浅色主题适配 */
+@import './base.css';
+@import './toolbar.css';
+@import './metrics.css';
+@import './tabs.css';
+
+/* 浅色模式适配 (Light Theme Customization) */
+html[data-theme="light"] .metric-card,
+html[data-theme="light"] .info-section,
+html[data-theme="light"] .disk-card,
+html[data-theme="light"] .net-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme="light"] .metric-card:hover,
+html[data-theme="light"] .disk-card:hover,
+html[data-theme="light"] .net-card:hover {
+  border-color: #0284c7;
+}
+
+html[data-theme="light"] .tab-nav {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .tab-btn {
+  color: #64748b;
+}
+
+html[data-theme="light"] .tab-btn:hover {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .tab-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .info-row {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .info-val,
+html[data-theme="light"] .metric-value,
+html[data-theme="light"] .disk-drive-name,
+html[data-theme="light"] .stat-val,
+html[data-theme="light"] .net-val {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .metric-progress-bar,
+html[data-theme="light"] .disk-progress {
+  background: #e2e8f0;
+}
+
+html[data-theme="light"] .section-head h3,
+html[data-theme="light"] .net-card-head,
+html[data-theme="light"] .metric-icon,
+html[data-theme="light"] .disk-icon {
+  color: #0284c7;
+}
+
+html[data-theme="light"] .net-card-head {
+  border-bottom-color: #e2e8f0;
+}

@@ -1,0 +1,93 @@
+/* 系统核心硬件指标 4 格卡片与进度条样式 */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.metric-card {
+  background: var(--bg-card, #16202c);
+  border: 1px solid var(--border-color, #2a384b);
+  border-radius: 8px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.2s ease;
+}
+
+.metric-card:hover {
+  border-color: var(--accent, #38bdf8);
+}
+
+.metric-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.metric-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.metric-icon {
+  color: var(--accent, #38bdf8);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.metric-title {
+  font-size: 13px;
+  color: var(--text-dim, #94a3b8);
+  font-weight: 500;
+}
+
+.metric-badge {
+  font-size: 11px;
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.metric-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text, #f1f5f9);
+}
+
+.metric-value.text-green {
+  color: #10b981;
+}
+
+.metric-progress-bar {
+  height: 6px;
+  background: var(--bg-input, #0f172a);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.progress-fill {
+  height: 100%;
+  transition: width 0.4s ease;
+}
+
+.metric-sub {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-dim, #64748b);
+  gap: 8px;
+}
+
+.truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
