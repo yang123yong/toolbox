@@ -14,23 +14,14 @@ import { useKeyDetail } from './composables/useKeyDetail.js'
 import { useCliConsole } from './composables/useCliConsole.js'
 import { useDiagnostics } from './composables/useDiagnostics.js'
 
-// 子视图与右键菜单组件
+// 子视图与弹窗聚合组件
 import SidebarConnections from './components/SidebarConnections.vue'
 import RedisTabBar from './components/RedisTabBar.vue'
 import TabServerInfo from './components/tabs/TabServerInfo.vue'
 import TabKeyDetail from './components/tabs/TabKeyDetail.vue'
 import TabCliConsole from './components/tabs/TabCliConsole.vue'
 import RedisFeedbackViewport from './components/RedisFeedbackViewport.vue'
-import TabContextMenu from './components/menus/TabContextMenu.vue'
-
-// 模态弹窗组件
-import ConnectionModal from './components/modals/ConnectionModal.vue'
-import NewKeyModal from './components/modals/NewKeyModal.vue'
-import ScanConfigModal from './components/modals/ScanConfigModal.vue'
-import SlowlogModal from './components/modals/SlowlogModal.vue'
-import ClientListModal from './components/modals/ClientListModal.vue'
-import FlushDbModal from './components/modals/FlushDbModal.vue'
-import ConfirmModal from './components/modals/ConfirmModal.vue'
+import RedisClientModals from './components/modals/RedisClientModals.vue'
 
 // 模块化样式入口
 import './redis-client.css'
@@ -339,82 +330,18 @@ watch(
         />
       </main>
 
-      <!-- 3. 模态弹窗系统 -->
-      <!-- 3.1 新建/编辑连接模态框 -->
-      <ConnectionModal
-        :visible="connections.showNewConnModal.value"
-        :is-editing="connections.isEditingConn.value"
-        v-model:connForm="connections.connForm"
-        :raw-uri-input="connections.rawUriInput.value"
-        :is-testing="connections.isTestingConn.value"
-        :parse-and-apply-uri="connections.parseAndApplyUri"
-        :test-connection="connections.testConnectionConfig"
-        :save-connection="connections.saveConnectionProfile"
-        @close="connections.showNewConnModal.value = false"
-        @update:rawUriInput="connections.rawUriInput.value = $event"
-      />
-
-      <!-- 3.2 新建 Key 模态框 -->
-      <NewKeyModal
-        :visible="keyDetail.showNewKeyModal.value"
-        :current-d-b="connections.currentDB.value"
-        v-model:newKeyForm="keyDetail.newKeyForm"
-        :handle-create-new-key="keyDetail.handleCreateNewKey"
-        @close="keyDetail.showNewKeyModal.value = false"
-      />
-
-      <!-- 3.3 SCAN 扫描配置模态框 -->
-      <ScanConfigModal
-        :visible="connections.showScanConfigModal.value"
-        :scan-pattern="keyBrowser.scanPattern.value"
-        :scan-count="keyBrowser.scanCount.value"
-        @apply="keyBrowser.refreshKeys(true); connections.showScanConfigModal.value = false"
-        @close="connections.showScanConfigModal.value = false"
-        @update:scanPattern="keyBrowser.scanPattern.value = $event"
-        @update:scanCount="keyBrowser.scanCount.value = $event"
-      />
-
-      <!-- 3.4 慢查询日志 Slowlog 模态框 -->
-      <SlowlogModal
-        :visible="diagnostics.showSlowlogModal.value"
-        :slowlog-list="diagnostics.slowlogList.value"
-        :is-loading="diagnostics.isLoadingSlowlog.value"
-        :open-slowlog="diagnostics.openSlowlogModal"
-        :reset-slowlog="diagnostics.resetSlowlog"
-        @close="diagnostics.showSlowlogModal.value = false"
-      />
-
-      <!-- 3.5 活跃客户端监控 Client List 模态框 -->
-      <ClientListModal
-        :visible="diagnostics.showClientListModal.value"
-        :client-list="diagnostics.clientList.value"
-        :is-loading="diagnostics.isLoadingClients.value"
-        :refresh-client-list="diagnostics.openClientListModal"
-        @close="diagnostics.showClientListModal.value = false"
-      />
-
-      <!-- 3.6 清空当前库 Flush DB 模态框 -->
-      <FlushDbModal
-        :visible="keyDetail.showFlushModal.value"
-        :current-d-b="connections.currentDB.value"
-        :flush-confirm-input="keyDetail.flushConfirmInput.value"
-        :execute-flush-d-b="keyDetail.executeFlushDB"
-        @close="keyDetail.showFlushModal.value = false"
-        @update:flushConfirmInput="keyDetail.flushConfirmInput.value = $event"
-      />
-
-      <!-- 3.7 通用二次确认模态弹窗 -->
-      <ConfirmModal
-        :modal="confirmModal"
-      />
-
-      <!-- 3.8 标签页右键快捷菜单 (Teleport 挂载到 body) -->
-      <TabContextMenu
+      <!-- 3. 模态弹窗系统与右键快捷菜单聚合挂载 -->
+      <RedisClientModals
+        :connections="connections"
+        :key-browser="keyBrowser"
+        :key-detail="keyDetail"
+        :diagnostics="diagnostics"
+        :confirm-modal="confirmModal"
         :tab-context-menu="tabContextMenu"
-        :close-current-tab="() => closeTab(tabContextMenu.tab?.id, (k) => keyDetail.selectKey(k), () => { keyDetail.activeKeyDetail.value = null; keyDetail.activeKeyName.value = '' })"
-        :close-other-tabs="() => closeOtherTabs(tabContextMenu.tab?.id)"
-        :close-tabs-to-right="() => closeTabsToRight(tabContextMenu.tab?.id)"
-        :close-all-tabs="() => closeAllTabs(() => { keyDetail.activeKeyDetail.value = null; keyDetail.activeKeyName.value = '' })"
+        :close-tab="closeTab"
+        :close-other-tabs="closeOtherTabs"
+        :close-tabs-to-right="closeTabsToRight"
+        :close-all-tabs="closeAllTabs"
       />
     </div>
   </ToolLayout>
