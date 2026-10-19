@@ -1,0 +1,311 @@
+/* editor.css: 随手记编辑器区域、Tabs标签栏、面包屑导航、快捷模版、行号与状态栏样式 */
+
+/* 右侧工作区 */
+.editor-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel, #223047);
+  overflow: hidden;
+}
+
+/* Tabs 栏 */
+.tabs-bar {
+  display: flex;
+  background-color: var(--bg, #1b2636);
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  overflow-x: auto;
+  overflow-y: hidden !important;
+  user-select: none;
+  scrollbar-width: thin;
+}
+
+.tabs-bar::-webkit-scrollbar {
+  height: 3px;
+}
+
+.tabs-bar::-webkit-scrollbar-thumb {
+  background: var(--border, rgba(255, 255, 255, 0.2));
+  border-radius: 3px;
+}
+
+.tabs-bar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Tab 专属右键菜单 */
+.tab-context-menu {
+  position: fixed;
+  z-index: 10000;
+  background-color: var(--bg-elevated, #2a3a53);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  border-radius: 6px;
+  padding: 4px 0;
+  min-width: 140px;
+}
+
+.tab-context-menu .tab-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  font-size: 12px;
+  color: var(--text, #eaf0f7);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.tab-context-menu .tab-menu-item svg {
+  flex-shrink: 0;
+}
+
+.tab-context-menu .tab-menu-item:hover {
+  background-color: var(--bg-panel, #223047);
+  color: var(--accent, #5aa9ff);
+}
+
+.tab-context-menu .tab-menu-divider {
+  height: 1px;
+  background-color: var(--border, rgba(255, 255, 255, 0.08));
+  margin: 3px 0;
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--text-dim, #93a3b8);
+  border-right: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  cursor: pointer;
+  background-color: var(--bg, #1b2636);
+  transition: background 0.15s ease, color 0.15s ease;
+  min-width: 120px;
+  max-width: 180px;
+  white-space: nowrap;
+}
+
+.tab-item:hover {
+  background-color: var(--bg-elevated, #2a3a53);
+  color: var(--text, #eaf0f7);
+}
+
+.tab-item.active {
+  background-color: var(--bg-panel, #223047);
+  color: var(--accent, #5aa9ff);
+  font-weight: 600;
+  border-bottom: 2px solid var(--accent, #5aa9ff);
+}
+
+.tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.tab-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-close {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
+  padding: 0 !important;
+  border-radius: 4px;
+  color: var(--text-dim, #93a3b8);
+  flex-shrink: 0 !important;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.tab-close:hover {
+  background: rgba(248, 113, 113, 0.25);
+  color: #f87171;
+}
+
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  background-color: var(--bg-panel, #223047);
+  overflow-x: auto;
+}
+
+.breadcrumb {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #eaf0f7);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.bc-sep {
+  color: var(--text-dim, #93a3b8);
+  margin: 0 4px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.template-group {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-elevated, #2a3a53);
+  padding: 2px 4px;
+  border-radius: 6px;
+  align-items: center;
+}
+
+.micro-btn {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  line-height: 1 !important;
+}
+
+/* 编辑区 workspace */
+.editor-workspace {
+  flex: 1;
+  display: flex;
+  position: relative;
+  background-color: var(--bg-panel, #223047);
+  overflow: hidden;
+}
+
+.edit-pane {
+  flex: 1;
+  display: flex;
+  height: 100%;
+}
+
+.editor-workspace.split .edit-pane {
+  border-right: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+}
+
+.line-numbers {
+  min-width: 48px;
+  background-color: var(--bg, #1b2636);
+  border-right: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  color: var(--text-dim, #93a3b8);
+  font-family: 'Consolas', 'Fira Code', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 12px 8px;
+  text-align: right;
+  user-select: none;
+  overflow: hidden;
+  margin: 0;
+  box-sizing: border-box;
+  white-space: pre;
+}
+
+.code-textarea {
+  flex: 1;
+  height: 100%;
+  padding: 12px;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: 'Consolas', 'Fira Code', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text, #eaf0f7);
+  background: transparent;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.editor-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  background-color: var(--bg-panel, #223047);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stat-text {
+  color: var(--text-dim, #93a3b8);
+}
+
+.sep {
+  color: var(--border, rgba(255, 255, 255, 0.15));
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.actions button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  padding: 4px 10px !important;
+}
+
+.actions button svg {
+  flex-shrink: 0;
+}
+
+.danger-btn {
+  border-color: rgba(239, 68, 68, 0.4) !important;
+  color: #f87171 !important;
+}
+
+.editor-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.empty-tip {
+  color: var(--text-dim, #93a3b8);
+}

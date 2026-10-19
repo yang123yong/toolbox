@@ -1,4 +1,6 @@
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   modal: {
     type: Object,
@@ -20,10 +22,13 @@ const emit = defineEmits(['close', 'confirm'])
 <template>
   <div v-if="modal.visible" class="modal-backdrop" @click.self="emit('close')">
     <div class="modal-card">
-      <h3>移动到目录</h3>
+      <h3 class="modal-title-with-icon">
+        <IconBase name="folder" :size="16" />
+        <span>移动到目录</span>
+      </h3>
       <select v-model="modal.targetParentId" class="modal-select">
         <option value="">(根目录)</option>
-        <option v-for="f in folderOptions" :key="f.id" :value="f.id">📁 {{ getNodeDisplayName(f) }}</option>
+        <option v-for="f in folderOptions" :key="f.id" :value="f.id">{{ getNodeDisplayName(f) }}</option>
       </select>
       <div class="modal-actions">
         <button class="ghost" type="button" @click="emit('close')">取消</button>

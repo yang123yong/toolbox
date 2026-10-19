@@ -1,4 +1,6 @@
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   modal: {
     type: Object,
@@ -12,7 +14,10 @@ const emit = defineEmits(['close', 'confirm'])
 <template>
   <div v-if="modal.visible" class="modal-backdrop" @click.self="emit('close')">
     <div class="modal-card">
-      <h3>{{ modal.type === 'folder' ? '📁 新建目录' : '📄 新建笔记文件' }}</h3>
+      <h3 class="modal-title-with-icon">
+        <IconBase :name="modal.type === 'folder' ? 'folder' : 'file'" :size="16" />
+        <span>{{ modal.type === 'folder' ? '新建目录' : '新建笔记文件' }}</span>
+      </h3>
       <input
         v-model="modal.name"
         class="modal-input"

@@ -1,0 +1,230 @@
+/* theme.css: 授权签发工具浅色主题与代码高亮全局对比度适配样式 */
+
+/* ==================== 浅色主题专属全套适配 ==================== */
+:global(html[data-theme="light"]) .panel-section {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
+}
+
+:global(html[data-theme="light"]) .section-header {
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+:global(html[data-theme="light"]) .header-text h3 {
+  color: #0f172a !important;
+}
+
+:global(html[data-theme="light"]) .header-text .subtext {
+  color: #64748b !important;
+}
+
+:global(html[data-theme="light"]) .form-label {
+  color: #1e293b !important;
+}
+
+:global(html[data-theme="light"]) .form-input,
+:global(html[data-theme="light"]) .form-select,
+:global(html[data-theme="light"]) .form-textarea {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+  color: #0f172a !important;
+}
+
+:global(html[data-theme="light"]) .form-input:focus,
+:global(html[data-theme="light"]) .form-select:focus,
+:global(html[data-theme="light"]) .form-textarea:focus {
+  border-color: #2563eb !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12) !important;
+}
+
+:global(html[data-theme="light"]) .radio-tab-group {
+  background: #f1f5f9 !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+:global(html[data-theme="light"]) .radio-tab {
+  color: #475569 !important;
+}
+
+:global(html[data-theme="light"]) .radio-tab.active {
+  background: #ffffff !important;
+  border-color: #2563eb !important;
+  color: #2563eb !important;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.12) !important;
+}
+
+:global(html[data-theme="light"]) .preset-btn {
+  background: #f1f5f9 !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #334155 !important;
+}
+
+:global(html[data-theme="light"]) .preset-btn:hover {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+:global(html[data-theme="light"]) .expire-preview {
+  color: #64748b !important;
+}
+
+:global(html[data-theme="light"]) .expire-preview strong {
+  color: #0f172a !important;
+}
+
+:global(html[data-theme="light"]) .advanced-section {
+  border-top-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+:global(html[data-theme="light"]) .advanced-toggle-btn {
+  color: #475569 !important;
+}
+
+:global(html[data-theme="light"]) .advanced-toggle-btn:hover {
+  color: #0f172a !important;
+}
+
+:global(html[data-theme="light"]) .advanced-content {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+:global(html[data-theme="light"]) .mode-pill-btn {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #475569 !important;
+}
+
+:global(html[data-theme="light"]) .mode-pill-btn.active {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: #2563eb !important;
+  color: #2563eb !important;
+}
+
+:global(html[data-theme="light"]) .builtin-key-card {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+:global(html[data-theme="light"]) .key-match-banner {
+  background: rgba(16, 185, 129, 0.08) !important;
+  border-color: rgba(16, 185, 129, 0.22) !important;
+}
+
+:global(html[data-theme="light"]) .banner-text strong {
+  color: #047857 !important;
+}
+
+:global(html[data-theme="light"]) .banner-text p {
+  color: #065f46 !important;
+}
+
+:global(html[data-theme="light"]) .ki-label {
+  color: #64748b !important;
+}
+
+:global(html[data-theme="light"]) .ki-val {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+}
+
+:global(html[data-theme="light"]) .ki-val.highlight-val {
+  color: #1e40af !important;
+  border-color: rgba(37, 99, 235, 0.25) !important;
+  background: #eff6ff !important;
+}
+
+:global(html[data-theme="light"]) .certificate-badge-card {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(16, 185, 129, 0.05) 100%) !important;
+  border-color: rgba(37, 99, 235, 0.18) !important;
+}
+
+:global(html[data-theme="light"]) .cert-title {
+  color: #0f172a !important;
+}
+
+:global(html[data-theme="light"]) .cert-field {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+
+:global(html[data-theme="light"]) .f-name {
+  color: #64748b !important;
+}
+
+:global(html[data-theme="light"]) .f-val {
+  color: #0f172a !important;
+}
+
+:global(html[data-theme="light"]) .action-btn {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+
+:global(html[data-theme="light"]) .action-btn:hover {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.25) !important;
+}
+
+:global(html[data-theme="light"]) .action-btn.subtle {
+  background: rgba(37, 99, 235, 0.08) !important;
+  color: #1d4ed8 !important;
+  border-color: rgba(37, 99, 235, 0.2) !important;
+}
+
+:global(html[data-theme="light"]) .action-btn.subtle:hover {
+  background: rgba(37, 99, 235, 0.15) !important;
+}
+
+/* 浅色模式专属代码预览框适配 */
+:global(html[data-theme="light"]) .preview-header {
+  color: #64748b !important;
+}
+
+:global(html[data-theme="light"]) .preview-title {
+  color: #334155 !important;
+}
+
+:global(html[data-theme="light"]) .json-code-box {
+  background: #f8fafc !important;
+  border: 1px solid rgba(15, 23, 42, 0.15) !important;
+  color: #0f172a !important;
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+
+:global(html[data-theme="light"]) .json-code-box :deep(.json-key) {
+  color: #0369a1 !important;
+}
+
+:global(html[data-theme="light"]) .json-code-box :deep(.json-string) {
+  color: #047857 !important;
+}
+
+:global(html[data-theme="light"]) .json-code-box :deep(.json-number),
+:global(html[data-theme="light"]) .json-code-box :deep(.json-boolean) {
+  color: #b45309 !important;
+}
+
+:global(html[data-theme="light"]) .json-code-box :deep(.json-null) {
+  color: #64748b !important;
+}
+
+:global(html[data-theme="light"]) .empty-result-state {
+  color: #64748b !important;
+}
+
+:global(html[data-theme="light"]) .empty-icon-wrap {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #94a3b8 !important;
+}
+
+:global(html[data-theme="light"]) .empty-result-state h4 {
+  color: #1e293b !important;
+}

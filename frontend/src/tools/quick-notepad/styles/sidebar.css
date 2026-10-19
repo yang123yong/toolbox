@@ -1,0 +1,188 @@
+/* sidebar.css: 随手记目录树侧边栏、搜索框、文件夹与文件节点、拖拽及回收站入口样式 */
+
+.tree-sidebar {
+  width: 260px;
+  background-color: var(--bg-panel, #223047);
+  border-right: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+
+.sidebar-header {
+  padding: 10px;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.search-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.search-input-wrapper .search-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--text-dim, #93a3b8);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.search-input {
+  width: 100%;
+  padding: 6px 10px 6px 28px;
+  font-size: 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  outline: none;
+  background-color: var(--bg-elevated, #2a3a53);
+  color: var(--text, #eaf0f7);
+  box-sizing: border-box;
+}
+
+.search-input:focus {
+  border-color: var(--accent, #5aa9ff);
+}
+
+.tree-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.tree-node-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sub-list {
+  padding-left: 14px;
+}
+
+.tree-item {
+  margin: 1px 0;
+}
+
+.tree-item.drag-over {
+  background-color: rgba(90, 169, 255, 0.2);
+  border-radius: 6px;
+}
+
+.node-label, .file-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--text, #eaf0f7);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 0.15s ease, color 0.15s ease;
+  position: relative;
+  white-space: nowrap;
+}
+
+.node-label:hover, .file-item:hover {
+  background-color: var(--bg-elevated, #2a3a53);
+}
+
+.file-item.active {
+  background-color: var(--accent, #5aa9ff);
+  color: #0d1727;
+  font-weight: 600;
+}
+
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+  color: var(--text-dim, #93a3b8);
+  flex-shrink: 0;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.file-item.active .arrow {
+  color: #0d1727;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--text-dim, #93a3b8);
+}
+
+.node-label:hover .icon,
+.file-item:hover .icon {
+  color: var(--accent, #5aa9ff);
+}
+
+.file-item.active .icon {
+  color: #0d1727;
+}
+
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pin-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.search-snippet {
+  font-size: 10px;
+  color: #fbbf24;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 80px;
+}
+
+.sidebar-footer {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.trash-btn {
+  width: 100%;
+  padding: 6px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--text-dim, #93a3b8);
+  border: 1px dashed var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.trash-btn:hover {
+  border-color: var(--accent, #5aa9ff);
+  color: var(--text, #eaf0f7);
+}
+
+.trash-count {
+  color: #f87171;
+  font-weight: 600;
+}

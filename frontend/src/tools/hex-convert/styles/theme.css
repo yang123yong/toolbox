@@ -1,0 +1,21 @@
+/* theme.css: 16进制转换工具深浅双色主题与高对比度适配样式 */
+
+:global(html[data-theme="light"]) .styled-textarea {
+  background: #f8fafc;
+  color: #047857;
+  border-color: rgba(15, 23, 42, 0.15);
+}
+
+:global(html[data-theme="light"]) .res-val,
+:global(html[data-theme="light"]) .ck-item {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+:global(html[data-theme="light"]) .res-val {
+  color: #047857;
+}
+
+:global(html[data-theme="light"]) .data-table tr:hover {
+  background: rgba(15, 23, 42, 0.02);
+}

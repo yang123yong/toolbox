@@ -1,4 +1,6 @@
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   state: {
     type: Object,
@@ -38,12 +40,15 @@ const emit = defineEmits([
     @drop="emit('drop', $event, null)"
   >
     <div class="sidebar-header">
-      <input
-        v-model="state.searchQuery"
-        class="search-input"
-        placeholder="🔍 搜索文件名及正文内容..."
-        spellcheck="false"
-      />
+      <div class="search-input-wrapper">
+        <IconBase name="search" :size="13" class="search-icon" />
+        <input
+          v-model="state.searchQuery"
+          class="search-input"
+          placeholder="搜索文件名及正文内容..."
+          spellcheck="false"
+        />
+      </div>
     </div>
 
     <div class="tree-body">
@@ -65,10 +70,16 @@ const emit = defineEmits([
               @click="emit('toggle-folder', node)"
               @contextmenu="emit('context-menu', $event, node)"
             >
-              <span class="arrow">{{ node.expanded ? '▼' : '▶' }}</span>
-              <span class="icon">📁</span>
+              <span class="arrow">
+                <IconBase :name="node.expanded ? 'chevron-down' : 'chevron'" :size="10" />
+              </span>
+              <span class="icon">
+                <IconBase :name="node.expanded ? 'folder-open' : 'folder'" :size="14" />
+              </span>
               <span class="name">{{ getNodeDisplayName(node) }}</span>
-              <span v-if="node.pinned" class="pin-tag">⭐</span>
+              <span v-if="node.pinned" class="pin-tag" title="已置顶">
+                <IconBase name="star-on" :size="12" />
+              </span>
             </div>
 
             <ul v-if="node.expanded" class="tree-node-list sub-list">
@@ -88,10 +99,16 @@ const emit = defineEmits([
                     @click="emit('toggle-folder', sub)"
                     @contextmenu="emit('context-menu', $event, sub)"
                   >
-                    <span class="arrow">{{ sub.expanded ? '▼' : '▶' }}</span>
-                    <span class="icon">📁</span>
+                    <span class="arrow">
+                      <IconBase :name="sub.expanded ? 'chevron-down' : 'chevron'" :size="10" />
+                    </span>
+                    <span class="icon">
+                      <IconBase :name="sub.expanded ? 'folder-open' : 'folder'" :size="14" />
+                    </span>
                     <span class="name">{{ getNodeDisplayName(sub) }}</span>
-                    <span v-if="sub.pinned" class="pin-tag">⭐</span>
+                    <span v-if="sub.pinned" class="pin-tag" title="已置顶">
+                      <IconBase name="star-on" :size="12" />
+                    </span>
                   </div>
                   <ul v-if="sub.expanded" class="tree-node-list sub-list">
                     <li
@@ -104,9 +121,13 @@ const emit = defineEmits([
                       @click="emit('select-file', childFile)"
                       @contextmenu="emit('context-menu', $event, childFile)"
                     >
-                      <span class="icon">📄</span>
+                      <span class="icon">
+                        <IconBase name="file" :size="14" />
+                      </span>
                       <span class="name">{{ getNodeDisplayName(childFile) }}</span>
-                      <span v-if="childFile.pinned" class="pin-tag">⭐</span>
+                      <span v-if="childFile.pinned" class="pin-tag" title="已置顶">
+                        <IconBase name="star-on" :size="12" />
+                      </span>
                       <span v-if="getMatchSnippet(childFile)" class="search-snippet">{{ getMatchSnippet(childFile) }}</span>
                     </li>
                   </ul>
@@ -121,9 +142,13 @@ const emit = defineEmits([
                   @click="emit('select-file', sub)"
                   @contextmenu="emit('context-menu', $event, sub)"
                 >
-                  <span class="icon">📄</span>
+                  <span class="icon">
+                    <IconBase name="file" :size="14" />
+                  </span>
                   <span class="name">{{ getNodeDisplayName(sub) }}</span>
-                  <span v-if="sub.pinned" class="pin-tag">⭐</span>
+                  <span v-if="sub.pinned" class="pin-tag" title="已置顶">
+                    <IconBase name="star-on" :size="12" />
+                  </span>
                   <span v-if="getMatchSnippet(sub)" class="search-snippet">{{ getMatchSnippet(sub) }}</span>
                 </li>
               </template>
@@ -140,9 +165,13 @@ const emit = defineEmits([
             @click="emit('select-file', node)"
             @contextmenu="emit('context-menu', $event, node)"
           >
-            <span class="icon">📄</span>
+            <span class="icon">
+              <IconBase name="file" :size="14" />
+            </span>
             <span class="name">{{ getNodeDisplayName(node) }}</span>
-            <span v-if="node.pinned" class="pin-tag">⭐</span>
+            <span v-if="node.pinned" class="pin-tag" title="已置顶">
+              <IconBase name="star-on" :size="12" />
+            </span>
             <span v-if="getMatchSnippet(node)" class="search-snippet">{{ getMatchSnippet(node) }}</span>
           </li>
         </template>
@@ -152,7 +181,9 @@ const emit = defineEmits([
     <!-- 底部回收站入口 -->
     <div class="sidebar-footer">
       <button class="trash-btn" @click="emit('open-trash')">
-        🗑️ 回收站 <span v-if="state.trash.length" class="trash-count">({{ state.trash.length }})</span>
+        <IconBase name="trash" :size="13" />
+        <span>回收站</span>
+        <span v-if="state.trash.length" class="trash-count">({{ state.trash.length }})</span>
       </button>
     </div>
   </aside>

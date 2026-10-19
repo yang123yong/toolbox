@@ -132,16 +132,11 @@ function search(query) {
 
 // 独立浏览器预览模式下的兜底分类（当未连接 Wails 桌面后端时）
 const FALLBACK_CATEGORIES = [
-    {key: 'encoding', name: '编码转换', icon: 'binary', order: 10},
-    {key: 'format', name: '代码格式化', icon: 'braces', order: 20},
-    {key: 'crypto', name: '加密与哈希', icon: 'lock', order: 30},
-    {key: 'convert', name: '数据转换', icon: 'shuffle', order: 40},
-    {key: 'text', name: '笔记与文本', icon: 'text', order: 60},
-    {key: 'datetime', name: '日期时间', icon: 'clock', order: 70},
-    {key: 'network', name: '网络工具', icon: 'globe', order: 80},
-    {key: 'image', name: '图片工具', icon: 'image', order: 90},
-    {key: 'pdf', name: 'PDF 与文件', icon: 'file', order: 100},
-    {key: 'dev', name: '开发辅助', icon: 'code', order: 110},
+    {key: 'convert', name: '转换与格式化', icon: 'shuffle', order: 10},
+    {key: 'crypto', name: '加密与安全', icon: 'lock', order: 20},
+    {key: 'text', name: '笔记与文本', icon: 'text', order: 30},
+    {key: 'network', name: '网络工具', icon: 'globe', order: 40},
+    {key: 'dev', name: '开发辅助', icon: 'code', order: 50},
     {key: 'communication', name: '通信调试', icon: 'activity', order: 190, isDesktop: true},
     {key: 'protocol', name: '协议调试', icon: 'plug', order: 200, isDesktop: true},
     {key: 'system', name: '本地系统', icon: 'monitor', order: 210, isDesktop: true},
@@ -150,13 +145,13 @@ const FALLBACK_CATEGORIES = [
 
 // 独立浏览器预览模式下的兜底工具清单
 const FALLBACK_TOOLS = [
-    {id: 'json-formatter', name: 'JSON 格式化', description: 'JSON 缩进美化、压缩与语法校验', category: 'format', icon: 'braces', docPath: 'docs/JSON格式化使用说明.md'},
+    {id: 'json-formatter', name: 'JSON 格式化', description: 'JSON 缩进美化、压缩与语法校验', category: 'convert', icon: 'braces', docPath: 'docs/JSON格式化使用说明.md'},
     {id: 'hex-convert', name: 'Hex 进制转换', description: '16进制/大小端数值转换、Base64与Hex互转、字符串与Hex编解码及多进制换算', category: 'convert', icon: 'shuffle', docPath: 'docs/Hex进制转换使用说明.md'},
     {id: 'quick-notepad', name: '随手记', description: '轻量树形笔记与草稿本', category: 'text', icon: 'text'},
-    {id: 'timestamp-conv', name: '时间戳转换', description: 'Unix 时间戳与北京时间双向转换', category: 'datetime', icon: 'clock', docPath: 'docs/时间戳转换使用说明.md'},
+    {id: 'timestamp-conv', name: '时间戳转换', description: 'Unix 时间戳与北京时间双向转换', category: 'convert', icon: 'clock', docPath: 'docs/时间戳转换使用说明.md'},
     {id: 'net-ip', name: '网络 / IP 工具', description: 'IP 进制转换、Ping 测试与网卡诊断', category: 'network', icon: 'globe'},
     {id: 'lan-ip-scan', name: '局域网 IP 扫描', description: '内网活跃主机并发探测与端口扫描', category: 'network', icon: 'search'},
-    {id: 'image-base64', name: '图片 / Base64 互转', description: '本地图片与 DataURL 双向编解码', category: 'image', icon: 'image', docPath: 'docs/图片Base64互转使用说明.md'},
+    {id: 'image-base64', name: '图片 / Base64 互转', description: '本地图片与 DataURL 双向编解码', category: 'convert', icon: 'image', docPath: 'docs/图片Base64互转使用说明.md'},
     {id: 'hj212', name: 'HJ212 报文工具', description: '环保协议报文打包、解析与校验', category: 'protocol', icon: 'file', docPath: 'docs/HJ212报文工具使用说明.md'},
     {id: 'tcp-debugger', name: 'TCP 调试工具', description: 'TCP Client / Server 连接与报文收发调试', category: 'communication', icon: 'plug'},
     {id: 'serial-debugger', name: '串口调试工具', description: 'COM 端口通信、十六进制与 ASCII 收发', category: 'communication', icon: 'plug'},

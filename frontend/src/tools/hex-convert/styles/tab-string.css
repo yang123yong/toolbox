@@ -1,0 +1,33 @@
+/* tab-string.css: 字符串与 16 进制转码标签页配置与双栏文本编辑器样式 */
+
+.field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.field-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.f-label {
+  font-size: 12px;
+  color: var(--text-dim);
+}

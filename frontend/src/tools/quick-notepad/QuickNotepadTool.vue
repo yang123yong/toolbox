@@ -11,6 +11,7 @@ import { useNotepadState } from './composables/useNotepadState.js'
 import { useNotepadEditor } from './composables/useNotepadEditor.js'
 import { useNotepadModals } from './composables/useNotepadModals.js'
 
+import IconBase from '@/components/IconBase.vue'
 import NotepadSidebar from './components/NotepadSidebar.vue'
 import NotepadTabs from './components/NotepadTabs.vue'
 import NotepadEditor from './components/NotepadEditor.vue'
@@ -49,6 +50,9 @@ const {
   toggleFolder,
   selectFile,
   closeTab,
+  closeOtherTabs,
+  closeTabsToRight,
+  closeAllTabs,
   togglePin,
   duplicateNode,
   onDragStart,
@@ -154,8 +158,14 @@ onMounted(() => {
     @open-doc="emit('open-doc', $event)"
   >
     <template #toolbar>
-      <button class="ghost" type="button" @click="triggerFileImport">📥 导入文件</button>
-      <button class="ghost" type="button" @click="exportZipPackage">📦 打包导出 Zip</button>
+      <button class="ghost" type="button" @click="triggerFileImport">
+        <IconBase name="upload" :size="14" />
+        <span>导入文件</span>
+      </button>
+      <button class="ghost" type="button" @click="exportZipPackage">
+        <IconBase name="package" :size="14" />
+        <span>打包导出 Zip</span>
+      </button>
 
       <input
         ref="fileImportInput"
@@ -173,21 +183,24 @@ onMounted(() => {
           :class="{ active: state.viewMode === 'edit' }"
           @click="state.viewMode = 'edit'"
         >
-          ✏️ 编辑
+          <IconBase name="edit" :size="13" />
+          <span>编辑</span>
         </button>
         <button
           class="mode-btn"
           :class="{ active: state.viewMode === 'split' }"
           @click="state.viewMode = 'split'"
         >
-          🌓 分屏
+          <IconBase name="split" :size="13" />
+          <span>分屏</span>
         </button>
         <button
           class="mode-btn"
           :class="{ active: state.viewMode === 'preview' }"
           @click="state.viewMode = 'preview'"
         >
-          👁️ 预览
+          <IconBase name="eye" :size="13" />
+          <span>预览</span>
         </button>
       </div>
     </template>
@@ -242,6 +255,9 @@ onMounted(() => {
             :get-node-display-name="getNodeDisplayName"
             @select-tab="state.activeId = $event"
             @close-tab="closeTab"
+            @close-other-tabs="closeOtherTabs"
+            @close-tabs-to-right="closeTabsToRight"
+            @close-all-tabs="closeAllTabs"
           />
         </template>
       </NotepadEditor>

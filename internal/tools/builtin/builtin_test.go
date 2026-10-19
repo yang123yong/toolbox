@@ -65,8 +65,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("未找到 json-formatter 工具")
 	}
-	if got := tools.CategoryOf(js.Category).Key; got != tools.CatFormat {
-		t.Fatalf("json-formatter 分类应为 %q，实际 %q", tools.CatFormat, got)
+	if got := tools.CategoryOf(js.Category).Key; got != tools.CatConvert {
+		t.Fatalf("json-formatter 分类应为 %q，实际 %q", tools.CatConvert, got)
 	}
 	if len(js.Keywords) == 0 {
 		t.Fatal("json-formatter 应当填写 Keywords 以支撑搜索")
@@ -100,16 +100,16 @@ func TestRegisterAllMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("未找到 timestamp-conv 工具")
 	}
-	if got := tools.CategoryOf(tsConv.Category).Key; got != tools.CatDatetime {
-		t.Fatalf("timestamp-conv 分类应为 %q，实际 %q", tools.CatDatetime, got)
+	if got := tools.CategoryOf(tsConv.Category).Key; got != tools.CatConvert {
+		t.Fatalf("timestamp-conv 分类应为 %q，实际 %q", tools.CatConvert, got)
 	}
 
 	imgB64, ok := byID["image-base64"]
 	if !ok {
 		t.Fatal("未找到 image-base64 工具")
 	}
-	if got := tools.CategoryOf(imgB64.Category).Key; got != tools.CatImage {
-		t.Fatalf("image-base64 分类应为 %q，实际 %q", tools.CatImage, got)
+	if got := tools.CategoryOf(imgB64.Category).Key; got != tools.CatConvert {
+		t.Fatalf("image-base64 分类应为 %q，实际 %q", tools.CatConvert, got)
 	}
 
 	watchPkt, ok := byID["w200p-watch"]

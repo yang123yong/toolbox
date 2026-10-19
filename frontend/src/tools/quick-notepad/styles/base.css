@@ -1,0 +1,57 @@
+/* base.css: 随手记/笔记本基础骨架布局、工具栏按钮及视图模式切换器样式 */
+
+.tool-layout-body:has(.notepad-tree-layout) ~ * button.ghost,
+.tool-head button.ghost {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.tool-head button.ghost svg {
+  flex-shrink: 0 !important;
+}
+
+.notepad-tree-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  background-color: var(--bg-panel, #223047);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  overflow: hidden;
+  position: relative;
+}
+
+.view-mode-toggle {
+  display: flex;
+  background: var(--bg-elevated, #2a3a53);
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: transparent;
+  color: var(--text-dim, #93a3b8);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mode-btn.active {
+  background: var(--accent, #5aa9ff);
+  color: #0d1727;
+  font-weight: 600;
+}

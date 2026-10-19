@@ -1,4 +1,6 @@
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   activeFile: {
     type: Object,
@@ -80,7 +82,8 @@ const previewContainerEl = defineModel('previewContainerEl')
             title="撤回 (Ctrl+Z)"
             @click="emit('undo')"
           >
-            ↩ 撤回
+            <IconBase name="undo" :size="12" />
+            <span>撤回</span>
           </button>
           <button
             class="ghost micro-btn"
@@ -89,13 +92,29 @@ const previewContainerEl = defineModel('previewContainerEl')
             title="重做 (Ctrl+Y / Ctrl+Shift+Z)"
             @click="emit('redo')"
           >
-            ↪ 重做
+            <IconBase name="redo" :size="12" />
+            <span>重做</span>
           </button>
-          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'timestamp')">⏱️ 时间戳</button>
-          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'json')">📋 JSON</button>
-          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'curl')">🌐 Curl</button>
-          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'cron')">⏰ Cron</button>
-          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'code')">💻 代码块</button>
+          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'timestamp')">
+            <IconBase name="clock" :size="12" />
+            <span>时间戳</span>
+          </button>
+          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'json')">
+            <IconBase name="braces" :size="12" />
+            <span>JSON</span>
+          </button>
+          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'curl')">
+            <IconBase name="terminal" :size="12" />
+            <span>Curl</span>
+          </button>
+          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'cron')">
+            <IconBase name="clock" :size="12" />
+            <span>Cron</span>
+          </button>
+          <button class="ghost micro-btn" type="button" @click="emit('insert-snippet', 'code')">
+            <IconBase name="code" :size="12" />
+            <span>代码块</span>
+          </button>
         </div>
       </div>
     </header>
@@ -138,10 +157,22 @@ const previewContainerEl = defineModel('previewContainerEl')
         <span class="stat-text">更新于: {{ activeFile.updatedAt }}</span>
       </div>
       <div class="actions">
-        <button class="ghost" type="button" @click="emit('copy-content')">{{ copied ? '已复制' : '复制全文' }}</button>
-        <button class="ghost" type="button" @click="emit('export-file', 'txt')">导出 .txt</button>
-        <button class="ghost" type="button" @click="emit('export-file', 'md')">导出 .md</button>
-        <button class="ghost danger-btn" type="button" @click="emit('open-delete-modal', activeFile.id, 'soft')">移入回收站</button>
+        <button class="ghost" type="button" @click="emit('copy-content')">
+          <IconBase :name="copied ? 'check' : 'copy'" :size="13" />
+          <span>{{ copied ? '已复制' : '复制全文' }}</span>
+        </button>
+        <button class="ghost" type="button" @click="emit('export-file', 'txt')">
+          <IconBase name="download" :size="13" />
+          <span>导出 .txt</span>
+        </button>
+        <button class="ghost" type="button" @click="emit('export-file', 'md')">
+          <IconBase name="download" :size="13" />
+          <span>导出 .md</span>
+        </button>
+        <button class="ghost danger-btn" type="button" @click="emit('open-delete-modal', activeFile.id, 'soft')">
+          <IconBase name="trash" :size="13" />
+          <span>移入回收站</span>
+        </button>
       </div>
     </footer>
   </main>

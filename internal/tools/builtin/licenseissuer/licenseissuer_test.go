@@ -1,3 +1,4 @@
+// Package licenseissuer licenseissuer_test.go: 授权签发工具全量业务逻辑与指令调度自动化单测
 package licenseissuer
 
 import (

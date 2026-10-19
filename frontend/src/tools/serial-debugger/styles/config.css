@@ -1,0 +1,213 @@
+/* config.css: 串口硬件参数卡片、端口号选择、LED 指示灯与高级设置抽屉样式 */
+.sscom-layout-container .port-config-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-right: 1px solid var(--border);
+  background-color: var(--bg-card);
+}
+
+.sscom-layout-container .config-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sscom-layout-container .row-label {
+  width: 44px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.sscom-layout-container .port-combo {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.sscom-layout-container .field-select {
+  flex: 1;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  min-width: 0;
+}
+
+/* 刷新图标按钮：严格践行纯方块按钮“三锁法则” */
+.sscom-layout-container .refresh-icon-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg-elevated);
+  color: var(--text-dim);
+  transition: all 0.15s;
+}
+
+.sscom-layout-container .refresh-icon-btn:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.sscom-layout-container .refresh-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 开关串口主按钮 */
+.sscom-layout-container .main-switch-row {
+  margin-top: 2px;
+  gap: 6px;
+}
+
+.sscom-layout-container .sscom-toggle-btn {
+  all: unset;
+  box-sizing: border-box;
+  flex: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--bg-elevated), var(--bg));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.sscom-layout-container .sscom-toggle-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sscom-layout-container .sscom-toggle-btn.port-opened {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: #ef4444;
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.sscom-layout-container .sscom-toggle-btn.port-opened:hover {
+  background: #dc2626;
+  color: #fff;
+}
+
+.sscom-layout-container .sscom-toggle-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 发光 LED 拟物化指示灯 */
+.sscom-layout-container .sscom-led {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #64748b;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.sscom-layout-container .sscom-led.led-on {
+  background-color: #10b981;
+  box-shadow: 0 0 8px #10b981, 0 0 2px #34d399;
+}
+
+.sscom-layout-container .more-settings-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.sscom-layout-container .more-settings-btn:hover,
+.sscom-layout-container .more-settings-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sscom-layout-container .rts-dtr-row {
+  margin-top: 2px;
+  gap: 12px;
+}
+
+.sscom-layout-container .mini-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sscom-layout-container .param-summary {
+  margin-left: auto;
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* 抽屉式更多设置面板 */
+.sscom-layout-container .more-settings-drawer {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 250px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 20;
+}
+
+.sscom-layout-container .drawer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.sscom-layout-container .drawer-row select {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 11.5px;
+}

@@ -1,4 +1,6 @@
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   modal: {
     type: Object,
@@ -12,7 +14,10 @@ const emit = defineEmits(['close', 'confirm'])
 <template>
   <div v-if="modal.visible" class="modal-backdrop" @click.self="emit('close')">
     <div class="modal-card">
-      <h3>✏️ 重命名</h3>
+      <h3 class="modal-title-with-icon">
+        <IconBase name="edit" :size="16" />
+        <span>重命名</span>
+      </h3>
       <input v-model="modal.name" class="modal-input" autofocus @keyup.enter="emit('confirm')" />
       <p v-if="modal.error" class="modal-error-text">{{ modal.error }}</p>
       <div class="modal-actions">

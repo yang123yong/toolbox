@@ -1,0 +1,168 @@
+/* send.css: 串口数据发送面板、输入框、校验选项与大发送按钮样式 */
+.sscom-layout-container .sscom-bottom-grid {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: 180px;
+  background-color: var(--bg);
+}
+
+.sscom-layout-container .send-control-box {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sscom-layout-container .send-options-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+}
+
+.sscom-layout-container .opt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.sscom-layout-container .opt-check input[type='checkbox'] {
+  cursor: pointer;
+  margin: 0;
+}
+
+.sscom-layout-container .opt-text {
+  font-size: 12px;
+  color: var(--text);
+}
+
+.sscom-layout-container .auto-send-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.sscom-layout-container .interval-num-input {
+  width: 58px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  text-align: center;
+}
+
+.sscom-layout-container .opt-unit {
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+
+.sscom-layout-container .checksum-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.sscom-layout-container .checksum-select {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.sscom-layout-container .append-cs-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 2px 6px;
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sscom-layout-container .append-cs-btn:hover {
+  background-color: rgba(90, 169, 255, 0.15);
+}
+
+/* 发送输入区与大发送按钮 */
+.sscom-layout-container .send-input-row {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  min-height: 0;
+}
+
+.sscom-layout-container .sscom-textarea {
+  flex: 1;
+  resize: none;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background-color: var(--bg-card);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.sscom-layout-container .sscom-textarea:focus {
+  border-color: var(--accent);
+}
+
+/* SSCOM 经典大发送按钮 */
+.sscom-layout-container .sscom-send-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: linear-gradient(180deg, var(--accent), #2563eb);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.35);
+  transition: all 0.15s;
+}
+
+.sscom-layout-container .sscom-send-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.45);
+}
+
+.sscom-layout-container .sscom-send-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.sscom-layout-container .sscom-send-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-color: var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  box-shadow: none;
+}

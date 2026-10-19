@@ -33,14 +33,14 @@ func (t *Tool) Info() tools.Info {
 		ID:          ToolID,
 		Name:        "时间戳转换",
 		Description: "Unix 时间戳与日期时间互转工具：支持秒(s)、毫秒(ms)、微秒(µs)、纳秒(ns)自动识别与多时区（UTC、北京时间、纽约等）转换",
-		Category:    tools.CatDatetime, // 归入「日期时间」分类
+		Category:    tools.CatConvert, // 归入「转换与格式化」分类
 		Tags:        []string{"时间戳", "timestamp", "datetime", "unix", "日期", "时区", "utc"},
 		Keywords: []string{
 			"时间戳", "timestamp", "unix时间戳", "时间戳转换", "日期转时间戳", "时间戳转日期",
 			"秒", "毫秒", "微秒", "纳秒", "utc", "北京时间", "时区", "date", "datetime",
 		},
 		Icon:     "clock",
-		Order:    10,
+		Order:    30,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

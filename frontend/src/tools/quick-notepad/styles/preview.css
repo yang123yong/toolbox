@@ -1,0 +1,71 @@
+/* preview.css: 随手记 Markdown 实时预览区排版、标题、代码高亮、引用块与分割线样式 */
+
+.preview-pane {
+  flex: 1;
+  height: 100%;
+  padding: 16px 20px;
+  overflow-y: auto;
+  background-color: var(--bg, #1b2636);
+  color: var(--text, #eaf0f7);
+  font-family: system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+}
+
+:deep(.markdown-preview-body) {
+  color: var(--text, #eaf0f7);
+}
+
+:deep(.md-h1) {
+  font-size: 1.5rem;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  padding-bottom: 6px;
+  margin-top: 0;
+}
+
+:deep(.md-h2) {
+  font-size: 1.25rem;
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  padding-bottom: 4px;
+}
+
+:deep(.md-h3) {
+  font-size: 1.1rem;
+}
+
+:deep(.md-code-block) {
+  background-color: #16202e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: 'Consolas', monospace;
+  font-size: 12px;
+}
+
+:deep(.md-inline-code) {
+  background-color: rgba(90, 169, 255, 0.15);
+  color: #5aa9ff;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+:deep(.md-quote) {
+  border-left: 4px solid #5aa9ff;
+  margin: 8px 0;
+  padding-left: 12px;
+  color: #93a3b8;
+}
+
+:deep(.md-task-item) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+:deep(.md-hr) {
+  border: none;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  margin: 16px 0;
+}

@@ -1,0 +1,209 @@
+/* modals.css: 随手记右键上下文菜单、新建/重命名/移动/删除/回收站等模态弹窗样式 */
+
+/* Context menu */
+.context-menu {
+  position: fixed;
+  z-index: 9999;
+  background-color: var(--bg-elevated, #2a3a53);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  padding: 4px 0;
+  min-width: 160px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  color: var(--text, #eaf0f7);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.menu-item svg {
+  flex-shrink: 0;
+}
+
+.menu-item:hover {
+  background-color: var(--bg-panel, #223047);
+  color: var(--accent, #5aa9ff);
+}
+
+.menu-divider {
+  height: 1px;
+  background-color: var(--border, rgba(255, 255, 255, 0.08));
+  margin: 4px 0;
+}
+
+.danger-text {
+  color: #f87171;
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 9999;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-card {
+  background-color: var(--bg-elevated, #2a3a53);
+  border-radius: 8px;
+  padding: 20px;
+  width: 340px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+}
+
+.modal-title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0;
+  margin-bottom: 16px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.modal-title-with-icon svg {
+  flex-shrink: 0;
+}
+
+.trash-modal-card {
+  width: 520px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.trash-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.trash-header .micro-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trash-list {
+  flex: 1;
+  overflow-y: auto;
+  max-height: 360px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trash-item {
+  background: var(--bg-panel, #223047);
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trash-item .trash-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--text-dim, #93a3b8);
+}
+
+.trash-item .restore-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trash-name {
+  flex: 1;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-time {
+  font-size: 11px;
+  color: var(--text-dim, #93a3b8);
+  white-space: nowrap;
+}
+
+.modal-card h3 {
+  margin-top: 0;
+  font-size: 15px;
+  margin-bottom: 14px;
+  color: var(--text, #eaf0f7);
+}
+
+.modal-input, .modal-select {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 13px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  margin-bottom: 16px;
+  outline: none;
+  background-color: var(--bg-panel, #223047);
+  color: var(--text, #eaf0f7);
+  box-sizing: border-box;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.danger-title {
+  color: #ff6b6b !important;
+}
+
+.modal-desc {
+  margin: 12px 0 20px 0;
+  font-size: 13px;
+  color: var(--text-secondary, #a0aec0);
+  line-height: 1.5;
+}
+
+.modal-error-text {
+  color: #ff6b6b;
+  font-size: 12px;
+  margin: -8px 0 14px 0;
+  line-height: 1.4;
+}
+
+.danger-confirm-btn {
+  background-color: #e53e3e !important;
+  color: #ffffff !important;
+  border-color: #e53e3e !important;
+  padding: 6px 14px;
+  font-size: 13px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+
+.danger-confirm-btn:hover {
+  background-color: #c53030 !important;
+  border-color: #c53030 !important;
+}

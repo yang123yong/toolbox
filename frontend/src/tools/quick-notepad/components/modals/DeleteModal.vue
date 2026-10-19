@@ -1,4 +1,6 @@
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   modal: {
     type: Object,
@@ -12,7 +14,10 @@ const emit = defineEmits(['close', 'confirm'])
 <template>
   <div v-if="modal.visible" class="modal-backdrop" @click.self="emit('close')">
     <div class="modal-card danger-modal">
-      <h3 class="danger-title">{{ modal.deleteType === 'hard' ? '🔥 确认彻底删除' : '🗑️ 确认移入回收站' }}</h3>
+      <h3 class="danger-title modal-title-with-icon">
+        <IconBase :name="modal.deleteType === 'hard' ? 'flame' : 'trash'" :size="16" />
+        <span>{{ modal.deleteType === 'hard' ? '确认彻底删除' : '确认移入回收站' }}</span>
+      </h3>
       <p class="modal-desc">{{ modal.message }}</p>
       <div class="modal-actions">
         <button class="ghost" type="button" @click="emit('close')">取消</button>

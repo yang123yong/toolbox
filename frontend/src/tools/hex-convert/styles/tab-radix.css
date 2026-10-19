@@ -1,0 +1,79 @@
+/* tab-radix.css: 多进制联动输入与通信协议校验和卡片网格样式 */
+
+.badge.base {
+  min-width: 52px;
+  text-align: center;
+}
+
+/* 多进制输入 */
+.radix-field-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.radix-label {
+  width: 90px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.radix-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.highlight-border {
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+/* 校验和网格 */
+.checksum-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ck-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  background: var(--hex-bg, rgba(0, 0, 0, 0.2));
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.ck-item.span-2 {
+  grid-column: span 2;
+}
+
+.ck-name {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.ck-val-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ck-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.highlight-text {
+  color: var(--accent);
+}

@@ -46,18 +46,18 @@ func New() *Tool {
 }
 
 // Info 返回工具元信息。
-// 分类取「代码格式化」（tools.CatFormat），Order 10 表示该类内首位。
+// 分类取「转换与格式化」（tools.CatConvert）。
 // DocPath 留空：待使用说明文档产出后再填，前端在为空时自动隐藏「使用说明」按钮。
 func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          "json-formatter",
 		Name:        "JSON 格式化",
 		Description: "格式化或压缩 JSON 文本，并统计输出字节数",
-		Category:    tools.CatFormat, // 注册过的分类 key
+		Category:    tools.CatConvert, // 归入「转换与格式化」
 		Tags:        []string{"json", "format", "pretty"},
 		Keywords:    []string{"json", "格式化", "压缩", "美化", "format"},
 		Icon:        "braces",
-		Order:       10,
+		Order:       20,
 		Runtime:     tools.RuntimeBackend, // 大输入下沉后端，避免阻塞 WebView
 		Stage:       tools.StageStable,
 		DocPath:     "docs/JSON格式化使用说明.md",

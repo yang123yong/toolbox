@@ -1,0 +1,98 @@
+/* status.css: 串口底部状态栏、状态圆点、RX/TX 计数器与复位按钮样式 */
+.sscom-layout-container .sscom-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  background-color: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.sscom-layout-container .status-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sscom-layout-container .com-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.sscom-layout-container .com-indicator.active {
+  color: #10b981;
+}
+
+.sscom-layout-container .status-bullet {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #94a3b8;
+  display: inline-block;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+
+.sscom-layout-container .status-bullet.online {
+  background-color: #10b981;
+  box-shadow: 0 0 6px #10b981;
+}
+
+.sscom-layout-container .baud-tag {
+  color: var(--text-dim);
+  font-family: monospace;
+  font-size: 11.5px;
+}
+
+.sscom-layout-container .status-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sscom-layout-container .stat-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sscom-layout-container .stat-name {
+  color: var(--text-dim);
+}
+
+.sscom-layout-container .stat-num {
+  font-family: monospace;
+  font-weight: 600;
+}
+
+.sscom-layout-container .rx-color {
+  color: #10b981;
+}
+
+.sscom-layout-container .tx-color {
+  color: #60a5fa;
+}
+
+.sscom-layout-container .reset-count-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text-dim);
+  font-size: 11px;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.sscom-layout-container .reset-count-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}

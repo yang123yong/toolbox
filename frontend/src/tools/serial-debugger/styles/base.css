@@ -1,0 +1,32 @@
+/* base.css: 串口调试工具基础布局容器、通用按钮与字体声明 */
+.sscom-layout-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+.sscom-layout-container .hex-font {
+  font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  letter-spacing: 0.5px;
+}
+
+.sscom-layout-container .spin-rotate {
+  animation: sscomSpin 0.8s linear infinite;
+}
+
+@keyframes sscomSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

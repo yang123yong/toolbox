@@ -1,0 +1,5 @@
+/* tab-base64.css: Base64 与 16 进制及纯文本三向互转标签页定制样式 */
+
+.tab-base64-hex .styled-textarea {
+  min-height: 120px;
+}

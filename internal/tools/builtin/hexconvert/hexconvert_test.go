@@ -1,3 +1,4 @@
+// Package hexconvert hexconvert_test.go: Hex 进制转换工具内置自动化单测。
 package hexconvert
 
 import (
@@ -50,6 +51,28 @@ func TestHexConvert_HexToNum(t *testing.T) {
 	rLit := resLit.(HexToNumResult)
 	if math.Abs(float64(rLit.Float32-1.0)) > 1e-6 {
 		t.Fatalf("expected Float32 1.0, got %f", rLit.Float32)
+	}
+}
+
+func TestHexConvert_NumToHex(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	payload, _ := json.Marshal(RequestPayload{
+		Action:  ActionNumToHex,
+		Number:  "1000",
+		NumType: "int32",
+	})
+	res, err := tool.Run(ctx, string(payload))
+	if err != nil {
+		t.Fatalf("NumToHex failed: %v", err)
+	}
+	r := res.(NumToHexResult)
+	if r.HexBig != "000003E8" {
+		t.Fatalf("expected 000003E8, got %s", r.HexBig)
+	}
+	if r.HexLittle != "E8030000" {
+		t.Fatalf("expected E8030000, got %s", r.HexLittle)
 	}
 }
 
@@ -120,5 +143,24 @@ func TestHexConvert_StrToHexAndBack(t *testing.T) {
 	rBack := resBack.(StringHexResult)
 	if rBack.Text != "Toolbox" {
 		t.Fatalf("expected Toolbox, got %s", rBack.Text)
+	}
+}
+
+func TestHexConvert_RadixConvert(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	payload, _ := json.Marshal(RequestPayload{
+		Action:   ActionRadixConvert,
+		RadixVal: "100",
+		FromBase: 10,
+	})
+	res, err := tool.Run(ctx, string(payload))
+	if err != nil {
+		t.Fatalf("RadixConvert failed: %v", err)
+	}
+	r := res.(RadixChecksumResult)
+	if r.Hex != "64" || r.Bin != "1100100" || r.Oct != "144" {
+		t.Fatalf("unexpected radix result: %+v", r)
 	}
 }

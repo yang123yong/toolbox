@@ -1,0 +1,206 @@
+/* form.css: 授权签发工具参数表单、机器码输入、单选标签组、天数预设与提交按钮样式 */
+
+.issuer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label-with-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text, #e2e8f0);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.required-star {
+  color: #ef4444;
+}
+
+.quick-links {
+  display: flex;
+  gap: 8px;
+}
+
+.form-input,
+.form-select,
+.form-textarea {
+  background: var(--bg-surface, #14141a);
+  border: 1px solid var(--border, #2d2d38);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--text, #f8fafc);
+  outline: none;
+  transition: all 0.15s;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  border-color: #3b82f6;
+}
+
+.monospace {
+  font-family: 'JetBrains Mono', Consolas, Menlo, monospace;
+}
+
+.input-hint {
+  font-size: 11px;
+  color: var(--text-dim, #64748b);
+  line-height: 1.4;
+}
+
+.input-hint code {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.1);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.radio-tab-group {
+  display: flex;
+  background: var(--bg-surface, #14141a);
+  border: 1px solid var(--border, #2d2d38);
+  border-radius: 6px;
+  padding: 3px;
+  gap: 4px;
+}
+
+.radio-tab {
+  flex: 1;
+  text-align: center;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--text-dim, #94a3b8);
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.radio-tab input {
+  display: none;
+}
+
+.radio-tab.active {
+  background: var(--bg-card, #22222e);
+  color: #3b82f6;
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.days-input-wrapper {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.days-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.days-input {
+  width: 100px;
+}
+
+.unit-text {
+  font-size: 12px;
+  color: var(--text-dim, #94a3b8);
+}
+
+.expire-preview {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--text-dim, #94a3b8);
+}
+
+.expire-preview strong {
+  color: #34d399;
+}
+
+.preset-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preset-btn {
+  background: var(--bg-surface, #14141a);
+  border: 1px solid var(--border, #2d2d38);
+  color: var(--text-dim, #94a3b8);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.preset-btn:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.08));
+  color: var(--text, #fff);
+  border-color: #4b5563;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-actions {
+  margin-top: 6px;
+}
+
+.submit-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #3b82f6;
+  color: #ffffff;
+  border: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 10px 16px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+
+.submit-btn:hover:not(:disabled) {
+  background: #2563eb;
+  transform: translateY(-1px);
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

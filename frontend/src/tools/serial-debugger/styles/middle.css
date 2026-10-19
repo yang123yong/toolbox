@@ -1,0 +1,141 @@
+/* middle.css: 串口中间控制条、操作工具按钮、显示选项与错误横幅样式 */
+.sscom-layout-container .sscom-middle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background-color: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+}
+
+.sscom-layout-container .bar-left-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sscom-layout-container .tool-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.sscom-layout-container .tool-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sscom-layout-container .tool-btn.danger-hover:hover:not(:disabled) {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.sscom-layout-container .tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sscom-layout-container .bar-right-options {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.sscom-layout-container .check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  color: var(--text);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.sscom-layout-container .check-item input[type='checkbox'] {
+  cursor: pointer;
+  margin: 0;
+}
+
+.sscom-layout-container .check-text {
+  font-size: 12px;
+}
+
+.sscom-layout-container .font-bold {
+  font-weight: 600;
+}
+
+.sscom-layout-container .template-selector-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sscom-layout-container .template-select {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* 错误提示横幅 */
+.sscom-layout-container .error-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background-color: rgba(239, 68, 68, 0.15);
+  border-bottom: 1px solid rgba(239, 68, 68, 0.35);
+  color: #f87171;
+  font-size: 12px;
+}
+
+.sscom-layout-container .err-icon {
+  display: inline-flex;
+  align-items: center;
+  color: #ef4444;
+  flex-shrink: 0;
+}
+
+.sscom-layout-container .err-msg {
+  flex: 1;
+}
+
+.sscom-layout-container .err-close {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  color: #f87171;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  border-radius: 3px;
+  transition: background-color 0.15s;
+}
+
+.sscom-layout-container .err-close:hover {
+  background-color: rgba(239, 68, 68, 0.2);
+}

@@ -204,12 +204,39 @@ export function useNotepadState(runner) {
         if (state.openTabs.length > 0) {
           state.activeId = state.openTabs[Math.max(0, idx - 1)]
         } else {
-          const firstFile = state.nodes.find((n) => n.type === 'file')
-          state.activeId = firstFile ? firstFile.id : ''
+          state.activeId = ''
         }
       }
       triggerSave()
     }
+  }
+
+  // 关闭其他标签页
+  function closeOtherTabs(id) {
+    const targetId = id || state.activeId
+    if (!targetId) return
+    state.openTabs = state.openTabs.filter((tabId) => tabId === targetId)
+    state.activeId = targetId
+    triggerSave()
+  }
+
+  // 关闭右侧所有标签页
+  function closeTabsToRight(id) {
+    const targetId = id || state.activeId
+    const idx = state.openTabs.indexOf(targetId)
+    if (idx === -1) return
+    state.openTabs = state.openTabs.slice(0, idx + 1)
+    if (!state.openTabs.includes(state.activeId)) {
+      state.activeId = targetId
+    }
+    triggerSave()
+  }
+
+  // 关闭全部标签页
+  function closeAllTabs() {
+    state.openTabs = []
+    state.activeId = ''
+    triggerSave()
   }
 
   // 切换置顶状态
@@ -361,6 +388,9 @@ export function useNotepadState(runner) {
     toggleFolder,
     selectFile,
     closeTab,
+    closeOtherTabs,
+    closeTabsToRight,
+    closeAllTabs,
     togglePin,
     duplicateNode,
     onDragStart,

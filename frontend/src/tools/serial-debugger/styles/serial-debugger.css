@@ -1,0 +1,8 @@
+/* serial-debugger.css: 串口调试工具样式主入口，按功能模块聚合各子样式表 */
+@import './base.css';
+@import './receive.css';
+@import './middle.css';
+@import './config.css';
+@import './send.css';
+@import './status.css';
+@import './theme.css';
