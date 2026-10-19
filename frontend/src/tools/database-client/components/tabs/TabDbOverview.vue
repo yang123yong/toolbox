@@ -181,25 +181,14 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
   currentTab: { type: Object, required: true },
   getConnState: { type: Function, required: true },
   getConnectionById: { type: Function, required: true },
-  dbOverviewFilter: { type: String, default: '' },
-  filteredDbOverviewTables: { type: Array, default: () => [] },
-  dbOverviewSortKey: { type: String, default: 'name' },
-  dbOverviewSortAsc: { type: Boolean, default: true },
-  dbOverviewSelectedCount: { type: Number, default: 0 },
-  isDbOverviewAllSelected: { type: Boolean, default: false },
-  isDbOverviewIndeterminate: { type: Boolean, default: false },
   refreshDbOverviewTables: { type: Function, default: () => {} },
-  toggleDbOverviewSelectAll: { type: Function, default: () => {} },
-  openBatchExportModal: { type: Function, default: () => {} },
-  openBatchTruncateModal: { type: Function, default: () => {} },
-  openBatchDropModal: { type: Function, default: () => {} },
-  setDbOverviewSort: { type: Function, default: () => {} },
   openTableDataTab: { type: Function, default: () => {} },
   openTableSchemaTab: { type: Function, default: () => {} },
   openTableDesignTab: { type: Function, default: () => {} },
@@ -208,10 +197,27 @@ const props = defineProps({
   openExportDatabaseSqlModal: { type: Function, default: () => {} },
   openNewTableDesignTab: { type: Function, default: () => {} },
   openSqlConsoleTab: { type: Function, default: () => {} },
-  formatBytes: { type: Function, default: () => '' },
 })
 
-defineEmits(['update:dbOverviewFilter'])
+const dbOverviewSortKey = ref('name')
+const dbOverviewSortAsc = ref(true)
+
+function setDbOverviewSort(key) {
+  if (dbOverviewSortKey.value === key) {
+    dbOverviewSortAsc.value = !dbOverviewSortAsc.value
+  } else {
+    dbOverviewSortKey.value = key
+    dbOverviewSortAsc.value = true
+  }
+}
+
+function formatBytes(bytes) {
+  if (!bytes || bytes <= 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
 
 function filteredOverviewTables(tab) {
   if (!tab || !tab.connId || !tab.database) return []
@@ -223,14 +229,14 @@ function filteredOverviewTables(tab) {
       return (t.name && t.name.toLowerCase().includes(q)) || (t.comment && t.comment.toLowerCase().includes(q))
     })
   }
-  const sortKey = props.dbOverviewSortKey || 'name'
+  const sortKey = dbOverviewSortKey.value || 'name'
   return [...list].sort((a, b) => {
     let va = a[sortKey] ?? ''
     let vb = b[sortKey] ?? ''
     if (typeof va === 'string') va = va.toLowerCase()
     if (typeof vb === 'string') vb = vb.toLowerCase()
-    if (va < vb) return props.dbOverviewSortAsc ? -1 : 1
-    if (va > vb) return props.dbOverviewSortAsc ? 1 : -1
+    if (va < vb) return dbOverviewSortAsc.value ? -1 : 1
+    if (va > vb) return dbOverviewSortAsc.value ? 1 : -1
     return 0
   })
 }
