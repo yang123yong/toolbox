@@ -1,5 +1,7 @@
 <!-- SettingsAppearanceTab.vue: 设置弹窗 - 外观主题与工作区紧凑模式选项卡视图切片 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   theme: {
     type: String,
@@ -42,7 +44,10 @@ defineEmits(['set-theme', 'toggle-compact-header'])
           </div>
           <div class="theme-card-footer">
             <div class="theme-card-text">
-              <span class="theme-name">深色模式 (暗黑)</span>
+              <div class="theme-name-row">
+                <IconBase name="moon" :size="15" class="theme-title-icon moon-icon" />
+                <span class="theme-name">深色模式 (暗黑)</span>
+              </div>
               <span class="theme-desc">低对比度护眼，沉浸式极客风格</span>
             </div>
             <span class="radio-indicator" :class="{ checked: theme === 'dark' }"></span>
@@ -67,7 +72,10 @@ defineEmits(['set-theme', 'toggle-compact-header'])
           </div>
           <div class="theme-card-footer">
             <div class="theme-card-text">
-              <span class="theme-name">浅色模式 (明亮)</span>
+              <div class="theme-name-row">
+                <IconBase name="sun" :size="15" class="theme-title-icon sun-icon" />
+                <span class="theme-name">浅色模式 (明亮)</span>
+              </div>
               <span class="theme-desc">清晰高明度，适合明亮日间办公环境</span>
             </div>
             <span class="radio-indicator" :class="{ checked: theme === 'light' }"></span>

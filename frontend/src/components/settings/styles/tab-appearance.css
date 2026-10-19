@@ -162,8 +162,39 @@
 .theme-card-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
+}
+
+.theme-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.theme-title-icon {
+  flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.15s ease;
+}
+
+.theme-card:hover .theme-title-icon {
+  transform: scale(1.12);
+}
+
+.moon-icon {
+  color: #818cf8;
+}
+
+.theme-card.dark-card.selected .moon-icon {
+  color: #a5b4fc;
+}
+
+.sun-icon {
+  color: #f59e0b;
+}
+
+.theme-card.light-card.selected .sun-icon {
+  color: #d97706;
 }
 
 .theme-name {

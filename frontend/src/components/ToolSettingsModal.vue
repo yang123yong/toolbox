@@ -123,7 +123,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           type="button"
           @click="switchTab('appearance')"
         >
-          <span class="tab-icon">🎨</span>
+          <IconBase name="palette" :size="14" />
           <span class="tab-title">外观主题</span>
         </button>
 
