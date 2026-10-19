@@ -4,7 +4,9 @@
     <div class="modal-dialog">
       <div class="dialog-header">
         <h3>{{ isEditing ? '编辑 Redis 连接' : '新建 Redis 连接' }}</h3>
-        <button class="btn-dialog-close" @click="$emit('close')">✕</button>
+        <button class="btn-dialog-close" type="button" @click="$emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="dialog-body">
         <div class="dialog-field uri-field">
@@ -99,6 +101,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: { type: Boolean, default: false },
   isEditing: { type: Boolean, default: false },

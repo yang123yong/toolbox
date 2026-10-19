@@ -1,5 +1,7 @@
 <!-- EXPLAIN 执行计划解读正文组件：涵盖核心速查、type梯队、Extra避坑指南及典型优化案例 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   activeTab: {
     type: String,
@@ -119,26 +121,26 @@ defineProps({
       <div class="guide-pane-content">
         <div class="extra-card-list">
           <div class="extra-item card-good">
-            <div class="extra-tag-wrap"><span class="extra-badge good">Using index</span><span class="extra-level good">🟢 极大性能提升</span></div>
+            <div class="extra-tag-wrap"><span class="extra-badge good">Using index</span><span class="extra-level good"><IconBase name="check-circle" :size="12" /> 极大性能提升</span></div>
             <div class="extra-desc"><strong>覆盖索引</strong>：查询的所有列均在二级索引树中，<strong>完全无需回表查主表</strong>。</div>
           </div>
           <div class="extra-item card-good">
-            <div class="extra-tag-wrap"><span class="extra-badge good">Using index condition</span><span class="extra-level good">🟢 引擎层下推</span></div>
+            <div class="extra-tag-wrap"><span class="extra-badge good">Using index condition</span><span class="extra-level good"><IconBase name="check-circle" :size="12" /> 引擎层下推</span></div>
             <div class="extra-desc"><strong>索引下推（ICP）</strong>：在引擎层先利用索引包含的其他列过滤，减少回表次数。</div>
           </div>
           <div class="extra-item card-warning">
-            <div class="extra-tag-wrap"><span class="extra-badge warning">Using where</span><span class="extra-level warning">🟡 正常表现</span></div>
+            <div class="extra-tag-wrap"><span class="extra-badge warning">Using where</span><span class="extra-level warning"><IconBase name="alert-circle" :size="12" /> 正常表现</span></div>
             <div class="extra-desc">存储引擎拉取数据后，在 Server 层对结果再进行一次条件过滤。</div>
           </div>
           <div class="extra-item card-danger">
-            <div class="extra-tag-wrap"><span class="extra-badge danger">Using filesort</span><span class="extra-level danger">🔴 额外外部排序</span></div>
+            <div class="extra-tag-wrap"><span class="extra-badge danger">Using filesort</span><span class="extra-level danger"><IconBase name="alert" :size="12" /> 额外外部排序</span></div>
             <div class="extra-desc">MySQL 无法直接利用索引顺序输出结果，必须在内存或临时文件中再次排序运算。</div>
-            <div class="extra-solution">💡 <b>优化秘诀：</b>建立联合索引，例如 <code>WHERE</code> 等值列在前，<code>ORDER BY</code> 排序字段在后：<code>(status, create_time)</code>。</div>
+            <div class="extra-solution"><IconBase name="sparkle" :size="12" class="solution-sparkle" /> <b>优化秘诀：</b>建立联合索引，例如 <code>WHERE</code> 等值列在前，<code>ORDER BY</code> 排序字段在后：<code>(status, create_time)</code>。</div>
           </div>
           <div class="extra-item card-danger">
-            <div class="extra-tag-wrap"><span class="extra-badge danger">Using temporary</span><span class="extra-level danger">🔴 临时表开销</span></div>
+            <div class="extra-tag-wrap"><span class="extra-badge danger">Using temporary</span><span class="extra-level danger"><IconBase name="alert" :size="12" /> 临时表开销</span></div>
             <div class="extra-desc">创建了内部临时表（常见于 GROUP BY 或 DISTINCT 字段无可用索引）。</div>
-            <div class="extra-solution">💡 <b>优化秘诀：</b>确保 GROUP BY 或 ORDER BY 的列拥有可用索引。</div>
+            <div class="extra-solution"><IconBase name="sparkle" :size="12" class="solution-sparkle" /> <b>优化秘诀：</b>确保 GROUP BY 或 ORDER BY 的列拥有可用索引。</div>
           </div>
         </div>
       </div>

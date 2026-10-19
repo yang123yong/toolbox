@@ -1,6 +1,7 @@
 <script setup>
 import { inject, onMounted, onUnmounted, ref } from 'vue'
 import AppLogo from '@/components/AppLogo.vue'
+import IconBase from '@/components/IconBase.vue'
 import { usePreferences } from '@/composables/usePreferences.js'
 import {
   Quit,
@@ -79,7 +80,7 @@ onUnmounted(() => {
         tabindex="-1"
         @click.stop="toggleTheme"
       >
-        <span style="font-size: 13px;">{{ theme === 'dark' ? '🌙' : '☀️' }}</span>
+        <IconBase :name="theme === 'dark' ? 'moon' : 'sun'" :size="13" />
       </button>
 
       <button

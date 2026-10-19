@@ -99,7 +99,9 @@ defineEmits([
     <div v-if="serverError" class="alert-box error-alert">
       <IconBase name="close" :size="14" class="alert-icon" />
       <span class="alert-msg">{{ serverError }}</span>
-      <button class="alert-close" @click="$emit('clear-error')">✕</button>
+      <button class="alert-close" @click="$emit('clear-error')">
+        <IconBase name="close" :size="12" />
+      </button>
     </div>
 
     <!-- 已连接客户端列表 -->

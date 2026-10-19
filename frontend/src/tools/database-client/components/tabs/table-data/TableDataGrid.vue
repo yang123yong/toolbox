@@ -163,7 +163,10 @@ defineProps({
 
         <tr v-if="currentTab.loading">
           <td :colspan="(getDisplayedColumns(currentTab).length || 4) + 1" class="loading-td">
-            ⏳ 正在查询数据库并加载行数据...
+            <span class="loading-content-wrap">
+              <IconBase name="refresh" :size="14" class="spin-icon" />
+              <span>正在查询数据库并加载行数据...</span>
+            </span>
           </td>
         </tr>
         <tr v-else-if="!currentTab.rows.length && (!currentTab.newDraftRows || !currentTab.newDraftRows.length)">

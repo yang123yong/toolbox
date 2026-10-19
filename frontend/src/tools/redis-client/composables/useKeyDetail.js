@@ -356,7 +356,7 @@ export function useKeyDetail({
 
     if (activeKeyDetail.value.truncated && !isForce) {
       showConfirm({
-        title: '⚠️ 数据截断风险警告',
+        title: '数据截断风险警告',
         message: '该 Key 包含较多元素且未完全加载，全量覆盖保存将导致未展示的数据被永久丢失！确认强制保存吗？',
         confirmText: '强制保存',
         type: 'danger',

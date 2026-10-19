@@ -1,5 +1,6 @@
 <!-- ServerConfigCard.vue: 静态文件根目录与端口/CORS/SPA/目录浏览服务选项配置卡片组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
 defineProps({
   dir: {
     type: String,
@@ -42,7 +43,10 @@ const emit = defineEmits([
   <div class="config-cards">
     <!-- 1. 静态目录配置 -->
     <div class="card-box">
-      <h3 class="card-title">📁 静态文件根目录设置</h3>
+      <h3 class="card-title">
+        <IconBase name="folder" :size="15" />
+        <span>静态文件根目录设置</span>
+      </h3>
       <div class="dir-input-group">
         <input
           :value="dir"
@@ -59,7 +63,8 @@ const emit = defineEmits([
           title="更换要开启服务的文件目录"
           @click="emit('selectDir')"
         >
-          📁 选择目录
+          <IconBase name="folder" :size="12" />
+          <span>选择目录</span>
         </button>
         <button
           class="ghost"
@@ -67,14 +72,18 @@ const emit = defineEmits([
           title="在系统资源管理器中定位并打开此文件夹"
           @click="emit('openDir')"
         >
-          📂 打开
+          <IconBase name="folder-open" :size="12" />
+          <span>打开</span>
         </button>
       </div>
     </div>
 
     <!-- 2. 网络参数与高级配置 -->
     <div class="card-box">
-      <h3 class="card-title">⚙️ 服务选项配置</h3>
+      <h3 class="card-title">
+        <IconBase name="settings" :size="15" />
+        <span>服务选项配置</span>
+      </h3>
       <div class="options-grid">
         <div class="option-item">
           <label class="option-label">监听端口号 (Port)</label>
@@ -97,7 +106,10 @@ const emit = defineEmits([
               :disabled="running"
               @change="emit('update:enableCors', $event.target.checked)"
             />
-            <span class="toggle-text">🌐 允许 CORS 跨域访问</span>
+            <span class="toggle-text">
+              <IconBase name="globe" :size="13" />
+              <span>允许 CORS 跨域访问</span>
+            </span>
           </label>
           <span class="toggle-hint">自动设置 Access-Control-Allow-Origin: *，方便前端调用与调试</span>
         </div>
@@ -110,7 +122,10 @@ const emit = defineEmits([
               :disabled="running"
               @change="emit('update:enableDirList', $event.target.checked)"
             />
-            <span class="toggle-text">📂 允许目录列表 (Directory Listing)</span>
+            <span class="toggle-text">
+              <IconBase name="folder-open" :size="13" />
+              <span>允许目录列表 (Directory Listing)</span>
+            </span>
           </label>
           <span class="toggle-hint">无 index.html 时自动显示文件目录树结构，方便文件浏览与下载</span>
         </div>
@@ -123,7 +138,10 @@ const emit = defineEmits([
               :disabled="running"
               @change="emit('update:enableSpa', $event.target.checked)"
             />
-            <span class="toggle-text">🔄 SPA 单页应用模式</span>
+            <span class="toggle-text">
+              <IconBase name="refresh" :size="13" />
+              <span>SPA 单页应用模式</span>
+            </span>
           </label>
           <span class="toggle-hint">Vue / React 路由支持：访问不存在的路径自动回退到 /index.html</span>
         </div>

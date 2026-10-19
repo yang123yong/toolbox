@@ -690,6 +690,22 @@ html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
   font-size: 13px;
 }
 
+.loading-content-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.loading-content-wrap .spin-icon {
+  animation: tableSpin 1s linear infinite;
+}
+
+@keyframes tableSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 /* 分页底栏 */
 .pane-pagination {
   display: flex;

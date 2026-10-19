@@ -241,9 +241,9 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
 
     if (deleteType === 'hard') {
       if (isFolder && children.length > 0) {
-        modals.delete.message = `⚠️ 确定要彻底删除目录「${displayName}」及其 ${children.length} 个子项吗？此操作将从磁盘永久销毁，不可恢复！`
+        modals.delete.message = `确定要彻底删除目录「${displayName}」及其 ${children.length} 个子项吗？此操作将从磁盘永久销毁，不可恢复！`
       } else {
-        modals.delete.message = `⚠️ 确定要彻底删除「${displayName}」吗？此操作将从磁盘物理永久销毁，不可恢复！`
+        modals.delete.message = `确定要彻底删除「${displayName}」吗？此操作将从磁盘物理永久销毁，不可恢复！`
       }
     } else {
       if (isFolder && children.length > 0) {

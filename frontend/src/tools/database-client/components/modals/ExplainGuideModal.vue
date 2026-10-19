@@ -1,6 +1,7 @@
 <!-- EXPLAIN 执行结果深度解读指南：支持独立浮动窗(可拖拽并排对照)、右侧抽屉、居中模态三种模式 -->
 <script setup>
 import { onUnmounted, reactive, ref } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 import ExplainGuideHeader from './explain-guide/ExplainGuideHeader.vue'
 import ExplainGuideNav from './explain-guide/ExplainGuideNav.vue'
 import ExplainGuideContent from './explain-guide/ExplainGuideContent.vue'
@@ -87,7 +88,7 @@ defineExpose({
         />
         <ExplainGuideContent :active-tab="activeTab" />
         <div class="modal-footer explain-guide-footer">
-          <span class="guide-footer-tip">💡 提示：可以在 SQL 控制台直接对照本指南调整 WHERE、JOIN 或 ORDER BY 语句后重新点击「执行 EXPLAIN」验证。</span>
+          <span class="guide-footer-tip"><IconBase name="sparkle" :size="13" /> 提示：可以在 SQL 控制台直接对照本指南调整 WHERE、JOIN 或 ORDER BY 语句后重新点击「执行 EXPLAIN」验证。</span>
           <button class="tb-btn primary" type="button" @click="close">关闭</button>
         </div>
       </div>

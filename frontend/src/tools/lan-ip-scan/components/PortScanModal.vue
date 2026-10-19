@@ -1,5 +1,7 @@
 <!-- PortScanModal.vue: 端口扫描独立弹窗组件，支持单IP范围/列表、网段及CIDR多模式与实时日志终端 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: {
     type: Boolean,
@@ -24,10 +26,12 @@ defineEmits([
     <div class="port-scan-win">
       <header class="port-scan-win-head">
         <div class="win-title">
-          <span class="win-icon">📡</span>
+          <IconBase name="network" :size="16" class="win-icon" />
           <span>端口扫描</span>
         </div>
-        <button class="win-btn-close" type="button" title="关闭" @click="$emit('close')">✕</button>
+        <button class="win-btn-close" type="button" title="关闭" @click="$emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </header>
 
       <div class="port-scan-win-body">

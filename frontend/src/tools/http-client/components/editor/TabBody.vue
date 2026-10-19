@@ -1,4 +1,7 @@
+<!-- TabBody.vue: HTTP 客户端请求 Body 内容编辑器组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   currentReq: {
     type: Object,
@@ -70,7 +73,11 @@ const emit = defineEmits(['prettify-json-body', 'on-param-input', 'remove-table-
             <td><input v-model="item.key" type="text" placeholder="Key" @input="emit('on-param-input', 'urlEncoded', idx)" /></td>
             <td><input v-model="item.value" type="text" placeholder="Value" @input="emit('on-param-input', 'urlEncoded', idx)" /></td>
             <td><input v-model="item.desc" type="text" placeholder="说明" /></td>
-            <td class="col-act"><button class="row-del-btn" type="button" title="删除行" @click="emit('remove-table-row', 'urlEncoded', idx)">✕</button></td>
+            <td class="col-act">
+              <button class="row-del-btn" type="button" title="删除行" @click="emit('remove-table-row', 'urlEncoded', idx)">
+                <IconBase name="close" :size="11" />
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -103,7 +110,11 @@ const emit = defineEmits(['prettify-json-body', 'on-param-input', 'remove-table-
             <td><input v-model="item.key" type="text" placeholder="Key" @input="emit('on-param-input', 'formData', idx)" /></td>
             <td><input v-model="item.value" type="text" placeholder="Value" @input="emit('on-param-input', 'formData', idx)" /></td>
             <td><input v-model="item.desc" type="text" placeholder="说明" /></td>
-            <td class="col-act"><button class="row-del-btn" type="button" title="删除行" @click="emit('remove-table-row', 'formData', idx)">✕</button></td>
+            <td class="col-act">
+              <button class="row-del-btn" type="button" title="删除行" @click="emit('remove-table-row', 'formData', idx)">
+                <IconBase name="close" :size="11" />
+              </button>
+            </td>
           </tr>
         </tbody>
       </table>

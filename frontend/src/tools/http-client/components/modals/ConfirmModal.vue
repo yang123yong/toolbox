@@ -1,4 +1,7 @@
+<!-- ConfirmModal.vue: HTTP 客户端通用操作二次确认弹窗组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: {
     type: Boolean,
@@ -30,7 +33,9 @@ const emit = defineEmits(['close', 'confirm'])
     <div class="modal-dialog small" @click.stop style="max-width: 400px;">
       <div class="modal-header">
         <h3 :style="{ color: type === 'danger' ? '#f87171' : 'inherit' }">{{ title }}</h3>
-        <button class="modal-close-btn" @click="emit('close')">✕</button>
+        <button class="modal-close-btn" @click="emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="modal-body">
         <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #94a3b8;">{{ message }}</p>

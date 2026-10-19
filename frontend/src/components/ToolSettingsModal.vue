@@ -190,8 +190,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
       <!-- 底部操作栏 -->
       <footer class="modal-footer">
         <span class="save-hint">
-          <template v-if="currentTab === 'tools'">✓ 勾选后即刻自动保存生效</template>
-          <template v-else-if="currentTab === 'appearance'">✓ 主题模式即刻自动应用并记忆保存</template>
+          <template v-if="currentTab === 'tools'"><IconBase name="check" :size="12" /> 勾选后即刻自动保存生效</template>
+          <template v-else-if="currentTab === 'appearance'"><IconBase name="check" :size="12" /> 主题模式即刻自动应用并记忆保存</template>
           <template v-else>采用 Ed25519 硬件绑定离线安全验签技术</template>
         </span>
         <button

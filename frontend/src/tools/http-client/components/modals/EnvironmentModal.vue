@@ -122,7 +122,11 @@ const emit = defineEmits([
                   :class="['env-apply-btn', { active: activeProject.activeEnvId === selectedModalEnv.id }]"
                   @click="emit('apply-env', selectedModalEnv.id)"
                 >
-                  {{ activeProject.activeEnvId === selectedModalEnv.id ? '✓ 当前生效中' : '设为当前环境' }}
+                  <span v-if="activeProject.activeEnvId === selectedModalEnv.id" class="env-active-indicator">
+                    <IconBase name="check" :size="12" />
+                    <span>当前生效中</span>
+                  </span>
+                  <span v-else>设为当前环境</span>
                 </button>
               </div>
             </div>
@@ -159,7 +163,7 @@ const emit = defineEmits([
             :items="selectedModalEnv.headers"
             key-placeholder="如: Authorization / Token"
             val-placeholder="如: Bearer {{token}}"
-            tip="💡 此环境下的所有接口发送时，均会自动附带下列全局 Header（接口中定义的同名 Header 将覆盖全局设置）。"
+            tip="此环境下的所有接口发送时，均会自动附带下列全局 Header（接口中定义的同名 Header 将覆盖全局设置）。"
             @param-input="emit('param-input', $event.items, $event.idx)"
             @remove-row="emit('remove-env-row', $event.items, $event.idx)"
             @save="emit('save')"
@@ -171,7 +175,7 @@ const emit = defineEmits([
             :items="selectedModalEnv.params"
             key-placeholder="如: appId / tenantId"
             val-placeholder="参数值 (支持 {{变量}})"
-            tip="💡 此环境下的所有接口发送时，均会自动将下列 Query 参数拼接到 URL 尾部（接口定义的同名参数优先）。"
+            tip="此环境下的所有接口发送时，均会自动将下列 Query 参数拼接到 URL 尾部（接口定义的同名参数优先）。"
             @param-input="emit('param-input', $event.items, $event.idx)"
             @remove-row="emit('remove-env-row', $event.items, $event.idx)"
             @save="emit('save')"
@@ -183,7 +187,7 @@ const emit = defineEmits([
             :items="selectedModalEnv.variables"
             key-placeholder="如: token / userId"
             val-placeholder="变量值"
-            tip="💡 可以在接口的 URL、Header、Query 参数或 Request Body 中使用 <code>{{变量名}}</code> 动态引用下列变量值。"
+            tip="可以在接口的 URL、Header、Query 参数或 Request Body 中使用 <code>{{变量名}}</code> 动态引用下列变量值。"
             @param-input="emit('param-input', $event.items, $event.idx)"
             @remove-row="emit('remove-env-row', $event.items, $event.idx)"
             @save="emit('save')"

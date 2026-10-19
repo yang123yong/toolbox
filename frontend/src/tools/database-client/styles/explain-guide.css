@@ -741,6 +741,9 @@ html[data-theme="dark"] .case-problem code {
   border-top: 1px solid var(--border-color, #e2e8f0);
 }
 .guide-footer-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   color: var(--text-secondary, #64748b);
 }

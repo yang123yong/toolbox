@@ -1,5 +1,7 @@
 <!-- ServerStatusBanner.vue: 静态文件服务器顶部状态指示横幅与服务启停大按钮组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   running: {
     type: Boolean,
@@ -35,10 +37,12 @@ const emit = defineEmits(['start', 'stop'])
     </div>
     <div class="banner-actions">
       <button v-if="!running" class="primary-big-btn" :disabled="loading" @click="emit('start')">
-        ▶ 启动静态服务
+        <IconBase name="play" :size="13" />
+        <span>启动静态服务</span>
       </button>
       <button v-else class="stop-big-btn" :disabled="loading" @click="emit('stop')">
-        ⏹ 停止服务
+        <IconBase name="square" :size="13" />
+        <span>停止服务</span>
       </button>
     </div>
   </div>

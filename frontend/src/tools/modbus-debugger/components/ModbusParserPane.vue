@@ -136,8 +136,10 @@ function copyJson(registers) {
             <span
               class="chip-val"
               :class="parseResult.crcOk ? 'crc-pass' : 'crc-fail'"
+              style="display: inline-flex; align-items: center; gap: 4px;"
             >
-              {{ parseResult.crcOk ? '✓ 校验通过' : '✕ 校验失败' }} ({{ parseResult.receivedCrc }})
+              <IconBase :name="parseResult.crcOk ? 'check' : 'close'" :size="12" />
+              <span>{{ parseResult.crcOk ? '校验通过' : '校验失败' }} ({{ parseResult.receivedCrc }})</span>
             </span>
           </div>
         </div>

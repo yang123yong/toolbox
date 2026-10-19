@@ -1,4 +1,7 @@
+<!-- SaveAsModal.vue: HTTP 客户端另存为新接口弹窗组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: {
     type: Boolean,
@@ -31,7 +34,9 @@ const emit = defineEmits([
     <div class="modal-dialog small" @click.stop>
       <div class="modal-header">
         <h3>另存为新接口</h3>
-        <button class="modal-close-btn" @click="emit('close')">✕</button>
+        <button class="modal-close-btn" @click="emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="modal-body">
         <div class="modal-form-item">

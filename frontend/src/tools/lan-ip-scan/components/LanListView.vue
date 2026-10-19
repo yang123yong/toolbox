@@ -1,5 +1,7 @@
 <!-- LanListView.vue: 局域网主机表格列表视图组件，支持关键字实时搜索过滤与 IP 复制反馈 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   filteredItems: {
     type: Array,
@@ -63,7 +65,8 @@ defineEmits([
               type="button"
               @click="$emit('copy-ip', item.ip)"
             >
-              {{ copyKey === item.ip ? '✓ 已复制' : '复制 IP' }}
+              <span v-if="copyKey === item.ip" class="copied-wrap"><IconBase name="check" :size="12" /> 已复制</span>
+              <span v-else>复制 IP</span>
             </button>
           </td>
         </tr>

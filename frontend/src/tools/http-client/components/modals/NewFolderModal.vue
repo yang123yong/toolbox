@@ -1,4 +1,7 @@
+<!-- NewFolderModal.vue: HTTP 客户端新建分组目录弹窗组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: {
     type: Boolean,
@@ -22,7 +25,9 @@ const emit = defineEmits([
     <div class="modal-dialog small" @click.stop>
       <div class="modal-header">
         <h3>新建分组目录</h3>
-        <button class="modal-close-btn" @click="emit('close')">✕</button>
+        <button class="modal-close-btn" @click="emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="modal-body">
         <input

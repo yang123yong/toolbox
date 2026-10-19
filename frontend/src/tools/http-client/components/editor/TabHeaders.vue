@@ -1,4 +1,7 @@
+<!-- TabHeaders.vue: HTTP 客户端请求头编辑器组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   headers: {
     type: Array,
@@ -53,7 +56,11 @@ const emit = defineEmits(['on-param-input', 'remove-table-row', 'add-table-row',
           <td><input v-model="item.key" type="text" placeholder="如 Content-Type, User-Agent" @input="emit('on-param-input', idx)" /></td>
           <td><input v-model="item.value" type="text" placeholder="Value" @input="emit('on-param-input', idx)" /></td>
           <td><input v-model="item.desc" type="text" placeholder="说明" /></td>
-          <td class="col-act"><button class="row-del-btn" type="button" title="删除请求头" @click="emit('remove-table-row', idx)">✕</button></td>
+          <td class="col-act">
+            <button class="row-del-btn" type="button" title="删除请求头" @click="emit('remove-table-row', idx)">
+              <IconBase name="close" :size="11" />
+            </button>
+          </td>
         </tr>
       </tbody>
     </table>

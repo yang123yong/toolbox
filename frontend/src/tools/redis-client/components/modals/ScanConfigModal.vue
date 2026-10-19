@@ -4,7 +4,9 @@
     <div class="modal-dialog" style="max-width: 380px">
       <div class="dialog-header">
         <h3>SCAN 扫描参数设置</h3>
-        <button class="btn-dialog-close" @click="$emit('close')">✕</button>
+        <button class="btn-dialog-close" @click="$emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="dialog-body">
         <div class="dialog-field">
@@ -37,6 +39,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: { type: Boolean, default: false },
   scanPattern: { type: String, default: '*' },

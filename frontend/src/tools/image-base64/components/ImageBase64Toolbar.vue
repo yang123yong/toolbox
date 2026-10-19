@@ -21,7 +21,7 @@ defineEmits(['update:activeTab'])
         @click="$emit('update:activeTab', 'img2b64')"
       >
         <IconBase name="image" :size="14" />
-        <span>图片 ➔ Base64 编码</span>
+        <span>图片 → Base64 编码</span>
       </button>
       <button
         :class="['tab-btn', { active: activeTab === 'b642img' }]"
@@ -29,7 +29,7 @@ defineEmits(['update:activeTab'])
         @click="$emit('update:activeTab', 'b642img')"
       >
         <IconBase name="code" :size="14" />
-        <span>Base64 ➔ 图片还原与下载</span>
+        <span>Base64 → 图片还原与下载</span>
       </button>
     </div>
   </div>

@@ -10,7 +10,9 @@
           </svg>
           <h3>Redis 慢查询日志 (Slowlog)</h3>
         </div>
-        <button class="btn-dialog-close" @click="$emit('close')">✕</button>
+        <button class="btn-dialog-close" @click="$emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="dialog-body">
         <div class="slowlog-top-actions">
@@ -61,6 +63,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: { type: Boolean, default: false },
   slowlogList: { type: Array, default: () => [] },

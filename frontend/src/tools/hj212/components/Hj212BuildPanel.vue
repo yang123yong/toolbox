@@ -1,5 +1,7 @@
 <!-- Hj212BuildPanel.vue: HJ212 报文组包面板组件，支持参数化 CP 构建与整帧十六进制输出 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   build: {
     type: Object,
@@ -202,7 +204,7 @@ const emit = defineEmits([
                     title="删除此行"
                     @click="emit('removeParamRow', idx)"
                   >
-                    ✕
+                    <IconBase name="close" :size="12" />
                   </button>
                 </td>
               </tr>

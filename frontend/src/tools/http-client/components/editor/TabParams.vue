@@ -1,4 +1,7 @@
+<!-- TabParams.vue: HTTP 客户端 Query 参数编辑器组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   queryParams: {
     type: Array,
@@ -72,7 +75,9 @@ const emit = defineEmits(['on-param-input', 'remove-table-row', 'add-table-row',
             <input v-model="item.desc" type="text" placeholder="说明" />
           </td>
           <td class="col-act">
-            <button class="row-del-btn" type="button" title="删除参数" @click="emit('remove-table-row', idx)">✕</button>
+            <button class="row-del-btn" type="button" title="删除参数" @click="emit('remove-table-row', idx)">
+              <IconBase name="close" :size="11" />
+            </button>
           </td>
         </tr>
       </tbody>

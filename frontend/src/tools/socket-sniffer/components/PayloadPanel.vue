@@ -1,5 +1,7 @@
 <!-- 抓包应用层载荷内容高亮与复制面板组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   currentPacket: {
     type: Object,
@@ -63,7 +65,7 @@ const emit = defineEmits([
           title="复制 Data 负载内容到剪贴板"
           @click="emit('copy-payload')"
         >
-          <span v-if="copyDataSuccess" class="copy-success-icon">✓ 已复制</span>
+          <span v-if="copyDataSuccess" class="copy-success-icon"><IconBase name="check" :size="12" /> 已复制</span>
           <span v-else>复制 Data</span>
         </button>
       </div>

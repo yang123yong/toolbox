@@ -20,7 +20,7 @@ export function useStandaloneLauncher() {
         launchProgress.value = 10
 
         // 1. 立即弹出全局反馈 Toast，毫秒级响应
-        showToast(`🚀 正在启动「${launchingTool.value}」独立窗口...`, 'info', 2600)
+        showToast(`正在启动「${launchingTool.value}」独立窗口...`, 'info', 2600)
 
         // 2. 驱动平滑过渡进度条 (0% -> 95% -> 100%)
         if (progressTimer) clearInterval(progressTimer)

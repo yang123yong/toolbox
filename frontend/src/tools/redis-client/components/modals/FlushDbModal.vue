@@ -11,7 +11,9 @@
           </svg>
           <h3 class="danger-title">清空当前数据库 (Flush DB {{ currentDB }})</h3>
         </div>
-        <button class="btn-dialog-close" @click="$emit('close')">✕</button>
+        <button class="btn-dialog-close" @click="$emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="dialog-body">
         <div class="dlg-warning-banner">

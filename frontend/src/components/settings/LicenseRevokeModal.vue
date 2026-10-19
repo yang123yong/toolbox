@@ -1,5 +1,7 @@
 <!-- LicenseRevokeModal.vue: 设置弹窗 - 清除商业授权二次确认对话框切片 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   open: {
     type: Boolean,
@@ -14,7 +16,7 @@ defineEmits(['confirm', 'cancel'])
   <div v-if="open" class="settings-confirm-mask" @click.self="$emit('cancel')">
     <div class="settings-confirm-card">
       <div class="confirm-card-header">
-        <span class="confirm-icon">⚠️</span>
+        <IconBase name="alert" :size="20" class="confirm-icon" />
         <h4>清除商业授权凭证确认</h4>
       </div>
       <div class="confirm-card-body">

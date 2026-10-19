@@ -19,7 +19,7 @@ const emit = defineEmits(['convert', 'use-current-ts', 'copy'])
         <span class="card-icon">
           <IconBase name="clock" :size="16" />
         </span>
-        <span>Unix 时间戳 ➔ 日期时间 (Timestamp to Date)</span>
+        <span>Unix 时间戳 → 日期时间 (Timestamp to Date)</span>
       </div>
       <button class="ghost small" type="button" @click="emit('use-current-ts')">
         <IconBase name="clock" :size="12" />

@@ -27,6 +27,7 @@ const emit = defineEmits(['param-input', 'remove-row', 'save'])
 <template>
   <div class="env-tab-content">
     <div v-if="tip" class="env-content-tip">
+      <IconBase name="sparkle" :size="13" class="tip-icon" />
       <span v-html="tip"></span>
     </div>
     <div class="env-table-wrapper">

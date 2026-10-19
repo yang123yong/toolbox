@@ -1,4 +1,7 @@
+<!-- CurlModal.vue: HTTP 客户端 cURL 导入与导出弹窗组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: {
     type: Boolean,
@@ -35,7 +38,9 @@ const emit = defineEmits([
           <button :class="['m-tab', { active: curlTab === 'import' }]" @click="emit('update:curlTab', 'import')">导入 cURL</button>
           <button :class="['m-tab', { active: curlTab === 'export' }]" @click="emit('update:curlTab', 'export')">导出 cURL</button>
         </div>
-        <button class="modal-close-btn" @click="emit('close')">✕</button>
+        <button class="modal-close-btn" @click="emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="modal-body">
         <div v-if="curlTab === 'import'">

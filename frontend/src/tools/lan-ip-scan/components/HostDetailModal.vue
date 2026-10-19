@@ -1,5 +1,7 @@
 <!-- HostDetailModal.vue: 单个主机详细信息查看模态弹窗组件，支持复制 IP 与完整 JSON 结果 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   host: {
     type: Object,
@@ -22,7 +24,9 @@ defineEmits([
     <div class="modal-card">
       <header class="modal-head">
         <h4>主机详情：{{ host.ip }}</h4>
-        <button class="icon-btn" type="button" @click="$emit('close')">✕</button>
+        <button class="icon-btn" type="button" @click="$emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </header>
       <div class="modal-body">
         <div class="detail-row">
@@ -54,14 +58,16 @@ defineEmits([
           type="button"
           @click="$emit('copy', host.ip, 'ip', 'IP 地址')"
         >
-          {{ copyKey === 'ip' ? '✓ 已复制 IP' : '复制 IP' }}
+          <span v-if="copyKey === 'ip'" class="copied-wrap"><IconBase name="check" :size="12" /> 已复制 IP</span>
+          <span v-else>复制 IP</span>
         </button>
         <button
           :class="['ghost', { 'btn-copied': copyKey === 'json' }]"
           type="button"
           @click="$emit('copy', JSON.stringify(host, null, 2), 'json', 'JSON 详情')"
         >
-          {{ copyKey === 'json' ? '✓ 已复制 JSON' : '复制 JSON' }}
+          <span v-if="copyKey === 'json'" class="copied-wrap"><IconBase name="check" :size="12" /> 已复制 JSON</span>
+          <span v-else>复制 JSON</span>
         </button>
         <button type="button" @click="$emit('close')">关闭</button>
       </footer>

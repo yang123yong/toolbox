@@ -1,4 +1,7 @@
+<!-- ResponseCookies.vue: HTTP 客户端响应 Set-Cookie 表格展示组件 -->
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   cookies: {
     type: Array,
@@ -31,8 +34,8 @@ defineProps({
           <td>{{ c.domain || '-' }}</td>
           <td>{{ c.path || '-' }}</td>
           <td>{{ c.expires || '-' }}</td>
-          <td>{{ c.httpOnly ? '✓' : '-' }}</td>
-          <td>{{ c.secure ? '✓' : '-' }}</td>
+          <td><IconBase v-if="c.httpOnly" name="check" :size="12" style="color: #10b981" /><span v-else>-</span></td>
+          <td><IconBase v-if="c.secure" name="check" :size="12" style="color: #10b981" /><span v-else>-</span></td>
         </tr>
       </tbody>
     </table>

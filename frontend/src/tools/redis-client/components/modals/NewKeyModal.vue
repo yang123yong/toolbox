@@ -4,7 +4,9 @@
     <div class="modal-dialog">
       <div class="dialog-header">
         <h3>新建 Key (至 DB {{ currentDB }})</h3>
-        <button class="btn-dialog-close" @click="$emit('close')">✕</button>
+        <button class="btn-dialog-close" @click="$emit('close')">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="dialog-body">
         <div class="dialog-field">
@@ -54,6 +56,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 defineProps({
   visible: { type: Boolean, default: false },
   currentDB: { type: Number, default: 0 },

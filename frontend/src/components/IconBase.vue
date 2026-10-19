@@ -351,10 +351,45 @@ const ICONS = {
     moon: [
         'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'
     ],
+
+    // external-link: 外部链接跳转/在系统默认浏览器打开
+    'external-link': [
+        'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+        'M15 3h6v6',
+        'M10 14L21 3'
+    ],
+
+    // check: 对勾/成功确认/保存生效
+    check: [
+        'M20 6L9 17l-5-5'
+    ],
+
+    // 'check-circle': 圆形对勾/校验通过/健康正常
+    'check-circle': [
+        'M22 11.08V12a10 10 0 1 1-5.93-9.14',
+        'M22 4L12 14.01l-3-3'
+    ],
+
+    // info: 圆形信息问号提示/操作指南
+    info: [
+        'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
+        'M12 16v-4',
+        'M12 8h.01'
+    ],
+
+    // play: 启动/运行服务/开始
+    play: [
+        'M5 3l14 9-14 9V3z'
+    ],
+
+    // square: 停止服务/终止
+    square: [
+        'M4 4h16v16H4z'
+    ],
 }
 
 // 包含实心高亮填充的图标集合（默认均为线框描边）
-const FILLED = new Set(['star-on'])
+const FILLED = new Set(['star-on', 'play', 'square'])
 
 const props = defineProps({
     name: {

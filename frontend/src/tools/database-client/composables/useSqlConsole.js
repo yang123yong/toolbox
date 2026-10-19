@@ -260,7 +260,7 @@ function prettifySql(tab) {
   }
   const formatted = formatSqlText(tab.sqlText)
   tab.sqlText = formatted
-  showToast('✨ 已成功美化 SQL 语句', 'success')
+  showToast('已成功美化 SQL 语句', 'success')
   updateSelectedSql(tab)
 }
 

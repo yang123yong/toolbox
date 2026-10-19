@@ -96,7 +96,8 @@ const jsonViewMode = defineModel('jsonViewMode', { type: String, default: 'tree'
         :class="['json-status-pill', jsonValidateState.valid ? 'valid' : 'invalid']"
         :title="jsonValidateState.error"
       >
-        {{ jsonValidateState.valid ? '✓ JSON 合法' : '✕ JSON 语法错误' }}
+        <IconBase :name="jsonValidateState.valid ? 'check' : 'close'" :size="12" />
+        <span>{{ jsonValidateState.valid ? 'JSON 合法' : 'JSON 语法错误' }}</span>
       </span>
     </template>
 

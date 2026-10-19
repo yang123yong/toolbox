@@ -6,7 +6,9 @@
         <h3 :style="{ color: modal.type === 'danger' ? '#ef4444' : 'var(--text-primary, #1e293b)' }">
           {{ modal.title }}
         </h3>
-        <button class="btn-dialog-close" @click="modal.visible = false">✕</button>
+        <button class="btn-dialog-close" @click="modal.visible = false">
+          <IconBase name="close" :size="13" />
+        </button>
       </div>
       <div class="dialog-body">
         <p class="confirm-message-text">
@@ -29,6 +31,8 @@
 </template>
 
 <script setup>
+import IconBase from '@/components/IconBase.vue'
+
 const props = defineProps({
   modal: { type: Object, required: true },
 })

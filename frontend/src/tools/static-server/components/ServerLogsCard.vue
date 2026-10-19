@@ -1,6 +1,7 @@
 <!-- ServerLogsCard.vue: 静态文件服务器实时 HTTP 请求访问日志表格与自动滚动控制组件 -->
 <script setup>
 import { ref } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 
 defineProps({
   logs: {
@@ -38,7 +39,10 @@ defineExpose({
   <div class="card-box logs-card">
     <div class="logs-header">
       <div class="logs-title-group">
-        <h3 class="card-title">📊 实时 HTTP 请求日志</h3>
+        <h3 class="card-title">
+          <IconBase name="activity" :size="15" />
+          <span>实时 HTTP 请求日志</span>
+        </h3>
         <span class="req-count-badge">总请求: {{ reqCount }} 次</span>
       </div>
       <div class="logs-header-actions">
@@ -50,7 +54,10 @@ defineExpose({
           />
           自动滚动
         </label>
-        <button class="ghost micro-btn" type="button" @click="emit('clearLogs')">🗑️ 清空日志</button>
+        <button class="ghost micro-btn" type="button" @click="emit('clearLogs')">
+          <IconBase name="trash" :size="12" />
+          <span>清空日志</span>
+        </button>
       </div>
     </div>
 

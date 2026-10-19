@@ -19,7 +19,7 @@ const emit = defineEmits(['convert', 'use-current-date', 'set-preset', 'copy'])
         <span class="card-icon">
           <IconBase name="clock" :size="16" />
         </span>
-        <span>日期时间 ➔ Unix 时间戳 (Date to Timestamp)</span>
+        <span>日期时间 → Unix 时间戳 (Date to Timestamp)</span>
       </div>
       <div class="preset-btns">
         <button class="ghost small" type="button" @click="emit('use-current-date')">当前时间</button>
