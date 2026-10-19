@@ -1,0 +1,41 @@
+/* theme.css: 浅色与深色模式高反差对比度强化及双主题保障 */
+
+html[data-theme="light"] .modbus-container .btn-sample,
+html[data-theme="light"] .modbus-container .btn-copy-table,
+html[data-theme="light"] .modbus-container .btn-copy-small {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #334155;
+}
+
+html[data-theme="light"] .modbus-container .btn-sample:hover,
+html[data-theme="light"] .modbus-container .btn-copy-table:hover,
+html[data-theme="light"] .modbus-container .btn-copy-small:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(29, 78, 216, 0.08);
+}
+
+html[data-theme="light"] .modbus-container .nav-tab {
+  color: #64748b;
+}
+
+html[data-theme="light"] .modbus-container .nav-tab:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .modbus-container .nav-tab.active {
+  background: #ffffff;
+  color: #1d4ed8;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+html[data-theme="light"] .modbus-container .data-table th {
+  background: #f8fafc;
+  color: #475569;
+}
+
+html[data-theme="light"] .modbus-container .data-table td {
+  color: #0f172a;
+}

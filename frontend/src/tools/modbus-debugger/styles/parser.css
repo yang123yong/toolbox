@@ -1,0 +1,352 @@
+/* parser.css: 报文解析输入框、示例载入、诊断告警与寄存器换算表格样式 */
+
+.modbus-container .toolbar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.modbus-container .protocol-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modbus-container .protocol-picker .label {
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.modbus-container .segment-wrap {
+  display: inline-flex;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.modbus-container .seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.modbus-container .seg-btn:hover {
+  color: var(--text);
+}
+
+.modbus-container .seg-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.modbus-container .sample-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.modbus-container .sample-label {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.modbus-container .btn-sample {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.modbus-container .btn-sample:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 输入框 */
+.modbus-container .input-area-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modbus-container .hex-textarea {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  font-family: Consolas, monospace;
+  font-size: 13.5px;
+  padding: 10px 12px;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.15s;
+}
+
+.modbus-container .hex-textarea:focus {
+  border-color: var(--accent);
+}
+
+.modbus-container .textarea-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.modbus-container .btn-clear {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 11.5px;
+}
+
+.modbus-container .btn-clear:hover {
+  color: #f85149;
+}
+
+/* 警示与错误 */
+.modbus-container .alert-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.modbus-container .alert-box.error {
+  background: rgba(248, 81, 73, 0.15);
+  border: 1px solid rgba(248, 81, 73, 0.3);
+  color: #f85149;
+}
+
+/* 结果区 */
+.modbus-container .result-area {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 摘要条 */
+.modbus-container .summary-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.modbus-container .chip-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.modbus-container .chip-label {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.modbus-container .chip-val {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.modbus-container .proto-tag {
+  color: #58a6ff;
+  font-weight: 600;
+}
+
+.modbus-container .func-tag {
+  color: var(--accent);
+}
+
+.modbus-container .badge-resp {
+  color: #3fb950;
+}
+
+.modbus-container .badge-req {
+  color: #58a6ff;
+}
+
+.modbus-container .badge-err {
+  color: #f85149;
+}
+
+.modbus-container .crc-pass {
+  color: #3fb950;
+  font-family: Consolas, monospace;
+}
+
+.modbus-container .crc-fail {
+  color: #f85149;
+  font-family: Consolas, monospace;
+}
+
+.modbus-container .crc-warning-banner {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(248, 81, 73, 0.15);
+  border: 1px solid rgba(248, 81, 73, 0.3);
+  color: #f85149;
+  font-size: 12.5px;
+}
+
+/* 异常卡片 */
+.modbus-container .exception-card {
+  border-color: rgba(248, 81, 73, 0.4);
+  background: rgba(248, 81, 73, 0.05);
+}
+
+.modbus-container .exception-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f85149;
+}
+
+.modbus-container .exception-header h4 {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.modbus-container .exception-detail {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+/* 寄存器表格 */
+.modbus-container .registers-card {
+  gap: 12px;
+}
+
+.modbus-container .card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modbus-container .card-header-row h4 {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.modbus-container .btn-copy-table {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.modbus-container .btn-copy-table:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.modbus-container .table-wrap {
+  overflow-x: auto;
+}
+
+.modbus-container .data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.modbus-container .data-table th {
+  background: var(--bg-card);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-dim);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.modbus-container .data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-family: Consolas, monospace;
+}
+
+.modbus-container .hex-badge {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.modbus-container .num-col {
+  color: #58a6ff;
+}
+
+.modbus-container .float-col {
+  color: #3fb950;
+}
+
+.modbus-container .bin-col {
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+
+.modbus-container .dash {
+  color: var(--text-dim);
+}
+
+/* 请求拆解 */
+.modbus-container .req-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modbus-container .req-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.modbus-container .req-item .label {
+  color: var(--text-dim);
+  width: 110px;
+}
+
+.modbus-container .req-item .val {
+  font-family: Consolas, monospace;
+  font-weight: 500;
+}
+
+.modbus-container .modbus-alias {
+  font-size: 11.5px;
+  color: #3fb950;
+  background: rgba(63, 185, 80, 0.12);
+  padding: 1px 6px;
+  border-radius: 4px;
+}

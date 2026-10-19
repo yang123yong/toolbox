@@ -1,3 +1,4 @@
+// modbusdebugger_test.go: Modbus 报文解析、指令组装与 CRC-16 单元测试集合
 package modbusdebugger
 
 import (
