@@ -1,0 +1,52 @@
+/* base.css: 静态文件服务器通用网格布局、卡片容器与微型操作按钮样式 */
+
+.static-server-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px;
+  flex: 1;
+}
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  flex: 1;
+}
+
+@media (max-width: 1024px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.config-panel,
+.logs-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.logs-panel {
+  flex: 1;
+}
+
+.card-box {
+  background-color: var(--bg-panel, #223047);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.card-title {
+  margin: 0 0 14px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #eaf0f7);
+}
+
+.micro-btn {
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+}

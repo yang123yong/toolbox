@@ -1,0 +1,51 @@
+/* 网络与 IP 工具顶部快捷操作栏样式 */
+.netip-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.toolbar-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border, rgba(255, 255, 255, 0.15));
+    margin: 0 4px;
+    flex-shrink: 0;
+}
+
+.net-act-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.net-act-btn.active {
+    background: var(--accent, #38bdf8) !important;
+    color: #ffffff !important;
+    border-color: var(--accent, #38bdf8) !important;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(56, 189, 248, 0.25);
+}
+
+.spin-rotate {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}

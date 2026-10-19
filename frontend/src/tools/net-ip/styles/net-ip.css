@@ -1,0 +1,81 @@
+/* 网络与 IP 工具聚合样式与主题适配 */
+@import './base.css';
+@import './toolbar.css';
+@import './output.css';
+@import './tools.css';
+
+/* 浅色主题保障适配 (Light Theme Customization) */
+html[data-theme="light"] .netip-panel,
+html[data-theme="light"] .netip-card {
+    background-color: #ffffff;
+    border-color: #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="light"] .toolbar-sep {
+    background: #cbd5e1;
+}
+
+html[data-theme="light"] .net-act-btn.ghost {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+}
+
+html[data-theme="light"] .net-act-btn.ghost:hover {
+    background: #f0f9ff;
+    color: #0284c7;
+    border-color: #0284c7;
+}
+
+html[data-theme="light"] .net-act-btn.active {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+}
+
+html[data-theme="light"] .panel-title-icon,
+html[data-theme="light"] .card-title-icon,
+html[data-theme="light"] .idle-icon,
+html[data-theme="light"] .adapter-title-icon {
+    color: #0284c7;
+}
+
+html[data-theme="light"] .netip-field input {
+    background-color: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+}
+
+html[data-theme="light"] .netip-field input:focus {
+    border-color: #0284c7;
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+}
+
+html[data-theme="light"] .preset-pill {
+    background: #f1f5f9;
+    border-color: #e2e8f0;
+    color: #475569;
+}
+
+html[data-theme="light"] .preset-pill:hover {
+    background: #e0f2fe;
+    border-color: #bae6fd;
+    color: #0284c7;
+}
+
+html[data-theme="light"] .adapter {
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .adapter-name {
+    color: #0284c7;
+}
+
+html[data-theme="light"] .netip-out {
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+    color: #0f172a;
+}

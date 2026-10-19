@@ -1,0 +1,113 @@
+/* config.css: 静态根目录输入组、服务配置选项网格与局域网访问链接列表样式 */
+
+.dir-input-group {
+  display: flex;
+  gap: 8px;
+}
+
+.dir-input {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 13px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  outline: none;
+  background-color: var(--bg-elevated, #2a3a53);
+  color: var(--text, #eaf0f7);
+  font-family: monospace;
+}
+
+.dir-input:focus {
+  border-color: var(--accent, #5aa9ff);
+}
+
+.options-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.option-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.option-label {
+  font-size: 12px;
+  color: var(--text-dim, #93a3b8);
+}
+
+.port-input {
+  width: 120px;
+  padding: 6px 10px;
+  font-size: 13px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  outline: none;
+  background-color: var(--bg-elevated, #2a3a53);
+  color: var(--text, #eaf0f7);
+}
+
+.checkbox-item {
+  gap: 4px;
+}
+
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text, #eaf0f7);
+}
+
+.toggle-hint {
+  font-size: 11px;
+  color: var(--text-dim, #93a3b8);
+  margin-left: 24px;
+}
+
+.access-card {
+  background: linear-gradient(135deg, rgba(90, 169, 255, 0.06) 0%, var(--bg-panel, #223047) 100%);
+  border-color: rgba(90, 169, 255, 0.2);
+}
+
+.access-tip {
+  margin: -8px 0 12px 0;
+  font-size: 12px;
+  color: var(--text-dim, #93a3b8);
+}
+
+.url-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.url-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg, #1b2636);
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+
+.url-text {
+  font-family: monospace;
+  font-size: 13px;
+  color: var(--accent, #5aa9ff);
+  font-weight: 600;
+}
+
+.url-actions {
+  display: flex;
+  gap: 6px;
+}

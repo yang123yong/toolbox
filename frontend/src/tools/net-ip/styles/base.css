@@ -1,0 +1,49 @@
+/* 网络与 IP 工具两栏布局、卡片基础与响应式容器 */
+.netip-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.netip-panel,
+.netip-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background-color: var(--bg-panel);
+    transition: box-shadow 0.2s;
+}
+
+/* 左侧输出面板吸顶贴随 */
+.netip-panel {
+    position: sticky;
+    top: 0;
+}
+
+.netip-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.netip-title {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+    .netip-body {
+        grid-template-columns: 1fr;
+    }
+
+    .netip-panel {
+        position: static;
+    }
+}

@@ -1,0 +1,5 @@
+/* static-server.css: 静态文件服务器样式聚合入口文件 */
+@import './base.css';
+@import './banner.css';
+@import './config.css';
+@import './logs.css';

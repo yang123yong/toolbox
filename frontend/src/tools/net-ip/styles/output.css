@@ -1,0 +1,134 @@
+/* 统一网络诊断输出面板、适配器卡片与空闲引导样式 */
+.panel-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.panel-title-icon {
+    color: var(--accent, #38bdf8);
+    flex-shrink: 0;
+}
+
+.section-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.section-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.netip-out {
+    max-height: 120px;
+    overflow-y: auto;
+}
+
+.netip-out.tall {
+    max-height: max(200px, calc(100vh - 590px));
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+    padding-right: 4px;
+}
+
+/* 适配器结构化列表 */
+.adapter-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: max(200px, calc(100vh - 590px));
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.adapter {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background-color: var(--bg-elevated);
+}
+
+.adapter-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    color: var(--accent);
+    font-size: 12.5px;
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.adapter-title-icon {
+    flex-shrink: 0;
+}
+
+.adapter-row {
+    display: grid;
+    grid-template-columns: minmax(120px, 36%) 1fr;
+    gap: 8px;
+    padding: 3px 0;
+    font-size: 12px;
+}
+
+.adapter-label {
+    color: var(--text-dim);
+    word-break: break-all;
+}
+
+.adapter-value {
+    word-break: break-all;
+    color: var(--text);
+}
+
+/* 空闲引导 */
+.idle-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 50px 20px;
+    text-align: center;
+    color: var(--text-dim);
+}
+
+.idle-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    color: var(--accent, #38bdf8);
+    opacity: 0.85;
+}
+
+.idle-svg-icon {
+    display: block;
+}
+
+.idle-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+}
+
+.idle-desc {
+    font-size: 12px;
+    line-height: 1.6;
+    max-width: 380px;
+    margin: 0;
+}
+
+.idle-desc code {
+    background: var(--bg-elevated);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: var(--accent);
+}

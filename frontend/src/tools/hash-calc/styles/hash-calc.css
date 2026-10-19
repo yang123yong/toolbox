@@ -1,0 +1,58 @@
+/* Hash 计算器聚合样式与浅色主题适配 */
+@import './base.css';
+@import './toolbar.css';
+@import './panels.css';
+@import './results.css';
+
+/* 浅色模式适配 */
+html[data-theme="light"] .card-box,
+html[data-theme="light"] .compare-bar,
+html[data-theme="light"] .hash-item-row {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+html[data-theme="light"] .card-head {
+  background: #f8fafc;
+  border-bottom-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme="light"] .styled-textarea,
+html[data-theme="light"] .styled-input,
+html[data-theme="light"] .styled-select {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #090d16;
+}
+
+html[data-theme="light"] .styled-textarea:focus,
+html[data-theme="light"] .styled-input:focus {
+  border-color: #1d4ed8;
+}
+
+html[data-theme="light"] .hash-mono {
+  color: #0369a1;
+  font-weight: 600;
+}
+
+html[data-theme="light"] .hash-item-row:hover {
+  background: #f8fafc;
+}
+
+html[data-theme="light"] .hash-item-row.matched {
+  background: #f0fdf4;
+  border-color: #16a34a;
+}
+
+html[data-theme="light"] .compare-result.success {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #86efac;
+}
+
+html[data-theme="light"] .compare-result.fail {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
