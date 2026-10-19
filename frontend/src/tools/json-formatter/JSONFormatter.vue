@@ -1,98 +1,101 @@
+<!-- JSONFormatter.vue: JSON 格式化与交互树状视图主工具组件，支持左右双栏并排、层级折叠展开与即时语法分析 -->
 <script setup>
-import {computed, reactive} from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
-import {useToolRunner} from '@/composables/useToolRunner.js'
+import { useJsonFormatter } from './composables/useJsonFormatter.js'
+import JsonToolbar from './components/JsonToolbar.vue'
+import JsonInputPane from './components/JsonInputPane.vue'
+import JsonTreePane from './components/JsonTreePane.vue'
+import './styles/json-formatter.css'
 
-// 工具页只负责业务参数与展示，页面骨架、状态栏、复制/清空统一由 ToolLayout 提供
 defineProps({
-    tool: {
-        type: Object,
-        required: true,
-    },
+  tool: {
+    type: Object,
+    required: true,
+  },
 })
 
 const emit = defineEmits(['back', 'open-doc'])
 
-const SAMPLE = '{"name":"toolbox","stack":["go","wails","vite"],"version":1,"nested":{"enable":true}}'
-
-const state = reactive({
-    input: '',
-    indent: 2,
-})
-
-// 通过统一的 RunTool 调度后端工具模块：ID 与后端 tools.Info.ID 一致
-const {state: runner, run} = useToolRunner('json-formatter')
-
-const output = computed(() => runner.result?.output ?? '')
-
-async function exec(mode) {
-    const result = await run({
-        input: state.input,
-        indent: Number(state.indent),
-        mode,
-    })
-
-    if (result) {
-        runner.statusText = `${mode === 'compact' ? '压缩' : '格式化'}成功，输出 ${result.bytes ?? 0} 字节`
-    }
-}
-
-function fillSample() {
-    state.input = SAMPLE
-}
-
-// 清空输入与输出（原工具行为保持一致）
-function clearAll() {
-    state.input = ''
-    runner.result = null
-    runner.status = 'idle'
-    runner.statusText = '就绪'
-    runner.error = ''
-}
+const {
+  runner,
+  inputText,
+  indent,
+  viewMode,
+  searchQuery,
+  collapsedPaths,
+  isValid,
+  parsedData,
+  parseError,
+  formattedText,
+  stats,
+  togglePath,
+  expandAll,
+  collapseAll,
+  formatCode,
+  compactCode,
+  escapeString,
+  unescapeString,
+  fillSample,
+  clearAll,
+} = useJsonFormatter()
 </script>
 
 <template>
   <ToolLayout
-      :elapsed="runner.elapsed"
-      input-label="输入（粘贴待处理的 JSON 文本）"
-      :output-text="output"
-      output-label="输出"
-      :status="runner.statusText"
-      :status-level="runner.status"
-      :tool="tool"
-      @back="emit('back')"
-      @clear="clearAll"
-      @open-doc="emit('open-doc', $event)"
-      @run="exec('format')"
+    :tool="tool"
+    :status="runner.statusText || '就绪'"
+    :status-level="runner.status"
+    :elapsed="runner.elapsed"
+    :output-text="formattedText"
+    @back="emit('back')"
+    @open-doc="emit('open-doc', $event)"
   >
+    <!-- 顶部操作栏插槽 -->
     <template #toolbar>
-      <label class="inline-field">
-        缩进
-        <select v-model.number="state.indent">
-          <option :value="2">2 空格</option>
-          <option :value="4">4 空格</option>
-        </select>
-      </label>
-      <button :disabled="runner.running" type="button" @click="exec('format')">格式化</button>
-      <button :disabled="runner.running" type="button" @click="exec('compact')">压缩</button>
-      <button class="ghost" type="button" @click="fillSample">填入示例</button>
+      <JsonToolbar
+        v-model:indent="indent"
+        :is-valid="isValid"
+        :parse-error="parseError"
+        :stats="stats"
+        :has-input="Boolean(inputText.trim())"
+        @format="formatCode()"
+        @compact="compactCode()"
+        @escape="escapeString"
+        @unescape="unescapeString"
+        @sample="fillSample"
+        @clear="clearAll"
+      />
     </template>
 
-    <template #input>
-      <textarea
-          v-model="state.input"
-          placeholder="在此粘贴待处理的 JSON 文本..."
-          spellcheck="false"
-      ></textarea>
-    </template>
+    <!-- 主体左右双栏并排区域 -->
+    <div class="json-formatter-container">
+      <div class="json-dual-columns">
+        <!-- 左侧列：JSON 原始输入与代码编辑 -->
+        <JsonInputPane
+          v-model="inputText"
+          :is-valid="isValid"
+          :parse-error="parseError"
+          :stats="stats"
+          @format="formatCode()"
+          @clear="clearAll"
+        />
 
-    <template #output>
-      <textarea
-          :value="output"
-          placeholder="处理结果将显示在这里"
-          readonly
-          spellcheck="false"
-      ></textarea>
-    </template>
+        <!-- 右侧列：仿 Redis 的交互式 JSON 树状视图与格式化代码 -->
+        <JsonTreePane
+          v-model:view-mode="viewMode"
+          v-model:search-query="searchQuery"
+          :parsed-data="parsedData"
+          :is-valid="isValid"
+          :parse-error="parseError"
+          :formatted-text="formattedText"
+          :collapsed-paths="collapsedPaths"
+          :has-input="Boolean(inputText.trim())"
+          @toggle-path="togglePath"
+          @expand-all="expandAll"
+          @collapse-all="collapseAll"
+          @sample="fillSample"
+        />
+      </div>
+    </div>
   </ToolLayout>
 </template>
