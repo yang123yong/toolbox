@@ -8,8 +8,9 @@ import (
 	"strings"
 	"sync"
 
-	"go.bug.st/serial"
 	"toolbox/internal/tools"
+
+	"go.bug.st/serial"
 )
 
 // Tool 串口调试工具实现
