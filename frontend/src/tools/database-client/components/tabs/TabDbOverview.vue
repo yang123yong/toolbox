@@ -21,7 +21,7 @@
                     <IconBase name="refresh" :size="13" />
                     <span>刷新</span>
                   </button>
-                  <button class="tb-btn primary" title="在此库新建查询" @click="openSqlConsoleTab({ id: currentTab.connId, name: currentTab.connName }, currentTab.database)">
+                  <button class="tb-btn query-btn" title="在此库新建查询" @click="openSqlConsoleTab({ id: currentTab.connId, name: currentTab.connName }, currentTab.database)">
                     <IconBase name="lightning" :size="13" />
                     <span>新建查询</span>
                   </button>
@@ -52,7 +52,9 @@
                   </button>
                 </div>
 
-                <div class="tool-group ml-auto">
+                <span class="tb-divider"></span>
+
+                <div class="tool-group">
                   <div class="filter-box">
                     <span class="filter-label">
                       <IconBase name="search" :size="12" />

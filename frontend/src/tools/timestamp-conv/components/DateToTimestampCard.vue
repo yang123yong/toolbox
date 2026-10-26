@@ -13,26 +13,26 @@ const emit = defineEmits(['convert', 'use-current-date', 'set-preset', 'copy'])
 </script>
 
 <template>
-  <div class="card-box">
-    <div class="card-head">
-      <div class="card-title">
-        <span class="card-icon">
-          <IconBase name="clock" :size="16" />
+  <div class="ts-card-box card-box">
+    <div class="ts-card-head card-head">
+      <div class="ts-card-title card-title">
+        <span class="ts-card-icon card-icon">
+          <IconBase name="clock" :size="15" />
         </span>
         <span>日期时间 → Unix 时间戳 (Date to Timestamp)</span>
       </div>
-      <div class="preset-btns">
+      <div class="ts-preset-btns preset-btns">
         <button class="ghost small" type="button" @click="emit('use-current-date')">当前时间</button>
-        <button class="ghost small" type="button" @click="emit('set-preset', 'today_start')">今日 00:00:00</button>
-        <button class="ghost small" type="button" @click="emit('set-preset', 'today_end')">今日 23:59:59</button>
+        <button class="ghost small" type="button" @click="emit('set-preset', 'today_start')">今日 00:00</button>
+        <button class="ghost small" type="button" @click="emit('set-preset', 'today_end')">今日 23:59</button>
         <button class="ghost small" type="button" @click="emit('set-preset', 'add_1h')">+1小时</button>
         <button class="ghost small" type="button" @click="emit('set-preset', 'add_1d')">+1天</button>
       </div>
     </div>
 
-    <div class="card-body">
-      <div class="form-row">
-        <label class="field-label">日期字符串：</label>
+    <div class="ts-card-body card-body">
+      <div class="ts-form-row form-row">
+        <label class="ts-field-label field-label">日期时间：</label>
         <input
           v-model="dateState.input"
           type="text"
@@ -41,7 +41,7 @@ const emit = defineEmits(['convert', 'use-current-date', 'set-preset', 'copy'])
           @keyup.enter="emit('convert')"
         />
 
-        <label class="field-label">目标时区：</label>
+        <label class="ts-field-label field-label">时区：</label>
         <select v-model="dateState.timezone" class="ts-select" @change="emit('convert')">
           <option value="local">本地时区 (Local)</option>
           <option value="UTC">UTC (协调世界时)</option>
@@ -51,7 +51,7 @@ const emit = defineEmits(['convert', 'use-current-date', 'set-preset', 'copy'])
           <option value="America/New_York">纽约 (UTC-5)</option>
         </select>
 
-        <button class="btn-primary" type="button" @click="emit('convert')">
+        <button class="ts-submit-btn btn-primary" type="button" @click="emit('convert')">
           <IconBase name="arrow-up" :size="13" />
           <span>转换戳值</span>
         </button>
@@ -62,12 +62,12 @@ const emit = defineEmits(['convert', 'use-current-date', 'set-preset', 'copy'])
         <span>{{ dateState.error }}</span>
       </div>
 
-      <!-- 转换结果网格 -->
-      <div v-if="dateState.result" class="result-grid grid-4">
-        <div class="res-item">
-          <span class="res-label">秒 (s) - 10 位</span>
-          <div class="res-val-box">
-            <span class="res-val font-mono highlight">{{ dateState.result.timestampSec }}</span>
+      <!-- 转换结果网格 (2x2 对称四宫格) -->
+      <div v-if="dateState.result" class="ts-result-grid result-grid">
+        <div class="ts-res-item res-item">
+          <span class="ts-res-label res-label">秒 (s) - 10 位</span>
+          <div class="ts-res-val-box res-val-box">
+            <span class="ts-res-val res-val font-mono highlight">{{ dateState.result.timestampSec }}</span>
             <button
               class="copy-btn"
               type="button"
@@ -79,10 +79,10 @@ const emit = defineEmits(['convert', 'use-current-date', 'set-preset', 'copy'])
           </div>
         </div>
 
-        <div class="res-item">
-          <span class="res-label">毫秒 (ms) - 13 位</span>
-          <div class="res-val-box">
-            <span class="res-val font-mono highlight">{{ dateState.result.timestampMS }}</span>
+        <div class="ts-res-item res-item">
+          <span class="ts-res-label res-label">毫秒 (ms) - 13 位</span>
+          <div class="ts-res-val-box res-val-box">
+            <span class="ts-res-val res-val font-mono highlight">{{ dateState.result.timestampMS }}</span>
             <button
               class="copy-btn"
               type="button"
@@ -94,10 +94,10 @@ const emit = defineEmits(['convert', 'use-current-date', 'set-preset', 'copy'])
           </div>
         </div>
 
-        <div class="res-item">
-          <span class="res-label">微秒 (µs) - 16 位</span>
-          <div class="res-val-box">
-            <span class="res-val font-mono">{{ dateState.result.timestampUS }}</span>
+        <div class="ts-res-item res-item">
+          <span class="ts-res-label res-label">微秒 (µs) - 16 位</span>
+          <div class="ts-res-val-box res-val-box">
+            <span class="ts-res-val res-val font-mono">{{ dateState.result.timestampUS }}</span>
             <button
               class="copy-btn"
               type="button"
@@ -109,10 +109,10 @@ const emit = defineEmits(['convert', 'use-current-date', 'set-preset', 'copy'])
           </div>
         </div>
 
-        <div class="res-item">
-          <span class="res-label">纳秒 (ns) - 19 位</span>
-          <div class="res-val-box">
-            <span class="res-val font-mono">{{ dateState.result.timestampNS }}</span>
+        <div class="ts-res-item res-item">
+          <span class="ts-res-label res-label">纳秒 (ns) - 19 位</span>
+          <div class="ts-res-val-box res-val-box">
+            <span class="ts-res-val res-val font-mono">{{ dateState.result.timestampNS }}</span>
             <button
               class="copy-btn"
               type="button"

@@ -1,9 +1,8 @@
-<!-- WorkspaceTabBar.vue: 数据库客户端主工作区标签栏组件，支持多标签横向滚轮滚动、右键菜单与快捷关闭 -->
 <script setup>
-import { ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
-defineProps({
+const props = defineProps({
   openTabs: {
     type: Array,
     required: true,
@@ -24,17 +23,70 @@ const emit = defineEmits([
 ])
 
 const tabsListEl = ref(null)
+const canScrollLeft = ref(false)
+const canScrollRight = ref(false)
+
+function checkScroll() {
+  if (!tabsListEl.value) return
+  const el = tabsListEl.value
+  canScrollLeft.value = el.scrollLeft > 2
+  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+}
+
+function scrollByOffset(offset) {
+  if (!tabsListEl.value) return
+  tabsListEl.value.scrollBy({ left: offset, behavior: 'smooth' })
+  setTimeout(checkScroll, 200)
+}
+
+watch(
+  () => props.activeRightTabId,
+  () => {
+    nextTick(checkScroll)
+  }
+)
+
+watch(
+  () => props.openTabs.length,
+  () => {
+    nextTick(checkScroll)
+  }
+)
+
+onMounted(() => {
+  nextTick(checkScroll)
+  window.addEventListener('resize', checkScroll)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', checkScroll)
+})
 
 defineExpose({
   tabsListEl,
+  checkScroll,
 })
 </script>
 
 <template>
   <div class="tabs-header">
+    <!-- 向左滚动辅助按钮：无原生滚动条时的优雅导航 -->
+    <button
+      v-if="canScrollLeft"
+      type="button"
+      class="tab-scroll-arrow left"
+      title="向左滚动标签"
+      @click="scrollByOffset(-140)"
+    >
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
+
     <div
       ref="tabsListEl"
       class="tabs-list"
+      @scroll="checkScroll"
       @wheel="emit('wheel', $event)"
     >
       <div
@@ -44,6 +96,7 @@ defineExpose({
         class="tab-item"
         :class="{ active: activeRightTabId === tab.id }"
         @click="emit('select', tab.id)"
+        @click.middle.prevent.stop="emit('close', tab.id)"
         @contextmenu.prevent="emit('contextmenu', $event, tab)"
       >
         <span class="tab-type-icon">
@@ -85,23 +138,17 @@ defineExpose({
       </div>
     </div>
 
-    <!-- 标签页头部右侧快捷操作区 (关闭所有 / 批量操作) -->
-    <div v-if="openTabs.length > 0" class="tabs-header-actions">
-      <button
-        v-if="openTabs.length > 1"
-        class="tab-header-action-btn"
-        title="关闭除当前选中的标签页以外的所有标签"
-        @click="emit('close-other', activeRightTabId)"
-      >
-        <span>关闭其他</span>
-      </button>
-      <button
-        class="tab-header-action-btn danger"
-        title="关闭全部标签页"
-        @click="emit('close-all')"
-      >
-        <span>全部关闭 ({{ openTabs.length }})</span>
-      </button>
-    </div>
+    <!-- 向右滚动辅助按钮：无原生滚动条时的优雅导航 -->
+    <button
+      v-if="canScrollRight"
+      type="button"
+      class="tab-scroll-arrow right"
+      title="向右滚动标签"
+      @click="scrollByOffset(140)"
+    >
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"/>
+      </svg>
+    </button>
   </div>
 </template>

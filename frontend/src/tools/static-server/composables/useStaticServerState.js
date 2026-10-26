@@ -53,10 +53,12 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
       }
       state.reqCount = res.reqCount || 0
       const newLogs = res.logs || []
-      if (newLogs.length !== state.logs.length) {
-        const prevCount = state.logs.length
+      const lastOldId = state.logs.length > 0 ? state.logs[state.logs.length - 1].id : null
+      const lastNewId = newLogs.length > 0 ? newLogs[newLogs.length - 1].id : null
+      if (newLogs.length !== state.logs.length || lastNewId !== lastOldId) {
+        const isAppended = newLogs.length > state.logs.length || lastNewId !== lastOldId
         state.logs = newLogs
-        if (newLogs.length > prevCount) {
+        if (isAppended) {
           onNewLogs?.()
         }
       }
@@ -87,6 +89,10 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
       state.running = res.running
       state.urls = res.urls || []
       state.logs = res.logs || []
+      state.reqCount = res.reqCount || 0
+      if (state.running && isActive.value) {
+        startPolling()
+      }
     }
   }
 
@@ -97,6 +103,7 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
     if (res) {
       state.running = res.running
       state.urls = []
+      stopPolling()
     }
   }
 

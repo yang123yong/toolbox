@@ -78,6 +78,14 @@ html[data-theme="dark"] .tb-btn.danger {
   background: #dc2626 !important;
   color: #ffffff !important;
 }
+html[data-theme="dark"] .tb-btn.query-btn {
+  background: #4f46e5 !important;
+  border-color: #6366f1 !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] .tb-btn.query-btn:hover:not(:disabled) {
+  background: #4338ca !important;
+}
 
 html[data-theme="dark"] .tree-search-input,
 html[data-theme="dark"] .filter-box,
@@ -326,5 +334,20 @@ html[data-theme="dark"] .tabs-list::-webkit-scrollbar-thumb:hover,
 html[data-theme="dark"] .pane-toolbar::-webkit-scrollbar-thumb:hover,
 html[data-theme="dark"] .console-toolbar::-webkit-scrollbar-thumb:hover {
   background: #475569 !important;
+}
+
+html[data-theme="dark"] .tab-scroll-arrow {
+  background: #1e293b;
+  border-color: #334155;
+  color: #94a3b8;
+}
+html[data-theme="dark"] .tab-scroll-arrow:hover {
+  background: #334155;
+  color: #38bdf8;
+  border-color: #38bdf8;
+}
+
+html[data-theme="dark"] .tb-divider {
+  background-color: #334155 !important;
 }
 

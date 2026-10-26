@@ -1,6 +1,6 @@
 // 抓包核心运行状态、网卡嗅探通信与事件轮询 Composable
 import { reactive, ref, onMounted, onUnmounted, watch } from 'vue'
-import { RelaunchAsAdmin } from '@wailsjs/go/main/App'
+import { RunTool, RelaunchAsAdmin } from '@wailsjs/go/main/App'
 
 export function useSnifferState({ silentRun, isActive, onPacketsReceived, showToast }) {
   const status = reactive({
@@ -143,16 +143,22 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
         filter: filterConfig || {},
       }
 
-      const res = await silentRun(payload)
+      let res = null
+      if (window?.go?.main?.App?.RunTool) {
+        res = await RunTool('socket-sniffer', JSON.stringify(payload))
+      } else {
+        res = await silentRun(payload)
+      }
+
       if (res) {
-        status.running = res.running
+        status.running = Boolean(res.running)
         status.errorMessage = res.errorMessage || ''
         if (res.running && (!isActive || isActive.value)) {
           startPolling()
         }
       }
     } catch (err) {
-      status.errorMessage = String(err)
+      status.errorMessage = String(err?.message || err)
     }
   }
 
@@ -177,6 +183,7 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
         status.totalPackets = 0
         status.totalBytes = 0
         status.displayedCount = 0
+        status.errorMessage = ''
         if (typeof callback === 'function') {
           callback()
         }

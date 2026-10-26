@@ -1,45 +1,80 @@
-/* 时间戳转换结果多列网格、高亮数值与复制按钮样式 */
+/* 时间戳转换结果网格：宽屏平铺4列，自适应2x2与单列 */
+.ts-result-grid,
 .result-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
   margin-top: 4px;
 }
 
-.result-grid.grid-4 {
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+@media (max-width: 880px) {
+  .ts-result-grid,
+  .result-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
+@media (max-width: 500px) {
+  .ts-result-grid,
+  .result-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ts-res-item,
 .res-item {
   background: var(--bg-elevated, rgba(255, 255, 255, 0.02));
   border: 1px solid var(--border, #243447);
-  padding: 10px 12px;
+  padding: 8px 10px;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 6px;
+  min-height: 58px;
+  box-sizing: border-box;
   transition: background-color 0.2s ease, border-color 0.2s ease;
+  overflow: hidden;
 }
 
+.ts-res-item:hover,
+.res-item:hover {
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.ts-res-label,
 .res-label {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-dim, #64748b);
   font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+.ts-res-val-box,
 .res-val-box {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
+.ts-res-val,
 .res-val {
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: var(--text, #f1f5f9);
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+  min-width: 0;
+  flex: 1;
 }
 
+.ts-res-val.highlight,
 .res-val.highlight {
   color: var(--code-color, #10b981);
   font-weight: 700;
@@ -49,16 +84,18 @@
   background: var(--code-bg, transparent);
   border: 1px solid var(--border, #334155);
   color: var(--accent, #38bdf8);
-  padding: 2px 8px;
+  padding: 1px 7px;
+  height: 22px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 11.5px;
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  transition: all 0.2s ease;
+  gap: 3px;
+  transition: all 0.15s ease;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .copy-btn:hover {

@@ -224,8 +224,9 @@ func (t *Tool) start(p Payload) (Status, error) {
 	}
 
 	if targetIP == "" {
+		t.errorMessage = "未找到可用于抓包的本机 IPv4 网卡地址"
 		t.mu.Unlock()
-		return t.getStatus(), fmt.Errorf("未找到可用于抓包的本机 IPv4 网卡地址")
+		return t.getStatus(), nil
 	}
 
 	// 记录选定网卡与过滤参数
@@ -245,7 +246,7 @@ func (t *Tool) start(p Payload) (Status, error) {
 	if err != nil {
 		t.errorMessage = fmt.Sprintf("底层网卡抓包启动失败: %v (提示: Windows 原始套接字抓包需管理员权限)", err)
 		t.mu.Unlock()
-		return t.getStatus(), err
+		return t.getStatus(), nil
 	}
 
 	t.running = true

@@ -27,6 +27,21 @@ const emit = defineEmits([
 ])
 
 const tabsBarRef = ref(null)
+const canScrollLeft = ref(false)
+const canScrollRight = ref(false)
+
+function checkScroll() {
+  if (!tabsBarRef.value) return
+  const el = tabsBarRef.value
+  canScrollLeft.value = el.scrollLeft > 2
+  canScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+}
+
+function scrollByOffset(offset) {
+  if (!tabsBarRef.value) return
+  tabsBarRef.value.scrollBy({ left: offset, behavior: 'smooth' })
+  setTimeout(checkScroll, 200)
+}
 
 // 1. 自动平滑滚动定位到当前选中的 Tab
 function scrollToActiveTab() {
@@ -42,6 +57,7 @@ function scrollToActiveTab() {
         inline: 'nearest',
       })
     }
+    checkScroll()
   })
 }
 
@@ -55,11 +71,14 @@ watch(() => props.openTabFiles.length, () => {
 
 onMounted(() => {
   scrollToActiveTab()
+  checkScroll()
   window.addEventListener('click', closeTabMenu)
+  window.addEventListener('resize', checkScroll)
 })
 
 onUnmounted(() => {
   window.removeEventListener('click', closeTabMenu)
+  window.removeEventListener('resize', checkScroll)
 })
 
 // 2. 鼠标滚轮横向滚动支持
@@ -68,6 +87,7 @@ function handleTabsWheel(e) {
   if (e.deltaY !== 0) {
     e.preventDefault()
     tabsBarRef.value.scrollLeft += e.deltaY
+    checkScroll()
   }
 }
 
@@ -123,30 +143,59 @@ function canCloseToRight(targetId) {
 </script>
 
 <template>
-  <div
-    ref="tabsBarRef"
-    class="tabs-bar"
-    @wheel="handleTabsWheel"
-    @contextmenu.prevent="openTabContextMenu($event, '')"
-  >
-    <div
-      v-for="file in openTabFiles"
-      :key="file.id"
-      :data-tab-id="file.id"
-      class="tab-item"
-      :class="{ active: file.id === activeId }"
-      @click="emit('select-tab', file.id)"
-      @click.middle.prevent.stop="emit('close-tab', file.id, $event)"
-      @contextmenu.prevent.stop="openTabContextMenu($event, file.id)"
+  <div class="notepad-tabs-wrapper">
+    <!-- 向左滚动辅助按钮：内联流式布局，不遮挡标签 -->
+    <button
+      v-if="canScrollLeft"
+      type="button"
+      class="tab-scroll-arrow left"
+      title="向左滚动标签 (支持滚轮横向滑动)"
+      @click="scrollByOffset(-140)"
     >
-      <span class="tab-icon">
-        <IconBase name="file" :size="13" />
-      </span>
-      <span class="tab-name">{{ getNodeDisplayName(file) }}</span>
-      <span class="tab-close" title="关闭标签页" @click.stop="emit('close-tab', file.id, $event)">
-        <IconBase name="close" :size="11" />
-      </span>
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
+
+    <div
+      ref="tabsBarRef"
+      class="tabs-bar"
+      @scroll="checkScroll"
+      @wheel="handleTabsWheel"
+      @contextmenu.prevent="openTabContextMenu($event, '')"
+    >
+      <div
+        v-for="file in openTabFiles"
+        :key="file.id"
+        :data-tab-id="file.id"
+        class="tab-item"
+        :class="{ active: file.id === activeId }"
+        @click="emit('select-tab', file.id)"
+        @click.middle.prevent.stop="emit('close-tab', file.id, $event)"
+        @contextmenu.prevent.stop="openTabContextMenu($event, file.id)"
+      >
+        <span class="tab-icon">
+          <IconBase name="file" :size="13" />
+        </span>
+        <span class="tab-name">{{ getNodeDisplayName(file) }}</span>
+        <span class="tab-close" title="关闭标签页" @click.stop="emit('close-tab', file.id, $event)">
+          <IconBase name="close" :size="11" />
+        </span>
+      </div>
     </div>
+
+    <!-- 向右滚动辅助按钮：内联流式布局，不遮挡标签 -->
+    <button
+      v-if="canScrollRight"
+      type="button"
+      class="tab-scroll-arrow right"
+      title="向右滚动标签 (支持滚轮横向滑动)"
+      @click="scrollByOffset(140)"
+    >
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"/>
+      </svg>
+    </button>
 
     <!-- Tab 专属右键菜单 -->
     <div

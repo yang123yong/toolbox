@@ -19,10 +19,13 @@
     transition: box-shadow 0.2s;
 }
 
-/* 左侧输出面板吸顶贴随 */
+/* 左侧输出面板吸顶贴随与弹性高度 */
 .netip-panel {
     position: sticky;
     top: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 170px);
 }
 
 .netip-col {
@@ -45,5 +48,6 @@
 
     .netip-panel {
         position: static;
+        max-height: none;
     }
 }

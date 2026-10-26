@@ -31,7 +31,7 @@ const props = defineProps({
   },
 })
 
-defineEmits(['back', 'open-doc'])
+const emit = defineEmits(['back', 'open-doc'])
 
 const { silentRun } = useToolRunner('socket-sniffer')
 const { copy } = useClipboard()
@@ -144,6 +144,8 @@ function onClearAll() {
     :tool="tool"
     :status="status.running ? '捕包中' : '就绪'"
     :status-level="status.running ? 'running' : 'idle'"
+    @back="emit('back')"
+    @open-doc="emit('open-doc', $event)"
   >
     <div :class="['iptool-container', `theme-${currentTheme}`]">
       <!-- 1. 顶部操作栏 (Toolbar) -->

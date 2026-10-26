@@ -1,9 +1,10 @@
 <!-- 数据表 WHERE 高级筛选器组件：支持多条件组合、字段动态切换、日期时间与文本模式切换、启用禁用与即时应用 -->
 <script setup>
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { FILTER_OPERATORS } from '../../../composables/useTableData.js'
 
-defineProps({
+const props = defineProps({
   currentTab: {
     type: Object,
     required: true,
@@ -57,12 +58,75 @@ defineProps({
     required: true,
   },
 })
+
+const triggerBtnRef = ref(null)
+const popoverStyle = ref({})
+
+function updatePopoverPos() {
+  if (!triggerBtnRef.value) return
+  const rect = triggerBtnRef.value.getBoundingClientRect()
+  // 弹窗宽度限制在 660px，窗口较窄时自适应缩小
+  const popoverWidth = Math.min(window.innerWidth - 32, 660)
+  
+  // 确保右侧不超出窗口边界，左侧不小于 16px
+  let left = rect.left
+  if (left + popoverWidth > window.innerWidth - 16) {
+    left = Math.max(16, window.innerWidth - popoverWidth - 16)
+  }
+  
+  let top = rect.bottom + 6
+  const availableBottom = window.innerHeight - top - 16
+  let maxHeight = 480
+  if (availableBottom < 220 && rect.top > 260) {
+    top = Math.max(16, rect.top - 360)
+    maxHeight = rect.top - 24
+  } else {
+    maxHeight = Math.max(220, Math.min(availableBottom, 480))
+  }
+
+  popoverStyle.value = {
+    position: 'fixed',
+    top: `${top}px`,
+    left: `${left}px`,
+    width: `${popoverWidth}px`,
+    maxHeight: `${maxHeight}px`,
+    zIndex: 99999,
+  }
+}
+
+function handleToggle() {
+  updatePopoverPos()
+  props.toggleFilterPopover(props.currentTab)
+  if (props.currentTab.showFilterPopover) {
+    nextTick(updatePopoverPos)
+  }
+}
+
+watch(
+  () => props.currentTab.showFilterPopover,
+  (val) => {
+    if (val) {
+      nextTick(updatePopoverPos)
+    }
+  }
+)
+
+onMounted(() => {
+  window.addEventListener('resize', updatePopoverPos)
+  window.addEventListener('scroll', updatePopoverPos, true)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', updatePopoverPos)
+  window.removeEventListener('scroll', updatePopoverPos, true)
+})
 </script>
 
 <template>
   <div class="filter-popover-anchor">
     <!-- 筛选触发按钮 -->
     <button
+      ref="triggerBtnRef"
       class="where-filter-trigger"
       :class="{
         'is-filtered': !!currentTab.filter,
@@ -70,7 +134,7 @@ defineProps({
       }"
       title="打开数据筛选器"
       type="button"
-      @click.stop="toggleFilterPopover(currentTab)"
+      @click.stop="handleToggle"
     >
       <svg class="funnel-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
@@ -89,20 +153,22 @@ defineProps({
       </button>
     </div>
 
-    <!-- 展开的筛选浮动面板 -->
-    <div
-      v-if="currentTab.showFilterPopover"
-      class="filter-popover-card"
-      @click.stop
-    >
-      <!-- 面板顶部 -->
-      <div class="filter-popover-header">
-        <span class="popover-title">筛选</span>
-        <button class="popover-clear-btn" type="button" @click="clearFilter(currentTab)">
-          <IconBase name="trash" :size="13" />
-          <span>清除筛选</span>
-        </button>
-      </div>
+    <!-- 展开的筛选浮动面板 (Teleport 挂载到 body，彻底脱离父容器边界与截断问题) -->
+    <Teleport to="body">
+      <div
+        v-if="currentTab.showFilterPopover"
+        class="filter-popover-card"
+        :style="popoverStyle"
+        @click.stop
+      >
+        <!-- 面板顶部 -->
+        <div class="filter-popover-header">
+          <span class="popover-title">筛选</span>
+          <button class="popover-clear-btn" type="button" @click="clearFilter(currentTab)">
+            <IconBase name="trash" :size="13" />
+            <span>清除筛选</span>
+          </button>
+        </div>
 
       <!-- 筛选规则行列表 -->
       <div class="filter-rules-body">
@@ -275,6 +341,7 @@ defineProps({
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>

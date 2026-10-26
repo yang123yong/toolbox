@@ -5,22 +5,27 @@
 @import './results.css';
 
 /* 浅色模式适配 (Light Theme Customization) */
+html[data-theme="light"] .ts-card-box,
 html[data-theme="light"] .card-box {
   background: #ffffff;
   border-color: #e2e8f0;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
+html[data-theme="light"] .ts-card-head,
 html[data-theme="light"] .card-head {
   background: #f8fafc;
   border-color: #e2e8f0;
 }
 
+html[data-theme="light"] .ts-card-title,
 html[data-theme="light"] .card-title,
+html[data-theme="light"] .ts-res-val,
 html[data-theme="light"] .res-val {
   color: #0f172a;
 }
 
+html[data-theme="light"] .ts-card-icon,
 html[data-theme="light"] .card-icon,
 html[data-theme="light"] .time-str {
   color: #0284c7;
@@ -38,11 +43,13 @@ html[data-theme="light"] .ts-input:focus {
   box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
 }
 
+html[data-theme="light"] .ts-res-item,
 html[data-theme="light"] .res-item {
   background: #f8fafc;
   border-color: #e2e8f0;
 }
 
+html[data-theme="light"] .ts-res-val.highlight,
 html[data-theme="light"] .res-val.highlight {
   color: #059669;
 }

@@ -30,10 +30,13 @@
 }
 
 .netip-out.tall {
-    max-height: max(200px, calc(100vh - 590px));
+    flex: 1 1 auto;
+    min-height: 260px;
+    max-height: max(360px, calc(100vh - 240px));
     margin: 0;
     white-space: pre-wrap;
     word-break: break-all;
+    overflow-y: auto;
     padding-right: 4px;
 }
 
@@ -42,7 +45,9 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: max(200px, calc(100vh - 590px));
+    flex: 1 1 auto;
+    min-height: 260px;
+    max-height: max(360px, calc(100vh - 240px));
     overflow-y: auto;
     padding-right: 4px;
 }
@@ -96,6 +101,7 @@
     padding: 50px 20px;
     text-align: center;
     color: var(--text-dim);
+    min-height: 280px;
 }
 
 .idle-icon {

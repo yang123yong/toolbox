@@ -9,28 +9,67 @@
   overflow: hidden;
 }
 
-/* Tabs 栏 */
-.tabs-bar {
+/* 随手记外层 Tabs 包裹器：用于内联左右滚动按钮与Tabs容器 */
+.notepad-tabs-wrapper {
+  position: relative;
   display: flex;
+  align-items: center;
   background-color: var(--bg, #1b2636);
   border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  overflow: hidden;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Tabs 栏：隐藏横向滚动条，支持平滑滚动 */
+.tabs-bar {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  background-color: transparent;
   overflow-x: auto;
   overflow-y: hidden !important;
   user-select: none;
-  scrollbar-width: thin;
+  scrollbar-width: none; /* Firefox 隐藏滚动条 */
+  scroll-behavior: smooth;
+  border-bottom: none;
 }
 
 .tabs-bar::-webkit-scrollbar {
-  height: 3px;
+  display: none; /* Chrome / Safari 隐藏滚动条 */
 }
 
-.tabs-bar::-webkit-scrollbar-thumb {
-  background: var(--border, rgba(255, 255, 255, 0.2));
-  border-radius: 3px;
+/* 左右滚动内联辅助按钮：高 24px，宽 18px，与主应用 TabBar 一致，内联自适应排布，绝不遮挡标签 */
+.notepad-tabs-wrapper .tab-scroll-arrow {
+  position: relative;
+  flex-shrink: 0;
+  width: 18px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--code-bg, #16202c);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  color: var(--text-dim, #93a3b8);
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+  margin: 0 4px;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+  z-index: 5;
 }
 
-.tabs-bar::-webkit-scrollbar-track {
-  background: transparent;
+.notepad-tabs-wrapper .tab-scroll-arrow:hover {
+  background-color: var(--bg-elevated, #2a3a53);
+  color: var(--accent, #5aa9ff);
+  border-color: var(--accent, #5aa9ff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.notepad-tabs-wrapper .tab-scroll-arrow:active {
+  transform: scale(0.92);
 }
 
 /* Tab 专属右键菜单 */

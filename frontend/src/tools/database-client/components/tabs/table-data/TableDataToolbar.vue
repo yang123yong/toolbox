@@ -109,6 +109,9 @@ function handleToolbarWheel(e) {
       </button>
     </div>
 
+    <span class="tb-divider"></span>
+
+    <!-- 组 2：数据筛选与显示设置 (WHERE + 显示列) -->
     <div class="tool-group">
       <!-- WHERE 筛选器子组件 -->
       <TableWhereFilter
@@ -126,9 +129,7 @@ function handleToolbarWheel(e) {
         :add-filter-rule="addFilterRule"
         :reset-filter-rules="resetFilterRules"
       />
-    </div>
 
-    <div class="tool-group ml-auto">
       <!-- 列显示/隐藏筛选下拉卡片 -->
       <div class="col-visibility-wrap">
         <button
@@ -181,10 +182,15 @@ function handleToolbarWheel(e) {
           </div>
         </div>
       </div>
+    </div>
 
+    <span class="tb-divider"></span>
+
+    <!-- 组 3：高级操作、查询与导出 -->
+    <div class="tool-group">
       <!-- 新建查询 (带筛选条件) -->
       <button
-        class="tb-btn primary"
+        class="tb-btn query-btn"
         :title="currentTab.filter ? `基于当前表与筛选条件 (${currentTab.filter}) 打开新建查询` : '基于当前表打开新建 SQL 查询'"
         type="button"
         @click="openQueryForTable(currentTab)"
