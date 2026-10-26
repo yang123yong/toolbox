@@ -12,7 +12,7 @@
   width: 100%;
 }
 
-.search-box {
+.tab-tools-panel .search-box {
   position: relative;
   flex: 1;
   max-width: 320px;
@@ -21,13 +21,13 @@
   min-width: 0;
 }
 
-.search-icon {
+.tab-tools-panel .search-box .search-icon {
   position: absolute;
   left: 10px;
   color: var(--text-dim, #94a3b8);
 }
 
-.search-input {
+.tab-tools-panel .search-box .search-input {
   width: 100%;
   padding: 7px 30px 7px 32px;
   font-size: 12.5px;
@@ -39,7 +39,7 @@
   box-sizing: border-box;
 }
 
-.search-input:focus {
+.tab-tools-panel .search-box .search-input:focus {
   border-color: #3b82f6;
 }
 

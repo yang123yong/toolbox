@@ -421,3 +421,12 @@ const filled = computed(() => FILLED.has(props.name))
     <path v-for="(d, i) in paths" :key="i" :d="d" stroke="currentColor" :fill="filled ? 'currentColor' : 'none'"/>
   </svg>
 </template>
+
+<style scoped>
+svg {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+}
+</style>
+

@@ -156,6 +156,57 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick))
 </template>
 
 <style scoped>
+.search-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  max-width: 520px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--bg);
+  box-sizing: border-box;
+}
+
+.search-wrap:focus-within {
+  border-color: var(--accent);
+}
+
+.search-icon {
+  position: static !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.search-input {
+  flex: 1;
+  padding: 8px 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  width: auto !important;
+  box-sizing: border-box;
+}
+
+.search-clear {
+  display: inline-flex;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .license-badge-btn {
   font-size: 11.5px;
   font-weight: 500;

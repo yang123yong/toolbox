@@ -40,6 +40,9 @@
 }
 
 .card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 14px 0;
   font-size: 14px;
   font-weight: 600;
@@ -47,6 +50,10 @@
 }
 
 .micro-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
   padding: 3px 8px !important;
   font-size: 11px !important;
 }

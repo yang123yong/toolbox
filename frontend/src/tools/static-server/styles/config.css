@@ -5,6 +5,14 @@
   gap: 8px;
 }
 
+.dir-input-group button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .dir-input {
   flex: 1;
   padding: 8px 12px;
@@ -62,6 +70,9 @@
 }
 
 .toggle-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
   font-weight: 500;
   color: var(--text, #eaf0f7);

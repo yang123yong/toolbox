@@ -1235,7 +1235,7 @@ select option {
     align-items: center;
     gap: 8px;
     max-width: 520px;
-    padding: 0 10px;
+    padding: 0 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
     background-color: var(--bg);
@@ -1247,7 +1247,19 @@ select option {
 
 .search-icon {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: var(--text-dim);
+    flex-shrink: 0;
+}
+
+.topbar .search-icon {
+    position: static !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    flex-shrink: 0;
 }
 
 .search-input {
@@ -1259,6 +1271,18 @@ select option {
     font-family: inherit;
     font-size: 13px;
     outline: none;
+}
+
+.topbar .search-input {
+    flex: 1;
+    padding: 8px 0 !important;
+    border: none !important;
+    background: transparent !important;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    width: auto !important;
 }
 
 .search-clear {
