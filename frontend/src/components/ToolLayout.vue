@@ -110,19 +110,22 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </span>
 
       <div class="tool-head-text">
-        <h2 :title="compactHeader ? (tool.name + '：' + tool.description) : ''">
+        <h2 :title="tool.name + (tool.description ? ('：' + tool.description) : '')">
           {{ tool.name }}
           <span v-if="stageText" :class="['badge', tool.stage === 'beta' ? 'badge-beta' : 'badge-plain']">
             {{ stageText }}
           </span>
         </h2>
         <p v-if="!compactHeader">{{ tool.description }}</p>
+        <span v-else-if="tool.description" class="tool-head-inline-desc" :title="tool.description">
+          {{ tool.description }}
+        </span>
       </div>
 
       <div class="tool-head-meta">
-        <span v-if="!compactHeader" class="chip">{{ tool.categoryName }}</span>
+        <span class="chip chip-compact">{{ tool.categoryName }}</span>
         <span v-if="runtimeText && !compactHeader" class="chip">{{ runtimeText }}</span>
-        <span v-if="tool.version && !compactHeader" class="chip chip-mono">v{{ tool.version }}</span>
+        <span v-if="tool.version" class="chip chip-mono chip-compact">v{{ tool.version }}</span>
         <button
             v-if="tool.docPath"
             class="ghost small"

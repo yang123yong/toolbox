@@ -2,9 +2,8 @@
 <script setup>
 import {computed, onMounted, onUnmounted, provide, ref, watch} from 'vue'
 import SideBar from '@/components/SideBar.vue'
-import TopBar from '@/components/TopBar.vue'
-import TabBar from '@/components/TabBar.vue'
 import TitleBar from '@/components/TitleBar.vue'
+import CommandPaletteModal from '@/components/CommandPaletteModal.vue'
 import ToolGrid from '@/components/ToolGrid.vue'
 import WelcomeView from '@/components/WelcomeView.vue'
 import ToolSettingsModal from '@/components/ToolSettingsModal.vue'
@@ -330,6 +329,11 @@ function onKeydown(event) {
         paletteOpen.value = true
         return
     }
+    if (accel && String(event.key).toLowerCase() === 'b') {
+        event.preventDefault()
+        toggleCollapsed()
+        return
+    }
     if (accel && String(event.key).toLowerCase() === 'w') {
         if (activeTabId.value !== 'home') {
             event.preventDefault()
@@ -368,7 +372,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 <template>
   <div class="app-root" :class="{ 'immersive-frameless': hideTitleBar }">
-    <TitleBar v-if="!hideTitleBar" :title="windowTitle" />
+    <TitleBar
+        v-if="!hideTitleBar"
+        :title="windowTitle"
+        :tabs="openTabs"
+        :active-tab-id="activeTabId"
+        :sidebar-collapsed="collapsed"
+        @toggle-sidebar="toggleCollapsed"
+        @select-tab="selectTab"
+        @close-tab="closeTab"
+        @close-all-tabs="closeAll"
+        @open-palette="paletteOpen = true"
+        @open-license="openSettings('license')"
+    />
     <div v-if="startupChecked" class="layout" :class="{ 'layout-standalone': isStandalone }">
       <SideBar
           v-if="!isStandalone"
@@ -388,27 +404,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       />
 
       <div class="main">
-        <TopBar
-            v-if="!isStandalone"
-            :open="paletteOpen"
-            :query="paletteQuery"
-            :results="searchResults"
-            @select-tool="openTool"
-            @update:open="paletteOpen = $event"
-            @update:query="paletteQuery = $event"
-            @open-license="openSettings('license')"
-        />
-
-        <TabBar
-            v-if="!isStandalone"
-            :tabs="openTabs"
-            :active-id="activeTabId"
-            @select="selectTab"
-            @close="closeTab"
-            @close-others="closeOthers"
-            @close-all="closeAll"
-        />
-
         <main class="content" :class="{ 'compact-mode': compactHeader }">
           <p v-if="error" class="tip tip-error">{{ error }}</p>
           <p v-else-if="notice" class="tip">{{ notice }}</p>
@@ -504,6 +499,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         :doc-path="currentDocPath"
         :tool-name="currentDocToolName"
         @close="docViewerOpen = false"
+    />
+
+    <!-- 全局快捷搜索与命令浮动面板 (Raycast / Spotlight 风格) -->
+    <CommandPaletteModal
+        v-if="!isStandalone"
+        :open="paletteOpen"
+        :query="paletteQuery"
+        :results="searchResults"
+        @update:open="paletteOpen = $event"
+        @update:query="paletteQuery = $event"
+        @select-tool="openTool"
     />
 
     <!-- 独立窗口启动动态卡片浮层（启动加载流光动画反馈） -->

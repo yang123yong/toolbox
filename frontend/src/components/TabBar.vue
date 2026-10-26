@@ -87,15 +87,17 @@ onUnmounted(() => {
     </button>
 
     <div class="tab-scroll-wrapper">
-      <!-- 向左滚动辅助按钮 -->
+      <!-- 向左滚动辅助按钮：内联流式布局，不遮挡标签文字 -->
       <button
         v-if="canScrollLeft"
         type="button"
         class="tab-scroll-arrow left"
-        title="向左滚动标签"
-        @click="scrollByOffset(-160)"
+        title="向左滚动 (支持滚轮横向滑动)"
+        @click="scrollByOffset(-140)"
       >
-        ‹
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
       </button>
 
       <!-- 动态工具标签滚动容器 -->
@@ -144,15 +146,17 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- 向右滚动辅助按钮 -->
+      <!-- 向右滚动辅助按钮：内联流式布局，不遮挡标签文字 -->
       <button
         v-if="canScrollRight"
         type="button"
         class="tab-scroll-arrow right"
-        title="向右滚动标签"
-        @click="scrollByOffset(160)"
+        title="向右滚动 (支持滚轮横向滑动)"
+        @click="scrollByOffset(140)"
       >
-        ›
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
       </button>
     </div>
 
@@ -187,13 +191,34 @@ onUnmounted(() => {
   overflow: hidden;
   position: relative;
   z-index: 10;
+  --wails-draggable: none;
+  -webkit-app-region: no-drag;
 }
 
-/* 主页标签固定在左侧 */
+.tab-bar.titlebar-tabbar-embedded {
+  display: flex !important;
+  align-items: center !important;
+  height: 100% !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  background-color: transparent !important;
+  border: none !important;
+  margin: 0 !important;
+  padding: 0 4px !important;
+  gap: 6px;
+  box-sizing: border-box !important;
+  --wails-draggable: drag;
+  -webkit-app-region: drag;
+}
+
+/* 主页标签固定在左侧，保持与普通 tab-item 一致的胶囊规范 */
 .tab-home {
-  padding: 0 10px 0 8px !important;
-  font-weight: 500;
   flex-shrink: 0;
+  margin: 0 !important;
+  --wails-draggable: none;
+  -webkit-app-region: no-drag;
 }
 
 /* 标签滚动外层包裹区：弹性自适应填充中间剩余空间，min-width: 0 防止撑破父级 */
@@ -201,92 +226,102 @@ onUnmounted(() => {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   height: 100%;
+  gap: 4px;
+  overflow: hidden;
+  --wails-draggable: drag;
+  -webkit-app-region: drag;
 }
 
 .tab-scroll-container {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: 100%;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none; /* Firefox */
+  scroll-behavior: smooth;
 }
 
 .tab-scroll-container::-webkit-scrollbar {
   display: none; /* Chrome / Safari */
 }
 
-/* 左右滚动辅助箭头 */
+/* 左右滚动辅助箭头：内联流式自适应排布（高 25px、宽 18px，与胶囊体系统一），绝不遮挡任何标签内容 */
 .tab-scroll-arrow {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 5;
-  width: 20px;
-  height: 24px;
-  display: flex;
+  position: relative;
+  flex-shrink: 0;
+  width: 18px;
+  height: 25px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-card);
+  background-color: var(--code-bg);
   border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
+  color: var(--text-dim);
+  border-radius: 5px;
   cursor: pointer;
-  font-size: 15px;
-  line-height: 1;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-  transition: all 0.15s;
+  padding: 0;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
 }
 
 .tab-scroll-arrow:hover {
-  background: var(--accent);
-  color: #ffffff;
+  background-color: var(--bg-elevated);
+  color: var(--accent);
   border-color: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.tab-scroll-arrow:active {
+  transform: scale(0.92);
 }
 
 .tab-scroll-arrow.left {
-  left: 2px;
+  margin-right: 1px;
 }
 
 .tab-scroll-arrow.right {
-  right: 2px;
+  margin-left: 1px;
 }
 
-/* 单个标签项 */
+/* 单个标签项：与搜索栏胶囊规格（高 25px、圆角 6px、边框与底色）完全统一 */
 .tab-item {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 10px;
+  gap: 6px;
+  height: 25px;
+  padding: 0 9px;
   border-radius: 6px;
-  font-size: 12.5px;
-  color: var(--text);
+  font-size: 12px;
+  color: var(--text-dim);
   font-weight: 500;
-  background: transparent;
-  border: 1px solid transparent;
+  background-color: var(--code-bg);
+  border: 1px solid var(--border);
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
   max-width: 180px;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .tab-item:hover {
   background-color: var(--bg-elevated);
-  color: var(--accent);
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .tab-item.active {
   background-color: var(--bg);
   color: var(--text);
-  border-color: var(--border);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  border-color: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
   font-weight: 600;
 }
 
@@ -314,15 +349,15 @@ onUnmounted(() => {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  min-height: 18px !important;
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  min-height: 15px !important;
   padding: 0 !important;
-  margin: 0 0 0 5px !important;
+  margin: 0 0 0 4px !important;
   border: none !important;
-  border-radius: 4px !important;
-  background: var(--code-bg) !important;
+  border-radius: 3px !important;
+  background: transparent !important;
   color: var(--text-dim) !important;
   cursor: pointer !important;
   flex-shrink: 0 !important;
@@ -331,12 +366,6 @@ onUnmounted(() => {
 
 .tab-item:hover .tab-close-btn {
   color: var(--text) !important;
-  background: var(--border-strong) !important;
-}
-
-.tab-item.active .tab-close-btn {
-  color: var(--text) !important;
-  background: var(--code-bg) !important;
 }
 
 .tab-close-btn:hover {
@@ -344,39 +373,48 @@ onUnmounted(() => {
   color: #ffffff !important;
 }
 
-/* 右侧操作区：固定保持在右侧，永不被挤出 */
+/* 右侧操作区：紧靠搜索栏，间距匀称 */
 .tab-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
   margin-left: auto;
+  margin-right: 6px;
   z-index: 5;
-  background-color: var(--bg-panel);
+  background-color: transparent;
+  --wails-draggable: none;
+  -webkit-app-region: no-drag;
 }
 
 .tab-count-badge {
   font-size: 11px;
-  padding: 1px 6px;
+  height: 20px;
+  line-height: 18px;
+  padding: 0 6px;
   border-radius: 10px;
   background-color: var(--code-bg);
   border: 1px solid var(--border);
-  color: var(--text);
+  color: var(--text-dim);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
 }
 
 .tab-action-btn {
-  font-size: 11.5px;
-  color: var(--text);
+  font-size: 11px;
+  height: 25px;
+  line-height: 23px;
+  color: var(--text-dim);
   font-weight: 500;
-  background: var(--code-bg);
+  background-color: var(--code-bg);
   border: 1px solid var(--border);
   cursor: pointer;
-  padding: 3px 8px;
-  border-radius: 4px;
+  padding: 0 8px;
+  border-radius: 6px;
   transition: all 0.15s ease;
   white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .tab-action-btn:hover {

@@ -795,16 +795,17 @@ select option {
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    width: 240px;
+    width: 190px;
     background-color: var(--bg-panel);
     border-right: 1px solid var(--border);
+    transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .brand {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 18px 16px;
+    padding: 12px 14px;
     border-bottom: 1px solid var(--border);
 }
 
@@ -995,8 +996,9 @@ select option {
     }
 }
 
-/* ---------- HJ212 报文工具 ---------- */
-.tab-bar {
+/* ---------- HJ212 报文工具内部选项卡 (避免污染顶栏) ---------- */
+.tool-body .tab-bar,
+.tool-section .tab-bar {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -1657,29 +1659,58 @@ select option {
     padding-top: 0;
     padding-bottom: 4px;
     margin: 0;
+    min-height: 32px;
 }
 
 .tool-head.is-compact .tool-head-icon {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     border-radius: 6px;
 }
 
 .tool-head.is-compact .icon-btn {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     border-radius: 6px;
 }
 
+.tool-head.is-compact .tool-head-text {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
 .tool-head.is-compact .tool-head-text h2 {
-    font-size: 14px;
+    font-size: 13.5px;
     line-height: 1.2;
     margin: 0;
     cursor: default;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.tool-head-inline-desc {
+    color: var(--text-dim);
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 480px;
+    font-weight: 400;
+    opacity: 0.85;
 }
 
 .tool-head.is-compact .tool-head-meta {
     gap: 6px;
+}
+
+.chip-compact {
+    padding: 1px 6px !important;
+    font-size: 10.5px !important;
+    height: 20px !important;
+    line-height: 18px !important;
 }
 
 .tool-head-icon {

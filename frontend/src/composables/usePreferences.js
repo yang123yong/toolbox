@@ -70,9 +70,12 @@ function writeList(key, list) {
 
 function getInitialCompactHeader() {
     try {
-        return window.localStorage.getItem(KEY_COMPACT_HEADER) === '1'
+        const saved = window.localStorage.getItem(KEY_COMPACT_HEADER)
+        if (saved !== null) {
+            return saved === '1'
+        }
     } catch (e) {}
-    return false
+    return true
 }
 
 const favorites = ref(readList(KEY_FAVORITES))
