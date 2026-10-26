@@ -33,7 +33,7 @@ defineProps({
   },
 })
 
-defineEmits(['back', 'open-doc'])
+const emit = defineEmits(['back', 'open-doc'])
 
 const { copy } = useClipboard()
 const { showToast } = useToast()
@@ -263,6 +263,14 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
   window.removeEventListener('beforeunload', syncCurrentReqToNode)
 })
+
+function handleBack() {
+  if (currentView.value === 'workspace') {
+    projectStore.returnToHub(syncCurrentReqToNode)
+  } else {
+    emit('back')
+  }
+}
 </script>
 
 <template>
@@ -270,6 +278,8 @@ onUnmounted(() => {
     :tool="tool"
     :status="runner.running ? '请求发送中...' : '就绪'"
     :status-level="runner.running ? 'running' : 'idle'"
+    @back="handleBack"
+    @open-doc="emit('open-doc', $event)"
   >
     <div :class="['apifox-container', `theme-${theme}`]">
       <!-- 视图 1：项目图签工作台 (Project Hub) -->
