@@ -44,6 +44,7 @@ const isStandalone = inject('isStandalone', ref(false))
 const { theme, toggleTheme } = usePreferences()
 const { licenseStatus } = useLicense()
 const isMaximised = ref(false)
+const showExitModal = ref(false)
 
 async function updateMaximisedState() {
   try {
@@ -67,18 +68,44 @@ async function handleToggleMaximise() {
 }
 
 async function handleClose() {
+  if (isStandalone.value) {
+    try {
+      await Quit()
+    } catch (e) {}
+    return
+  }
+  showExitModal.value = true
+}
+
+async function confirmQuit() {
+  showExitModal.value = false
   try {
     await Quit()
   } catch (e) {}
 }
 
+function cancelQuit() {
+  showExitModal.value = false
+}
+
+function handleKeydown(e) {
+  if (!showExitModal.value) return
+  if (e.key === 'Escape') {
+    cancelQuit()
+  } else if (e.key === 'Enter') {
+    confirmQuit()
+  }
+}
+
 onMounted(() => {
   updateMaximisedState()
   window.addEventListener('resize', updateMaximisedState)
+  window.addEventListener('keydown', handleKeydown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', updateMaximisedState)
+  window.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
@@ -94,16 +121,32 @@ onUnmounted(() => {
         <AppLogo :size="18" :rounded="4" />
       </div>
 
-      <!-- 侧边栏折叠/展开快捷按钮 (保留) -->
+      <!-- 侧边栏折叠/展开快捷按钮 -->
       <button
         v-if="!isStandalone"
         class="sidebar-toggle-btn"
+        :class="{ 'is-collapsed': sidebarCollapsed }"
         type="button"
         :title="sidebarCollapsed ? '展开左侧边栏 (Ctrl+B)' : '折叠左侧边栏 (Ctrl+B)'"
         tabindex="-1"
         @click.stop="emit('toggle-sidebar')"
       >
-        <IconBase :name="sidebarCollapsed ? 'chevron' : 'back'" :size="13" />
+        <svg
+          class="sidebar-toggle-icon"
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <path d="M9 3v18" />
+          <path v-if="sidebarCollapsed" d="M14 9l3 3-3 3" />
+          <path v-else d="M16 9l-3 3 3 3" />
+        </svg>
       </button>
 
       <div v-if="!isStandalone" class="titlebar-divider"></div>
@@ -238,10 +281,206 @@ onUnmounted(() => {
         </button>
       </div>
     </div>
+
+    <!-- 退出工具箱确认弹窗 (Teleport 挂载到 body) -->
+    <Teleport to="body">
+      <div
+        v-if="showExitModal"
+        class="exit-confirm-backdrop"
+        @click.self="cancelQuit"
+      >
+        <div class="exit-confirm-card" @click.stop>
+          <div class="exit-card-body">
+            <div class="exit-icon-wrap">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                <line x1="12" y1="9" x2="12" y2="13"></line>
+                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+              </svg>
+            </div>
+            <div class="exit-content">
+              <h3 class="exit-title">退出 Toolbox 工具箱</h3>
+              <p class="exit-desc">确定要退出应用程序吗？未保存的内容或后台正在运行的服务可能会中断。</p>
+            </div>
+          </div>
+
+          <div class="exit-card-footer">
+            <button class="exit-modal-btn cancel" type="button" @click="cancelQuit">
+              取消
+            </button>
+            <button class="exit-modal-btn confirm" type="button" @click="confirmQuit">
+              确定退出
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </header>
 </template>
 
 <style scoped>
+/* 退出确认弹窗 */
+.exit-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  animation: exitModalFadeIn 0.15s ease-out;
+}
+
+@keyframes exitModalFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.exit-confirm-card {
+  position: relative;
+  width: 90%;
+  max-width: 440px;
+  background: var(--bg-card, #1c1c24);
+  border: 1px solid var(--border, #33333d);
+  border-radius: 12px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text, #e2e8f0);
+  box-sizing: border-box;
+}
+
+:root[data-theme="light"] .exit-confirm-card,
+html[data-theme="light"] .exit-confirm-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.exit-card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 22px 18px;
+}
+
+.exit-icon-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.exit-content {
+  flex: 1;
+}
+
+.exit-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text, #f8fafc);
+  line-height: 1.3;
+}
+
+:root[data-theme="light"] .exit-title,
+html[data-theme="light"] .exit-title {
+  color: #0f172a;
+}
+
+.exit-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.5;
+}
+
+:root[data-theme="light"] .exit-desc,
+html[data-theme="light"] .exit-desc {
+  color: #64748b;
+}
+
+.exit-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px;
+  background: var(--bg-surface, rgba(0, 0, 0, 0.2));
+  border-top: 1px solid var(--border, #33333d);
+}
+
+:root[data-theme="light"] .exit-card-footer,
+html[data-theme="light"] .exit-card-footer {
+  background: #f8fafc;
+  border-top-color: #e2e8f0;
+}
+
+.exit-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.exit-modal-btn.cancel {
+  background: var(--bg-card, #262633);
+  color: var(--text, #cbd5e1);
+  border-color: var(--border, #3f3f4e);
+}
+
+:root[data-theme="light"] .exit-modal-btn.cancel,
+html[data-theme="light"] .exit-modal-btn.cancel {
+  background: #ffffff;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+.exit-modal-btn.cancel:hover {
+  background: var(--bg-hover, #333344);
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .exit-modal-btn.cancel:hover,
+html[data-theme="light"] .exit-modal-btn.cancel:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+  border-color: #94a3b8;
+}
+
+.exit-modal-btn.confirm {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #b91c1c;
+  box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
+}
+
+.exit-modal-btn.confirm:hover {
+  background: #b91c1c;
+  border-color: #991b1b;
+}
+
 .window-titlebar {
   display: flex;
   align-items: center;
@@ -296,24 +535,57 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--code-bg);
-  color: var(--text-dim);
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  border-radius: 6px;
+  background: var(--bg-surface, rgba(255, 255, 255, 0.03));
+  color: var(--text-dim, #94a3b8);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
   flex-shrink: 0;
   padding: 0;
   --wails-draggable: none;
   -webkit-app-region: no-drag;
 }
 
+:root[data-theme="light"] .sidebar-toggle-btn,
+html[data-theme="light"] .sidebar-toggle-btn {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+}
+
 .sidebar-toggle-btn:hover {
-  color: var(--text);
-  border-color: var(--accent);
-  background: var(--bg-elevated);
+  color: var(--text, #f1f5f9);
+  border-color: var(--accent, #3b82f6);
+  background: var(--bg-hover, rgba(125, 125, 125, 0.15));
+  transform: translateY(-0.5px);
+}
+
+:root[data-theme="light"] .sidebar-toggle-btn:hover,
+html[data-theme="light"] .sidebar-toggle-btn:hover {
+  color: #1e293b;
+  background: #f1f5f9;
+  border-color: #93c5fd;
+}
+
+.sidebar-toggle-btn:active {
+  transform: scale(0.94);
+}
+
+.sidebar-toggle-btn.is-collapsed {
+  color: var(--accent, #3b82f6);
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.sidebar-toggle-icon {
+  transition: transform 0.18s ease;
+}
+
+.sidebar-toggle-btn:hover .sidebar-toggle-icon {
+  stroke: var(--accent, #3b82f6);
 }
 
 .titlebar-divider {
