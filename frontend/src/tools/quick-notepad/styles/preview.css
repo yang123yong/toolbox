@@ -1,71 +1,234 @@
-/* preview.css: 随手记 Markdown 实时预览区排版、标题、代码高亮、引用块与分割线样式 */
+/* preview.css: 随手记 Markdown 实时预览区排版、标题、表格、代码高亮、引用块与分割线样式 */
 
 .preview-pane {
   flex: 1;
   height: 100%;
-  padding: 16px 20px;
+  padding: 20px 24px;
   overflow-y: auto;
   background-color: var(--bg, #1b2636);
   color: var(--text, #eaf0f7);
-  font-family: system-ui, -apple-system, sans-serif;
-  line-height: 1.6;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.65;
+  box-sizing: border-box;
 }
 
-:deep(.markdown-preview-body) {
-  color: var(--text, #eaf0f7);
+.preview-pane .markdown-preview-body {
+  color: inherit;
+  word-break: break-word;
 }
 
-:deep(.md-h1) {
-  font-size: 1.5rem;
+/* 标题体系 H1 ~ H6 */
+.preview-pane h1,
+.preview-pane .md-h1 {
+  font-size: 1.6rem;
+  font-weight: 600;
   border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.15));
-  padding-bottom: 6px;
+  padding-bottom: 8px;
+  margin-top: 24px;
+  margin-bottom: 12px;
+  line-height: 1.35;
+  color: #f8fafc;
+}
+
+.preview-pane h1:first-child,
+.preview-pane .md-h1:first-child {
   margin-top: 0;
 }
 
-:deep(.md-h2) {
-  font-size: 1.25rem;
+.preview-pane h2,
+.preview-pane .md-h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
   border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  padding-bottom: 4px;
+  padding-bottom: 6px;
+  margin-top: 20px;
+  margin-bottom: 10px;
+  line-height: 1.35;
+  color: #f1f5f9;
 }
 
-:deep(.md-h3) {
-  font-size: 1.1rem;
+.preview-pane h3,
+.preview-pane .md-h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-top: 16px;
+  margin-bottom: 8px;
+  line-height: 1.4;
+  color: #e2e8f0;
 }
 
-:deep(.md-code-block) {
+.preview-pane h4 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 14px;
+  margin-bottom: 6px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.preview-pane h5 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-top: 12px;
+  margin-bottom: 6px;
+  color: #94a3b8;
+}
+
+.preview-pane h6 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-top: 10px;
+  margin-bottom: 4px;
+  color: #64748b;
+}
+
+/* 段落与文本排版 */
+.preview-pane p {
+  margin: 8px 0;
+  line-height: 1.65;
+}
+
+.preview-pane strong {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+/* 表格体系 Table (支持 GFM 表格、斑马纹、自适应滚动与对齐) */
+.preview-pane table,
+.preview-pane .md-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 16px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  display: table;
+}
+
+.preview-pane th,
+.preview-pane td {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 8px 14px;
+  text-align: left;
+}
+
+.preview-pane th {
+  background-color: rgba(255, 255, 255, 0.08);
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.preview-pane tr:nth-child(even) td {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.preview-pane tr:hover td {
+  background-color: rgba(90, 169, 255, 0.06);
+}
+
+/* 代码块 Pre & Code */
+.preview-pane pre,
+.preview-pane .md-code-block {
   background-color: #16202e;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 12px;
+  padding: 12px 16px;
   border-radius: 6px;
   overflow-x: auto;
-  font-family: 'Consolas', monospace;
-  font-size: 12px;
+  font-family: 'Consolas', 'Fira Code', Monaco, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin: 12px 0;
+  color: #e2e8f0;
 }
 
-:deep(.md-inline-code) {
+.preview-pane pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* 行内代码 */
+.preview-pane code:not(pre code),
+.preview-pane .md-inline-code {
   background-color: rgba(90, 169, 255, 0.15);
   color: #5aa9ff;
   padding: 2px 6px;
   border-radius: 4px;
-  font-family: monospace;
+  font-family: 'Consolas', Monaco, monospace;
+  font-size: 0.9em;
+  word-break: break-all;
 }
 
-:deep(.md-quote) {
+/* 引用块 Blockquote */
+.preview-pane blockquote,
+.preview-pane .md-quote {
   border-left: 4px solid #5aa9ff;
-  margin: 8px 0;
-  padding-left: 12px;
+  margin: 12px 0;
+  padding: 8px 14px;
+  background-color: rgba(90, 169, 255, 0.06);
   color: #93a3b8;
+  border-radius: 0 6px 6px 0;
 }
 
-:deep(.md-task-item) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.preview-pane blockquote p {
   margin: 4px 0;
 }
 
-:deep(.md-hr) {
+/* 列表体系 */
+.preview-pane ul,
+.preview-pane ol {
+  padding-left: 24px;
+  margin: 8px 0;
+}
+
+.preview-pane li,
+.preview-pane .md-li {
+  margin: 4px 0;
+}
+
+/* Task Checklist 任务列表项 */
+.preview-pane .md-task-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  margin: 4px 0;
+}
+
+.preview-pane .md-task-checkbox {
+  cursor: pointer;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #3b82f6;
+}
+
+/* 分割线 */
+.preview-pane hr,
+.preview-pane .md-hr {
   border: none;
   border-top: 1px solid var(--border, rgba(255, 255, 255, 0.15));
-  margin: 16px 0;
+  margin: 20px 0;
+}
+
+/* 链接 */
+.preview-pane a {
+  color: #5aa9ff;
+  text-decoration: none;
+}
+
+.preview-pane a:hover {
+  text-decoration: underline;
+}
+
+/* 空状态 */
+.preview-pane .empty-markdown {
+  color: #64748b;
+  text-align: center;
+  padding: 40px 0;
+  font-size: 14px;
 }

@@ -287,9 +287,21 @@ html[data-theme="light"] .notepad-tree-layout .preview-pane .markdown-preview-bo
   color: #1e293b;
 }
 
+html[data-theme="light"] .notepad-tree-layout .preview-pane h1,
+html[data-theme="light"] .notepad-tree-layout .preview-pane h2,
+html[data-theme="light"] .notepad-tree-layout .preview-pane h3,
+html[data-theme="light"] .notepad-tree-layout .preview-pane h4,
+html[data-theme="light"] .notepad-tree-layout .preview-pane h5,
+html[data-theme="light"] .notepad-tree-layout .preview-pane h6,
 html[data-theme="light"] .notepad-tree-layout .preview-pane .md-h1,
 html[data-theme="light"] .notepad-tree-layout .preview-pane .md-h2,
 html[data-theme="light"] .notepad-tree-layout .preview-pane .md-h3,
+.notepad-tree-layout.theme-light .preview-pane h1,
+.notepad-tree-layout.theme-light .preview-pane h2,
+.notepad-tree-layout.theme-light .preview-pane h3,
+.notepad-tree-layout.theme-light .preview-pane h4,
+.notepad-tree-layout.theme-light .preview-pane h5,
+.notepad-tree-layout.theme-light .preview-pane h6,
 .notepad-tree-layout.theme-light .preview-pane .md-h1,
 .notepad-tree-layout.theme-light .preview-pane .md-h2,
 .notepad-tree-layout.theme-light .preview-pane .md-h3 {
@@ -297,30 +309,80 @@ html[data-theme="light"] .notepad-tree-layout .preview-pane .md-h3,
   border-bottom-color: #e2e8f0;
 }
 
+html[data-theme="light"] .notepad-tree-layout .preview-pane strong,
+.notepad-tree-layout.theme-light .preview-pane strong {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane table,
+html[data-theme="light"] .notepad-tree-layout .preview-pane .md-table,
+.notepad-tree-layout.theme-light .preview-pane table,
+.notepad-tree-layout.theme-light .preview-pane .md-table {
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane th,
+html[data-theme="light"] .notepad-tree-layout .preview-pane td,
+.notepad-tree-layout.theme-light .preview-pane th,
+.notepad-tree-layout.theme-light .preview-pane td {
+  border-color: #e2e8f0;
+  color: #1e293b;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane th,
+.notepad-tree-layout.theme-light .preview-pane th {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane tr:nth-child(even) td,
+.notepad-tree-layout.theme-light .preview-pane tr:nth-child(even) td {
+  background-color: #f8fafc;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane tr:hover td,
+.notepad-tree-layout.theme-light .preview-pane tr:hover td {
+  background-color: #e0f2fe;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane pre,
 html[data-theme="light"] .notepad-tree-layout .preview-pane .md-code-block,
+.notepad-tree-layout.theme-light .preview-pane pre,
 .notepad-tree-layout.theme-light .preview-pane .md-code-block {
   background-color: #f8fafc;
   border-color: #e2e8f0;
   color: #0f172a;
 }
 
+html[data-theme="light"] .notepad-tree-layout .preview-pane code:not(pre code),
 html[data-theme="light"] .notepad-tree-layout .preview-pane .md-inline-code,
+.notepad-tree-layout.theme-light .preview-pane code:not(pre code),
 .notepad-tree-layout.theme-light .preview-pane .md-inline-code {
   background-color: #f1f5f9;
   border: 1px solid #e2e8f0;
   color: #0369a1;
 }
 
+html[data-theme="light"] .notepad-tree-layout .preview-pane blockquote,
 html[data-theme="light"] .notepad-tree-layout .preview-pane .md-quote,
+.notepad-tree-layout.theme-light .preview-pane blockquote,
 .notepad-tree-layout.theme-light .preview-pane .md-quote {
   border-left-color: #0284c7;
-  background-color: #f8fafc;
+  background-color: #f0f9ff;
   color: #475569;
 }
 
+html[data-theme="light"] .notepad-tree-layout .preview-pane hr,
 html[data-theme="light"] .notepad-tree-layout .preview-pane .md-hr,
+.notepad-tree-layout.theme-light .preview-pane hr,
 .notepad-tree-layout.theme-light .preview-pane .md-hr {
   border-top-color: #e2e8f0;
+}
+
+html[data-theme="light"] .notepad-tree-layout .preview-pane a,
+.notepad-tree-layout.theme-light .preview-pane a {
+  color: #0284c7;
 }
 
 /* 底部状态栏与操作按钮 */

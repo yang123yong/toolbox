@@ -1,5 +1,25 @@
 // 快捷记事本编辑输入防抖、撤销重做历史栈与 Markdown 渲染 Composable
 import { computed, ref, watch } from 'vue'
+import { marked } from 'marked'
+
+// 配置 marked 支持 GFM 标准规范（包括表格、换行、任务列表等）
+marked.setOptions({
+  gfm: true,
+  breaks: true,
+})
+
+marked.use({
+  renderer: {
+    listitem(item) {
+      if (item.task) {
+        const checked = !!item.checked
+        const rawText = (item.text || '').replace(/^<input[^>]*>/, '').trim()
+        return `<li class="md-task-item"><input type="checkbox" ${checked ? 'checked ' : ''}data-task="${rawText.replace(/"/g, '&quot;')}" class="md-task-checkbox" /> <span>${rawText}</span></li>\n`
+      }
+      return `<li>${item.text}</li>\n`
+    },
+  },
+})
 
 export function useNotepadEditor({ state, activeFile, getNodeDisplayName, triggerSave, flushSave, editorTextarea, lineNumbersEl }) {
   // 计算编辑器的行数
@@ -335,47 +355,16 @@ export function useNotepadEditor({ state, activeFile, getNodeDisplayName, trigge
     URL.revokeObjectURL(url)
   }
 
-  // Markdown 实时渲染
+  // Markdown 实时渲染（基于 marked 标准库，全面支持多级标题、表格、代码块、列表等）
   function renderMarkdownHtml(mdText) {
     if (!mdText) return '<div class="empty-markdown">无正文内容</div>'
-
-    let html = mdText
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-
-    // Task Checklist
-    html = html.replace(/^- \[([ xX])\] (.*)$/gm, (match, p1, p2) => {
-      const checked = p1.toLowerCase() === 'x'
-      return `<div class="md-task-item"><input type="checkbox" ${checked ? 'checked' : ''} data-task="${p2.replace(/"/g, '&quot;')}"/> <span>${p2}</span></div>`
-    })
-
-    // 代码块
-    html = html.replace(/```([\s\S]*?)```/g, '<pre class="md-code-block"><code>$1</code></pre>')
-
-    // 标题
-    html = html.replace(/^### (.*$)/gim, '<h3 class="md-h3">$1</h3>')
-    html = html.replace(/^## (.*$)/gim, '<h2 class="md-h2">$1</h2>')
-    html = html.replace(/^# (.*$)/gim, '<h1 class="md-h1">$1</h1>')
-
-    // 粗体 & 斜体 & 行内代码
-    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    html = html.replace(/\*(.*?)\*/g, '<em>$1</em>')
-    html = html.replace(/`(.*?)`/g, '<code class="md-inline-code">$1</code>')
-
-    // 引用
-    html = html.replace(/^&gt;\s?(.*$)/gim, '<blockquote class="md-quote">$1</blockquote>')
-
-    // 无序列表
-    html = html.replace(/^\s*-\s+(.*$)/gim, '<li class="md-li">$1</li>')
-
-    // 分割线
-    html = html.replace(/^---$/gim, '<hr class="md-hr"/>')
-
-    // 换行
-    html = html.replace(/\n/g, '<br/>')
-
-    return `<div class="markdown-preview-body">${html}</div>`
+    try {
+      const html = marked.parse(mdText)
+      return `<div class="markdown-preview-body">${html}</div>`
+    } catch (e) {
+      console.error('Markdown 渲染错误:', e)
+      return `<div class="markdown-preview-body">${mdText}</div>`
+    }
   }
 
   const parsedMarkdownHtml = computed(() => {
