@@ -30,6 +30,7 @@ export const toolComponents = {
     'redis-client': defineAsyncComponent(() => import('./redis-client/RedisClientTool.vue')),
     'database-client': defineAsyncComponent(() => import('./database-client/DatabaseClientTool.vue')),
     'license-issuer': defineAsyncComponent(() => import('./license-issuer/LicenseIssuerTool.vue')),
+    'ssh-client': defineAsyncComponent(() => import('./ssh-client/SSHClientTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

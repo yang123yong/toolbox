@@ -1,0 +1,101 @@
+<!-- SSHTabBar.vue: 顶部会话标签页与控制栏 -->
+<script setup>
+import IconBase from '@/components/IconBase.vue'
+
+const props = defineProps({
+  sessions: { type: Array, default: () => [] },
+  activeSessionId: { type: String, default: '' },
+  activeSession: { type: Object, default: () => null },
+})
+
+const emit = defineEmits([
+  'select-tab',
+  'close-tab',
+  'toggle-sftp',
+  'reconnect',
+  'disconnect',
+  'clear-terminal',
+])
+</script>
+
+<template>
+  <div class="ssh-tabbar">
+    <!-- 左侧会话标签页列表 -->
+    <div class="tabs-scroll-wrap">
+      <div
+        v-for="s in sessions"
+        :key="s.id"
+        class="ssh-tab-item"
+        :class="{
+          'is-active': activeSessionId === s.id,
+          'is-disconnected': s.status === 'disconnected',
+          'is-connecting': s.status === 'connecting',
+        }"
+        @click="emit('select-tab', s.id)"
+      >
+        <span class="status-indicator" :class="s.status"></span>
+        <span class="tab-title" :title="s.title">{{ s.title }}</span>
+        <button
+          class="tab-close-btn"
+          type="button"
+          title="关闭会话"
+          @click.stop="emit('close-tab', s.id)"
+        >
+          <IconBase name="close" :size="10" />
+        </button>
+      </div>
+    </div>
+
+    <!-- 右侧操作工具按钮 -->
+    <div v-if="activeSession" class="tabbar-actions">
+      <!-- SFTP 联动开关按钮 -->
+      <button
+        class="tb-action-btn sftp-toggle-btn"
+        :class="{ 'is-active': activeSession.sftpOpen }"
+        type="button"
+        :title="activeSession.sftpOpen ? '关闭 SFTP 远程文件面板' : '打开 SFTP 远程文件管理器'"
+        @click="emit('toggle-sftp', activeSession.id)"
+      >
+        <IconBase name="folder-open" :size="13" />
+        <span>SFTP 文件</span>
+      </button>
+
+      <span class="tb-divider"></span>
+
+      <!-- 清屏 -->
+      <button
+        class="tb-action-btn"
+        type="button"
+        title="清空当前终端屏幕"
+        @click="emit('clear-terminal', activeSession.id)"
+      >
+        <IconBase name="trash" :size="13" />
+        <span>清屏</span>
+      </button>
+
+      <!-- 重连 -->
+      <button
+        v-if="activeSession.status === 'disconnected'"
+        class="tb-action-btn primary"
+        type="button"
+        title="重新连接当前主机"
+        @click="emit('reconnect', activeSession.id)"
+      >
+        <IconBase name="refresh" :size="13" />
+        <span>重新连接</span>
+      </button>
+
+      <!-- 断开 -->
+      <button
+        v-else
+        class="tb-action-btn danger"
+        type="button"
+        title="断开当前 SSH 连接"
+        @click="emit('disconnect', activeSession.id)"
+      >
+        <IconBase name="square" :size="12" />
+        <span>断开</span>
+      </button>
+    </div>
+  </div>
+</template>

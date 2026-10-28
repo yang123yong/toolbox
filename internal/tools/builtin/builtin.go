@@ -29,6 +29,7 @@ import (
 	"toolbox/internal/tools/builtin/redisclient"
 	"toolbox/internal/tools/builtin/serialdebugger"
 	"toolbox/internal/tools/builtin/socketsniffer"
+	"toolbox/internal/tools/builtin/sshclient"
 	"toolbox/internal/tools/builtin/staticserver"
 	"toolbox/internal/tools/builtin/sysinfo"
 	"toolbox/internal/tools/builtin/tcpdebugger"
@@ -65,4 +66,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(redisclient.New())
 	r.Register(databaseclient.New())
 	r.Register(licenseissuer.New())
+	r.Register(sshclient.New())
 }

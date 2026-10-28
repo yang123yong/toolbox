@@ -1,0 +1,351 @@
+// useSFTP.js: 管理远程 SFTP 文件浏览、上传下载、目录跳转与在线编辑
+import { computed, ref } from 'vue'
+import { RunTool } from '@wailsjs/go/main/App'
+
+export function useSFTP({ showToast }) {
+  const currentPath = ref('')
+  const files = ref([])
+  const loading = ref(false)
+  const searchQuery = ref('')
+  const sortBy = ref('name') // 'name' | 'size' | 'time'
+  const sortAsc = ref(true)
+
+  // 文件就地编辑模态框状态
+  const editorModal = ref({
+    visible: false,
+    sessionId: '',
+    path: '',
+    filename: '',
+    content: '',
+    isBinary: false,
+    saving: false,
+  })
+
+  // 排序与过滤后的文件列表 (文件夹排在前面)
+  const sortedFiles = computed(() => {
+    let list = [...files.value]
+    if (searchQuery.value.trim()) {
+      const q = searchQuery.value.trim().toLowerCase()
+      list = list.filter((f) => f.name.toLowerCase().includes(q))
+    }
+
+    list.sort((a, b) => {
+      // 目录永远优先展示
+      if (a.isDir && !b.isDir) return -1
+      if (!a.isDir && b.isDir) return 1
+
+      let diff = 0
+      if (sortBy.value === 'size') {
+        diff = a.size - b.size
+      } else if (sortBy.value === 'time') {
+        diff = a.modTime.localeCompare(b.modTime)
+      } else {
+        diff = a.name.localeCompare(b.name)
+      }
+      return sortAsc.value ? diff : -diff
+    })
+
+    return list
+  })
+
+  // 面包屑路径数组
+  const breadcrumbs = computed(() => {
+    if (!currentPath.value || currentPath.value === '/') {
+      return [{ name: '/', path: '/' }]
+    }
+    const parts = currentPath.value.split('/').filter(Boolean)
+    const crumbs = [{ name: '根目录', path: '/' }]
+    let acc = ''
+    for (const p of parts) {
+      acc += `/${p}`
+      crumbs.push({ name: p, path: acc })
+    }
+    return crumbs
+  })
+
+  // 加载指定远程目录
+  async function loadDir(sessionId, path = '') {
+    if (!sessionId) return
+    loading.value = true
+    try {
+      const res = await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_list',
+          sessionId,
+          path: path || currentPath.value || '.',
+        })
+      )
+      currentPath.value = res.currentPath || '/'
+      files.value = res.entries || []
+    } catch (err) {
+      showToast?.(`读取目录失败: ${err?.message || err}`, 'error')
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // 刷新当前目录
+  async function refresh(sessionId) {
+    return loadDir(sessionId, currentPath.value)
+  }
+
+  // 返回上一级
+  async function goUp(sessionId) {
+    if (!currentPath.value || currentPath.value === '/') return
+    const parts = currentPath.value.split('/').filter(Boolean)
+    parts.pop()
+    const parent = parts.length === 0 ? '/' : `/${parts.join('/')}`
+    return loadDir(sessionId, parent)
+  }
+
+  // 打开目录或预览编辑文件
+  async function handleEntryClick(sessionId, entry) {
+    if (entry.isDir) {
+      return loadDir(sessionId, entry.path)
+    }
+    // 文本或常规文件：在线就地打开编辑/查看
+    return openFileEditor(sessionId, entry.path, entry.name)
+  }
+
+  // 打开远程文件编辑器
+  async function openFileEditor(sessionId, filePath, filename) {
+    editorModal.value = {
+      visible: true,
+      sessionId,
+      path: filePath,
+      filename: filename || filePath.split('/').pop(),
+      content: '正在加载内容...',
+      isBinary: false,
+      saving: false,
+    }
+
+    try {
+      const res = await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_read',
+          sessionId,
+          path: filePath,
+          maxBytes: 3 * 1024 * 1024, // 最大 3MB
+        })
+      )
+      if (res.isBinary) {
+        editorModal.value.isBinary = true
+        editorModal.value.content = '[ 二进制文件暂不支持在线文本编辑，请下载到本地查看 ]'
+      } else {
+        editorModal.value.isBinary = false
+        editorModal.value.content = res.content || ''
+      }
+    } catch (err) {
+      editorModal.value.content = `加载文件失败: ${err?.message || err}`
+      showToast?.(`读取文件异常: ${err?.message || err}`, 'error')
+    }
+  }
+
+  // 保存远程文件修改
+  async function saveFileEditor() {
+    if (editorModal.value.isBinary) {
+      showToast?.('二进制文件无法直接保存', 'warn')
+      return
+    }
+
+    editorModal.value.saving = true
+    try {
+      await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_write',
+          sessionId: editorModal.value.sessionId,
+          path: editorModal.value.path,
+          content: editorModal.value.content,
+          isBase64: false,
+        })
+      )
+      showToast?.(`文件 ${editorModal.value.filename} 保存成功`, 'success')
+      editorModal.value.visible = false
+      // 刷新列表以更新时间与大小
+      refresh(editorModal.value.sessionId)
+    } catch (err) {
+      showToast?.(`保存失败: ${err?.message || err}`, 'error')
+    } finally {
+      editorModal.value.saving = false
+    }
+  }
+
+  // 下载远程文件（通过前端触发浏览器保存）
+  async function downloadEntry(sessionId, entry) {
+    if (entry.isDir) {
+      showToast?.('暂不支持直接下载整个文件夹，请打包后下载', 'warn')
+      return
+    }
+
+    showToast?.(`正在下载 ${entry.name}...`, 'info')
+    try {
+      const res = await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_download',
+          sessionId,
+          path: entry.path,
+        })
+      )
+
+      // 解析 Base64 数据并自动触发前端下载
+      const base64Data = res.base64
+      const filename = res.filename || entry.name
+      const byteCharacters = atob(base64Data)
+      const byteNumbers = new Array(byteCharacters.length)
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i)
+      }
+      const byteArray = new Uint8Array(byteNumbers)
+      const blob = new Blob([byteArray], { type: 'application/octet-stream' })
+
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(link.href)
+
+      showToast?.(`文件 ${filename} 下载完成`, 'success')
+    } catch (err) {
+      showToast?.(`下载失败: ${err?.message || err}`, 'error')
+    }
+  }
+
+  // 上传本地文件到当前远程目录
+  async function uploadFiles(sessionId, fileList) {
+    if (!fileList || !fileList.length) return
+
+    for (let i = 0; i < fileList.length; i++) {
+      const file = fileList[i]
+      showToast?.(`正在上传 ${file.name} (${i + 1}/${fileList.length})...`, 'info')
+
+      try {
+        const base64 = await readFileAsBase64(file)
+        const targetRemotePath = `${currentPath.value.replace(/\/+$/, '')}/${file.name}`
+
+        await RunTool(
+          'ssh-client',
+          JSON.stringify({
+            action: 'sftp_upload',
+            sessionId,
+            path: targetRemotePath,
+            content: base64,
+            isBase64: true,
+          })
+        )
+        showToast?.(`${file.name} 上传成功`, 'success')
+      } catch (err) {
+        showToast?.(`上传 ${file.name} 失败: ${err?.message || err}`, 'error')
+      }
+    }
+
+    refresh(sessionId)
+  }
+
+  // 新建远程目录
+  async function createFolder(sessionId, folderName) {
+    if (!folderName || !folderName.trim()) return
+    const targetPath = `${currentPath.value.replace(/\/+$/, '')}/${folderName.trim()}`
+    try {
+      await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_mkdir',
+          sessionId,
+          path: targetPath,
+        })
+      )
+      showToast?.(`新建目录 ${folderName} 成功`, 'success')
+      refresh(sessionId)
+    } catch (err) {
+      showToast?.(`新建目录失败: ${err?.message || err}`, 'error')
+    }
+  }
+
+  // 删除文件或目录
+  async function removeEntry(sessionId, entry) {
+    try {
+      await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_remove',
+          sessionId,
+          path: entry.path,
+          isDir: entry.isDir,
+        })
+      )
+      showToast?.(`已删除「${entry.name}」`, 'success')
+      refresh(sessionId)
+    } catch (err) {
+      showToast?.(`删除失败: ${err?.message || err}`, 'error')
+    }
+  }
+
+  // 重命名文件或目录
+  async function renameEntry(sessionId, entry, newName) {
+    if (!newName || newName === entry.name) return
+    const parent = entry.path.substring(0, entry.path.lastIndexOf('/'))
+    const newPath = `${parent}/${newName}`
+    try {
+      await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_rename',
+          sessionId,
+          oldPath: entry.path,
+          newPath,
+        })
+      )
+      showToast?.(`重命名为「${newName}」成功`, 'success')
+      refresh(sessionId)
+    } catch (err) {
+      showToast?.(`重命名失败: ${err?.message || err}`, 'error')
+    }
+  }
+
+  return {
+    currentPath,
+    files,
+    loading,
+    searchQuery,
+    sortBy,
+    sortAsc,
+    sortedFiles,
+    breadcrumbs,
+    editorModal,
+    loadDir,
+    refresh,
+    goUp,
+    handleEntryClick,
+    openFileEditor,
+    saveFileEditor,
+    downloadEntry,
+    uploadFiles,
+    createFolder,
+    removeEntry,
+    renameEntry,
+  }
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = reader.result
+      // 提取 base64 前缀后的数据部分
+      const base64Index = result.indexOf(',')
+      if (base64Index !== -1) {
+        resolve(result.substring(base64Index + 1))
+      } else {
+        resolve(result)
+      }
+    }
+    reader.onerror = (error) => reject(error)
+    reader.readAsDataURL(file)
+  })
+}

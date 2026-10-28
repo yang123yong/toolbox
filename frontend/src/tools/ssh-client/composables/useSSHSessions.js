@@ -1,0 +1,200 @@
+// useSSHSessions.js: 管理多会话并发连接、终端输入输出与 Wails 事件绑定
+import { computed, onUnmounted, ref } from 'vue'
+import { RunTool } from '@wailsjs/go/main/App'
+import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
+
+export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnected }) {
+  const sessions = ref([])
+  const activeSessionId = ref('')
+
+  const activeSession = computed(() => {
+    return sessions.value.find((s) => s.id === activeSessionId.value) || null
+  })
+
+  // 建立新会话
+  async function connectHost(hostConfig) {
+    // 检查是否已有此主机的已连接会话，若有直接激活或新建
+    const tempSessionId = `temp_${Date.now()}`
+    const newSession = {
+      id: tempSessionId,
+      hostId: hostConfig.id,
+      title: hostConfig.name || `${hostConfig.username}@${hostConfig.host}`,
+      host: hostConfig.host,
+      port: hostConfig.port || 22,
+      username: hostConfig.username || 'root',
+      status: 'connecting', // 'connecting' | 'connected' | 'disconnected'
+      sftpOpen: false,
+      hostConfig: { ...hostConfig },
+      connectedAt: null,
+      errorMessage: '',
+    }
+
+    sessions.value.push(newSession)
+    activeSessionId.value = tempSessionId
+
+    try {
+      const payload = {
+        action: 'connect',
+        host: hostConfig.host,
+        port: Number(hostConfig.port) || 22,
+        username: hostConfig.username || 'root',
+        authType: hostConfig.authType || 'password',
+        password: hostConfig.password || '',
+        privateKey: hostConfig.privateKey || '',
+        passphrase: hostConfig.passphrase || '',
+      }
+
+      const res = await RunTool('ssh-client', JSON.stringify(payload))
+      const realSessionId = res.sessionId
+
+      // 更新真实 session ID
+      newSession.id = realSessionId
+      newSession.status = 'connected'
+      newSession.connectedAt = Date.now()
+      activeSessionId.value = realSessionId
+
+      // 注册 Wails 双向事件监听
+      EventsOn(`ssh:output:${realSessionId}`, (base64Chunk) => {
+        if (!base64Chunk) return
+        try {
+          const binaryStr = atob(base64Chunk)
+          const bytes = new Uint8Array(binaryStr.length)
+          for (let i = 0; i < binaryStr.length; i++) {
+            bytes[i] = binaryStr.charCodeAt(i)
+          }
+          const text = new TextDecoder('utf-8').decode(bytes)
+          onTerminalOutput?.(realSessionId, text)
+        } catch (e) {
+          console.error('解码终端输出失败:', e)
+        }
+      })
+
+      EventsOn(`ssh:close:${realSessionId}`, () => {
+        newSession.status = 'disconnected'
+        showToast?.(`主机 ${newSession.title} 连接已断开`, 'warn')
+      })
+
+      updateLastConnected?.(hostConfig.id)
+      showToast?.(`已成功连接至 ${newSession.title}`, 'success')
+      return realSessionId
+    } catch (err) {
+      newSession.status = 'disconnected'
+      newSession.errorMessage = err?.message || String(err)
+      showToast?.(`连接失败: ${newSession.errorMessage}`, 'error')
+      throw err
+    }
+  }
+
+  // 发送击键与输入到后端终端
+  async function sendInput(sessionId, text) {
+    if (!sessionId || !text) return
+    try {
+      await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'write_input',
+          sessionId,
+          input: text,
+        })
+      )
+    } catch (err) {
+      console.error('发送终端输入异常:', err)
+    }
+  }
+
+  // 动态同步调整终端视口尺寸
+  async function resizeTerminal(sessionId, cols, rows) {
+    if (!sessionId || cols <= 0 || rows <= 0) return
+    try {
+      await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'resize_pty',
+          sessionId,
+          cols,
+          rows,
+        })
+      )
+    } catch (err) {
+      // 忽略调窗静默错误
+    }
+  }
+
+  // 主动断开当前会话
+  async function disconnectSession(sessionId) {
+    const sess = sessions.value.find((s) => s.id === sessionId)
+    if (!sess) return
+
+    try {
+      await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'close_session',
+          sessionId,
+        })
+      )
+    } catch (e) {
+      // 忽略关闭异常
+    } finally {
+      sess.status = 'disconnected'
+      EventsOff(`ssh:output:${sessionId}`)
+      EventsOff(`ssh:close:${sessionId}`)
+    }
+  }
+
+  // 重新连接会话
+  async function reconnectSession(sessionId) {
+    const sess = sessions.value.find((s) => s.id === sessionId)
+    if (!sess) return
+
+    await disconnectSession(sessionId)
+    closeTab(sessionId)
+    return connectHost(sess.hostConfig)
+  }
+
+  // 关闭会话标签页
+  async function closeTab(sessionId) {
+    const idx = sessions.value.findIndex((s) => s.id === sessionId)
+    if (idx === -1) return
+
+    await disconnectSession(sessionId)
+    sessions.value.splice(idx, 1)
+
+    if (activeSessionId.value === sessionId) {
+      if (sessions.value.length > 0) {
+        activeSessionId.value = sessions.value[Math.max(0, idx - 1)].id
+      } else {
+        activeSessionId.value = ''
+      }
+    }
+  }
+
+  // 切换 SFTP 面板显示
+  function toggleSftp(sessionId) {
+    const target = sessionId
+      ? sessions.value.find((s) => s.id === sessionId)
+      : activeSession.value
+    if (target) {
+      target.sftpOpen = !target.sftpOpen
+    }
+  }
+
+  onUnmounted(() => {
+    sessions.value.forEach((sess) => {
+      disconnectSession(sess.id)
+    })
+  })
+
+  return {
+    sessions,
+    activeSessionId,
+    activeSession,
+    connectHost,
+    sendInput,
+    resizeTerminal,
+    disconnectSession,
+    reconnectSession,
+    closeTab,
+    toggleSftp,
+  }
+}
