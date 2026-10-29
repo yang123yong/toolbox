@@ -35,7 +35,7 @@ export function useJsonFormatter() {
   // 编辑器核心状态
   const inputText = ref('')
   const indent = ref(2)
-  const viewMode = ref('tree') // 'tree' | 'code'
+  const viewMode = ref('code') // 'code' | 'tree'
   const searchQuery = ref('')
   const currentMatchIndex = ref(0)
   const collapsedPaths = ref(new Set())

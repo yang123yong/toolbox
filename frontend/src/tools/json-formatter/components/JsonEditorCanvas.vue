@@ -11,7 +11,7 @@ const props = defineProps({
   },
   viewMode: {
     type: String,
-    default: 'tree',
+    default: 'code',
   },
   parsedData: {
     type: [Object, Array, String, Number, Boolean, null],

@@ -5,7 +5,7 @@ import IconBase from '@/components/IconBase.vue'
 defineProps({
   viewMode: {
     type: String,
-    default: 'tree',
+    default: 'code',
   },
   indent: {
     type: Number,
@@ -63,16 +63,8 @@ defineEmits([
   <div class="json-toolbar-container">
     <!-- 左侧操作组：视图切换与主要编辑动作 -->
     <div class="toolbar-left-group">
-      <!-- 视图模式切换：树状视图 vs 代码视图 (仿 Redis 风格，强制 nowrap 不折行) -->
+      <!-- 视图模式切换：代码视图 vs 树状视图 (仿 Redis 风格，强制 nowrap 不折行) -->
       <div class="view-mode-toggle" title="切换视图展示模式">
-        <button
-          :class="['btn-toggle-item', { active: viewMode === 'tree' }]"
-          type="button"
-          @click="$emit('update:viewMode', 'tree')"
-        >
-          <IconBase name="braces" :size="13" />
-          <span>树状视图</span>
-        </button>
         <button
           :class="['btn-toggle-item', { active: viewMode === 'code' }]"
           type="button"
@@ -80,6 +72,14 @@ defineEmits([
         >
           <IconBase name="code" :size="13" />
           <span>代码视图</span>
+        </button>
+        <button
+          :class="['btn-toggle-item', { active: viewMode === 'tree' }]"
+          type="button"
+          @click="$emit('update:viewMode', 'tree')"
+        >
+          <IconBase name="braces" :size="13" />
+          <span>树状视图</span>
         </button>
       </div>
 
