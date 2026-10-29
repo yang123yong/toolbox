@@ -18,11 +18,10 @@ const newRenameName = ref('')
 const showRenameModal = ref(false)
 
 function formatFileSize(bytes) {
-  if (bytes === 0) return '0 B'
-  if (!bytes) return '-'
+  if (!bytes || bytes <= 0) return '0 B'
   const k = 1024
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1)
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
 }
 
@@ -75,8 +74,8 @@ function confirmRename() {
 
 // 会话就绪时初次加载当前目录
 onMounted(() => {
-  if (props.sessionId && !props.sftp.currentPath) {
-    props.sftp.loadDir(props.sessionId, '.')
+  if (props.sessionId) {
+    props.sftp.loadDir(props.sessionId, props.sftp.currentPath || '.')
   }
 })
 
@@ -84,7 +83,7 @@ watch(
   () => props.sessionId,
   (val) => {
     if (val) {
-      props.sftp.loadDir(val, '.')
+      props.sftp.loadDir(val, props.sftp.currentPath || '.')
     }
   }
 )
@@ -240,10 +239,11 @@ watch(
           :key="entry.path"
           class="sftp-row"
           :class="{ 'is-dir': entry.isDir }"
+          @click="sftp.handleEntryClick(sessionId, entry)"
           @dblclick="sftp.handleEntryClick(sessionId, entry)"
         >
           <!-- 文件名称 -->
-          <div class="td-col col-name" :title="`${entry.name} (${entry.mode})`">
+          <div class="td-col col-name" :title="`${entry.name || ''} (${entry.mode || ''})`">
             <IconBase
               :name="getFileIcon(entry)"
               :size="14"
@@ -261,7 +261,7 @@ watch(
 
           <!-- 修改时间 -->
           <div class="td-col col-time">
-            {{ entry.modTime.substring(5) }}
+            {{ (entry.modTime && entry.modTime.length > 5) ? entry.modTime.substring(5) : (entry.modTime || '-') }}
           </div>
 
           <!-- 悬停操作按钮 -->

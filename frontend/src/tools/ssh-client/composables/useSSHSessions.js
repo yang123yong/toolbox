@@ -45,9 +45,21 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
       }
 
       const res = await RunTool('ssh-client', JSON.stringify(payload))
-      const realSessionId = res.sessionId
+      let data = res
+      if (typeof res === 'string') {
+        try {
+          data = JSON.parse(res)
+        } catch {}
+      }
+      const realSessionId = data?.sessionId || res?.sessionId
 
-      // 更新真实 session ID
+      // 同步更新真实 session ID 到响应式状态
+      const targetSession = sessions.value.find((s) => s.id === tempSessionId)
+      if (targetSession) {
+        targetSession.id = realSessionId
+        targetSession.status = 'connected'
+        targetSession.connectedAt = Date.now()
+      }
       newSession.id = realSessionId
       newSession.status = 'connected'
       newSession.connectedAt = Date.now()
@@ -171,9 +183,7 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
 
   // 切换 SFTP 面板显示
   function toggleSftp(sessionId) {
-    const target = sessionId
-      ? sessions.value.find((s) => s.id === sessionId)
-      : activeSession.value
+    const target = (sessionId && sessions.value.find((s) => s.id === sessionId)) || activeSession.value
     if (target) {
       target.sftpOpen = !target.sftpOpen
     }

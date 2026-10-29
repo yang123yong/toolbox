@@ -1,5 +1,5 @@
 // useSFTP.js: 管理远程 SFTP 文件浏览、上传下载、目录跳转与在线编辑
-import { computed, ref } from 'vue'
+import { computed, ref, reactive } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 
 export function useSFTP({ showToast }) {
@@ -76,8 +76,14 @@ export function useSFTP({ showToast }) {
           path: path || currentPath.value || '.',
         })
       )
-      currentPath.value = res.currentPath || '/'
-      files.value = res.entries || []
+      let data = res
+      if (typeof res === 'string') {
+        try {
+          data = JSON.parse(res)
+        } catch {}
+      }
+      currentPath.value = data?.currentPath || '/'
+      files.value = data?.entries || []
     } catch (err) {
       showToast?.(`读取目录失败: ${err?.message || err}`, 'error')
     } finally {
@@ -130,12 +136,18 @@ export function useSFTP({ showToast }) {
           maxBytes: 3 * 1024 * 1024, // 最大 3MB
         })
       )
-      if (res.isBinary) {
+      let data = res
+      if (typeof res === 'string') {
+        try {
+          data = JSON.parse(res)
+        } catch {}
+      }
+      if (data?.isBinary) {
         editorModal.value.isBinary = true
         editorModal.value.content = '[ 二进制文件暂不支持在线文本编辑，请下载到本地查看 ]'
       } else {
         editorModal.value.isBinary = false
-        editorModal.value.content = res.content || ''
+        editorModal.value.content = data?.content || ''
       }
     } catch (err) {
       editorModal.value.content = `加载文件失败: ${err?.message || err}`
@@ -308,7 +320,7 @@ export function useSFTP({ showToast }) {
     }
   }
 
-  return {
+  return reactive({
     currentPath,
     files,
     loading,
@@ -329,7 +341,7 @@ export function useSFTP({ showToast }) {
     createFolder,
     removeEntry,
     renameEntry,
-  }
+  })
 }
 
 function readFileAsBase64(file) {
