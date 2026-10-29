@@ -572,8 +572,13 @@ html[data-theme="light"] .mono-box {
 
 * {
     box-sizing: border-box;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
 }
 
 /* 全局精致滚动条，去除旧式方向箭头 */
@@ -609,6 +614,17 @@ html[data-theme="light"] .mono-box {
 
 ::-webkit-scrollbar-corner {
     background: transparent;
+}
+
+/* xterm.js 终端视口隐藏原生粗滚动条，保留滚轮自然滚动 */
+.xterm .xterm-viewport, .xterm-viewport {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+}
+.xterm .xterm-viewport::-webkit-scrollbar, .xterm-viewport::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
 }
 
 html,

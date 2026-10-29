@@ -1,6 +1,6 @@
 <!-- SSHClientTool.vue: SSH 远程终端与 SFTP 文件管理主入口页面 -->
 <script setup>
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
@@ -74,12 +74,60 @@ const {
 // 3. SFTP 文件管理
 const sftp = useSFTP({ showToast })
 
+// 活跃连接中的主机 ID 集合（供左侧列表高亮显示在线指示绿灯）
+const connectedHostIds = computed(() => {
+  return new Set(
+    sessions.value
+      .filter((s) => s.status === 'connected')
+      .map((s) => s.hostId)
+  )
+})
+
+// 侧边栏拖拽调宽管理器（默认 280px，支持 220px ~ 480px 拖动自适应）
+const sidebarWidth = ref(Number(localStorage.getItem('toolbox.ssh.sidebar_width')) || 280)
+const isResizing = ref(false)
+
+// 侧边栏向左折叠/展开管理器（本地持久化记忆）
+const isSidebarCollapsed = ref(localStorage.getItem('toolbox.ssh.sidebar_collapsed') === 'true')
+
+function toggleSidebarCollapse() {
+  isSidebarCollapsed.value = !isSidebarCollapsed.value
+  try {
+    localStorage.setItem('toolbox.ssh.sidebar_collapsed', String(isSidebarCollapsed.value))
+  } catch {}
+}
+
+function startResizeSidebar(e) {
+  e.preventDefault()
+  isResizing.value = true
+  const startX = e.clientX
+  const startWidth = sidebarWidth.value
+
+  function onMouseMove(moveEvent) {
+    const delta = moveEvent.clientX - startX
+    const newWidth = Math.max(220, Math.min(480, startWidth + delta))
+    sidebarWidth.value = newWidth
+  }
+
+  function onMouseUp() {
+    isResizing.value = false
+    window.removeEventListener('mousemove', onMouseMove)
+    window.removeEventListener('mouseup', onMouseUp)
+    try {
+      localStorage.setItem('toolbox.ssh.sidebar_width', String(sidebarWidth.value))
+    } catch {}
+  }
+
+  window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('mouseup', onMouseUp)
+}
+
 // 主机编辑模态框
 const hostModalVisible = ref(false)
 const editingHost = ref(null)
 
-function openAddHostModal() {
-  editingHost.value = null
+function openAddHostModal(presetGroup) {
+  editingHost.value = typeof presetGroup === 'string' ? { group: presetGroup } : null
   hostModalVisible.value = true
 }
 
@@ -137,30 +185,61 @@ function handleSelectTab(sessionId) {
     doc-path="docs/SSH终端与SFTP工具使用说明.md"
   >
     <div class="ssh-client-layout">
-      <!-- 1. 左侧主机侧边栏 -->
+      <!-- 1. 左侧主机侧边栏 (Termius/Xshell 树状紧凑列表) -->
       <SSHHostSidebar
+        :class="{
+          'is-collapsed': isSidebarCollapsed,
+          'is-resizing': isResizing,
+        }"
+        :style="isSidebarCollapsed ? { width: '0px', minWidth: '0px', maxWidth: '0px' } : { width: `${sidebarWidth}px`, minWidth: `${sidebarWidth}px`, maxWidth: `${sidebarWidth}px` }"
+        :is-collapsed="isSidebarCollapsed"
         :hosts="filteredHosts"
         :groups="groups"
         :selected-group="selectedGroup"
         :search-query="searchQuery"
         :selected-host-id="selectedHostId"
+        :connected-host-ids="connectedHostIds"
         @update:selected-group="selectedGroup = $event"
         @update:search-query="searchQuery = $event"
+        @select-host="selectedHostId = $event"
         @connect="handleConnect"
         @edit="openEditHostModal"
         @delete="handleDeleteHost"
         @duplicate="duplicateHost"
         @add-new="openAddHostModal"
+        @toggle-collapse="toggleSidebarCollapse"
       />
+
+      <!-- 可拖拽分割条：仅展开状态下显示，支持按住左右拖拽调整宽度，双击快速恢复 280px 默认 -->
+      <div
+        v-if="!isSidebarCollapsed"
+        class="sidebar-drag-handle"
+        title="按住左右拖拽调整侧边栏宽度，双击恢复默认"
+        @mousedown="startResizeSidebar"
+        @dblclick="sidebarWidth = 280"
+      ></div>
 
       <!-- 2. 右侧主工作区 -->
       <div class="ssh-main-area">
+        <!-- 侧边栏折叠时常驻左侧边缘的微型触发条（鼠标悬浮或点击快速展开） -->
+        <button
+          v-if="isSidebarCollapsed"
+          class="sidebar-edge-unfold-btn"
+          type="button"
+          title="点击展开主机列表"
+          @click="toggleSidebarCollapse"
+        >
+          <IconBase name="chevron" :size="12" />
+        </button>
+
         <!-- 顶部会话标签栏 -->
         <SSHTabBar
           v-if="sessions.length > 0"
           :sessions="sessions"
           :active-session-id="activeSessionId"
           :active-session="activeSession"
+          :is-sidebar-collapsed="isSidebarCollapsed"
+          @toggle-sidebar="toggleSidebarCollapse"
           @select-tab="handleSelectTab"
           @close-tab="closeTab"
           @toggle-sftp="toggleSftp"
@@ -171,6 +250,15 @@ function handleSelectTab(sessionId) {
 
         <!-- 无会话时的占位界面 -->
         <div v-if="sessions.length === 0" class="empty-session-placeholder">
+          <!-- 侧边栏折叠时在空会话占位中醒目提示并提供快捷展开按钮 -->
+          <div v-if="isSidebarCollapsed" class="empty-sidebar-collapsed-banner">
+            <span>主机列表当前已向左折叠收起</span>
+            <button class="empty-unfold-btn" type="button" @click="toggleSidebarCollapse">
+              <IconBase name="chevron" :size="11" />
+              <span>展开主机列表</span>
+            </button>
+          </div>
+
           <div class="empty-placeholder-icon">
             <IconBase name="terminal" :size="32" />
           </div>

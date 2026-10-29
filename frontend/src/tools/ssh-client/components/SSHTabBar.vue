@@ -6,6 +6,7 @@ const props = defineProps({
   sessions: { type: Array, default: () => [] },
   activeSessionId: { type: String, default: '' },
   activeSession: { type: Object, default: () => null },
+  isSidebarCollapsed: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -15,11 +16,37 @@ const emit = defineEmits([
   'reconnect',
   'disconnect',
   'clear-terminal',
+  'toggle-sidebar',
 ])
 </script>
 
 <template>
   <div class="ssh-tabbar">
+    <!-- 侧边栏折叠/展开开关按钮 -->
+    <button
+      class="tb-sidebar-toggle-btn"
+      :class="{ 'is-collapsed': isSidebarCollapsed }"
+      type="button"
+      :title="isSidebarCollapsed ? '展开主机列表' : '向左折叠主机列表'"
+      @click="emit('toggle-sidebar')"
+    >
+      <svg
+        class="tb-sidebar-icon"
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <line x1="9" y1="3" x2="9" y2="21" />
+      </svg>
+      <span v-if="isSidebarCollapsed" class="tb-sidebar-text">主机</span>
+    </button>
+
     <!-- 左侧会话标签页列表 -->
     <div class="tabs-scroll-wrap">
       <div

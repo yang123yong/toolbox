@@ -39,6 +39,9 @@ const darkTheme = {
   brightMagenta: '#d2a8ff',
   brightCyan: '#56d4dd',
   brightWhite: '#f0f6fc',
+  scrollbarSliderBackground: 'rgba(255, 255, 255, 0.2)',
+  scrollbarSliderHoverBackground: 'rgba(255, 255, 255, 0.45)',
+  scrollbarSliderActiveBackground: 'rgba(255, 255, 255, 0.65)',
 }
 
 function initTerminal() {
@@ -148,25 +151,14 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
 }
 
-:deep(.xterm) {
-  height: 100%;
-}
-
 :deep(.xterm .xterm-viewport) {
-  overflow-y: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
 :deep(.xterm .xterm-viewport::-webkit-scrollbar) {
-  width: 6px;
-}
-:deep(.xterm .xterm-viewport::-webkit-scrollbar-thumb) {
-  background: #30363d;
-  border-radius: 3px;
-}
-:deep(.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover) {
-  background: #484f58;
-}
-:deep(.xterm .xterm-viewport::-webkit-scrollbar-track) {
-  background: transparent;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 </style>
