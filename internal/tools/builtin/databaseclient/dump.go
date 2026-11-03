@@ -272,6 +272,14 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 				return nil, err
 			}
 
+			colTypes, _ := rows.ColumnTypes()
+			typeNames := make([]string, len(cols))
+			for i, ct := range colTypes {
+				if i < len(typeNames) {
+					typeNames[i] = strings.ToUpper(ct.DatabaseTypeName())
+				}
+			}
+
 			escapedCols := make([]string, len(cols))
 			for i, col := range cols {
 				escapedCols[i] = fmt.Sprintf("`%s`", strings.ReplaceAll(col, "`", "``"))
@@ -299,6 +307,26 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 				for i, v := range dest {
 					if v == nil {
 						valStrs[i] = "NULL"
+					} else if i < len(typeNames) && (typeNames[i] == "BIT" || strings.HasPrefix(typeNames[i], "BIT")) {
+						if b, ok := v.([]byte); ok {
+							var num uint64
+							for _, byteVal := range b {
+								num = (num << 8) | uint64(byteVal)
+							}
+							if c.dbType == "mysql" {
+								valStrs[i] = fmt.Sprintf("b'%b'", num)
+							} else {
+								valStrs[i] = fmt.Sprintf("%d", num)
+							}
+						} else if bv, ok := v.(bool); ok {
+							if bv {
+								valStrs[i] = "1"
+							} else {
+								valStrs[i] = "0"
+							}
+						} else {
+							valStrs[i] = fmt.Sprintf("%v", v)
+						}
 					} else {
 						switch val := v.(type) {
 						case []byte:

@@ -256,7 +256,18 @@ function buildWhereSql(tab) {
     } else {
       // =, !=, >, >=, <, <=
       if (val !== '') {
-        if (!r.useDateComponent && /^-?\d+(\.\d+)?$/.test(val)) {
+        const colType = (tab.columnTypesMap?.[colName] || '').toUpperCase()
+        const isBit = colType === 'BIT' || colType.startsWith('BIT')
+        if (isBit) {
+          const lowerVal = val.toLowerCase()
+          if (lowerVal === '1' || lowerVal === 'true' || lowerVal === "b'1'") {
+            parts.push(`${colRef} ${op} 1`)
+          } else if (lowerVal === '0' || lowerVal === 'false' || lowerVal === "b'0'") {
+            parts.push(`${colRef} ${op} 0`)
+          } else {
+            parts.push(`${colRef} ${op} ${val}`)
+          }
+        } else if (!r.useDateComponent && /^-?\d+(\.\d+)?$/.test(val)) {
           parts.push(`${colRef} ${op} ${val}`)
         } else {
           const escaped = val.replace(/'/g, "\\'")
@@ -465,7 +476,19 @@ async function submitAllChanges(tab) {
       tab.primaryKeys.forEach(pk => {
         pkValues[pk] = origRow[pk]
       })
-      const modifiedFields = tab.dirtyCells[rowIdx]
+      const modifiedFields = { ...tab.dirtyCells[rowIdx] }
+      // 对 BIT / BOOLEAN 列进行数值规范化 (防范 '0' / '1' 字符串在 MySQL prepared 语句中被解析为 ASCII 48/49 导致错误)
+      for (const col of Object.keys(modifiedFields)) {
+        const colType = (tab.columnTypesMap?.[col] || '').toUpperCase()
+        if (colType === 'BIT' || colType.startsWith('BIT')) {
+          const raw = modifiedFields[col]
+          if (raw === '1' || raw === 1 || raw === true || raw === 'true' || raw === "b'1'") {
+            modifiedFields[col] = 1
+          } else if (raw === '0' || raw === 0 || raw === false || raw === 'false' || raw === "b'0'") {
+            modifiedFields[col] = 0
+          }
+        }
+      }
       try {
         const res = await runAction({
           action: 'update-row',
@@ -504,6 +527,15 @@ async function submitAllChanges(tab) {
             // 时间字段 ISO 格式容错
             if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/i.test(val)) {
               val = val.replace('T', ' ').replace(/(\.\d+)?Z?$/i, '')
+            }
+            // BIT 字段数值规范化
+            const colType = (tab.columnTypesMap?.[col] || '').toUpperCase()
+            if (colType === 'BIT' || colType.startsWith('BIT')) {
+              if (val === '1' || val === 1 || val === true || val === 'true' || val === "b'1'") {
+                val = 1
+              } else if (val === '0' || val === 0 || val === false || val === 'false' || val === "b'0'") {
+                val = 0
+              }
             }
             rowData[col] = val
           }
@@ -861,9 +893,12 @@ function exportDataAs(tab, format, includePk = true) {
       return
     }
 
-    const lines = targetRows.map(r => {
+    const lines = targetRows.map((r, rowIdxInTarget) => {
+      const origRowIdx = targetIndices[rowIdxInTarget]
       const vals = cols.map(c => {
-        let val = r[c]
+        let val = (tab.dirtyCells?.[origRowIdx] && c in tab.dirtyCells[origRowIdx])
+          ? tab.dirtyCells[origRowIdx][c]
+          : r[c]
         if (val === null || val === undefined) return 'NULL'
         if (typeof val === 'number') return val
         val = formatSqlDateTimeString(val)

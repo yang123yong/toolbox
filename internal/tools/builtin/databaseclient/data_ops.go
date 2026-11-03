@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -208,6 +209,89 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 	}, nil
 }
 
+// getTableColumnDataTypes 获取指定表各列的数据类型小写映射 (例如 "deleted" -> "bit")
+func (t *Tool) getTableColumnDataTypes(ctx context.Context, c *activeConnection, database, table string) map[string]string {
+	colTypes := make(map[string]string)
+	if c == nil || c.db == nil {
+		return colTypes
+	}
+
+	if c.dbType == "sqlite" {
+		rows, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", table))
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var cid, notnull, pk int
+				var name, dType string
+				var dflt *string
+				if err := rows.Scan(&cid, &name, &dType, &notnull, &dflt, &pk); err == nil {
+					colTypes[name] = strings.ToLower(strings.TrimSpace(dType))
+				}
+			}
+		}
+	} else {
+		query := `SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?;`
+		rows, err := c.db.QueryContext(ctx, query, database, table)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var name, dType string
+				if err := rows.Scan(&name, &dType); err == nil {
+					colTypes[name] = strings.ToLower(strings.TrimSpace(dType))
+				}
+			}
+		}
+	}
+	return colTypes
+}
+
+// normalizeColumnValue 对特殊类型（如 BIT/BOOLEAN 等）字段的值进行入库前类型兼容转换，
+// 避免 MySQL 参数化查询将 "0"/"1" 字符串当做 ASCII 字符（48/49）存入 BIT 列导致溢出或解析异常。
+func normalizeColumnValue(val any, colType string) any {
+	if val == nil {
+		return nil
+	}
+	lowerType := strings.ToLower(colType)
+	if strings.Contains(lowerType, "bit") {
+		switch v := val.(type) {
+		case bool:
+			if v {
+				return int64(1)
+			}
+			return int64(0)
+		case float64:
+			return int64(v)
+		case int:
+			return int64(v)
+		case int64:
+			return v
+		case uint64:
+			return int64(v)
+		case string:
+			s := strings.TrimSpace(strings.ToLower(v))
+			if s == "1" || s == "true" || s == "b'1'" || s == "\x01" {
+				return int64(1)
+			}
+			if s == "0" || s == "false" || s == "b'0'" || s == "\x00" {
+				return int64(0)
+			}
+			if s == "" {
+				return nil
+			}
+			if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+				return n
+			}
+			if strings.HasPrefix(s, "b'") && strings.HasSuffix(s, "'") {
+				bitStr := strings.TrimSuffix(strings.TrimPrefix(s, "b'"), "'")
+				if n, err := strconv.ParseUint(bitStr, 2, 64); err == nil {
+					return int64(n)
+				}
+			}
+		}
+	}
+	return val
+}
+
 // handleUpdateRow 就地编辑单元格后根据主键条件执行单行 UPDATE 更新
 func (t *Tool) handleUpdateRow(ctx context.Context, req RequestPayload) (any, error) {
 	c, err := t.getConn(req.ConnID)
@@ -225,19 +309,21 @@ func (t *Tool) handleUpdateRow(ctx context.Context, req RequestPayload) (any, er
 		tableName = fmt.Sprintf("`%s`.`%s`", req.Database, req.Table)
 	}
 
+	colTypes := t.getTableColumnDataTypes(ctx, c, req.Database, req.Table)
+
 	// 构建 SET 字段及对应参数
 	var setClauses []string
 	var args []any
 	for k, v := range req.RowData {
 		setClauses = append(setClauses, fmt.Sprintf("`%s` = ?", k))
-		args = append(args, v)
+		args = append(args, normalizeColumnValue(v, colTypes[k]))
 	}
 
 	// 构建 WHERE 主键精确定位条件
 	var whereClauses []string
 	for k, v := range req.PKValues {
 		whereClauses = append(whereClauses, fmt.Sprintf("`%s` = ?", k))
-		args = append(args, v)
+		args = append(args, normalizeColumnValue(v, colTypes[k]))
 	}
 
 	sqlText := fmt.Sprintf("UPDATE %s SET %s WHERE %s;", tableName, strings.Join(setClauses, ", "), strings.Join(whereClauses, " AND "))
@@ -266,13 +352,15 @@ func (t *Tool) handleInsertRow(ctx context.Context, req RequestPayload) (any, er
 		tableName = fmt.Sprintf("`%s`.`%s`", req.Database, req.Table)
 	}
 
+	colTypes := t.getTableColumnDataTypes(ctx, c, req.Database, req.Table)
+
 	var cols []string
 	var placeholders []string
 	var args []any
 	for k, v := range req.RowData {
 		cols = append(cols, fmt.Sprintf("`%s`", k))
 		placeholders = append(placeholders, "?")
-		args = append(args, v)
+		args = append(args, normalizeColumnValue(v, colTypes[k]))
 	}
 
 	sqlText := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s);", tableName, strings.Join(cols, ", "), strings.Join(placeholders, ", "))
@@ -306,13 +394,15 @@ func (t *Tool) handleDeleteRows(ctx context.Context, req RequestPayload) (any, e
 		tableName = fmt.Sprintf("`%s`.`%s`", req.Database, req.Table)
 	}
 
+	colTypes := t.getTableColumnDataTypes(ctx, c, req.Database, req.Table)
+
 	var totalAffected int64
 	for _, pkMap := range targets {
 		var whereClauses []string
 		var args []any
 		for k, v := range pkMap {
 			whereClauses = append(whereClauses, fmt.Sprintf("`%s` = ?", k))
-			args = append(args, v)
+			args = append(args, normalizeColumnValue(v, colTypes[k]))
 		}
 		if len(whereClauses) == 0 {
 			continue
@@ -361,6 +451,34 @@ func scanRowsToResult(rows *sql.Rows) (*QueryResult, error) {
 		rowMap := make(map[string]any, len(columns))
 		for i, col := range columns {
 			val := values[i]
+			colType := ""
+			if i < len(typeNames) {
+				colType = strings.ToUpper(typeNames[i])
+			}
+
+			// 特殊处理 BIT 类型 (例如 MySQL BIT(1)~BIT(64))
+			// MySQL 驱动默认将 BIT 扫描为 []byte，单字节 0x00 会被转为不可见的 ASCII NUL "\x00" 导致前端展示为空白或异常方块
+			if colType == "BIT" || strings.HasPrefix(colType, "BIT") {
+				if b, ok := val.([]byte); ok {
+					if len(b) == 0 {
+						rowMap[col] = int64(0)
+					} else if len(b) == 1 {
+						rowMap[col] = int64(b[0])
+					} else {
+						var num uint64
+						for _, byteVal := range b {
+							num = (num << 8) | uint64(byteVal)
+						}
+						rowMap[col] = int64(num)
+					}
+				} else if val == nil {
+					rowMap[col] = nil
+				} else {
+					rowMap[col] = val
+				}
+				continue
+			}
+
 			// 如果是原始字节数组 []byte 则自动转为 UTF-8 可视化字符串
 			if b, ok := val.([]byte); ok {
 				rowMap[col] = string(b)

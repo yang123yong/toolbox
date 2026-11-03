@@ -75,6 +75,10 @@ defineProps({
     type: Function,
     required: true,
   },
+  setCellBitValFromMenu: {
+    type: Function,
+    default: () => {},
+  },
   copyRowCellValue: {
     type: Function,
     required: true,
@@ -195,6 +199,7 @@ const emit = defineEmits([
       @open-cell-detail="openCellDetailFromMenu"
       @set-cell-null="setCellNullFromMenu"
       @set-cell-empty-str="setCellEmptyStrFromMenu"
+      @set-cell-bit-val="setCellBitValFromMenu"
       @copy-cell-value="copyRowCellValue"
       @copy-column-name="copyRowColumnName"
       @copy-single-row-insert="(keepPk) => copySingleRowInsert(keepPk)"

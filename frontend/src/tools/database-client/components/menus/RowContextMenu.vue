@@ -13,12 +13,19 @@ const emit = defineEmits([
   'open-cell-detail',
   'set-cell-null',
   'set-cell-empty-str',
+  'set-cell-bit-val',
   'copy-cell-value',
   'copy-column-name',
   'copy-single-row-insert',
   'copy-row-update',
   'delete-row',
 ])
+
+function isBitCol(tab, col) {
+  if (!tab?.columnTypesMap || !col) return false
+  const t = (tab.columnTypesMap[col] || '').toUpperCase()
+  return t === 'BIT' || t.startsWith('BIT')
+}
 </script>
 
 <template>
@@ -52,6 +59,33 @@ const emit = defineEmits([
         </span>
         <span class="menu-text">查看/编辑详情 (JSON/文本)</span>
       </button>
+
+      <!-- BIT 字段专属快捷设值 -->
+      <template v-if="rowContextMenu.col && isBitCol(rowContextMenu.tab, rowContextMenu.col)">
+        <button
+          class="context-menu-item"
+          title="将当前单元格设为 1"
+          type="button"
+          @click="emit('set-cell-bit-val', 1)"
+        >
+          <span class="menu-icon">
+            <IconBase name="check" :size="13" />
+          </span>
+          <span class="menu-text">设为 1 (TRUE)</span>
+        </button>
+
+        <button
+          class="context-menu-item"
+          title="将当前单元格设为 0"
+          type="button"
+          @click="emit('set-cell-bit-val', 0)"
+        >
+          <span class="menu-icon">
+            <IconBase name="close" :size="13" />
+          </span>
+          <span class="menu-text">设为 0 (FALSE)</span>
+        </button>
+      </template>
 
       <button
         v-if="rowContextMenu.col"

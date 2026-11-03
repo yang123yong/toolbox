@@ -899,6 +899,26 @@ function setCellEmptyStrFromMenu() {
   showToast(`已将第 ${rowIdx + 1} 行「${col}」设为空文本 ("")`, 'success');
 }
 
+function setCellBitValFromMenu(val) {
+  const { tab, rowIdx, col } = rowContextMenu;
+  closeRowContextMenu();
+  if (!tab || rowIdx < 0 || !col) return;
+  const targetVal = Number(val) === 1 ? 1 : 0;
+  const rowCount = tab.rows ? tab.rows.length : 0;
+  if (rowIdx < rowCount) {
+    if (!tab.dirtyCells) tab.dirtyCells = {};
+    if (!tab.dirtyCells[rowIdx]) tab.dirtyCells[rowIdx] = {};
+    tab.dirtyCells[rowIdx][col] = targetVal;
+    if (tab.rows?.[rowIdx]) tab.rows[rowIdx][col] = targetVal;
+  } else if (tab.newDraftRows) {
+    const draftIdx = rowIdx - rowCount;
+    if (tab.newDraftRows[draftIdx]) {
+      tab.newDraftRows[draftIdx][col] = targetVal;
+    }
+  }
+  showToast(`已将第 ${rowIdx + 1} 行「${col}」设为 ${targetVal}`, 'success');
+}
+
   return {
     contextMenu,
     rowContextMenu,
@@ -925,6 +945,7 @@ function setCellEmptyStrFromMenu() {
     openCellDetailFromMenu,
     setCellNullFromMenu,
     setCellEmptyStrFromMenu,
+    setCellBitValFromMenu,
     copyRowCellValue,
     copyRowColumnName,
     copySingleRowInsert,

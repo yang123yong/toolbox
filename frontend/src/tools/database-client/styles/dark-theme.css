@@ -93,9 +93,25 @@ html[data-theme="dark"] .db-input,
 html[data-theme="dark"] .db-textarea,
 html[data-theme="dark"] .page-select,
 html[data-theme="dark"] .page-nav-btn {
-  background: #0f172a !important;
+  background: #1e293b !important;
   color: #e2e8f0 !important;
   border-color: #334155 !important;
+}
+html[data-theme="dark"] .page-nav-btn:hover:not(:disabled) {
+  background: #334155 !important;
+  color: #ffffff !important;
+  border-color: #475569 !important;
+}
+html[data-theme="dark"] .page-nav-btn:disabled {
+  background: #0f172a !important;
+  color: #475569 !important;
+  border-color: #1e293b !important;
+}
+html[data-theme="dark"] .page-indicator {
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .page-stats b {
+  color: #e2e8f0 !important;
 }
 
 html[data-theme="dark"] .tab-item {

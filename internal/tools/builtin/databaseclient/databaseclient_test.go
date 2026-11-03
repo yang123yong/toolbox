@@ -303,3 +303,36 @@ func TestDatabaseClient_SQLiteFlow(t *testing.T) {
 		t.Fatalf("Query after silent reconnect should return rows")
 	}
 }
+
+// TestDatabaseClient_BitNormalization 测试 BIT/BOOLEAN 字段类型规范化转换
+func TestDatabaseClient_BitNormalization(t *testing.T) {
+	cases := []struct {
+		val      any
+		colType  string
+		expected any
+	}{
+		{true, "bit", int64(1)},
+		{false, "bit", int64(0)},
+		{"1", "bit(1)", int64(1)},
+		{"0", "bit(1)", int64(0)},
+		{"b'1'", "bit(1)", int64(1)},
+		{"b'0'", "bit(1)", int64(0)},
+		{"true", "bit", int64(1)},
+		{"false", "bit", int64(0)},
+		{"\x01", "bit(1)", int64(1)},
+		{"\x00", "bit(1)", int64(0)},
+		{"", "bit", nil},
+		{nil, "bit", nil},
+		{float64(1), "bit", int64(1)},
+		{float64(0), "bit", int64(0)},
+		{"hello", "varchar(255)", "hello"},
+		{123, "int", 123},
+	}
+
+	for _, c := range cases {
+		actual := normalizeColumnValue(c.val, c.colType)
+		if actual != c.expected {
+			t.Errorf("normalizeColumnValue(%v, %q) = %v (%T), expected %v (%T)", c.val, c.colType, actual, actual, c.expected, c.expected)
+		}
+	}
+}

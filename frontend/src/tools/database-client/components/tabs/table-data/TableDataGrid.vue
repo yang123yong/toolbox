@@ -21,6 +21,12 @@ defineProps({
   removeDraftRow: { type: Function, required: true },
   addNewDraftRow: { type: Function, required: true },
 })
+
+function isBitField(col, tab) {
+  if (!col || !tab?.columnTypesMap) return false
+  const t = (tab.columnTypesMap[col] || '').toUpperCase()
+  return t === 'BIT' || t.startsWith('BIT')
+}
 </script>
 
 <template>
@@ -109,6 +115,15 @@ defineProps({
             <template v-else>
               <span v-if="getCellDisplayVal(currentTab, rowIdx, col) === null || getCellDisplayVal(currentTab, rowIdx, col) === undefined" class="null-tag">NULL</span>
               <span v-else-if="getCellDisplayVal(currentTab, rowIdx, col) === ''" class="empty-str-tag">(空文本)</span>
+              <!-- BIT(1)/BIT(n) 字段可视化徽标展示 -->
+              <span
+                v-else-if="isBitField(col, currentTab)"
+                class="bit-badge"
+                :class="Number(getCellDisplayVal(currentTab, rowIdx, col)) === 1 ? 'bit-one' : 'bit-zero'"
+                :title="isCellDirty(currentTab, rowIdx, col) ? `[未提交修改] 原值: ${row[col] ?? 'NULL'}` : `BIT: ${row[col]}`"
+              >
+                {{ getCellDisplayVal(currentTab, rowIdx, col) }}
+              </span>
               <span
                 v-else
                 class="cell-text"
