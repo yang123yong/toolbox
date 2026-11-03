@@ -1,0 +1,285 @@
+/* theme.css: SSH 终端与 SFTP 客户端全模块暗色模式高对比度视觉适配 */
+/* ==================== 6. 暗色模式适配 ==================== */
+html[data-theme="dark"] .ssh-client-layout {
+  background-color: #0d1117;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .ssh-host-sidebar {
+  background-color: #161b22;
+  border-right-color: #30363d;
+}
+
+html[data-theme="dark"] .sidebar-top,
+html[data-theme="dark"] .sidebar-groups-bar {
+  border-bottom-color: #30363d;
+}
+
+html[data-theme="dark"] .sidebar-search-input {
+  background-color: #0d1117;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .sidebar-tool-btn {
+  background-color: #161b22;
+  border-color: #30363d;
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .sidebar-tool-btn:hover {
+  background-color: #21262d;
+  color: #58a6ff;
+  border-color: #58a6ff;
+}
+
+html[data-theme="dark"] .tree-group-header {
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .tree-group-header:hover {
+  background-color: #161b22;
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .group-folder-icon {
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .group-badge-count {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .group-add-btn:hover {
+  background-color: rgba(56, 139, 253, 0.15);
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .tree-host-item:hover {
+  background-color: #161b22;
+}
+
+html[data-theme="dark"] .tree-host-item.is-active {
+  background-color: rgba(56, 139, 253, 0.15);
+  border-color: rgba(56, 139, 253, 0.4);
+}
+
+html[data-theme="dark"] .host-display-name {
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .tree-host-item.is-active .host-display-name {
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .host-status-dot {
+  background-color: #484f58;
+}
+
+html[data-theme="dark"] .host-status-dot.connected {
+  background-color: #2ea043;
+  box-shadow: 0 0 6px #2ea043;
+}
+
+html[data-theme="dark"] .tree-icon-btn:hover {
+  background-color: #30363d;
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .tree-icon-btn.connect-btn:hover {
+  background-color: rgba(46, 160, 67, 0.2);
+  color: #3fb950;
+}
+
+html[data-theme="dark"] .ssh-context-menu {
+  background-color: #161b22;
+  border-color: #30363d;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="dark"] .context-menu-header {
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .context-menu-divider {
+  background-color: #30363d;
+}
+
+html[data-theme="dark"] .context-menu-item {
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .context-menu-item:hover {
+  background-color: #21262d;
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .context-menu-item.danger:hover {
+  background-color: rgba(248, 81, 73, 0.15);
+  color: #f85149;
+}
+
+html[data-theme="dark"] .ssh-tabbar {
+  background-color: #161b22;
+  border-bottom-color: #30363d;
+}
+
+html[data-theme="dark"] .ssh-tab-item {
+  background-color: #21262d;
+  border-color: #30363d;
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .ssh-tab-item.is-active {
+  background-color: #0d1117;
+  color: #f0f6fc;
+  border-color: #58a6ff;
+}
+
+html[data-theme="dark"] .tb-action-btn {
+  background-color: #21262d;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .tb-action-btn:hover {
+  background-color: #30363d;
+}
+
+html[data-theme="dark"] .sftp-drawer {
+  background-color: #161b22;
+  border-left-color: #30363d;
+}
+
+html[data-theme="dark"] .sftp-header,
+html[data-theme="dark"] .sftp-nav-bar,
+html[data-theme="dark"] .sftp-table-header {
+  background-color: #161b22;
+  border-bottom-color: #30363d;
+}
+
+html[data-theme="dark"] .sftp-header-title {
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .sftp-icon-btn,
+html[data-theme="dark"] .nav-icon-btn {
+  background-color: #21262d;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .sftp-icon-btn:hover:not(:disabled),
+html[data-theme="dark"] .nav-icon-btn:hover:not(:disabled) {
+  background-color: #30363d;
+}
+
+html[data-theme="dark"] .sftp-search-row {
+  border-bottom-color: #30363d;
+}
+
+html[data-theme="dark"] .sftp-search-input {
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .sftp-row {
+  border-bottom-color: #21262d;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .sftp-row:hover {
+  background-color: #21262d;
+}
+
+html[data-theme="dark"] .sftp-row.is-dir .entry-name-text {
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .row-btn:hover {
+  background-color: #30363d;
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .ssh-modal-card,
+html[data-theme="dark"] .ssh-mini-modal {
+  background-color: #161b22;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .ssh-modal-header,
+html[data-theme="dark"] .ssh-modal-footer {
+  background-color: #161b22;
+  border-color: #30363d;
+}
+
+html[data-theme="dark"] .modal-title,
+html[data-theme="dark"] .form-label {
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .ssh-input,
+html[data-theme="dark"] .ssh-select,
+html[data-theme="dark"] .ssh-textarea {
+  background-color: #0d1117;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .ssh-btn.cancel-btn,
+html[data-theme="dark"] .ssh-btn.test-btn {
+  background-color: #21262d;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .ssh-btn.cancel-btn:hover,
+html[data-theme="dark"] .ssh-btn.test-btn:hover {
+  background-color: #30363d;
+}
+
+html[data-theme="dark"] .sidebar-edge-unfold-btn {
+  background-color: #161b22;
+  border-color: #30363d;
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .sidebar-edge-unfold-btn:hover {
+  background-color: #1f6feb;
+  border-color: #1f6feb;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .tb-sidebar-toggle-btn {
+  background-color: #21262d;
+  border-color: #30363d;
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .tb-sidebar-toggle-btn:hover {
+  background-color: #30363d;
+  color: #58a6ff;
+  border-color: #58a6ff;
+}
+
+html[data-theme="dark"] .tb-sidebar-toggle-btn.is-collapsed {
+  background-color: rgba(56, 139, 253, 0.15);
+  border-color: #58a6ff;
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .empty-sidebar-collapsed-banner {
+  background-color: rgba(56, 139, 253, 0.1);
+  border-color: rgba(56, 139, 253, 0.3);
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .empty-unfold-btn {
+  background-color: #1f6feb;
+  border-color: #1f6feb;
+}
+
+html[data-theme="dark"] .empty-unfold-btn:hover {
+  background-color: #388bfd;
+}

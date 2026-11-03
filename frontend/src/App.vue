@@ -9,12 +9,13 @@ import WelcomeView from '@/components/WelcomeView.vue'
 import ToolSettingsModal from '@/components/ToolSettingsModal.vue'
 import DocViewerModal from '@/components/DocViewerModal.vue'
 import StandaloneLaunchOverlay from '@/components/StandaloneLaunchOverlay.vue'
+import ShortcutPromptModal from '@/components/ShortcutPromptModal.vue'
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
 import {useToast} from '@/composables/useToast.js'
 import {useLicense} from '@/composables/useLicense.js'
-import {GetStartupTool} from '@wailsjs/go/main/App'
+import {CreateDesktopShortcut, GetStartupTool, HasDesktopShortcut} from '@wailsjs/go/main/App'
 import {WindowSetTitle} from '@wailsjs/runtime/runtime'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
@@ -72,6 +73,63 @@ provide('isStandalone', isStandalone)
 provide('activeTabId', activeTabId)
 provide('hideTitleBar', hideTitleBar)
 
+// 首次启动桌面快捷方式引导状态机
+const STORAGE_KEY_SHORTCUT_PROMPTED = 'toolbox.shortcut.prompted_v1'
+const showShortcutModal = ref(false)
+const creatingShortcut = ref(false)
+
+async function checkDesktopShortcutOnStartup() {
+    if (isStandalone.value) return
+    try {
+        const prompted = window.localStorage.getItem(STORAGE_KEY_SHORTCUT_PROMPTED)
+        if (prompted) return
+
+        if (window?.go?.main?.App?.HasDesktopShortcut) {
+            const hasShortcut = await HasDesktopShortcut()
+            if (!hasShortcut) {
+                // 等主窗口加载稳妥后，延迟 800ms 弹出新手向导
+                setTimeout(() => {
+                    // 若存在全局授权未激活阻断，暂不抢占视觉焦点
+                    if (!licenseStatus.value.canUse) return
+                    showShortcutModal.value = true
+                }, 800)
+            } else {
+                window.localStorage.setItem(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
+            }
+        }
+    } catch (e) {
+        console.warn('检测桌面快捷方式状态失败:', e)
+    }
+}
+
+async function handleConfirmCreateShortcut() {
+    creatingShortcut.value = true
+    try {
+        if (window?.go?.main?.App?.CreateDesktopShortcut) {
+            await CreateDesktopShortcut()
+            showToast('桌面快捷方式已成功创建！', 'success')
+        } else {
+            showToast('当前环境不支持快捷方式生成', 'info')
+        }
+    } catch (e) {
+        showToast(`创建快捷方式失败: ${e?.message || e}`, 'error')
+    } finally {
+        creatingShortcut.value = false
+        showShortcutModal.value = false
+        try {
+            window.localStorage.setItem(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
+        } catch (e) {}
+    }
+}
+
+function handleCancelShortcut() {
+    showShortcutModal.value = false
+    try {
+        window.localStorage.setItem(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
+    } catch (e) {}
+}
+
+
 // 工具列表由后端注册中心统一下发，前端只负责渲染与检索
 onMounted(async () => {
     try {
@@ -115,6 +173,7 @@ onMounted(async () => {
         await Promise.all([load(), loadLicenseStatus()])
         prune(allCatalog.value.map((item) => item.id))
         startupChecked.value = true
+        checkDesktopShortcutOnStartup()
     } catch (e) {
         console.error('初始化失败:', e)
         startupChecked.value = true
@@ -510,6 +569,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         @update:open="paletteOpen = $event"
         @update:query="paletteQuery = $event"
         @select-tool="openTool"
+    />
+
+    
+    <!-- 首次启动引导创建桌面快捷方式弹窗 -->
+    <ShortcutPromptModal
+        :visible="showShortcutModal"
+        :loading="creatingShortcut"
+        @confirm="handleConfirmCreateShortcut"
+        @cancel="handleCancelShortcut"
     />
 
     <!-- 独立窗口启动动态卡片浮层（启动加载流光动画反馈） -->

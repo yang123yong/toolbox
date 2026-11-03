@@ -1,0 +1,382 @@
+/* sftp.css: SFTP 远程文件浏览器抽屉面板、路径导航栏、文件树列表与操作按钮 */
+/* ==================== 4. SFTP 侧边栏/抽屉 ==================== */
+.sftp-drawer {
+  width: 440px;
+  min-width: 360px;
+  max-width: 540px;
+  height: 100%;
+  border-left: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-primary, #ffffff);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  animation: sftpSlideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sftpSlideIn {
+  from { transform: translateX(20px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.sftp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-secondary, #f8fafc);
+  flex-shrink: 0;
+}
+
+.sftp-header-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+}
+
+.sftp-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sftp-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text, #334155);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sftp-icon-btn:hover {
+  background: var(--bg-hover, #f1f5f9);
+}
+
+.sftp-icon-btn.upload-btn {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #1d4ed8;
+}
+
+.sftp-icon-btn.upload-btn:hover {
+  background: #1d4ed8;
+}
+
+.sftp-icon-btn.close-btn {
+  padding: 4px 6px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.sftp-nav-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--bg-secondary, #f8fafc);
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  flex-shrink: 0;
+}
+
+.quick-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nav-icon-btn {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 4px;
+  background: var(--bg-primary, #ffffff);
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+}
+
+.nav-icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover, #f1f5f9);
+  color: var(--text, #1e293b);
+}
+
+.nav-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.root-slash {
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.breadcrumbs-scroll {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  flex: 1;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+.breadcrumbs-scroll::-webkit-scrollbar {
+  height: 2px;
+}
+
+.breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.crumb-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 3px;
+  color: #2563eb;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.crumb-btn:hover {
+  background: rgba(37, 99, 235, 0.1);
+  text-decoration: underline;
+}
+
+.crumb-btn.is-current {
+  color: var(--text, #1e293b);
+  font-weight: 600;
+  cursor: default;
+}
+.crumb-btn.is-current:hover {
+  text-decoration: none;
+  background: transparent;
+}
+
+.crumb-sep {
+  color: var(--text-tertiary, #94a3b8);
+  margin: 0 2px;
+}
+
+.sftp-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+
+.sftp-search-icon {
+  color: var(--text-tertiary, #94a3b8);
+}
+
+.sftp-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--text, #1e293b);
+}
+
+.file-count-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text-tertiary, #94a3b8);
+}
+
+/* SFTP 文件表格 */
+.sftp-file-table-wrap {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.sftp-file-table-wrap::-webkit-scrollbar {
+  width: 4px;
+}
+.sftp-file-table-wrap::-webkit-scrollbar-thumb {
+  background: var(--border-color, #cbd5e1);
+  border-radius: 2px;
+}
+
+.sftp-table-header {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--bg-secondary, #f8fafc);
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  user-select: none;
+}
+
+.th-col {
+  cursor: pointer;
+}
+.th-col:hover {
+  color: var(--text, #1e293b);
+}
+
+.col-name {
+  flex: 1;
+  min-width: 0;
+}
+.col-size {
+  width: 75px;
+  text-align: right;
+  padding-right: 8px;
+}
+.col-time {
+  width: 110px;
+  text-align: right;
+}
+.col-actions {
+  width: 90px;
+  text-align: right;
+}
+
+.sftp-table-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.sftp-row {
+  display: flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border-color, #f1f5f9);
+  font-size: 11.5px;
+  color: var(--text, #334155);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.sftp-row:hover {
+  background-color: var(--bg-hover, #f8fafc);
+}
+
+.sftp-row.is-dir .entry-name-text {
+  font-weight: 600;
+  color: var(--text, #0f172a);
+}
+
+.td-col.col-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.entry-icon {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.entry-icon.dir-icon {
+  color: #3b82f6;
+}
+
+.entry-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.symlink-badge {
+  font-size: 9px;
+  padding: 0 3px;
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 3px;
+  color: #64748b;
+}
+
+.td-col.col-size {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-secondary, #64748b);
+}
+
+.td-col.col-time {
+  font-family: Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--text-tertiary, #94a3b8);
+}
+
+.td-col.col-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.sftp-row:hover .td-col.col-actions {
+  opacity: 1;
+}
+
+.row-btn {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #64748b);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.row-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text, #1e293b);
+}
+
+.row-btn.edit-btn:hover {
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.1);
+}
+
+.row-btn.download-btn:hover {
+  color: #16a34a;
+  background: rgba(22, 163, 74, 0.1);
+}
+
+.row-btn.del-btn:hover {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.1);
+}
+
+.sftp-loading-state,
+.sftp-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  gap: 10px;
+  color: var(--text-tertiary, #94a3b8);
+  font-size: 12px;
+}

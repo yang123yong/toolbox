@@ -1,0 +1,161 @@
+/* terminal.css: 交互式终端视口容器、原生滚动条隐形规范与无会话空状态占位 */
+/* ==================== 3. 终端与 SFTP 分栏布局 ==================== */
+.ssh-workspace-split {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.terminal-pane {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0d1117;
+}
+
+/* ==================== 终端内容视口完全隐藏原生滚动条 (保持滚轮/快捷键畅快滚动) ==================== */
+.terminal-pane .xterm,
+.ssh-terminal-view .xterm {
+  height: 100%;
+}
+
+.terminal-pane .xterm .xterm-viewport,
+.ssh-terminal-view .xterm-viewport,
+.xterm .xterm-viewport,
+.xterm-viewport {
+  overflow-y: auto !important;
+  scrollbar-width: none !important; /* Firefox / 标准现代浏览器与 WebView2 直接彻底隐藏 */
+  -ms-overflow-style: none !important; /* IE / Edge WebView2 专属隐藏指令 */
+}
+
+.terminal-pane .xterm-viewport::-webkit-scrollbar,
+.ssh-terminal-view .xterm-viewport::-webkit-scrollbar,
+.xterm .xterm-viewport::-webkit-scrollbar,
+.xterm-viewport::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+.terminal-pane .xterm-viewport::-webkit-scrollbar-button,
+.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-button,
+.xterm .xterm-viewport::-webkit-scrollbar-button,
+.xterm-viewport::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.terminal-pane .xterm-viewport::-webkit-scrollbar-track,
+.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-track,
+.xterm .xterm-viewport::-webkit-scrollbar-track,
+.xterm-viewport::-webkit-scrollbar-track {
+  display: none !important;
+  background: transparent !important;
+}
+
+.terminal-pane .xterm-viewport::-webkit-scrollbar-thumb,
+.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-thumb,
+.xterm .xterm-viewport::-webkit-scrollbar-thumb,
+.xterm-viewport::-webkit-scrollbar-thumb {
+  display: none !important;
+}
+
+.terminal-pane .xterm-viewport::-webkit-scrollbar-thumb:hover,
+.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-thumb:hover,
+.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+.empty-session-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #8b949e;
+  text-align: center;
+  padding: 40px;
+}
+
+.empty-sidebar-collapsed-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  margin-bottom: 24px;
+  border-radius: 8px;
+  background-color: rgba(59, 130, 246, 0.08);
+  border: 1px dashed rgba(59, 130, 246, 0.35);
+  font-size: 12px;
+  color: #2563eb;
+}
+
+.empty-unfold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid #2563eb;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.empty-unfold-btn:hover {
+  background-color: #1d4ed8;
+}
+
+.empty-placeholder-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: rgba(88, 166, 255, 0.1);
+  color: #58a6ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.empty-placeholder-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #c9d1d9;
+  margin: 0 0 8px;
+}
+
+.empty-placeholder-desc {
+  font-size: 13px;
+  color: #8b949e;
+  margin: 0 0 20px;
+}
+
+.empty-connect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  background: #238636;
+  color: #ffffff;
+  border: 1px solid rgba(240, 246, 252, 0.1);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.empty-connect-btn:hover {
+  background: #2ea043;
+}

@@ -1,0 +1,22 @@
+/* base.css: SSH 终端与 SFTP 客户端全局基础弹性布局与主工作区容器骨架 */
+.ssh-client-layout {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-primary, #ffffff);
+  color: var(--text, #1e293b);
+  box-sizing: border-box;
+}
+
+
+.ssh-main-area {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background: #0d1117;
+}

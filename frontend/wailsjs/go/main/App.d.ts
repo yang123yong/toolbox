@@ -3,11 +3,15 @@
 import {license} from '../models';
 import {tools} from '../models';
 
+export function CreateDesktopShortcut():Promise<void>;
+
 export function GetLicenseStatus():Promise<license.LicenseStatus>;
 
 export function GetStartupTool():Promise<string>;
 
 export function Greet(arg1:string):Promise<string>;
+
+export function HasDesktopShortcut():Promise<boolean>;
 
 export function ImportLicense(arg1:string):Promise<license.LicenseStatus>;
 

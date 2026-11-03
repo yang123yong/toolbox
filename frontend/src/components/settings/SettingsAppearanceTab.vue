@@ -1,6 +1,9 @@
 <!-- SettingsAppearanceTab.vue: 设置弹窗 - 外观主题与工作区紧凑模式选项卡视图切片 -->
 <script setup>
+import { ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { CreateDesktopShortcut } from '@wailsjs/go/main/App'
+import { useToast } from '@/composables/useToast.js'
 
 defineProps({
   theme: {
@@ -14,6 +17,25 @@ defineProps({
 })
 
 defineEmits(['set-theme', 'toggle-compact-header'])
+
+const { showToast } = useToast()
+const isCreating = ref(false)
+
+async function handleManualCreateShortcut() {
+  isCreating.value = true
+  try {
+    if (window?.go?.main?.App?.CreateDesktopShortcut) {
+      await CreateDesktopShortcut()
+      showToast('桌面快捷方式已成功创建！', 'success')
+    } else {
+      showToast('当前运行环境不支持快捷方式生成', 'info')
+    }
+  } catch (err) {
+    showToast(`创建快捷方式失败: ${err?.message || err}`, 'error')
+  } finally {
+    isCreating.value = false
+  }
+}
 </script>
 
 <template>
@@ -106,5 +128,47 @@ defineEmits(['set-theme', 'toggle-compact-header'])
         </label>
       </div>
     </div>
+
+    <!-- 系统集成与快捷方式 -->
+    <div class="section-card">
+      <div class="section-title-wrap">
+        <h4 class="section-title">系统集成与快捷方式</h4>
+        <span class="section-subtitle">随时为 Toolbox 工具箱在当前 Windows 桌面上创建或修复快捷方式</span>
+      </div>
+
+      <div class="setting-row-item">
+        <div class="setting-row-info">
+          <span class="setting-row-title">桌面快捷方式</span>
+          <span class="setting-row-desc">在当前系统桌面上生成「Toolbox 工具箱.lnk」，方便随时双击启动</span>
+        </div>
+        <button
+          class="btn-primary shortcut-create-btn"
+          type="button"
+          :disabled="isCreating"
+          @click="handleManualCreateShortcut"
+        >
+          <IconBase v-if="!isCreating" name="plus" :size="12" />
+          <span>{{ isCreating ? '正在生成...' : '创建桌面图标' }}</span>
+        </button>
+      </div>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.shortcut-create-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.shortcut-create-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+</style>

@@ -1,0 +1,101 @@
+/* context-menu.css: SSH 主机项右键快捷上下文菜单浮层与操作项样式 */
+/* ==================== 右键上下文菜单 ==================== */
+.ssh-context-menu {
+  position: fixed;
+  z-index: 99999;
+  width: 186px;
+  background-color: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  animation: contextMenuPop 0.12s ease-out;
+}
+
+@keyframes contextMenuPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.context-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  overflow: hidden;
+}
+
+.menu-host-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-menu-divider {
+  height: 1px;
+  background-color: var(--border-color, #e2e8f0);
+  margin: 3px 0;
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text, #1e293b);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+  box-sizing: border-box;
+}
+
+.context-menu-item:hover {
+  background-color: var(--bg-hover, #f1f5f9);
+}
+
+.context-menu-item .menu-icon {
+  color: var(--text-tertiary, #94a3b8);
+  flex-shrink: 0;
+}
+
+.context-menu-item .menu-icon.connect {
+  color: #16a34a;
+}
+
+.context-menu-item:hover .menu-icon {
+  color: var(--text, #1e293b);
+}
+
+.context-menu-item:hover .menu-icon.connect {
+  color: #16a34a;
+}
+
+.context-menu-item.danger {
+  color: #dc2626;
+}
+
+.context-menu-item.danger .menu-icon {
+  color: #dc2626;
+}
+
+.context-menu-item.danger:hover {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
