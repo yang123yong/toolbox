@@ -2,8 +2,8 @@
 /* ==================== 3. 终端与 SFTP 分栏布局 ==================== */
 .ssh-workspace-split {
   flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   display: flex;
   overflow: hidden;
   position: relative;
@@ -12,6 +12,7 @@
 .terminal-pane {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   height: 100%;
   overflow: hidden;
   background: #0d1117;

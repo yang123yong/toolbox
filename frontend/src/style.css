@@ -770,8 +770,9 @@ select option {
     overflow: hidden;
 }
 
-/* 网页浏览器等沉浸式全屏工具保持无外边距贴边体验 */
-.layout-standalone .content:has(.web-browser-container) {
+/* 网页浏览器、SSH 终端等沉浸式全屏工具保持无外边距贴边体验 */
+.layout-standalone .content:has(.web-browser-container),
+.layout-standalone .content:has(.ssh-client-layout) {
     padding: 0 !important;
 }
 
@@ -1606,6 +1607,51 @@ select option {
     font-size: 11.5px;
 }
 
+.tool-card-actions {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    z-index: 2;
+}
+
+.tool-card-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    opacity: 0.7;
+}
+
+.tool-card:hover .tool-card-action-btn {
+    opacity: 1;
+}
+
+.tool-card-action-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+    transform: scale(1.08);
+}
+
+.tool-card-action-btn.popout-btn:hover {
+    color: var(--accent);
+}
+
+.tool-card-action-btn.fav-btn.on {
+    color: #ffd48a;
+    opacity: 1;
+}
+
 .tool-card-fav {
     position: absolute;
     top: 8px;
@@ -1656,6 +1702,23 @@ select option {
 
 .tool-page.standalone-mode {
     gap: 8px;
+    height: 100%;
+}
+
+.tool-body:has(.ssh-client-layout) {
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    height: 100%;
+}
+
+.tool-page:has(.ssh-client-layout) {
+    gap: 0;
+    height: 100%;
+}
+
+.tool-page.standalone-mode:has(.ssh-client-layout) {
+    gap: 0;
     height: 100%;
 }
 

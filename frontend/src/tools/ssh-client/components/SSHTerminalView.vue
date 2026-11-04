@@ -87,6 +87,19 @@ function initTerminal() {
   // 首次聚焦并向后端上报尺寸
   terminal.focus()
   emit('resize', { cols: terminal.cols, rows: terminal.rows })
+
+  // 延时微任务再次适配，确保窗口动画与容器布局完全稳定
+  setTimeout(() => {
+    try {
+      fitAddon?.fit()
+    } catch (e) {}
+  }, 60)
+}
+
+function handleWindowResize() {
+  try {
+    fitAddon?.fit()
+  } catch (e) {}
 }
 
 function write(text) {
@@ -114,9 +127,11 @@ defineExpose({
 
 onMounted(() => {
   initTerminal()
+  window.addEventListener('resize', handleWindowResize)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleWindowResize)
   if (resizeObserver) {
     resizeObserver.disconnect()
     resizeObserver = null
@@ -147,8 +162,14 @@ onBeforeUnmount(() => {
 .xterm-mount-container {
   width: 100%;
   height: 100%;
-  padding: 4px 6px;
+  padding: 0;
   box-sizing: border-box;
+}
+
+:deep(.xterm) {
+  padding: 4px 8px 8px 8px;
+  box-sizing: border-box;
+  height: 100%;
 }
 
 :deep(.xterm .xterm-viewport) {
