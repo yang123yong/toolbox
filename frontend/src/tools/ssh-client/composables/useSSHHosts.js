@@ -53,6 +53,12 @@ export function useSSHHosts() {
     { deep: true }
   )
 
+  if (typeof window !== 'undefined') {
+    window.addEventListener('toolbox:data-restored', () => {
+      hosts.value = loadHosts()
+    })
+  }
+
   // 提取所有唯一分组
   const groups = computed(() => {
     const set = new Set()

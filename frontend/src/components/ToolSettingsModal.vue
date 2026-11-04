@@ -9,6 +9,7 @@ import { useToast } from '@/composables/useToast.js'
 
 import SettingsAppearanceTab from './settings/SettingsAppearanceTab.vue'
 import SettingsToolsTab from './settings/SettingsToolsTab.vue'
+import SettingsBackupTab from './settings/SettingsBackupTab.vue'
 import SettingsLicenseTab from './settings/SettingsLicenseTab.vue'
 import './settings/styles/settings-modal.css'
 
@@ -19,7 +20,7 @@ const props = defineProps({
   },
   defaultTab: {
     type: String,
-    default: 'appearance', // 'appearance' | 'tools' | 'license'
+    default: 'appearance', // 'appearance' | 'tools' | 'backup' | 'license'
   },
   forceBlock: {
     type: Boolean,
@@ -139,6 +140,16 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
         <button
           class="tab-item"
+          :class="{ active: currentTab === 'backup', disabled: !isCanClose }"
+          type="button"
+          @click="switchTab('backup')"
+        >
+          <IconBase name="save" :size="14" />
+          <span class="tab-title">数据备份与恢复</span>
+        </button>
+
+        <button
+          class="tab-item"
           :class="{ active: currentTab === 'license' }"
           type="button"
           @click="switchTab('license')"
@@ -182,7 +193,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         @reset-visible-tools="resetVisibleTools"
       />
 
-      <!-- ================= TAB 3: 软件授权许可证 ================= -->
+      <!-- ================= TAB 3: 数据备份与恢复 ================= -->
+      <SettingsBackupTab
+        v-show="currentTab === 'backup'"
+      />
+
+      <!-- ================= TAB 4: 软件授权许可证 ================= -->
       <SettingsLicenseTab
         v-show="currentTab === 'license'"
       />
@@ -192,6 +208,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         <span class="save-hint">
           <template v-if="currentTab === 'tools'"><IconBase name="check" :size="12" /> 勾选后即刻自动保存生效</template>
           <template v-else-if="currentTab === 'appearance'"><IconBase name="check" :size="12" /> 主题模式即刻自动应用并记忆保存</template>
+          <template v-else-if="currentTab === 'backup'"><IconBase name="shield" :size="12" /> 支持 AES-256 强加密打包与一键增量合并/全量覆盖恢复</template>
           <template v-else>采用 Ed25519 硬件绑定离线安全验签技术</template>
         </span>
         <button

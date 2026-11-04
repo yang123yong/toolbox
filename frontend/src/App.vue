@@ -377,22 +377,68 @@ function handleOpenDoc(path) {
     docViewerOpen.value = true
 }
 
-// 全局快捷键：Ctrl/Cmd + K 聚焦搜索；Ctrl/Cmd + W 关闭当前标签；Esc 返回或关闭标签
+// 全局快捷键：Ctrl/Cmd + Tab 循环切标签；Ctrl + 1~9 直达标签；Ctrl + W 关标签；Ctrl + K 搜工具；Ctrl + B 折叠侧边栏；Esc 返回
 function onKeydown(event) {
     if (isStandalone.value) {
         return
     }
     const accel = event.ctrlKey || event.metaKey
+
+    // 1. Ctrl + Tab / Ctrl + Shift + Tab: 在已打开的多个工具标签页之间顺次/逆向循环切换
+    if (accel && event.key === 'Tab') {
+        event.preventDefault()
+        const allTabIds = ['home', ...openTabs.value.map((t) => t.id)]
+        if (allTabIds.length <= 1) return
+
+        const currentIdx = allTabIds.indexOf(activeTabId.value)
+        const direction = event.shiftKey ? -1 : 1
+        const nextIdx = (currentIdx + direction + allTabIds.length) % allTabIds.length
+        selectTab(allTabIds[nextIdx])
+        return
+    }
+
+    // 2. Ctrl + 0 或 Ctrl + H: 快速切回主页
+    if (accel && !event.shiftKey && !event.altKey && (event.key === '0' || event.key === 'h' || event.key === 'H')) {
+        event.preventDefault()
+        selectTab('home')
+        return
+    }
+
+    // 3. Ctrl + 1 ~ 9: 直接跳转到对应第 1 到 9 个打开的标签页（Ctrl+9 跳转至最末尾标签）
+    if (accel && !event.shiftKey && !event.altKey && event.key >= '1' && event.key <= '9') {
+        event.preventDefault()
+        if (openTabs.value.length === 0) {
+            selectTab('home')
+            return
+        }
+        const num = parseInt(event.key, 10)
+        if (num === 9) {
+            const lastTab = openTabs.value[openTabs.value.length - 1]
+            if (lastTab) selectTab(lastTab.id)
+            return
+        }
+        const targetTab = openTabs.value[num - 1]
+        if (targetTab) {
+            selectTab(targetTab.id)
+        }
+        return
+    }
+
+    // 4. Ctrl + K: 聚焦全局快捷命令面板
     if (accel && String(event.key).toLowerCase() === 'k') {
         event.preventDefault()
         paletteOpen.value = true
         return
     }
+
+    // 5. Ctrl + B: 折叠/展开侧边栏
     if (accel && String(event.key).toLowerCase() === 'b') {
         event.preventDefault()
         toggleCollapsed()
         return
     }
+
+    // 6. Ctrl + W: 关闭当前打开的工具标签页
     if (accel && String(event.key).toLowerCase() === 'w') {
         if (activeTabId.value !== 'home') {
             event.preventDefault()
@@ -400,6 +446,8 @@ function onKeydown(event) {
             return
         }
     }
+
+    // 7. Escape: 关闭弹层或让输入失焦
     if (event.key !== 'Escape') {
         return
     }
@@ -425,8 +473,19 @@ function onKeydown(event) {
     }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+function handleDataRestored() {
+    loadLicenseStatus()
+    prune(allCatalog.value.map((item) => item.id))
+}
+
+onMounted(() => {
+    window.addEventListener('keydown', onKeydown)
+    window.addEventListener('toolbox:data-restored', handleDataRestored)
+})
+onUnmounted(() => {
+    window.removeEventListener('keydown', onKeydown)
+    window.removeEventListener('toolbox:data-restored', handleDataRestored)
+})
 </script>
 
 <template>

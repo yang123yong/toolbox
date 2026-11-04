@@ -110,6 +110,17 @@ watch(compactHeader, (value) => {
     } catch (e) {}
 })
 
+// 热重载本地偏好数据（备份恢复后触发）
+export function reloadPreferences() {
+    favorites.value = readList(KEY_FAVORITES)
+    recent.value = readList(KEY_RECENT)
+    visibleTools.value = readVisibleTools()
+    collapsed.value = window.localStorage.getItem(KEY_COLLAPSED) === '1'
+    theme.value = getInitialTheme()
+    compactHeader.value = getInitialCompactHeader()
+    applyTheme(theme.value)
+}
+
 export function usePreferences() {
     function isFavorite(id) {
         return favorites.value.includes(id)
@@ -198,6 +209,10 @@ export function usePreferences() {
 
     function resetVisibleTools() {
         visibleTools.value = [...DEFAULT_VISIBLE_TOOLS]
+    }
+
+    function reload() {
+        reloadPreferences()
     }
 
     return {

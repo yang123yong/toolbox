@@ -311,6 +311,12 @@ export function useSSHSnippets({ showToast } = {}) {
     }
   }
 
+  if (typeof window !== 'undefined') {
+    window.addEventListener('toolbox:data-restored', () => {
+      loadSnippets()
+    })
+  }
+
   // 动态提取指令中的占位符变量，如 {{container_name}} -> ['container_name']
   function extractParams(command) {
     if (!command) return []

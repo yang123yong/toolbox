@@ -70,6 +70,12 @@ function saveConnections() {
   }
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('toolbox:data-restored', () => {
+    loadConnections()
+  })
+}
+
 
 
 const deleteConnModal = reactive({

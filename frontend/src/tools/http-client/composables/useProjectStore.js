@@ -129,6 +129,15 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
     }
   }
 
+  if (typeof window !== 'undefined') {
+    window.addEventListener('toolbox:data-restored', () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_PROJECTS_KEY)
+        if (raw) projects.value = JSON.parse(raw)
+      } catch (e) {}
+    })
+  }
+
   function debouncedSaveToStorage(activeApiId, delay = 300) {
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {

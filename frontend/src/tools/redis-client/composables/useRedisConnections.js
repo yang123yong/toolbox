@@ -78,6 +78,12 @@ export function useRedisConnections({
     localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(connections.value))
   }
 
+  if (typeof window !== 'undefined') {
+    window.addEventListener('toolbox:data-restored', () => {
+      loadConnections()
+    })
+  }
+
   const filteredConnections = computed(() => {
     if (!connectionFilter.value.trim()) return connections.value
     const kw = connectionFilter.value.trim().toLowerCase()

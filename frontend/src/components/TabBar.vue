@@ -67,6 +67,16 @@ onMounted(() => {
   window.addEventListener('resize', checkScroll)
 })
 
+function getTabTooltip(tab, index) {
+  if (index < 8) {
+    return `${tab.name} (Ctrl+${index + 1})`
+  }
+  if (index === props.tabs.length - 1) {
+    return `${tab.name} (Ctrl+9)`
+  }
+  return tab.name
+}
+
 onUnmounted(() => {
   window.removeEventListener('resize', checkScroll)
 })
@@ -79,7 +89,7 @@ onUnmounted(() => {
       type="button"
       class="tab-item tab-home"
       :class="{ active: activeId === 'home' }"
-      title="返回工具箱主页"
+      title="返回工具箱主页 (Ctrl+0 或 Ctrl+H)"
       @click="$emit('select', 'home')"
     >
       <IconBase name="grid" :size="14" />
@@ -108,11 +118,11 @@ onUnmounted(() => {
         @wheel="onWheel"
       >
         <div
-          v-for="tab in tabs"
+          v-for="(tab, index) in tabs"
           :key="tab.id"
           class="tab-item"
           :class="{ active: activeId === tab.id }"
-          :title="tab.name"
+          :title="getTabTooltip(tab, index)"
           @click="$emit('select', tab.id)"
           @click.middle.stop="$emit('close', tab.id)"
         >
