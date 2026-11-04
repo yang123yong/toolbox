@@ -10,7 +10,9 @@ import (
 	"io"
 	"net"
 	"os"
+	posixpath "path"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,15 +34,18 @@ const (
 	ActionCloseSession   = "close_session"
 
 	// SFTP 相关操作
-	ActionSFTPList     = "sftp_list"
-	ActionSFTPRead     = "sftp_read"
-	ActionSFTPWrite    = "sftp_write"
-	ActionSFTPMkdir    = "sftp_mkdir"
-	ActionSFTPRemove   = "sftp_remove"
-	ActionSFTPRename   = "sftp_rename"
-	ActionSFTPUpload   = "sftp_upload"
-	ActionSFTPDownload = "sftp_download"
-	ActionSFTPGetStat  = "sftp_stat"
+	ActionSFTPList         = "sftp_list"
+	ActionSFTPRead         = "sftp_read"
+	ActionSFTPWrite        = "sftp_write"
+	ActionSFTPMkdir        = "sftp_mkdir"
+	ActionSFTPRemove       = "sftp_remove"
+	ActionSFTPRename       = "sftp_rename"
+	ActionSFTPUpload       = "sftp_upload"
+	ActionSFTPUploadDir    = "sftp_upload_dir"
+	ActionSFTPUploadFiles  = "sftp_upload_files"
+	ActionSFTPCancelUpload = "sftp_cancel_upload"
+	ActionSFTPDownload     = "sftp_download"
+	ActionSFTPGetStat      = "sftp_stat"
 )
 
 // SSHSession 单个已建立的 SSH 会话状态
@@ -60,15 +65,17 @@ type SSHSession struct {
 
 // Tool 实现 tools.Tool 接口
 type Tool struct {
-	mu       sync.RWMutex
-	sessions map[string]*SSHSession
-	ctx      context.Context
+	mu            sync.RWMutex
+	sessions      map[string]*SSHSession
+	ctx           context.Context
+	uploadCancels map[string]context.CancelFunc
 }
 
 // New 创建 SSH 工具实例
 func New() *Tool {
 	return &Tool{
-		sessions: make(map[string]*SSHSession),
+		sessions:      make(map[string]*SSHSession),
+		uploadCancels: make(map[string]context.CancelFunc),
 	}
 }
 
@@ -187,6 +194,15 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	case ActionSFTPUpload:
 		return t.sftpUpload(p.SessionID, p.Path, p.Content, p.IsBase64)
+
+	case ActionSFTPUploadDir:
+		return t.sftpUploadDir(t.ctx, p.SessionID, p.Path)
+
+	case ActionSFTPUploadFiles:
+		return t.sftpUploadFiles(t.ctx, p.SessionID, p.Path)
+
+	case ActionSFTPCancelUpload:
+		return t.sftpCancelUpload(p.SessionID)
 
 	default:
 		return nil, fmt.Errorf("未知操作类型: %s", p.Action)
@@ -608,8 +624,8 @@ func (t *Tool) sftpRead(sessionID string, path string, maxBytes int64) (map[stri
 	}, nil
 }
 
-// sftpWrite 写入保存远程文本文件
-func (t *Tool) sftpWrite(sessionID string, path string, content string, isBase64 bool) (map[string]any, error) {
+// sftpWrite 写入保存远程文本或二进制文件 (自动递归确保父目录存在)
+func (t *Tool) sftpWrite(sessionID string, remotePath string, content string, isBase64 bool) (map[string]any, error) {
 	client, err := t.getSFTPClient(sessionID)
 	if err != nil {
 		return nil, err
@@ -626,7 +642,14 @@ func (t *Tool) sftpWrite(sessionID string, path string, content string, isBase64
 		data = []byte(content)
 	}
 
-	file, err := client.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+	cleanPath := strings.ReplaceAll(remotePath, "\\", "/")
+	// 自动确保目标文件所在的上层目录存在 (支持整个文件夹递归上传)
+	parentDir := posixpath.Dir(cleanPath)
+	if parentDir != "" && parentDir != "." && parentDir != "/" {
+		_ = client.MkdirAll(parentDir)
+	}
+
+	file, err := client.OpenFile(cleanPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
 	if err != nil {
 		return nil, fmt.Errorf("无法创建/打开文件: %w", err)
 	}
@@ -642,34 +665,42 @@ func (t *Tool) sftpWrite(sessionID string, path string, content string, isBase64
 	}, nil
 }
 
-// sftpMkdir 创建远程目录
-func (t *Tool) sftpMkdir(sessionID string, path string) (map[string]any, error) {
+// sftpMkdir 创建远程目录 (支持递归多级创建)
+func (t *Tool) sftpMkdir(sessionID string, pathStr string) (map[string]any, error) {
 	client, err := t.getSFTPClient(sessionID)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := client.MkdirAll(path); err != nil {
+	cleanPath := strings.ReplaceAll(pathStr, "\\", "/")
+	if err := client.MkdirAll(cleanPath); err != nil {
 		return nil, fmt.Errorf("创建目录失败: %w", err)
 	}
 
-	return map[string]any{"success": true}, nil
+	return map[string]any{"success": true, "path": cleanPath}, nil
 }
 
-// sftpRemove 删除远程文件或目录
+// sftpRemove 递归删除远程文件或目录 (支持非空目录)
 func (t *Tool) sftpRemove(sessionID string, path string, isDir bool) (map[string]any, error) {
 	client, err := t.getSFTPClient(sessionID)
 	if err != nil {
 		return nil, err
 	}
 
+	cleanPath := posixpath.Clean(strings.ReplaceAll(path, "\\", "/"))
+	if cleanPath == "" || cleanPath == "." || cleanPath == "/" {
+		return nil, errors.New("禁止删除根目录或当前目录")
+	}
+
 	if isDir {
-		if err := client.RemoveDirectory(path); err != nil {
+		if err := client.RemoveAll(cleanPath); err != nil {
 			return nil, fmt.Errorf("删除目录失败: %w", err)
 		}
 	} else {
-		if err := client.Remove(path); err != nil {
-			return nil, fmt.Errorf("删除文件失败: %w", err)
+		if err := client.Remove(cleanPath); err != nil {
+			if errAll := client.RemoveAll(cleanPath); errAll != nil {
+				return nil, fmt.Errorf("删除文件失败: %w", err)
+			}
 		}
 	}
 
@@ -728,6 +759,291 @@ func (t *Tool) sftpDownload(sessionID string, path string) (map[string]any, erro
 // sftpUpload 上传数据到远程文件
 func (t *Tool) sftpUpload(sessionID string, path string, content string, isBase64 bool) (map[string]any, error) {
 	return t.sftpWrite(sessionID, path, content, isBase64)
+}
+
+// sftpCancelUpload 取消当前会话的后台上传
+func (t *Tool) sftpCancelUpload(sessionID string) (map[string]any, error) {
+	t.mu.Lock()
+	cancel, ok := t.uploadCancels[sessionID]
+	if ok && cancel != nil {
+		cancel()
+		delete(t.uploadCancels, sessionID)
+	}
+	t.mu.Unlock()
+	return map[string]any{"success": true}, nil
+}
+
+// sftpUploadDir 调用原生系统文件夹选择框，并在后台将整目录递归流式上传至 SFTP 目标路径
+func (t *Tool) sftpUploadDir(ctx context.Context, sessionID string, remoteDir string) (map[string]any, error) {
+	if ctx == nil {
+		return nil, errors.New("上下文无效")
+	}
+	client, err := t.getSFTPClient(sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	selected, err := wailsRuntime.OpenDirectoryDialog(ctx, wailsRuntime.OpenDialogOptions{
+		Title: "选择要上传的文件夹",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("选择文件夹失败: %w", err)
+	}
+	if selected == "" {
+		return map[string]any{"cancelled": true}, nil
+	}
+
+	type itemToUpload struct {
+		localPath string
+		relPath   string
+		isDir     bool
+	}
+
+	var items []itemToUpload
+	baseFolder := filepath.Base(selected)
+
+	err = filepath.Walk(selected, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(selected, path)
+		if err != nil {
+			return err
+		}
+		if rel == "." {
+			return nil
+		}
+		uploadRel := filepath.ToSlash(filepath.Join(baseFolder, rel))
+		items = append(items, itemToUpload{
+			localPath: path,
+			relPath:   uploadRel,
+			isDir:     info.IsDir(),
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("扫描本地文件夹失败: %w", err)
+	}
+
+	// 空目录兜底支持
+	if len(items) == 0 {
+		items = append(items, itemToUpload{
+			localPath: selected,
+			relPath:   baseFolder,
+			isDir:     true,
+		})
+	}
+
+	cleanRemoteDir := strings.ReplaceAll(remoteDir, "\\", "/")
+	if cleanRemoteDir == "" || cleanRemoteDir == "." {
+		cleanRemoteDir = "."
+	}
+
+	uploadCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	t.mu.Lock()
+	t.uploadCancels[sessionID] = cancel
+	t.mu.Unlock()
+
+	defer func() {
+		t.mu.Lock()
+		delete(t.uploadCancels, sessionID)
+		t.mu.Unlock()
+	}()
+
+	total := len(items)
+	successCount := 0
+	failCount := 0
+
+	emitProgress := func(current int, currentName string, percent int, active bool) {
+		wailsRuntime.EventsEmit(ctx, "sftp:upload-progress:"+sessionID, map[string]any{
+			"active":      active,
+			"current":     current,
+			"total":       total,
+			"currentName": currentName,
+			"percent":     percent,
+		})
+	}
+
+	emitProgress(0, "正在连接并准备上传...", 0, true)
+
+	for i, item := range items {
+		select {
+		case <-uploadCtx.Done():
+			emitProgress(i, "已取消上传", int((float64(i)/float64(total))*100), false)
+			return map[string]any{
+				"success":      false,
+				"cancelled":    true,
+				"total":        total,
+				"successCount": successCount,
+				"failCount":    failCount,
+			}, nil
+		default:
+		}
+
+		targetRemotePath := posixpath.Join(cleanRemoteDir, item.relPath)
+		percent := int((float64(i+1) / float64(total)) * 100)
+		emitProgress(i+1, item.relPath, percent, true)
+
+		if item.isDir {
+			if err := client.MkdirAll(targetRemotePath); err != nil {
+				failCount++
+			} else {
+				successCount++
+			}
+			continue
+		}
+
+		parentDir := posixpath.Dir(targetRemotePath)
+		if parentDir != "" && parentDir != "." && parentDir != "/" {
+			_ = client.MkdirAll(parentDir)
+		}
+
+		func() {
+			localFile, err := os.Open(item.localPath)
+			if err != nil {
+				failCount++
+				return
+			}
+			defer localFile.Close()
+
+			remoteFile, err := client.OpenFile(targetRemotePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+			if err != nil {
+				failCount++
+				return
+			}
+			defer remoteFile.Close()
+
+			if _, err := io.Copy(remoteFile, localFile); err != nil {
+				failCount++
+			} else {
+				successCount++
+			}
+		}()
+	}
+
+	emitProgress(total, "全部上传完成", 100, false)
+
+	return map[string]any{
+		"success":      true,
+		"cancelled":    false,
+		"total":        total,
+		"successCount": successCount,
+		"failCount":    failCount,
+	}, nil
+}
+
+// sftpUploadFiles 调用原生系统多文件选择框，并在后台流式上传至 SFTP 目标路径
+func (t *Tool) sftpUploadFiles(ctx context.Context, sessionID string, remoteDir string) (map[string]any, error) {
+	if ctx == nil {
+		return nil, errors.New("上下文无效")
+	}
+	client, err := t.getSFTPClient(sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	selectedFiles, err := wailsRuntime.OpenMultipleFilesDialog(ctx, wailsRuntime.OpenDialogOptions{
+		Title: "选择要上传的文件",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("选择文件失败: %w", err)
+	}
+	if len(selectedFiles) == 0 {
+		return map[string]any{"cancelled": true}, nil
+	}
+
+	cleanRemoteDir := strings.ReplaceAll(remoteDir, "\\", "/")
+	if cleanRemoteDir == "" || cleanRemoteDir == "." {
+		cleanRemoteDir = "."
+	}
+
+	uploadCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	t.mu.Lock()
+	t.uploadCancels[sessionID] = cancel
+	t.mu.Unlock()
+
+	defer func() {
+		t.mu.Lock()
+		delete(t.uploadCancels, sessionID)
+		t.mu.Unlock()
+	}()
+
+	total := len(selectedFiles)
+	successCount := 0
+	failCount := 0
+
+	emitProgress := func(current int, currentName string, percent int, active bool) {
+		wailsRuntime.EventsEmit(ctx, "sftp:upload-progress:"+sessionID, map[string]any{
+			"active":      active,
+			"current":     current,
+			"total":       total,
+			"currentName": currentName,
+			"percent":     percent,
+		})
+	}
+
+	emitProgress(0, "正在连接并准备上传...", 0, true)
+
+	for i, localPath := range selectedFiles {
+		select {
+		case <-uploadCtx.Done():
+			emitProgress(i, "已取消上传", int((float64(i)/float64(total))*100), false)
+			return map[string]any{
+				"success":      false,
+				"cancelled":    true,
+				"total":        total,
+				"successCount": successCount,
+				"failCount":    failCount,
+			}, nil
+		default:
+		}
+
+		fileName := filepath.Base(localPath)
+		targetRemotePath := posixpath.Join(cleanRemoteDir, fileName)
+		percent := int((float64(i+1) / float64(total)) * 100)
+		emitProgress(i+1, fileName, percent, true)
+
+		parentDir := posixpath.Dir(targetRemotePath)
+		if parentDir != "" && parentDir != "." && parentDir != "/" {
+			_ = client.MkdirAll(parentDir)
+		}
+
+		func() {
+			localFile, err := os.Open(localPath)
+			if err != nil {
+				failCount++
+				return
+			}
+			defer localFile.Close()
+
+			remoteFile, err := client.OpenFile(targetRemotePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+			if err != nil {
+				failCount++
+				return
+			}
+			defer remoteFile.Close()
+
+			if _, err := io.Copy(remoteFile, localFile); err != nil {
+				failCount++
+			} else {
+				successCount++
+			}
+		}()
+	}
+
+	emitProgress(total, "全部上传完成", 100, false)
+
+	return map[string]any{
+		"success":      true,
+		"cancelled":    false,
+		"total":        total,
+		"successCount": successCount,
+		"failCount":    failCount,
+	}, nil
 }
 
 func isBinaryData(data []byte) bool {

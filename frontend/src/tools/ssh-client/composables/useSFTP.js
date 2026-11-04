@@ -1,6 +1,7 @@
 // useSFTP.js: 管理远程 SFTP 文件浏览、上传下载、目录跳转与在线编辑
 import { computed, ref, reactive } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
+import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
 
 export function useSFTP({ showToast }) {
   const currentPath = ref('')
@@ -20,6 +21,47 @@ export function useSFTP({ showToast }) {
     isBinary: false,
     saving: false,
   })
+
+  // 批量/文件夹上传进度管理
+  const uploadProgress = reactive({
+    active: false,
+    total: 0,
+    current: 0,
+    currentName: '',
+    percent: 0,
+    cancelled: false,
+  })
+
+  // 监听 Go 后台流式上传事件
+  function subscribeUploadProgress(sessionId) {
+    if (!sessionId) return
+    EventsOff(`sftp:upload-progress:${sessionId}`)
+    EventsOn(`sftp:upload-progress:${sessionId}`, (data) => {
+      if (!data) return
+      uploadProgress.active = !!data.active
+      uploadProgress.current = data.current || 0
+      uploadProgress.total = data.total || 0
+      uploadProgress.currentName = data.currentName || ''
+      uploadProgress.percent = data.percent || 0
+    })
+  }
+
+  async function cancelUpload(sessionId) {
+    uploadProgress.cancelled = true
+    if (sessionId) {
+      try {
+        await RunTool(
+          'ssh-client',
+          JSON.stringify({
+            action: 'sftp_cancel_upload',
+            sessionId,
+          })
+        )
+      } catch (e) {
+        console.warn('取消后台上传失败:', e)
+      }
+    }
+  }
 
   // 排序与过滤后的文件列表 (文件夹排在前面)
   const sortedFiles = computed(() => {
@@ -228,35 +270,154 @@ export function useSFTP({ showToast }) {
     }
   }
 
-  // 上传本地文件到当前远程目录
+  // 上传本地文件/文件夹到当前远程目录 (支持递归相对路径与空目录创建)
   async function uploadFiles(sessionId, fileList) {
     if (!fileList || !fileList.length) return
 
-    for (let i = 0; i < fileList.length; i++) {
-      const file = fileList[i]
-      showToast?.(`正在上传 ${file.name} (${i + 1}/${fileList.length})...`, 'info')
+    uploadProgress.active = true
+    uploadProgress.total = fileList.length
+    uploadProgress.current = 0
+    uploadProgress.currentName = ''
+    uploadProgress.percent = 0
+    uploadProgress.cancelled = false
 
-      try {
-        const base64 = await readFileAsBase64(file)
-        const targetRemotePath = `${currentPath.value.replace(/\/+$/, '')}/${file.name}`
+    const basePath = currentPath.value.replace(/\/+$/, '')
+    let successCount = 0
+    let failCount = 0
 
-        await RunTool(
-          'ssh-client',
-          JSON.stringify({
-            action: 'sftp_upload',
-            sessionId,
-            path: targetRemotePath,
-            content: base64,
-            isBase64: true,
-          })
-        )
-        showToast?.(`${file.name} 上传成功`, 'success')
-      } catch (err) {
-        showToast?.(`上传 ${file.name} 失败: ${err?.message || err}`, 'error')
+    try {
+      for (let i = 0; i < fileList.length; i++) {
+        if (uploadProgress.cancelled) {
+          showToast?.(`已取消后续上传 (已处理 ${successCount} 项)`, 'warning')
+          break
+        }
+
+        const item = fileList[i]
+        const rawRelPath = item.relativePath || item.webkitRelativePath || item.name || ''
+        const relPath = rawRelPath.replace(/\\/g, '/').replace(/^\/+/, '')
+        const targetRemotePath = `${basePath}/${relPath}`
+        const displayName = item.name || relPath
+
+        uploadProgress.current = i + 1
+        uploadProgress.currentName = displayName
+        uploadProgress.percent = Math.round(((i + 1) / fileList.length) * 100)
+
+        // 针对拖拽或选择空文件夹的处理
+        if (item.isEmptyDir) {
+          try {
+            await RunTool(
+              'ssh-client',
+              JSON.stringify({
+                action: 'sftp_mkdir',
+                sessionId,
+                path: targetRemotePath,
+              })
+            )
+            successCount++
+          } catch (err) {
+            failCount++
+            console.error(`创建远程文件夹失败: ${targetRemotePath}`, err)
+          }
+          continue
+        }
+
+        try {
+          const base64 = await readFileAsBase64(item)
+          await RunTool(
+            'ssh-client',
+            JSON.stringify({
+              action: 'sftp_upload',
+              sessionId,
+              path: targetRemotePath,
+              content: base64,
+              isBase64: true,
+            })
+          )
+          successCount++
+        } catch (err) {
+          failCount++
+          console.error(`上传文件失败: ${displayName}`, err)
+          showToast?.(`上传 ${displayName} 失败: ${err?.message || err}`, 'error')
+        }
       }
-    }
 
-    refresh(sessionId)
+      if (!uploadProgress.cancelled) {
+        if (failCount === 0) {
+          showToast?.(`全部上传完成 (共 ${successCount} 项)`, 'success')
+        } else {
+          showToast?.(`上传结束: 成功 ${successCount} 项, 失败 ${failCount} 项`, 'warning')
+        }
+      }
+    } finally {
+      setTimeout(() => {
+        uploadProgress.active = false
+      }, 1200)
+      refresh(sessionId)
+    }
+  }
+
+  // 通过系统原生目录选择器上传整目录 (无浏览器网页安全弹窗，零 Base64 开销)
+  async function uploadNativeDir(sessionId) {
+    subscribeUploadProgress(sessionId)
+    try {
+      const res = await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_upload_dir',
+          sessionId,
+          path: currentPath.value,
+        })
+      )
+      if (res && res.cancelled) {
+        return
+      }
+      if (res && res.success) {
+        if (res.failCount === 0) {
+          showToast?.(`文件夹上传完成 (共 ${res.successCount} 项)`, 'success')
+        } else {
+          showToast?.(`上传结束: 成功 ${res.successCount} 项, 失败 ${res.failCount} 项`, 'warning')
+        }
+      }
+    } catch (err) {
+      showToast?.(`上传文件夹失败: ${err?.message || err}`, 'error')
+    } finally {
+      setTimeout(() => {
+        uploadProgress.active = false
+      }, 1200)
+      refresh(sessionId)
+    }
+  }
+
+  // 通过系统原生多文件选择器上传文件
+  async function uploadNativeFiles(sessionId) {
+    subscribeUploadProgress(sessionId)
+    try {
+      const res = await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_upload_files',
+          sessionId,
+          path: currentPath.value,
+        })
+      )
+      if (res && res.cancelled) {
+        return
+      }
+      if (res && res.success) {
+        if (res.failCount === 0) {
+          showToast?.(`文件上传完成 (共 ${res.successCount} 个)`, 'success')
+        } else {
+          showToast?.(`上传结束: 成功 ${res.successCount} 个, 失败 ${res.failCount} 个`, 'warning')
+        }
+      }
+    } catch (err) {
+      showToast?.(`上传文件失败: ${err?.message || err}`, 'error')
+    } finally {
+      setTimeout(() => {
+        uploadProgress.active = false
+      }, 1200)
+      refresh(sessionId)
+    }
   }
 
   // 新建远程目录
@@ -281,6 +442,7 @@ export function useSFTP({ showToast }) {
 
   // 删除文件或目录
   async function removeEntry(sessionId, entry) {
+    if (!entry) return
     try {
       await RunTool(
         'ssh-client',
@@ -338,6 +500,10 @@ export function useSFTP({ showToast }) {
     saveFileEditor,
     downloadEntry,
     uploadFiles,
+    uploadNativeDir,
+    uploadNativeFiles,
+    uploadProgress,
+    cancelUpload,
     createFolder,
     removeEntry,
     renameEntry,

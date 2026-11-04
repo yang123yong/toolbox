@@ -1,6 +1,6 @@
-<!-- SFTPDrawer.vue: SFTP 远程文件分栏管理器 -->
+<!-- SFTPDrawer.vue: SFTP 远程文件分栏管理器 (支持单/多文件与文件夹递归上传及拖拽上传) -->
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
@@ -10,12 +10,27 @@ const props = defineProps({
 
 const emit = defineEmits(['close'])
 
-const fileInputRef = ref(null)
+const showUploadDropdown = ref(false)
+const isDraggingOver = ref(false)
+let dragCounter = 0
+
 const newFolderName = ref('')
 const showNewFolderModal = ref(false)
 const renameTarget = ref(null)
 const newRenameName = ref('')
 const showRenameModal = ref(false)
+const deleteConfirmTarget = ref(null)
+
+function openDeleteConfirm(entry) {
+  deleteConfirmTarget.value = entry
+}
+
+function confirmDelete() {
+  if (deleteConfirmTarget.value) {
+    props.sftp.removeEntry(props.sessionId, deleteConfirmTarget.value)
+    deleteConfirmTarget.value = null
+  }
+}
 
 function formatFileSize(bytes) {
   if (!bytes || bytes <= 0) return '0 B'
@@ -36,17 +51,137 @@ function getFileIcon(entry) {
   return 'file'
 }
 
-function handleFileInputChange(e) {
-  const files = e.target.files
-  if (files && files.length > 0) {
-    props.sftp.uploadFiles(props.sessionId, Array.from(files))
-  }
-  // 清空选择器以便重复选择同一文件
-  e.target.value = ''
+function triggerUploadFile() {
+  showUploadDropdown.value = false
+  props.sftp.uploadNativeFiles(props.sessionId)
 }
 
-function triggerUpload() {
-  fileInputRef.value?.click()
+function triggerUploadFolder() {
+  showUploadDropdown.value = false
+  props.sftp.uploadNativeDir(props.sessionId)
+}
+
+// 递归遍历通过拖拽拖入的文件/目录树
+async function getFilesFromDataTransfer(dataTransfer) {
+  const items = dataTransfer.items
+  if (!items || !items.length) {
+    return Array.from(dataTransfer.files || [])
+  }
+
+  const result = []
+
+  async function traverseEntry(entry, path = '') {
+    if (!entry) return
+    const currentPath = path ? `${path}/${entry.name}` : entry.name
+
+    if (entry.isFile) {
+      return new Promise((resolve) => {
+        entry.file(
+          (file) => {
+            Object.defineProperty(file, 'relativePath', {
+              value: currentPath,
+              writable: true,
+              configurable: true,
+            })
+            result.push(file)
+            resolve()
+          },
+          (err) => {
+            console.error('读取拖拽文件失败:', err)
+            resolve()
+          }
+        )
+      })
+    } else if (entry.isDirectory) {
+      const dirReader = entry.createReader()
+      let hasEntries = false
+
+      const readAllEntries = () => {
+        return new Promise((resolve) => {
+          dirReader.readEntries(
+            async (entries) => {
+              if (!entries || entries.length === 0) {
+                resolve()
+              } else {
+                hasEntries = true
+                for (const child of entries) {
+                  await traverseEntry(child, currentPath)
+                }
+                await readAllEntries()
+                resolve()
+              }
+            },
+            (err) => {
+              console.error('读取拖拽目录失败:', err)
+              resolve()
+            }
+          )
+        })
+      }
+
+      await readAllEntries()
+
+      // 若为空文件夹，则记录空文件夹标记以确保在远端自动创建
+      if (!hasEntries) {
+        result.push({
+          isEmptyDir: true,
+          name: entry.name,
+          relativePath: currentPath,
+        })
+      }
+    }
+  }
+
+  const entriesToProcess = []
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]
+    if (typeof item.webkitGetAsEntry === 'function') {
+      const entry = item.webkitGetAsEntry()
+      if (entry) entriesToProcess.push(entry)
+    }
+  }
+
+  if (entriesToProcess.length > 0) {
+    for (const entry of entriesToProcess) {
+      await traverseEntry(entry)
+    }
+    return result
+  }
+
+  return Array.from(dataTransfer.files || [])
+}
+
+function onDragEnter(e) {
+  e.preventDefault()
+  dragCounter++
+  if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+    isDraggingOver.value = true
+  }
+}
+
+function onDragOver(e) {
+  e.preventDefault()
+}
+
+function onDragLeave(e) {
+  e.preventDefault()
+  dragCounter--
+  if (dragCounter <= 0) {
+    isDraggingOver.value = false
+    dragCounter = 0
+  }
+}
+
+async function onDrop(e) {
+  e.preventDefault()
+  isDraggingOver.value = false
+  dragCounter = 0
+
+  if (!e.dataTransfer) return
+  const files = await getFilesFromDataTransfer(e.dataTransfer)
+  if (files && files.length > 0) {
+    props.sftp.uploadFiles(props.sessionId, files)
+  }
 }
 
 function openCreateFolder() {
@@ -72,11 +207,20 @@ function confirmRename() {
   showRenameModal.value = false
 }
 
-// 会话就绪时初次加载当前目录
+function onWindowClick() {
+  showUploadDropdown.value = false
+}
+
+// 会话就绪时初次加载当前目录与事件监听
 onMounted(() => {
+  window.addEventListener('click', onWindowClick)
   if (props.sessionId) {
     props.sftp.loadDir(props.sessionId, props.sftp.currentPath || '.')
   }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('click', onWindowClick)
 })
 
 watch(
@@ -118,22 +262,31 @@ watch(
           <IconBase name="plus" :size="13" />
         </button>
 
-        <button
-          class="sftp-icon-btn upload-btn"
-          title="上传本地文件到当前目录"
-          type="button"
-          @click="triggerUpload"
-        >
-          <IconBase name="file" :size="13" />
-          <span>上传</span>
-        </button>
-        <input
-          ref="fileInputRef"
-          type="file"
-          multiple
-          style="display: none;"
-          @change="handleFileInputChange"
-        />
+        <!-- 上传下拉操作 -->
+        <div class="sftp-upload-dropdown-wrap" @click.stop>
+          <button
+            class="sftp-icon-btn upload-btn"
+            title="上传本地文件或文件夹到当前目录"
+            type="button"
+            @click="showUploadDropdown = !showUploadDropdown"
+          >
+            <IconBase name="upload" :size="12" />
+            <span>上传</span>
+            <IconBase name="chevron-down" :size="10" />
+          </button>
+
+          <!-- 上传菜单 -->
+          <div v-if="showUploadDropdown" class="sftp-upload-menu">
+            <button class="upload-menu-item" type="button" @click="triggerUploadFile">
+              <IconBase name="file" :size="13" />
+              <span>上传文件...</span>
+            </button>
+            <button class="upload-menu-item" type="button" @click="triggerUploadFolder">
+              <IconBase name="folder" :size="13" />
+              <span>上传文件夹...</span>
+            </button>
+          </div>
+        </div>
 
         <button
           class="sftp-icon-btn close-btn"
@@ -209,8 +362,40 @@ watch(
       <span class="file-count-badge">{{ sftp.sortedFiles.length }} 项</span>
     </div>
 
-    <!-- 文件列表表格 -->
-    <div class="sftp-file-table-wrap">
+    <!-- 实时上传进度面板 -->
+    <div v-if="sftp.uploadProgress?.active" class="sftp-upload-progress-card">
+      <div class="sftp-progress-info">
+        <div class="sftp-progress-title">
+          <IconBase name="upload" :size="12" class="spin-icon" />
+          <span class="uploading-text">上传中 ({{ sftp.uploadProgress.current }}/{{ sftp.uploadProgress.total }})</span>
+          <span class="uploading-name" :title="sftp.uploadProgress.currentName">{{ sftp.uploadProgress.currentName }}</span>
+        </div>
+        <div class="sftp-progress-actions">
+          <span class="sftp-progress-percent">{{ sftp.uploadProgress.percent }}%</span>
+          <button class="sftp-progress-cancel-btn" type="button" @click="sftp.cancelUpload(sessionId)">取消</button>
+        </div>
+      </div>
+      <div class="sftp-progress-bar-track">
+        <div class="sftp-progress-bar-fill" :style="{ width: sftp.uploadProgress.percent + '%' }"></div>
+      </div>
+    </div>
+
+    <!-- 文件列表表格 (支持拖拽文件/文件夹批量上传) -->
+    <div
+      class="sftp-file-table-wrap"
+      :class="{ 'is-drag-over': isDraggingOver }"
+      @dragenter="onDragEnter"
+      @dragover="onDragOver"
+      @dragleave="onDragLeave"
+      @drop="onDrop"
+    >
+      <!-- 拖拽上传遮罩提示 -->
+      <div v-if="isDraggingOver" class="sftp-drop-overlay">
+        <IconBase name="upload" :size="32" class="drop-overlay-icon" />
+        <div class="drop-overlay-title">松开鼠标上传至当前目录</div>
+        <div class="drop-overlay-desc">支持单/多文件以及整层文件夹自动递归上传</div>
+      </div>
+
       <div v-if="sftp.loading && sftp.sortedFiles.length === 0" class="sftp-loading-state">
         <IconBase name="refresh" :size="20" class="spin-icon" />
         <span>正在读取目录...</span>
@@ -303,7 +488,7 @@ watch(
               class="row-btn del-btn"
               title="删除"
               type="button"
-              @click.stop="sftp.removeEntry(sessionId, entry)"
+              @click.stop="openDeleteConfirm(entry)"
             >
               <IconBase name="trash" :size="12" />
             </button>
@@ -346,6 +531,28 @@ watch(
         <div class="mini-modal-footer">
           <button class="ssh-btn cancel-btn" type="button" @click="showRenameModal = false">取消</button>
           <button class="ssh-btn primary-btn" type="button" @click="confirmRename">确认修改</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 删除确认弹窗 (UI 原生卡片风格，替代浏览器默认 window.confirm) -->
+    <div v-if="deleteConfirmTarget" class="ssh-modal-backdrop" @click.self="deleteConfirmTarget = null">
+      <div class="ssh-mini-modal delete-confirm-modal" @click.stop>
+        <div class="confirm-modal-header">
+          <div class="confirm-modal-icon danger">
+            <IconBase name="trash" :size="16" />
+          </div>
+          <h4 class="mini-modal-title">删除确认</h4>
+        </div>
+        <p class="confirm-modal-desc">
+          确定要彻底删除{{ deleteConfirmTarget.isDir ? '文件夹' : '文件' }}
+          <span class="delete-target-name">「{{ deleteConfirmTarget.name }}」</span>
+          {{ deleteConfirmTarget.isDir ? '及其内部所有文件' : '' }}吗？<br />
+          <span class="confirm-warning">此操作不可撤销，请谨慎操作。</span>
+        </p>
+        <div class="mini-modal-footer">
+          <button class="ssh-btn cancel-btn" type="button" @click="deleteConfirmTarget = null">取消</button>
+          <button class="ssh-btn danger-btn" type="button" @click="confirmDelete">确认删除</button>
         </div>
       </div>
     </div>
