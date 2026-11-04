@@ -254,8 +254,12 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 2. 分组过滤胶囊标签栏 (仅分组 > 1 时呈现) -->
-    <div v-if="groups.length > 1" class="sidebar-groups-bar">
+    <!-- 2. 分组过滤胶囊标签栏 (仅分组 > 1 时呈现，支持鼠标滚轮横向滚动) -->
+    <div
+      v-if="groups.length > 1"
+      class="sidebar-groups-bar"
+      @wheel.prevent="$event.currentTarget.scrollLeft += ($event.deltaY || $event.deltaX)"
+    >
       <button
         class="group-pill"
         :class="{ 'is-active': selectedGroup === 'all' }"

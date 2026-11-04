@@ -8,11 +8,16 @@ import { useToast } from '@/composables/useToast.js'
 import { useSSHHosts } from './composables/useSSHHosts.js'
 import { useSSHSessions } from './composables/useSSHSessions.js'
 import { useSFTP } from './composables/useSFTP.js'
+import { useSSHSnippets } from './composables/useSSHSnippets.js'
+import { useSSHSessionLogger } from './composables/useSSHSessionLogger.js'
 
 import SSHHostSidebar from './components/SSHHostSidebar.vue'
 import SSHTabBar from './components/SSHTabBar.vue'
 import SSHTerminalView from './components/SSHTerminalView.vue'
 import SFTPDrawer from './components/SFTPDrawer.vue'
+import SSHSnippetDrawer from './components/SSHSnippetDrawer.vue'
+import SSHSnippetParamModal from './components/SSHSnippetParamModal.vue'
+import SSHSessionLogModal from './components/SSHSessionLogModal.vue'
 import HostEditModal from './components/HostEditModal.vue'
 import SFTPFileEditorModal from './components/SFTPFileEditorModal.vue'
 
@@ -45,12 +50,16 @@ function setTerminalRef(sessionId, el) {
   }
 }
 
+// 4. 会话日志录制管理器
+const sessionLogger = useSSHSessionLogger({ showToast })
+
 // 终端输出分发回调
 function handleTerminalOutput(sessionId, text) {
   const term = terminalRefs.get(sessionId)
   if (term) {
     term.write(text)
   }
+  sessionLogger.appendLog(sessionId, text)
 }
 
 // 2. SSH 会话管理
@@ -73,6 +82,66 @@ const {
 
 // 3. SFTP 文件管理
 const sftp = useSFTP({ showToast })
+
+// 5. 常用指令簿管理
+const {
+  snippets,
+  groups: snippetGroups,
+  addSnippet,
+  updateSnippet,
+  deleteSnippet,
+  resetSnippets,
+  exportSnippetsJson,
+  importSnippetsJson,
+} = useSSHSnippets({ showToast })
+
+// 常用指令簿抽屉折叠展开控制 (本地记忆)
+const isSnippetDrawerOpen = ref(
+  localStorage.getItem('toolbox.ssh.snippet_drawer_open') === 'true'
+)
+
+function toggleSnippetDrawer() {
+  isSnippetDrawerOpen.value = !isSnippetDrawerOpen.value
+  try {
+    localStorage.setItem('toolbox.ssh.snippet_drawer_open', String(isSnippetDrawerOpen.value))
+  } catch {}
+}
+
+// 会话日志弹窗控制
+const isLogModalOpen = ref(false)
+
+// 动态参数替换弹窗控制
+const paramModalVisible = ref(false)
+const paramModalSnippet = ref(null)
+
+function handleOpenParamModal(snippet) {
+  paramModalSnippet.value = snippet
+  paramModalVisible.value = true
+}
+
+// 填入命令行（仅粘贴，不带回车，供用户人工二次确认）
+function handlePasteCommand(command) {
+  if (!activeSessionId.value) {
+    showToast('当前未连接任何 SSH 会话，请先连接主机', 'warn')
+    return
+  }
+  sendInput(activeSessionId.value, command)
+  const term = terminalRefs.get(activeSessionId.value)
+  term?.focus()
+  showToast('已填入命令行，请核对后按回车执行', 'info')
+}
+
+// 立即发送并回车执行
+function handleRunCommand(command) {
+  if (!activeSessionId.value) {
+    showToast('当前未连接任何 SSH 会话，请先连接主机', 'warn')
+    return
+  }
+  sendInput(activeSessionId.value, command + '\n')
+  const term = terminalRefs.get(activeSessionId.value)
+  term?.focus()
+  showToast('指令已发送执行', 'success')
+}
 
 // 活跃连接中的主机 ID 集合（供左侧列表高亮显示在线指示绿灯）
 const connectedHostIds = computed(() => {
@@ -239,10 +308,15 @@ function handleSelectTab(sessionId) {
           :active-session-id="activeSessionId"
           :active-session="activeSession"
           :is-sidebar-collapsed="isSidebarCollapsed"
+          :is-snippet-open="isSnippetDrawerOpen"
+          :is-recording="sessionLogger.getSessionRecord(activeSessionId)?.isRecording"
+          :recording-duration="sessionLogger.formatDuration(sessionLogger.getSessionRecord(activeSessionId)?.durationSeconds || 0)"
           @toggle-sidebar="toggleSidebarCollapse"
           @select-tab="handleSelectTab"
           @close-tab="closeTab"
           @toggle-sftp="toggleSftp"
+          @toggle-snippets="toggleSnippetDrawer"
+          @open-log-modal="isLogModalOpen = true"
           @reconnect="reconnectSession"
           @disconnect="disconnectSession"
           @clear-terminal="handleClearTerminal"
@@ -297,10 +371,44 @@ function handleSelectTab(sessionId) {
               :sftp="sftp"
               @close="s.sftpOpen = false"
             />
+
+            <!-- SSH 常用指令簿抽屉 -->
+            <SSHSnippetDrawer
+              v-if="isSnippetDrawerOpen"
+              :snippets="snippets"
+              :groups="snippetGroups"
+              @close="isSnippetDrawerOpen = false"
+              @paste-command="handlePasteCommand"
+              @run-command="handleRunCommand"
+              @open-param-modal="handleOpenParamModal"
+              @add-snippet="addSnippet"
+              @edit-snippet="updateSnippet"
+              @delete-snippet="deleteSnippet"
+              @reset-snippets="resetSnippets"
+              @export-snippets="exportSnippetsJson"
+              @import-snippets="importSnippetsJson"
+            />
           </div>
         </template>
       </div>
     </div>
+
+    <!-- 动态参数替换弹窗 -->
+    <SSHSnippetParamModal
+      :visible="paramModalVisible"
+      :snippet="paramModalSnippet"
+      @close="paramModalVisible = false"
+      @paste="handlePasteCommand"
+      @run="handleRunCommand"
+    />
+
+    <!-- 会话日志管理弹窗 -->
+    <SSHSessionLogModal
+      :visible="isLogModalOpen"
+      :session="activeSession"
+      :logger="sessionLogger"
+      @close="isLogModalOpen = false"
+    />
 
     <!-- 主机配置编辑模态框 -->
     <HostEditModal

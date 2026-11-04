@@ -1,9 +1,12 @@
-<!-- SSHTerminalView.vue: Xterm.js 交互式终端容器组件 -->
+<!-- SSHTerminalView.vue: Xterm.js 交互式终端容器组件，支持系统剪贴板原生联动与右键快捷菜单 -->
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
+import { ClipboardGetText, ClipboardSetText } from '@wailsjs/runtime/runtime'
+import { useToast } from '@/composables/useToast.js'
+import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -11,6 +14,7 @@ const props = defineProps({
 
 const emit = defineEmits(['input', 'resize'])
 
+const { showToast } = useToast()
 const terminalContainerRef = ref(null)
 let terminal = null
 let fitAddon = null
@@ -44,6 +48,110 @@ const darkTheme = {
   scrollbarSliderActiveBackground: 'rgba(255, 255, 255, 0.65)',
 }
 
+// 复制选中文本到系统剪贴板 (优先 Wails 本地 Win32 API，回退至浏览器 Clipboard API)
+async function copyText(text, tip = '已成功复制选中文本') {
+  if (!text) return false
+  let success = false
+  try {
+    if (ClipboardSetText) {
+      await ClipboardSetText(String(text))
+      success = true
+    }
+  } catch (e) {}
+
+  if (!success && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(String(text))
+      success = true
+    } catch (e) {}
+  }
+
+  if (success) {
+    if (tip) showToast(tip, 'success')
+    return true
+  }
+  showToast('复制失败，请检查剪贴板权限', 'error')
+  return false
+}
+
+// 从系统剪贴板读取文本并输入至终端
+async function pasteClipboard() {
+  let text = ''
+  try {
+    if (ClipboardGetText) {
+      text = await ClipboardGetText()
+    }
+  } catch (e) {}
+
+  if (!text && navigator.clipboard?.readText) {
+    try {
+      text = await navigator.clipboard.readText()
+    } catch (e) {}
+  }
+
+  if (text) {
+    emit('input', text)
+    terminal?.focus()
+  } else {
+    showToast('剪贴板中无文本内容', 'info')
+  }
+}
+
+// 右键快捷菜单状态管理
+const contextMenuVisible = ref(false)
+const contextMenuX = ref(0)
+const contextMenuY = ref(0)
+const hasSelection = ref(false)
+
+function handleContextMenu(e) {
+  e.preventDefault()
+  hasSelection.value = !!terminal?.hasSelection()
+  const x = Math.min(e.clientX, window.innerWidth - 190)
+  const y = Math.min(e.clientY, window.innerHeight - 220)
+  contextMenuX.value = x
+  contextMenuY.value = y
+  contextMenuVisible.value = true
+}
+
+function closeContextMenu() {
+  contextMenuVisible.value = false
+}
+
+async function handleMenuCopy() {
+  if (terminal?.hasSelection()) {
+    await copyText(terminal.getSelection())
+  }
+  closeContextMenu()
+  terminal?.focus()
+}
+
+async function handleMenuPaste() {
+  closeContextMenu()
+  await pasteClipboard()
+}
+
+async function handleMenuCopyAndPaste() {
+  if (terminal?.hasSelection()) {
+    const text = terminal.getSelection()
+    await copyText(text, '')
+    emit('input', text)
+  }
+  closeContextMenu()
+  terminal?.focus()
+}
+
+function handleMenuSelectAll() {
+  terminal?.selectAll()
+  closeContextMenu()
+  terminal?.focus()
+}
+
+function handleMenuClear() {
+  terminal?.clear()
+  closeContextMenu()
+  terminal?.focus()
+}
+
 function initTerminal() {
   if (!terminalContainerRef.value) return
 
@@ -63,6 +171,39 @@ function initTerminal() {
 
   terminal.open(terminalContainerRef.value)
   fitAddon.fit()
+
+  // 快捷键拦截与剪贴板增强
+  terminal.attachCustomKeyEventHandler((e) => {
+    if (e.type !== 'keydown') return true
+
+    // 1. Ctrl+C 或 Ctrl+Shift+C: 若终端有选中文本则复制，若无选中文本则保留默认行为 (向远端发送 SIGINT 中断信号)
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
+      if (terminal.hasSelection()) {
+        copyText(terminal.getSelection())
+        return false // 阻止默认的 ^C 中断字符
+      }
+      return true
+    }
+
+    // 2. Ctrl+V 或 Ctrl+Shift+V 或 Shift+Insert: 粘贴剪贴板内容到终端
+    if (
+      ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V')) ||
+      (e.shiftKey && e.key === 'Insert')
+    ) {
+      pasteClipboard()
+      return false // 阻止默认的 ^V 字符
+    }
+
+    // 3. Ctrl+Insert: 经典 Linux 复制
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Insert') {
+      if (terminal.hasSelection()) {
+        copyText(terminal.getSelection())
+        return false
+      }
+    }
+
+    return true
+  })
 
   // 监听前端击键输入并派发给后端
   terminal.onData((data) => {
@@ -128,10 +269,14 @@ defineExpose({
 onMounted(() => {
   initTerminal()
   window.addEventListener('resize', handleWindowResize)
+  window.addEventListener('click', closeContextMenu)
+  window.addEventListener('blur', closeContextMenu)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleWindowResize)
+  window.removeEventListener('click', closeContextMenu)
+  window.removeEventListener('blur', closeContextMenu)
   if (resizeObserver) {
     resizeObserver.disconnect()
     resizeObserver = null
@@ -144,8 +289,66 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="ssh-terminal-view">
+  <div class="ssh-terminal-view" @contextmenu.prevent="handleContextMenu">
     <div ref="terminalContainerRef" class="xterm-mount-container" @click="focus"></div>
+
+    <!-- 终端右键快捷菜单 -->
+    <div
+      v-if="contextMenuVisible"
+      class="ssh-context-menu"
+      :style="{ left: `${contextMenuX}px`, top: `${contextMenuY}px` }"
+      @click.stop
+    >
+      <div class="context-menu-header">
+        <IconBase name="terminal" :size="12" />
+        <span class="menu-host-title">终端快捷操作</span>
+      </div>
+
+      <div class="context-menu-divider"></div>
+
+      <!-- 复制 -->
+      <button
+        class="context-menu-item"
+        type="button"
+        :disabled="!hasSelection"
+        :style="!hasSelection ? { opacity: 0.5, cursor: 'not-allowed' } : {}"
+        @click="handleMenuCopy"
+      >
+        <IconBase name="copy" :size="13" class="menu-icon" />
+        <span>复制 (Ctrl+C)</span>
+      </button>
+
+      <!-- 粘贴 -->
+      <button class="context-menu-item" type="button" @click="handleMenuPaste">
+        <IconBase name="download" :size="13" class="menu-icon" />
+        <span>粘贴 (Ctrl+V)</span>
+      </button>
+
+      <!-- 复制并立即粘贴 -->
+      <button
+        v-if="hasSelection"
+        class="context-menu-item"
+        type="button"
+        @click="handleMenuCopyAndPaste"
+      >
+        <IconBase name="lightning" :size="13" class="menu-icon" />
+        <span>复制并发送</span>
+      </button>
+
+      <div class="context-menu-divider"></div>
+
+      <!-- 全选 -->
+      <button class="context-menu-item" type="button" @click="handleMenuSelectAll">
+        <IconBase name="columns" :size="13" class="menu-icon" />
+        <span>全选</span>
+      </button>
+
+      <!-- 清屏 -->
+      <button class="context-menu-item" type="button" @click="handleMenuClear">
+        <IconBase name="trash" :size="13" class="menu-icon" />
+        <span>清空屏幕</span>
+      </button>
+    </div>
   </div>
 </template>
 

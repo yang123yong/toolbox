@@ -7,12 +7,17 @@ const props = defineProps({
   activeSessionId: { type: String, default: '' },
   activeSession: { type: Object, default: () => null },
   isSidebarCollapsed: { type: Boolean, default: false },
+  isSnippetOpen: { type: Boolean, default: false },
+  isRecording: { type: Boolean, default: false },
+  recordingDuration: { type: String, default: '' },
 })
 
 const emit = defineEmits([
   'select-tab',
   'close-tab',
   'toggle-sftp',
+  'toggle-snippets',
+  'open-log-modal',
   'reconnect',
   'disconnect',
   'clear-terminal',
@@ -47,8 +52,11 @@ const emit = defineEmits([
       <span v-if="isSidebarCollapsed" class="tb-sidebar-text">主机</span>
     </button>
 
-    <!-- 左侧会话标签页列表 -->
-    <div class="tabs-scroll-wrap">
+    <!-- 左侧会话标签页列表 (支持鼠标滚轮横向滚动) -->
+    <div
+      class="tabs-scroll-wrap"
+      @wheel.prevent="$event.currentTarget.scrollLeft += ($event.deltaY || $event.deltaX)"
+    >
       <div
         v-for="s in sessions"
         :key="s.id"
@@ -85,6 +93,31 @@ const emit = defineEmits([
       >
         <IconBase name="folder-open" :size="13" />
         <span>SFTP 文件</span>
+      </button>
+
+      <!-- 常用指令簿开关 -->
+      <button
+        class="tb-action-btn snippet-toggle-btn"
+        :class="{ 'is-active': isSnippetOpen }"
+        type="button"
+        :title="isSnippetOpen ? '收起常用指令簿' : '打开常用指令簿'"
+        @click="emit('toggle-snippets')"
+      >
+        <IconBase name="code" :size="13" />
+        <span>常用指令</span>
+      </button>
+
+      <!-- 会话日志录制与导出 -->
+      <button
+        class="tb-action-btn log-btn"
+        :class="{ 'is-recording': isRecording }"
+        type="button"
+        :title="isRecording ? `当前正在录制 (${recordingDuration})，点击管理` : '打开会话日志管理器'"
+        @click="emit('open-log-modal')"
+      >
+        <span v-if="isRecording" class="rec-dot"></span>
+        <IconBase v-else name="file" :size="13" />
+        <span>{{ isRecording ? `录制中 ${recordingDuration}` : '会话日志' }}</span>
       </button>
 
       <span class="tb-divider"></span>

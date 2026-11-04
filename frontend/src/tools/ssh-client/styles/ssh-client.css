@@ -9,5 +9,7 @@
 @import './tabbar.css';
 @import './terminal.css';
 @import './sftp.css';
+@import './snippets.css';
+@import './session-log.css';
 @import './modals.css';
 @import './theme.css';
