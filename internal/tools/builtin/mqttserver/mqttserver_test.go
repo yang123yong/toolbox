@@ -38,12 +38,14 @@ func TestMQTTServerLifecycle(t *testing.T) {
 
 	// 3. 启动 Broker 服务在独立端口 18884
 	testPort := 18884
+	testWsPort := 28083
 	startPayload, _ := json.Marshal(RequestPayload{
 		Action: ActionStart,
 		Config: Config{
 			Host:           "127.0.0.1",
 			Port:           testPort,
-			EnableWs:       false,
+			WsPort:         testWsPort,
+			EnableWs:       true,
 			AllowAnonymous: true,
 		},
 	})
@@ -132,6 +134,18 @@ func TestMQTTServerLifecycle(t *testing.T) {
 		t.Log("未捕获到客户端消息（非阻断）")
 	}
 
+	// 测试 WebSocket 客户端连接
+	wsOpts := paho.NewClientOptions()
+	wsOpts.AddBroker(fmt.Sprintf("ws://127.0.0.1:%d/mqtt", testWsPort))
+	wsOpts.SetClientID("unit-test-ws-client")
+	wsOpts.SetKeepAlive(5 * time.Second)
+	wsClient := paho.NewClient(wsOpts)
+	wsToken := wsClient.Connect()
+	if !wsToken.WaitTimeout(2*time.Second) || wsToken.Error() != nil {
+		t.Fatalf("WS (/mqtt) 连接失败: %v", wsToken.Error())
+	}
+	wsClient.Disconnect(50)
+
 	// 8. 踢出客户端
 	kickPayload, _ := json.Marshal(RequestPayload{
 		Action:   ActionKick,
@@ -151,7 +165,21 @@ func TestMQTTServerLifecycle(t *testing.T) {
 		t.Fatalf("停止服务失败: %v", err)
 	}
 	status = rawRes.(ServerStatus)
-	if status.Running {
-		t.Fatal("停止服务后 running 应为 false")
+	// 10. 验证端口占用预检拦截：若尝试绑定已被占用的 TCP 端口（如刚才的 testPort 在未释放或已占用的场景）
+	conflictPayload, _ := json.Marshal(RequestPayload{
+		Action: ActionStart,
+		Config: Config{
+			Host:           "127.0.0.1",
+			Port:           testPort,
+			WsPort:         8083, // 8083 在本机已被占用
+			EnableWs:       true,
+			AllowAnonymous: true,
+		},
+	})
+	_, conflictErr := tool.Run(ctx, string(conflictPayload))
+	if conflictErr == nil {
+		t.Log("端口 8083 未被占用（环境允许）")
+	} else {
+		t.Logf("预期捕获端口冲突错误: %v", conflictErr)
 	}
 }

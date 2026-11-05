@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"sort"
 	"strings"
 	"time"
@@ -30,6 +31,24 @@ func (t *Tool) startServerLocked(cfg Config) error {
 		cfg.WsPort = 8083
 	}
 
+	// 0. 启动前端口占用预检，防止后台监听静默崩溃
+	tcpAddr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
+	if ln, err := net.Listen("tcp", tcpAddr); err != nil {
+		return fmt.Errorf("TCP 监听端口 %d 已被占用或无权限监听: %w", cfg.Port, err)
+	} else {
+		_ = ln.Close()
+	}
+
+	var wsAddr string
+	if cfg.EnableWs {
+		wsAddr = fmt.Sprintf("%s:%d", cfg.Host, cfg.WsPort)
+		if ln, err := net.Listen("tcp", wsAddr); err != nil {
+			return fmt.Errorf("WebSocket 端口 %d 已被占用 (如后台 EMQX/WSL 等服务)，请更换其他端口 (如 8085 或 18084): %w", cfg.WsPort, err)
+		} else {
+			_ = ln.Close()
+		}
+	}
+
 	// 1. 初始化 Broker 实例（开启 InlineClient 供服务端主动发布，静音默认日志）
 	server := mqtt.New(&mqtt.Options{
 		InlineClient: true,
@@ -43,7 +62,6 @@ func (t *Tool) startServerLocked(cfg Config) error {
 	}
 
 	// 3. 配置 TCP 监听器
-	tcpAddr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
 	tcpListener := listeners.NewTCP(listeners.Config{
 		ID:      "tcp",
 		Address: tcpAddr,
@@ -54,7 +72,6 @@ func (t *Tool) startServerLocked(cfg Config) error {
 
 	// 4. 配置 WebSocket 监听器（可选）
 	if cfg.EnableWs {
-		wsAddr := fmt.Sprintf("%s:%d", cfg.Host, cfg.WsPort)
 		wsListener := listeners.NewWebsocket(listeners.Config{
 			ID:      "ws",
 			Address: wsAddr,
