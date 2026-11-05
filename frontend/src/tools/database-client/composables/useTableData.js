@@ -60,6 +60,7 @@ async function fetchTableData(tab) {
     if (res) {
       tab.columns = res.columns || res.result?.columns || []
       tab.columnTypes = res.columnTypes || res.result?.columnTypes || []
+      tab.columnComments = res.columnComments || res.result?.columnComments || {}
       const typesMap = {}
       if (Array.isArray(tab.columns) && Array.isArray(tab.columnTypes)) {
         tab.columns.forEach((c, idx) => {

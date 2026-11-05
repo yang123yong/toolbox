@@ -35,8 +35,7 @@
   top: calc(100% + 4px);
   right: 0;
   z-index: 1200;
-  min-width: 240px;
-  max-width: 300px;
+  width: 290px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -103,7 +102,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 6px;
+  padding: 4px 8px;
   border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
@@ -122,9 +121,22 @@
 }
 .col-vis-item .col-name {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.col-vis-item .col-comment {
+  flex-shrink: 0;
+  max-width: 110px;
+  margin-left: auto;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #64748b;
+  padding-left: 6px;
 }
 
 /* 3. SQL 控制台历史记录按钮与徽标 */
@@ -384,6 +396,9 @@ html[data-theme="dark"] .col-vis-item {
 }
 html[data-theme="dark"] .col-vis-item:hover {
   background: #334155;
+}
+html[data-theme="dark"] .col-vis-item .col-comment {
+  color: #94a3b8;
 }
 html[data-theme="dark"] .history-count-badge {
   background: #334155;

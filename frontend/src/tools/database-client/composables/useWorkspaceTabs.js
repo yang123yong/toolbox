@@ -122,6 +122,8 @@ export function useWorkspaceTabs({
       sortDir: 'ASC',
       filter: '',
       columns: [],
+      columnTypes: [],
+      columnComments: {},
       primaryKeys: [],
       rows: [],
       totalRows: 0,

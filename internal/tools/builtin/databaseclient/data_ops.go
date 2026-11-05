@@ -77,6 +77,29 @@ func (t *Tool) handleGetTableData(ctx context.Context, req RequestPayload) (any,
 		}
 	}
 
+	// 获取字段注释说明 (MySQL/PostgreSQL 等)
+	columnComments := make(map[string]string)
+	if dbType != "sqlite" && dbType != "sqlite3" {
+		commentQuery := `
+			SELECT COLUMN_NAME, IFNULL(COLUMN_COMMENT, '')
+			FROM information_schema.COLUMNS
+			WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?;
+		`
+		cRows, _ := c.db.QueryContext(ctx, commentQuery, req.Database, req.Table)
+		if cRows != nil {
+			for cRows.Next() {
+				var colName, comment string
+				if err := cRows.Scan(&colName, &comment); err == nil {
+					trimmed := strings.TrimSpace(comment)
+					if trimmed != "" {
+						columnComments[colName] = trimmed
+					}
+				}
+			}
+			_ = cRows.Close()
+		}
+	}
+
 	// 动态排序构建
 	orderClause := ""
 	if req.SortCol != "" {
@@ -122,18 +145,19 @@ func (t *Tool) handleGetTableData(ctx context.Context, req RequestPayload) (any,
 	res.IsQuery = true
 
 	return map[string]any{
-		"ok":          true,
-		"columns":     res.Columns,
-		"columnTypes": res.ColumnTypes,
-		"primaryKeys": primaryKeys,
-		"rows":        res.Rows,
-		"totalRows":   totalCount,
-		"executionMs": res.ExecutionMs,
-		"result":      res,
-		"page":        page,
-		"pageSize":    pageSize,
-		"database":    req.Database,
-		"table":       req.Table,
+		"ok":             true,
+		"columns":        res.Columns,
+		"columnTypes":    res.ColumnTypes,
+		"columnComments": columnComments,
+		"primaryKeys":    primaryKeys,
+		"rows":           res.Rows,
+		"totalRows":      totalCount,
+		"executionMs":    res.ExecutionMs,
+		"result":         res,
+		"page":           page,
+		"pageSize":       pageSize,
+		"database":       req.Database,
+		"table":          req.Table,
 	}, nil
 }
 

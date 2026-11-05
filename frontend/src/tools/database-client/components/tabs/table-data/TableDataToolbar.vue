@@ -1,12 +1,12 @@
 <!-- 数据表工具栏总装组件：汇聚刷新、增删改查动作、WHERE筛选器、自定义显示列、数据导出与快捷复制 -->
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import TableWhereFilter from './TableWhereFilter.vue'
 
 const colVisibilityFilterText = ref('')
 
-defineProps({
+const props = defineProps({
   currentTab: { type: Object, required: true },
   fetchTableData: { type: Function, required: true },
   addNewDraftRow: { type: Function, required: true },
@@ -43,6 +43,36 @@ defineProps({
   toggleInsertDropdown: { type: Function, required: true },
   handleCopyInsert: { type: Function, required: true },
   openTableSchemaTab: { type: Function, required: true },
+})
+
+function getColumnComment(col) {
+  if (!props.currentTab || !col) return ''
+  if (props.currentTab.columnComments && props.currentTab.columnComments[col]) {
+    return props.currentTab.columnComments[col]
+  }
+  if (props.currentTab.schema && Array.isArray(props.currentTab.schema.columns)) {
+    const colInfo = props.currentTab.schema.columns.find((c) => c.name === col || c.Name === col)
+    if (colInfo && (colInfo.comment || colInfo.Comment)) {
+      return colInfo.comment || colInfo.Comment
+    }
+  }
+  return ''
+}
+
+function getColumnTooltip(col) {
+  const comment = getColumnComment(col)
+  return comment ? `${col} (${comment})` : col
+}
+
+const filteredColumns = computed(() => {
+  if (!props.currentTab?.columns) return []
+  const q = colVisibilityFilterText.value.trim().toLowerCase()
+  if (!q) return props.currentTab.columns
+  return props.currentTab.columns.filter((col) => {
+    if (col.toLowerCase().includes(q)) return true
+    const comment = getColumnComment(col)
+    return comment && comment.toLowerCase().includes(q)
+  })
 })
 
 function handleToolbarWheel(e) {
@@ -160,15 +190,16 @@ function handleToolbarWheel(e) {
               v-model="colVisibilityFilterText"
               type="text"
               class="col-vis-search-input"
-              placeholder="搜索字段名..."
+              placeholder="搜索字段名或列说明..."
             />
           </div>
           <div class="col-vis-list">
             <label
-              v-for="col in currentTab.columns.filter(c => !colVisibilityFilterText || c.toLowerCase().includes(colVisibilityFilterText.toLowerCase()))"
+              v-for="col in filteredColumns"
               :key="col"
               class="col-vis-item"
               :class="{ 'is-pk': currentTab.primaryKeys.includes(col) }"
+              :title="getColumnTooltip(col)"
             >
               <input
                 type="checkbox"
@@ -177,7 +208,14 @@ function handleToolbarWheel(e) {
                 @change="toggleColumnVisible(currentTab, col)"
               />
               <IconBase v-if="currentTab.primaryKeys.includes(col)" name="key" :size="11" class="pk-icon" title="主键列默认常显" />
-              <span class="col-name" :title="col">{{ col }}</span>
+              <span class="col-name">{{ col }}</span>
+              <span
+                v-if="getColumnComment(col)"
+                class="col-comment"
+                :title="getColumnComment(col)"
+              >
+                {{ getColumnComment(col) }}
+              </span>
             </label>
           </div>
         </div>
