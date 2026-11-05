@@ -1,0 +1,969 @@
+/* MQTT 服务端独立样式表：命名空间隔离于 .mqtt-server-tool，高保真浅色与深色主题适配 */
+.mqtt-server-tool {
+  --ms-text: var(--text, #1e293b);
+  --ms-text-muted: var(--text-muted, #64748b);
+  --ms-bg-card: var(--bg-card, #ffffff);
+  --ms-bg-card-sub: var(--bg-sub, #f8fafc);
+  --ms-border: var(--border, #e2e8f0);
+  --ms-accent: var(--accent, #3b82f6);
+  --ms-accent-bg: rgba(59, 130, 246, 0.08);
+  --ms-success: #10b981;
+  --ms-success-bg: rgba(16, 185, 129, 0.1);
+  --ms-danger: #ef4444;
+  --ms-danger-bg: rgba(239, 68, 68, 0.1);
+  --ms-warning: #f59e0b;
+  --ms-warning-bg: rgba(245, 158, 11, 0.1);
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+html[data-theme="dark"] .mqtt-server-tool {
+  --ms-text: #f1f5f9;
+  --ms-text-muted: #94a3b8;
+  --ms-bg-card: #1e293b;
+  --ms-bg-card-sub: #0f172a;
+  --ms-border: #334155;
+  --ms-accent-bg: rgba(59, 130, 246, 0.18);
+  --ms-success-bg: rgba(16, 185, 129, 0.18);
+  --ms-danger-bg: rgba(239, 68, 68, 0.18);
+  --ms-warning-bg: rgba(245, 158, 11, 0.18);
+}
+
+/* ==================== 1. 顶部控制与状态栏 ==================== */
+.ms-header-card {
+  background: var(--ms-bg-card);
+  border: 1px solid var(--ms-border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+/* 第一行：标题状态与动作（左右分开，动作永不折行） */
+.ms-header-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+}
+
+.ms-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ms-server-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--ms-bg-card-sub);
+  border: 1px solid var(--ms-border);
+  color: var(--ms-text-muted);
+  white-space: nowrap;
+}
+
+.ms-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+  transition: all 0.2s ease;
+}
+
+.ms-server-status-pill.is-running {
+  background: var(--ms-success-bg);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: var(--ms-success);
+}
+
+.ms-server-status-pill.is-running .ms-status-dot {
+  background: var(--ms-success);
+  box-shadow: 0 0 8px var(--ms-success);
+}
+
+.ms-status-ports {
+  font-size: 11.5px;
+  font-family: monospace;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.ms-header-tagline {
+  font-size: 12px;
+  color: var(--ms-text-muted);
+}
+
+.ms-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 第二行：参数配置条带（统一视觉容器，左右分区规整） */
+.ms-config-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 6px 12px;
+  background: var(--ms-bg-card-sub);
+  border: 1px solid var(--ms-border);
+  border-radius: 6px;
+  transition: opacity 0.2s ease;
+}
+
+.ms-config-bar.is-disabled {
+  opacity: 0.85;
+}
+
+.ms-input-cluster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-cluster-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ms-text-muted);
+  white-space: nowrap;
+}
+
+.ms-cluster-subfield {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ms-cluster-sublabel {
+  font-size: 11.5px;
+  color: var(--ms-text-muted);
+}
+
+/* 复合输入框 (Host : Port) */
+.ms-input-compound {
+  display: inline-flex;
+  align-items: center;
+  background: var(--ms-bg-card);
+  border: 1px solid var(--ms-border);
+  border-radius: 6px;
+  overflow: hidden;
+  height: 28px;
+  box-sizing: border-box;
+}
+
+.ms-input-compound:focus-within {
+  border-color: var(--ms-accent);
+}
+
+.ms-compound-input {
+  border: none;
+  background: transparent;
+  color: var(--ms-text);
+  font-size: 12px;
+  padding: 0 8px;
+  height: 100%;
+  outline: none;
+  font-family: inherit;
+}
+
+.ms-compound-host {
+  width: 90px;
+}
+
+.ms-compound-port {
+  width: 60px;
+  text-align: center;
+  font-family: monospace;
+}
+
+.ms-compound-sep {
+  color: var(--ms-text-muted);
+  font-weight: 600;
+  padding: 0 2px;
+}
+
+.ms-bar-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--ms-border);
+}
+
+.ms-auth-fields-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-input-auth {
+  width: 80px;
+  height: 26px;
+  box-sizing: border-box;
+}
+
+/* 基础通用输入组件 */
+.ms-input {
+  background: var(--ms-bg-card);
+  border: 1px solid var(--ms-border);
+  border-radius: 6px;
+  color: var(--ms-text);
+  padding: 4px 8px;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.15s ease;
+  font-family: inherit;
+}
+
+.ms-input:focus {
+  border-color: var(--ms-accent);
+}
+
+.ms-input-sm {
+  width: 64px;
+  text-align: center;
+  font-family: monospace;
+  height: 26px;
+  box-sizing: border-box;
+}
+
+.ms-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ms-text);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.ms-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.ms-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ms-btn-primary {
+  background: var(--ms-accent);
+  color: #ffffff;
+  border-color: var(--ms-accent);
+}
+
+.ms-btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+}
+
+.ms-btn-danger {
+  background: var(--ms-danger);
+  color: #ffffff;
+  border-color: var(--ms-danger);
+}
+
+.ms-btn-danger:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.ms-btn-outline {
+  background: transparent;
+  border-color: var(--ms-border);
+  color: var(--ms-text);
+}
+
+.ms-btn-outline:hover:not(:disabled) {
+  background: var(--ms-bg-card-sub);
+}
+
+/* 关键纯图标按钮尺寸防护 */
+.ms-icon-btn {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  min-width: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid var(--ms-border);
+  color: var(--ms-text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ms-icon-btn:hover:not(:disabled) {
+  background: var(--ms-bg-card-sub);
+  color: var(--ms-text);
+}
+
+.ms-icon-btn.is-active {
+  color: var(--ms-accent) !important;
+  border-color: rgba(59, 130, 246, 0.4) !important;
+  background: var(--ms-accent-bg) !important;
+}
+
+.ms-icon-btn-danger:hover {
+  color: var(--ms-danger) !important;
+  border-color: rgba(239, 68, 68, 0.4) !important;
+  background: var(--ms-danger-bg) !important;
+}
+
+/* 第三行：状态指标条 */
+.ms-metrics-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ms-border);
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.ms-metric-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ms-text-muted);
+}
+
+.ms-metric-val {
+  font-weight: 600;
+  color: var(--ms-text);
+  font-family: monospace;
+}
+
+.ms-metric-dot {
+  color: var(--ms-border);
+  font-weight: bold;
+}
+
+/* ==================== 2. 主体双栏布局 ==================== */
+.ms-main-grid {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 900px) {
+  .ms-main-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+}
+
+/* 左侧/客户端卡片 */
+.ms-clients-card,
+.ms-messages-card {
+  background: var(--ms-bg-card);
+  border: 1px solid var(--ms-border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.ms-card-header {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ms-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.ms-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ms-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ms-badge-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--ms-accent-bg);
+  color: var(--ms-accent);
+}
+
+/* 客户端列表滚动区 */
+.ms-clients-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ms-client-item {
+  background: var(--ms-bg-card-sub);
+  border: 1px solid var(--ms-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.ms-client-item:hover {
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.ms-client-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ms-client-id {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ms-text);
+  font-family: monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-client-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ms-mini-tag {
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--ms-bg-card);
+  border: 1px solid var(--ms-border);
+  color: var(--ms-text-muted);
+  white-space: nowrap;
+}
+
+.ms-client-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ms-text-muted);
+}
+
+.ms-client-subs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--ms-border);
+}
+
+.ms-client-subs-title {
+  font-size: 10.5px;
+  color: var(--ms-text-muted);
+}
+
+.ms-client-sub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--ms-bg-card);
+  border: 1px solid var(--ms-border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--ms-accent);
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ms-kick-btn {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--ms-danger-bg);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--ms-danger);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ms-kick-btn:hover {
+  background: var(--ms-danger);
+  color: #ffffff;
+}
+
+/* ==================== 3. 消息抓包流面板 ==================== */
+.ms-stream-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-stream-tabs {
+  display: flex;
+  align-items: center;
+  background: var(--ms-bg-card-sub);
+  border: 1px solid var(--ms-border);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.ms-stream-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--ms-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.ms-stream-tab-btn:hover {
+  color: var(--ms-text);
+}
+
+.ms-stream-tab-btn.is-active {
+  background: var(--ms-bg-card);
+  color: var(--ms-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.ms-tab-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 10px;
+  background: var(--ms-border);
+  color: var(--ms-text);
+  font-family: monospace;
+}
+
+.ms-stream-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.ms-search-input {
+  width: 140px;
+  padding: 3px 6px;
+  font-size: 11.5px;
+  height: 26px;
+  box-sizing: border-box;
+}
+
+.ms-select {
+  background: var(--ms-bg-card-sub);
+  border: 1px solid var(--ms-border);
+  border-radius: 6px;
+  color: var(--ms-text);
+  padding: 2px 6px;
+  font-size: 11.5px;
+  height: 26px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.ms-select-filter {
+  width: 95px;
+}
+
+.ms-select-fmt {
+  width: 94px;
+}
+
+.ms-msg-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* 单条消息日志卡片 */
+.ms-msg-item {
+  background: var(--ms-bg-card-sub);
+  border: 1px solid var(--ms-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: inherit;
+  transition: background-color 0.12s ease;
+}
+
+.ms-msg-item:hover {
+  background: rgba(59, 130, 246, 0.03);
+}
+
+.ms-msg-item.is-publish {
+  border-left: 3px solid var(--ms-accent);
+}
+
+.ms-msg-item.is-connect {
+  border-left: 3px solid var(--ms-success);
+}
+
+.ms-msg-item.is-disconnect {
+  border-left: 3px solid var(--ms-danger);
+}
+
+.ms-msg-item.is-subscribe,
+.ms-msg-item.is-unsubscribe {
+  border-left: 3px solid var(--ms-warning);
+}
+
+.ms-msg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ms-msg-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ms-type-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.ms-type-badge.type-publish {
+  background: var(--ms-accent-bg);
+  color: var(--ms-accent);
+}
+
+.ms-type-badge.type-connect {
+  background: var(--ms-success-bg);
+  color: var(--ms-success);
+}
+
+.ms-type-badge.type-disconnect {
+  background: var(--ms-danger-bg);
+  color: var(--ms-danger);
+}
+
+.ms-type-badge.type-subscribe,
+.ms-type-badge.type-unsubscribe {
+  background: var(--ms-warning-bg);
+  color: var(--ms-warning);
+}
+
+.ms-topic-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: monospace;
+  color: var(--ms-text);
+  word-break: break-all;
+}
+
+.ms-retain-tag {
+  background: var(--ms-warning-bg);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--ms-warning);
+  font-weight: 600;
+}
+
+.ms-sender-tag {
+  font-size: 10.5px;
+  color: var(--ms-text-muted);
+  font-family: monospace;
+}
+
+.ms-msg-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ms-copy-mini-btn {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+}
+
+.ms-time-stamp {
+  font-size: 11px;
+  color: var(--ms-text-muted);
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.ms-msg-payload-box {
+  background: var(--ms-bg-card);
+  border: 1px solid var(--ms-border);
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: Consolas, Monaco, monospace;
+  color: var(--ms-text);
+  word-break: break-all;
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.ms-msg-detail {
+  font-size: 11.5px;
+  color: var(--ms-text-muted);
+}
+
+/* 保留消息面板 */
+.ms-retained-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px;
+  gap: 8px;
+}
+
+.ms-info-tip-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ms-warning-bg);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ms-text);
+}
+
+.ms-info-tip-bar strong {
+  color: var(--ms-warning);
+}
+
+.ms-info-tip-bar code {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-family: monospace;
+}
+
+html[data-theme="dark"] .ms-info-tip-bar code {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ms-retained-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ms-retained-item {
+  background: var(--ms-bg-card-sub);
+  border: 1px solid var(--ms-border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.15s ease;
+}
+
+.ms-retained-item.is-sys-item {
+  opacity: 0.88;
+  border-style: dashed;
+}
+
+.ms-retained-item.is-sys-item:hover {
+  opacity: 1;
+}
+
+.ms-sys-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ms-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  padding: 0 4px;
+}
+
+.ms-sys-filter-toggle:hover {
+  color: var(--ms-text);
+}
+
+.ms-sys-badge {
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748b;
+  border: 1px solid rgba(100, 116, 139, 0.25);
+  font-size: 10px;
+}
+
+html[data-theme="dark"] .ms-sys-badge {
+  background: rgba(148, 163, 184, 0.15);
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+.ms-sys-tag-hint {
+  font-size: 11px;
+  color: var(--ms-text-muted);
+  background: rgba(0, 0, 0, 0.04);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px dashed var(--ms-border);
+}
+
+html[data-theme="dark"] .ms-sys-tag-hint {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ms-retained-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 空状态 */
+.ms-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px 16px;
+  color: var(--ms-text-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* ==================== 4. 发布抽屉 / 模态框 ==================== */
+.ms-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(2px);
+}
+
+.ms-modal-card {
+  background: var(--ms-bg-card);
+  border: 1px solid var(--ms-border);
+  border-radius: 8px;
+  width: 480px;
+  max-width: 90vw;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ms-modal-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ms-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ms-modal-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ms-form-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ms-form-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ms-text);
+}
+
+.ms-textarea {
+  min-height: 90px;
+  resize: vertical;
+  font-family: Consolas, Monaco, monospace;
+}
+
+.ms-modal-footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--ms-border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  background: var(--ms-bg-card-sub);
+}

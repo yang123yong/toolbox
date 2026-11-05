@@ -72,6 +72,7 @@ const hideTitleBar = ref(false)
 provide('isStandalone', isStandalone)
 provide('activeTabId', activeTabId)
 provide('hideTitleBar', hideTitleBar)
+provide('openTool', openTool)
 
 // 首次启动桌面快捷方式引导状态机
 const STORAGE_KEY_SHORTCUT_PROMPTED = 'toolbox.shortcut.prompted_v1'
@@ -481,6 +482,7 @@ function handleDataRestored() {
 onMounted(() => {
     window.addEventListener('keydown', onKeydown)
     window.addEventListener('toolbox:data-restored', handleDataRestored)
+    window.addEventListener('toolbox:open-tool', (e) => { if (e.detail?.id) openTool(e.detail.id) })
 })
 onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown)

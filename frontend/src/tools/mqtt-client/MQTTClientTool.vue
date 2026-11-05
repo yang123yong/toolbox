@@ -5,6 +5,7 @@ import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
+import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
 
 // 样式直接通过 ES Module 引入，并在内部通过 .mqtt-tool-container 与 .modal-backdrop 隔离
 import './styles/mqtt-client.css'
@@ -37,7 +38,22 @@ const { showToast } = useToast()
 
 // 注入当前激活 Tab，失活时暂停轮询
 const activeTabId = inject('activeTabId', ref(''))
+const isStandalone = inject('isStandalone', ref(false))
+const openTool = inject('openTool', null)
+const { launchTool } = useStandaloneLauncher()
 const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'mqtt-client'))
+
+async function handleOpenServer() {
+  // 直接拉起「MQTT 服务端」独立小窗口，便于与客户端分屏测试
+  const ok = await launchTool('mqtt-server', 'MQTT 服务端')
+  if (!ok && !isStandalone.value) {
+    if (typeof openTool === 'function') {
+      openTool('mqtt-server')
+    } else {
+      window.dispatchEvent(new CustomEvent('toolbox:open-tool', { detail: { id: 'mqtt-server' } }))
+    }
+  }
+}
 
 // 1. 订阅管理
 const subs = useMqttSubscriptions({
@@ -112,6 +128,7 @@ const pub = useMqttPublish({
         @connect="conn.handleConnect"
         @disconnect="conn.handleDisconnect"
         @refresh-status="conn.fetchStatus(true)"
+        @open-server="handleOpenServer"
       />
 
       <!-- 2. 主体双栏区域 -->

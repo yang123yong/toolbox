@@ -93,6 +93,9 @@ html[data-theme="light"] .modal-backdrop {
 
 .mqtt-tool-container .presets-dropdown-wrap{
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .mqtt-tool-container .presets-dropdown-wrap .preset-select{
@@ -116,6 +119,9 @@ html[data-theme="light"] .modal-backdrop {
   border-radius: 6px;
   padding: 2px 6px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .mqtt-tool-container .field-label{
@@ -138,6 +144,9 @@ html[data-theme="light"] .modal-backdrop {
   width: 22px;
   height: 22px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 0;
   border: 1px solid var(--border);
   background: var(--bg-hover, rgba(255, 255, 255, 0.08));
@@ -181,6 +190,9 @@ html[data-theme="light"] .modal-backdrop {
   padding: 5px 8px;
   white-space: nowrap;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .mqtt-tool-container .btn-advanced-toggle .arrow-icon{
   font-size: 10px;
@@ -190,6 +202,9 @@ html[data-theme="light"] .modal-backdrop {
 .mqtt-tool-container .action-buttons{
   margin-left: auto;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .mqtt-tool-container .btn-connect, 
@@ -480,6 +495,9 @@ html[data-theme="light"] .modal-backdrop {
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .mqtt-tool-container .sub-info{
@@ -734,6 +752,9 @@ html[data-theme="light"] .modal-backdrop {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .mqtt-tool-container .btn-msg-action{
@@ -758,6 +779,9 @@ html[data-theme="light"] .modal-backdrop {
 }
 .mqtt-tool-container .btn-msg-action svg{
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .mqtt-tool-container .msg-body{

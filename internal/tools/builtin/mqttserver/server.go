@@ -1,0 +1,308 @@
+package mqttserver
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"sort"
+	"strings"
+	"time"
+
+	mqtt "github.com/mochi-mqtt/server/v2"
+	"github.com/mochi-mqtt/server/v2/listeners"
+	"github.com/mochi-mqtt/server/v2/packets"
+)
+
+// startServerLocked 启动 MQTT 服务端（调用前必须持有写锁）
+func (t *Tool) startServerLocked(cfg Config) error {
+	if t.running {
+		return errors.New("MQTT 服务端已处于运行状态")
+	}
+
+	if cfg.Port <= 0 || cfg.Port > 65535 {
+		cfg.Port = 1883
+	}
+	if cfg.Host == "" {
+		cfg.Host = "0.0.0.0"
+	}
+	if cfg.EnableWs && (cfg.WsPort <= 0 || cfg.WsPort > 65535) {
+		cfg.WsPort = 8083
+	}
+
+	// 1. 初始化 Broker 实例（开启 InlineClient 供服务端主动发布，静音默认日志）
+	server := mqtt.New(&mqtt.Options{
+		InlineClient: true,
+		Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+
+	// 2. 挂载自定义事件与鉴权 Hook
+	hook := newServerHook(t)
+	if err := server.AddHook(hook, nil); err != nil {
+		return fmt.Errorf("挂载事件处理器失败: %w", err)
+	}
+
+	// 3. 配置 TCP 监听器
+	tcpAddr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
+	tcpListener := listeners.NewTCP(listeners.Config{
+		ID:      "tcp",
+		Address: tcpAddr,
+	})
+	if err := server.AddListener(tcpListener); err != nil {
+		return fmt.Errorf("添加 TCP 监听失败 (%s): %w", tcpAddr, err)
+	}
+
+	// 4. 配置 WebSocket 监听器（可选）
+	if cfg.EnableWs {
+		wsAddr := fmt.Sprintf("%s:%d", cfg.Host, cfg.WsPort)
+		wsListener := listeners.NewWebsocket(listeners.Config{
+			ID:      "ws",
+			Address: wsAddr,
+		})
+		if err := server.AddListener(wsListener); err != nil {
+			return fmt.Errorf("添加 WebSocket 监听失败 (%s): %w", wsAddr, err)
+		}
+	}
+
+	// 5. 异步运行 Broker 事件循环
+	go func() {
+		_ = server.Serve()
+	}()
+
+	t.server = server
+	t.running = true
+	t.startTime = time.Now()
+	t.config = cfg
+	t.clients = make(map[string]*trackedClient)
+
+	modeDesc := "允许匿名"
+	if !cfg.AllowAnonymous {
+		modeDesc = fmt.Sprintf("账号密码鉴权 (用户: %s)", cfg.AuthUser)
+	}
+	wsDesc := ""
+	if cfg.EnableWs {
+		wsDesc = fmt.Sprintf("，WebSocket: %d", cfg.WsPort)
+	}
+
+	t.appendLogLocked(LogMsg{
+		Type:     "connect",
+		ClientID: "server",
+		IsServer: true,
+		Detail:   fmt.Sprintf("MQTT Broker 已启动在 %s (TCP: %d%s，%s)", cfg.Host, cfg.Port, wsDesc, modeDesc),
+	})
+
+	return nil
+}
+
+// stopServerLocked 停止 MQTT 服务端（调用前必须持有写锁）
+func (t *Tool) stopServerLocked() error {
+	if !t.running || t.server == nil {
+		return nil
+	}
+
+	// 主动断开并关闭所有已连接客户端连接，避免 Close 阶段等待 WaitGroup 阻塞
+	if t.server.Clients != nil {
+		for _, cl := range t.server.Clients.GetAll() {
+			_ = t.server.DisconnectClient(cl, packets.ErrServerShuttingDown)
+			if cl.Net.Conn != nil {
+				_ = cl.Net.Conn.Close()
+			}
+			cl.Stop(packets.ErrServerShuttingDown)
+		}
+	}
+
+	err := t.server.Close()
+	t.running = false
+	t.server = nil
+	t.clients = make(map[string]*trackedClient)
+
+	t.appendLogLocked(LogMsg{
+		Type:     "disconnect",
+		ClientID: "server",
+		IsServer: true,
+		Detail:   "MQTT Broker 已停止服务",
+	})
+
+	return err
+}
+
+// kickClient 强制断开指定客户端
+func (t *Tool) kickClient(clientID string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if !t.running || t.server == nil {
+		return errors.New("MQTT 服务端未运行")
+	}
+
+	tc, ok := t.clients[clientID]
+	if !ok || tc.rawClient == nil {
+		return fmt.Errorf("未找到客户端 %q 或该客户端已离线", clientID)
+	}
+
+	// 断开连接并清理追踪
+	_ = t.server.DisconnectClient(tc.rawClient, packets.CodeDisconnect)
+	if tc.rawClient.Net.Conn != nil {
+		_ = tc.rawClient.Net.Conn.Close()
+	}
+	tc.rawClient.Stop(errors.New("kicked by administrator"))
+	delete(t.clients, clientID)
+
+	t.appendLogLocked(LogMsg{
+		Type:     "disconnect",
+		ClientID: clientID,
+		Detail:   "已被管理员强制断开连接",
+	})
+
+	return nil
+}
+
+// publishMessage 服务端直接发布消息到指定主题
+func (t *Tool) publishMessage(topic string, qos byte, retain bool, payload []byte) error {
+	t.mu.RLock()
+	running := t.running
+	server := t.server
+	t.mu.RUnlock()
+
+	if !running || server == nil {
+		return errors.New("MQTT 服务端未运行")
+	}
+
+	if qos > 2 {
+		qos = 0
+	}
+
+	// 发布到 Broker 核心（如果 retain=true，mochi-mqtt 会自动将其保存在 Topics.Retained 中）
+	err := server.Publish(topic, payload, retain, qos)
+	if err != nil {
+		return fmt.Errorf("发布消息失败: %w", err)
+	}
+
+	t.mu.Lock()
+	t.totalTx++
+	t.appendLogLocked(LogMsg{
+		Type:     "publish",
+		ClientID: "server",
+		Topic:    topic,
+		QoS:      qos,
+		Retained: retain,
+		Payload:  string(payload),
+		Size:     len(payload),
+		IsServer: true,
+	})
+	t.mu.Unlock()
+
+	return nil
+}
+
+// clearRetained 清除指定主题的保留消息
+func (t *Tool) clearRetained(topic string) error {
+	if strings.HasPrefix(topic, "$SYS/") || strings.HasPrefix(topic, "$") {
+		return errors.New("系统内置监控指标 ($SYS) 由 Broker 核心自动维护，无法手动清除")
+	}
+	return t.publishMessage(topic, 0, true, []byte{})
+}
+
+// appendLog 添加一条日志到缓冲区（内部调用，自带写锁）
+func (t *Tool) appendLog(msg LogMsg) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.appendLogLocked(msg)
+}
+
+// appendLogLocked 添加一条日志到缓冲区（调用前必须已持有锁）
+func (t *Tool) appendLogLocked(msg LogMsg) {
+	t.logIDCounter++
+	msg.ID = t.logIDCounter
+	if msg.Time == "" {
+		msg.Time = time.Now().Format("15:04:05.000")
+	}
+
+	t.logs = append(t.logs, msg)
+	if len(t.logs) > t.maxLogs {
+		// 丢弃过多的历史日志，保留最新的 maxLogs 条
+		t.logs = t.logs[len(t.logs)-t.maxLogs:]
+	}
+}
+
+// getStatus 组装当前服务端的汇总快照
+func (t *Tool) getStatus() ServerStatus {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
+	var uptime int64
+	if t.running && !t.startTime.IsZero() {
+		uptime = int64(time.Since(t.startTime).Seconds())
+	}
+
+	clients := make([]ClientInfo, 0, len(t.clients))
+	now := time.Now()
+	for _, tc := range t.clients {
+		subs := make([]SubTopic, 0, len(tc.subscriptions))
+		for topic, qos := range tc.subscriptions {
+			subs = append(subs, SubTopic{Topic: topic, QoS: qos})
+		}
+
+		protoName := "v3.1.1"
+		if tc.protocol == 5 {
+			protoName = "v5.0"
+		} else if tc.protocol == 3 {
+			protoName = "v3.1"
+		}
+
+		clients = append(clients, ClientInfo{
+			ID:            tc.id,
+			Remote:        tc.remote,
+			Listener:      tc.listener,
+			Protocol:      protoName,
+			Username:      tc.username,
+			KeepAlive:     tc.keepAlive,
+			Clean:         tc.clean,
+			ConnectedAt:   tc.connectedAt.Format("15:04:05"),
+			UptimeSeconds: int64(now.Sub(tc.connectedAt).Seconds()),
+			Subscriptions: subs,
+			RxMessages:    tc.rxMessages,
+			TxMessages:    tc.txMessages,
+		})
+	}
+
+	// 提取当前 Broker 中所有生效的保留消息（过滤掉空 payload 的已清除项）
+	retainedList := make([]RetainedMsg, 0)
+	if t.server != nil && t.server.Topics != nil && t.server.Topics.Retained != nil {
+		for topic, pk := range t.server.Topics.Retained.GetAll() {
+			if len(pk.Payload) > 0 {
+				isSys := strings.HasPrefix(topic, "$SYS/") || strings.HasPrefix(topic, "$")
+				retainedList = append(retainedList, RetainedMsg{
+					Topic:    topic,
+					QoS:      pk.FixedHeader.Qos,
+					Payload:  string(pk.Payload),
+					Size:     len(pk.Payload),
+					IsSystem: isSys,
+				})
+			}
+		}
+	}
+
+	// 排序：业务保留消息排在最前，系统 $SYS 指标排在后；同类按主题名称升序排序
+	sort.Slice(retainedList, func(i, j int) bool {
+		if retainedList[i].IsSystem != retainedList[j].IsSystem {
+			return !retainedList[i].IsSystem
+		}
+		return retainedList[i].Topic < retainedList[j].Topic
+	})
+
+	logsCopy := make([]LogMsg, len(t.logs))
+	copy(logsCopy, t.logs)
+
+	return ServerStatus{
+		Running:          t.running,
+		Config:           t.config,
+		Uptime:           uptime,
+		ClientsCount:     len(clients),
+		TotalRx:          t.totalRx,
+		TotalTx:          t.totalTx,
+		Clients:          clients,
+		Logs:             logsCopy,
+		RetainedMessages: retainedList,
+	}
+}

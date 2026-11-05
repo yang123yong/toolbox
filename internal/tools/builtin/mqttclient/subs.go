@@ -49,17 +49,23 @@ func (t *Tool) subscribe(topic string, qos byte, color string) error {
 		return nil
 	}
 
+	subDone := make(chan struct{})
 	token := client.Subscribe(topic, qos, func(_ mqtt.Client, m mqtt.Message) {
+		// 确保“订阅成功”系统日志先写入，再处理随后下发的保留消息，保证日志因果时序符合认知
+		<-subDone
 		t.onMessageReceived(m)
 	})
 	if !token.WaitTimeout(5 * time.Second) {
+		close(subDone)
 		return fmt.Errorf("订阅主题 [%s] 超时", topic)
 	}
 	if err := token.Error(); err != nil {
+		close(subDone)
 		return fmt.Errorf("订阅主题 [%s] 失败: %w", topic, err)
 	}
 
 	t.appendSysLog(fmt.Sprintf("已成功订阅主题 [%s], QoS: %d", topic, qos))
+	close(subDone)
 	return nil
 }
 

@@ -163,7 +163,8 @@ const FALLBACK_TOOLS = [
     {id: 'static-server', name: '静态文件服务器', description: '本地目录一键启动 HTTP 静态资源服务', category: 'network', icon: 'globe'},
     {id: 'hash-calc', name: 'Hash 计算器', description: '文本与文件哈希摘要计算', category: 'crypto', icon: 'lock', docPath: 'docs/Hash计算器使用说明.md'},
     {id: 'text-diff', name: '文本对比', description: '文本与代码差异对比工具', category: 'text', icon: 'text', docPath: 'docs/文本对比使用说明.md'},
-    {id: 'mqtt-client', name: 'MQTT 调试工具', description: '支持 MQTT Broker 连接调试、多主题订阅管理、消息收发高亮与数据流过滤', category: 'communication', icon: 'mqtt'},
+    {id: 'mqtt-client', name: 'MQTT 客户端', description: '支持 MQTT Broker 连接调试、多主题订阅管理、消息收发高亮与数据流过滤', category: 'communication', icon: 'mqtt'},
+    {id: 'mqtt-server', name: 'MQTT 服务端', description: '轻量级内嵌 MQTT Broker 调试服务器：支持 MQTT 3.1.1/5.0、TCP/WebSocket 双监听与全量抓包', category: 'communication', icon: 'server'},
     {id: 'redis-client', name: 'Redis 调试工具', description: '轻量 Redis 数据库客户端与键值监视器', category: 'communication', icon: 'database'},
     {id: 'database-client', name: '数据库客户端', description: '支持 MySQL, SQLite, PostgreSQL 数据查询与结构管理', category: 'communication', icon: 'database'},
 ]

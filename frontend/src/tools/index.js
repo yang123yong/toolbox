@@ -27,6 +27,7 @@ export const toolComponents = {
     'ping-trace': defineAsyncComponent(() => import('./ping-trace/PingTraceTool.vue')),
     'modbus-debugger': defineAsyncComponent(() => import('./modbus-debugger/ModbusDebuggerTool.vue')),
     'mqtt-client': defineAsyncComponent(() => import('./mqtt-client/MQTTClientTool.vue')),
+    'mqtt-server': defineAsyncComponent(() => import('./mqtt-server/MQTTServerTool.vue')),
     'redis-client': defineAsyncComponent(() => import('./redis-client/RedisClientTool.vue')),
     'database-client': defineAsyncComponent(() => import('./database-client/DatabaseClientTool.vue')),
     'license-issuer': defineAsyncComponent(() => import('./license-issuer/LicenseIssuerTool.vue')),

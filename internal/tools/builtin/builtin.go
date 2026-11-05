@@ -22,6 +22,7 @@ import (
 	"toolbox/internal/tools/builtin/licenseissuer"
 	"toolbox/internal/tools/builtin/modbusdebugger"
 	"toolbox/internal/tools/builtin/mqttclient"
+	"toolbox/internal/tools/builtin/mqttserver"
 	"toolbox/internal/tools/builtin/netip"
 	"toolbox/internal/tools/builtin/pingtrace"
 	"toolbox/internal/tools/builtin/portinspector"
@@ -63,6 +64,7 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(pingtrace.New())
 	r.Register(modbusdebugger.New())
 	r.Register(mqttclient.New())
+	r.Register(mqttserver.New())
 	r.Register(redisclient.New())
 	r.Register(databaseclient.New())
 	r.Register(licenseissuer.New())

@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 26 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 26", len(list))
+	if len(list) != 27 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 27", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -198,6 +198,14 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(mqttInfo.Category).Key; got != tools.CatCommunication {
 		t.Fatalf("mqtt-client 分类应为 %q，实际 %q", tools.CatCommunication, got)
+	}
+
+	mqttServerInfo, ok := byID["mqtt-server"]
+	if !ok {
+		t.Fatal("未找到 mqtt-server 工具")
+	}
+	if got := tools.CategoryOf(mqttServerInfo.Category).Key; got != tools.CatCommunication {
+		t.Fatalf("mqtt-server 分类应为 %q，实际 %q", tools.CatCommunication, got)
 	}
 
 	httpInfo, ok := byID["http-client"]

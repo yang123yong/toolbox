@@ -36,6 +36,7 @@ const emit = defineEmits([
   'connect',
   'disconnect',
   'refresh-status',
+  'open-server',
 ])
 </script>
 
@@ -133,7 +134,7 @@ const emit = defineEmits([
       <span>{{ isRefreshing ? '刷新中...' : '刷新' }}</span>
     </button>
 
-    <!-- 连接 / 断开 主按钮 -->
+    <!-- 连接 / 断开 主按钮与打开服务端按钮 -->
     <div class="action-buttons">
       <button
         v-if="!isConnected"
@@ -153,11 +154,34 @@ const emit = defineEmits([
       >
         断开连接
       </button>
+
+      <button
+        class="btn-secondary btn-open-server"
+        title="拉起「MQTT 服务端」独立小窗口，便于与客户端并排分屏测试"
+        type="button"
+        @click="emit('open-server')"
+      >
+        <IconBase name="external-link" :size="13" />
+        <span>打开服务端</span>
+      </button>
     </div>
   </div>
 </template>
 
 <style scoped>
+.action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-open-server {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
 .btn-refresh-status {
   display: inline-flex;
   align-items: center;

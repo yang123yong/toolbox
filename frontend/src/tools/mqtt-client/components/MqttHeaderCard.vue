@@ -62,6 +62,7 @@ const emit = defineEmits([
   'connect',
   'disconnect',
   'refresh-status',
+  'open-server',
 ])
 </script>
 
@@ -81,6 +82,7 @@ const emit = defineEmits([
       @connect="emit('connect')"
       @disconnect="emit('disconnect')"
       @refresh-status="emit('refresh-status')"
+      @open-server="emit('open-server')"
     />
 
     <!-- 展开的高级连接设置抽屉 -->
