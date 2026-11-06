@@ -369,11 +369,11 @@
   align-items: center;
   gap: 6px;
   height: 30px;
-  padding: 0 6px 0 20px;
-  border-radius: 5px;
+  padding: 0 8px 0 20px;
+  border-radius: 6px;
   cursor: pointer;
   user-select: none;
-  transition: all 0.12s ease;
+  transition: all 0.15s ease;
   position: relative;
   background: transparent;
   border: 1px solid transparent;
@@ -383,9 +383,19 @@
   background-color: var(--bg-hover, #f1f5f9);
 }
 
+/* 浅色模式激活主机：白底卡片、主题蓝描边与高亮字体、轻量微投影，同顶部会话标签页 .ssh-tab-item.is-active 风格完全统一 */
 .tree-host-item.is-active {
-  background-color: rgba(59, 130, 246, 0.08);
-  border-color: rgba(59, 130, 246, 0.25);
+  background-color: #ffffff;
+  color: #2563eb;
+  border-color: #3b82f6;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.12);
+}
+
+/* 侧边栏非当前活跃会话的选中聚焦状态 (单选查看/右键操作，区别于主工作区活跃终端会话) */
+.tree-host-item.is-selected {
+  border-color: rgba(59, 130, 246, 0.4);
+  background-color: rgba(59, 130, 246, 0.05);
 }
 
 /* 在线状态圆点指示器 */
@@ -427,6 +437,11 @@
 .tree-host-item.is-active .host-display-name {
   color: #2563eb;
   font-weight: 600;
+}
+
+.tree-host-item.is-active .host-target-addr {
+  color: #2563eb;
+  opacity: 0.85;
 }
 
 .host-target-addr {

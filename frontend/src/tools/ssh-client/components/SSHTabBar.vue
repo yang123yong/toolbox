@@ -8,6 +8,7 @@ const props = defineProps({
   activeSession: { type: Object, default: () => null },
   isSidebarCollapsed: { type: Boolean, default: false },
   isSnippetOpen: { type: Boolean, default: false },
+  isMonitorOpen: { type: Boolean, default: false },
   isRecording: { type: Boolean, default: false },
   recordingDuration: { type: String, default: '' },
 })
@@ -17,6 +18,7 @@ const emit = defineEmits([
   'close-tab',
   'toggle-sftp',
   'toggle-snippets',
+  'toggle-monitor',
   'open-log-modal',
   'reconnect',
   'disconnect',
@@ -105,6 +107,18 @@ const emit = defineEmits([
       >
         <IconBase name="code" :size="13" />
         <span>常用指令</span>
+      </button>
+
+      <!-- 系统状态监控开关 -->
+      <button
+        class="tb-action-btn monitor-toggle-btn"
+        :class="{ 'is-active': isMonitorOpen }"
+        type="button"
+        :title="isMonitorOpen ? '收起服务器实时监控面板' : '打开服务器实时监控面板 (CPU/内存/网络/进程)'"
+        @click="emit('toggle-monitor')"
+      >
+        <IconBase name="activity" :size="13" />
+        <span>系统监控</span>
       </button>
 
       <!-- 会话日志录制与导出 -->

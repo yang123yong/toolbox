@@ -376,11 +376,31 @@ onBeforeUnmount(() => {
 }
 
 :deep(.xterm .xterm-viewport) {
-  scrollbar-width: none !important;
-  -ms-overflow-style: none !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent !important;
 }
 
 :deep(.xterm .xterm-viewport::-webkit-scrollbar) {
+  width: 6px !important;
+  height: 6px !important;
+  background: transparent !important;
+}
+
+:deep(.xterm .xterm-viewport::-webkit-scrollbar-track) {
+  background: transparent !important;
+}
+
+:deep(.xterm .xterm-viewport::-webkit-scrollbar-thumb) {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  border-radius: 4px !important;
+  transition: background-color 0.2s ease !important;
+}
+
+:deep(.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover) {
+  background-color: rgba(255, 255, 255, 0.48) !important;
+}
+
+:deep(.xterm .xterm-viewport::-webkit-scrollbar-button) {
   display: none !important;
   width: 0 !important;
   height: 0 !important;

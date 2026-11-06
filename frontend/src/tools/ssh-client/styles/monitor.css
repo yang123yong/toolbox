@@ -1,0 +1,895 @@
+/* monitor.css: 远程 Linux 服务器实时性能监控侧边栏与波形图专属样式规范 */
+
+/* ==================== 1. 监控侧边抽屉容器 ==================== */
+.ssh-server-monitor-drawer {
+  width: 270px;
+  min-width: 270px;
+  max-width: 320px;
+  height: 100%;
+  background: var(--bg-card, #ffffff);
+  border-left: 1px solid var(--border-color, #e8e8e8);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  z-index: 10;
+  transition: width 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.monitor-drawer-topbar {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  background: var(--bg-hover, #fafafa);
+  border-bottom: 1px solid var(--border-color, #e8e8e8);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.monitor-drawer-topbar .topbar-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+}
+
+.monitor-drawer-topbar .topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.topbar-icon-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.topbar-icon-btn:hover {
+  background: var(--bg-active, #f0f0f0);
+  color: var(--text, #1e293b);
+}
+
+/* ==================== 2. 加载与异常状态 ==================== */
+.monitor-loading-state,
+.monitor-error-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text-secondary, #64748b);
+  font-size: 12px;
+}
+
+.monitor-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--border-color, #e8e8e8);
+  border-top-color: var(--color-primary, #1890ff);
+  border-radius: 50%;
+  animation: monitor-spin 0.8s linear infinite;
+}
+
+@keyframes monitor-spin {
+  to { transform: rotate(360deg); }
+}
+
+.monitor-error-state .err-text {
+  color: #ff4d4f;
+  margin: 0;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.monitor-error-state .retry-btn {
+  padding: 4px 14px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #d9d9d9);
+  background: var(--bg-card, #ffffff);
+  color: var(--text, #1e293b);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.monitor-error-state .retry-btn:hover {
+  color: var(--color-primary, #1890ff);
+  border-color: var(--color-primary, #1890ff);
+}
+
+/* ==================== 3. 主内容滚动区域 ==================== */
+.monitor-content-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.monitor-content-scroll::-webkit-scrollbar {
+  width: 5px !important;
+  height: 5px !important;
+  background: transparent !important;
+}
+
+.monitor-content-scroll::-webkit-scrollbar-track {
+  background: transparent !important;
+  border-radius: 3px !important;
+}
+
+.monitor-content-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2) !important;
+  border-radius: 3px !important;
+  transition: background-color 0.2s ease !important;
+}
+
+.monitor-content-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.4) !important;
+}
+
+.monitor-content-scroll::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* ==================== 4. IP 与系统概况 ==================== */
+.monitor-section.ip-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+}
+
+.ip-prefix {
+  margin-right: 6px;
+  font-weight: 700;
+}
+
+.copy-ip-link {
+  background: transparent;
+  border: none;
+  color: var(--color-primary, #1890ff);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.copy-ip-link:hover {
+  text-decoration: underline;
+}
+
+.sysinfo-btn {
+  width: 100%;
+  height: 28px;
+  border: 1px solid rgba(24, 144, 255, 0.4);
+  background: rgba(24, 144, 255, 0.06);
+  color: var(--color-primary, #1890ff);
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sysinfo-btn:hover {
+  background: rgba(24, 144, 255, 0.14);
+  border-color: var(--color-primary, #1890ff);
+}
+
+.uptime-row,
+.load-row {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text, #1e293b);
+  line-height: 1.3;
+}
+
+/* ==================== 5. CPU / 内存 / 交换 槽条 ==================== */
+.monitor-section.gauges-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gauge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.gauge-name {
+  width: 34px;
+  font-weight: 500;
+  color: var(--text, #1e293b);
+  flex-shrink: 0;
+}
+
+.gauge-bar-track {
+  flex: 1;
+  height: 18px;
+  background: var(--bg-hover, #f5f5f5);
+  border: 1px solid var(--border-color, #d9d9d9);
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.gauge-bar-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  transition: width 0.3s ease;
+  z-index: 1;
+}
+
+.gauge-bar-fill.cpu-fill {
+  background: #95de64;
+}
+
+.gauge-bar-fill.mem-fill {
+  background: #ffbb96;
+}
+
+.gauge-bar-fill.swap-fill {
+  background: #bae7ff;
+}
+
+.gauge-val-overlay {
+  position: relative;
+  z-index: 2;
+  padding-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+  line-height: 18px;
+}
+
+.gauge-split-text {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+  line-height: 18px;
+}
+
+/* ==================== 6. Top 进程列表表格 ==================== */
+.monitor-section.processes-section {
+  border: 1px solid var(--border-color, #e8e8e8);
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--bg-card, #ffffff);
+}
+
+.process-table-header {
+  height: 24px;
+  background: #3f89ec;
+  display: flex;
+  align-items: stretch;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.process-table-header .th-btn {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  padding: 0 6px;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+.process-table-header .th-btn:first-child {
+  width: 68px;
+}
+
+.process-table-header .th-btn:nth-child(2) {
+  width: 50px;
+}
+
+.process-table-header .th-btn.is-active {
+  background: #b84e38;
+  font-weight: 700;
+}
+
+.process-table-header .th-label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+  color: #ffffff;
+}
+
+.process-table-body {
+  max-height: 160px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+
+.process-table-body::-webkit-scrollbar {
+  width: 5px !important;
+  height: 5px !important;
+  background: transparent !important;
+}
+
+.process-table-body::-webkit-scrollbar-track {
+  background: transparent !important;
+  border-radius: 3px !important;
+}
+
+.process-table-body::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2) !important;
+  border-radius: 3px !important;
+  transition: background-color 0.2s ease !important;
+}
+
+.process-table-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.4) !important;
+}
+
+.process-table-body::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.process-row {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color, #f0f0f0);
+  font-size: 11px;
+}
+
+.process-row:nth-child(even) {
+  background: var(--bg-hover, #fafafa);
+}
+
+.process-row .col-mem {
+  width: 68px;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  overflow: hidden;
+  border-right: 1px solid var(--border-color, #f0f0f0);
+}
+
+.process-row .col-cpu {
+  width: 50px;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 4px;
+  overflow: hidden;
+  border-right: 1px solid var(--border-color, #f0f0f0);
+}
+
+.process-row .col-cmd {
+  flex: 1;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text, #1e293b);
+}
+
+.process-row .mini-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+}
+
+.process-row .mini-bar.mem-bar {
+  background: rgba(255, 187, 150, 0.45);
+}
+
+.process-row .mini-bar.cpu-bar {
+  background: rgba(149, 222, 100, 0.45);
+}
+
+.process-row .text {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--text, #1e293b);
+}
+
+/* ==================== 7. 网络吞吐速率与波形历史 ==================== */
+.monitor-section.network-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.network-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+}
+
+.rates-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rate-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rate-item.up {
+  color: #cf1322;
+}
+
+.rate-item.down {
+  color: #389e0d;
+}
+
+.rate-item .arrow {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.iface-select {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+  cursor: pointer;
+  outline: none;
+  padding: 1px 4px;
+}
+
+.waveform-container {
+  height: 64px;
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--border-color, #e8e8e8);
+  border-bottom: 1px solid var(--border-color, #e8e8e8);
+  background: var(--bg-hover, #fafafa);
+  overflow: hidden;
+}
+
+.y-axis-labels {
+  width: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2px 4px;
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  color: var(--text-secondary, #64748b);
+  border-right: 1px dashed var(--border-color, #d9d9d9);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.waveform-canvas {
+  flex: 1;
+  height: 100%;
+  display: block;
+}
+
+/* ==================== 8. 延时与连通性 ==================== */
+.monitor-section.latency-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.latency-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #1e293b);
+}
+
+.latency-header-row .latency-ms {
+  color: #1890ff;
+}
+
+.latency-grid-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.latency-grid-row {
+  height: 16px;
+  border-top: 1px dotted var(--border-color, #d9d9d9);
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+}
+
+.latency-grid-row .grid-num {
+  font-size: 10px;
+  color: var(--text-secondary, #64748b);
+  font-family: var(--font-mono, monospace);
+}
+
+/* ==================== 9. 右侧停靠常驻快捷展开/折叠按钮 ==================== */
+.ssh-monitor-dock-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 15;
+  width: 24px;
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #d9d9d9);
+  border-right: none;
+  border-radius: 4px 0 0 4px;
+  box-shadow: -2px 0 6px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  color: var(--text-secondary, #595959);
+  transition: all 0.18s ease;
+}
+
+.ssh-monitor-dock-btn:hover {
+  width: 26px;
+  color: var(--color-primary, #1890ff);
+  background: var(--bg-hover, #f5f5f5);
+}
+
+.ssh-monitor-dock-btn.is-active {
+  color: var(--color-primary, #1890ff);
+  background: rgba(24, 144, 255, 0.08);
+  border-color: rgba(24, 144, 255, 0.4);
+}
+
+.ssh-monitor-dock-btn .dock-text {
+  writing-mode: vertical-lr;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 2px;
+}
+
+/* ==================== 10. 暗色主题彻底适配规范 ==================== */
+html[data-theme='dark'] .ssh-server-monitor-drawer,
+:root[data-theme='dark'] .ssh-server-monitor-drawer {
+  background: #161b22;
+  border-left-color: #30363d;
+}
+
+html[data-theme='dark'] .monitor-drawer-topbar,
+:root[data-theme='dark'] .monitor-drawer-topbar {
+  background: #0d1117;
+  border-bottom-color: #30363d;
+}
+
+html[data-theme='dark'] .monitor-drawer-topbar .topbar-title,
+:root[data-theme='dark'] .monitor-drawer-topbar .topbar-title {
+  color: #f0f6fc;
+}
+
+html[data-theme='dark'] .topbar-icon-btn,
+:root[data-theme='dark'] .topbar-icon-btn {
+  color: #8b949e;
+}
+
+html[data-theme='dark'] .topbar-icon-btn:hover,
+:root[data-theme='dark'] .topbar-icon-btn:hover {
+  background: #21262d;
+  color: #f0f6fc;
+}
+
+html[data-theme='dark'] .ip-row,
+:root[data-theme='dark'] .ip-row,
+html[data-theme='dark'] .ip-prefix,
+:root[data-theme='dark'] .ip-prefix,
+html[data-theme='dark'] .ip-text,
+:root[data-theme='dark'] .ip-text {
+  color: #f0f6fc;
+}
+
+html[data-theme='dark'] .copy-ip-link,
+:root[data-theme='dark'] .copy-ip-link {
+  color: #58a6ff;
+}
+
+html[data-theme='dark'] .sysinfo-btn,
+:root[data-theme='dark'] .sysinfo-btn {
+  background: rgba(56, 139, 253, 0.15);
+  border-color: rgba(56, 139, 253, 0.45);
+  color: #58a6ff;
+}
+
+html[data-theme='dark'] .sysinfo-btn:hover,
+:root[data-theme='dark'] .sysinfo-btn:hover {
+  background: rgba(56, 139, 253, 0.25);
+  border-color: #58a6ff;
+}
+
+html[data-theme='dark'] .uptime-row,
+:root[data-theme='dark'] .uptime-row,
+html[data-theme='dark'] .load-row,
+:root[data-theme='dark'] .load-row {
+  color: #c9d1d9;
+}
+
+html[data-theme='dark'] .gauge-name,
+:root[data-theme='dark'] .gauge-name {
+  color: #f0f6fc;
+}
+
+html[data-theme='dark'] .gauge-bar-track,
+:root[data-theme='dark'] .gauge-bar-track {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+/* 暗色模式 CPU / 内存 / 交换 进度槽填充与对比度优化 (消除亮白粉绿/粉橙色，采用专业深邃饱满色调) */
+html[data-theme='dark'] .gauge-bar-fill.cpu-fill,
+:root[data-theme='dark'] .gauge-bar-fill.cpu-fill {
+  background: linear-gradient(90deg, #166534 0%, #22c55e 100%);
+  border-right: 2px solid #4ade80;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.35);
+}
+
+html[data-theme='dark'] .gauge-bar-fill.cpu-fill.is-high,
+:root[data-theme='dark'] .gauge-bar-fill.cpu-fill.is-high {
+  background: linear-gradient(90deg, #b45309 0%, #d97706 100%);
+  border-right: 2px solid #f59e0b;
+}
+
+html[data-theme='dark'] .gauge-bar-fill.cpu-fill.is-critical,
+:root[data-theme='dark'] .gauge-bar-fill.cpu-fill.is-critical {
+  background: linear-gradient(90deg, #b91c1c 0%, #da3633 100%);
+  border-right: 2px solid #f85149;
+}
+
+html[data-theme='dark'] .gauge-bar-fill.mem-fill,
+:root[data-theme='dark'] .gauge-bar-fill.mem-fill {
+  background: linear-gradient(90deg, #9a3412 0%, #ea580c 100%);
+  border-right: 2px solid #fb923c;
+  box-shadow: 0 0 6px rgba(234, 88, 12, 0.35);
+}
+
+html[data-theme='dark'] .gauge-bar-fill.mem-fill.is-critical,
+:root[data-theme='dark'] .gauge-bar-fill.mem-fill.is-critical {
+  background: linear-gradient(90deg, #b91c1c 0%, #da3633 100%);
+  border-right: 2px solid #f85149;
+}
+
+html[data-theme='dark'] .gauge-bar-fill.swap-fill,
+:root[data-theme='dark'] .gauge-bar-fill.swap-fill {
+  background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 100%);
+  border-right: 2px solid #60a5fa;
+  box-shadow: 0 0 6px rgba(37, 99, 235, 0.35);
+}
+
+html[data-theme='dark'] .gauge-val-overlay,
+:root[data-theme='dark'] .gauge-val-overlay,
+html[data-theme='dark'] .gauge-split-text,
+:root[data-theme='dark'] .gauge-split-text {
+  color: #f0f6fc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 0.85);
+  font-weight: 600;
+}
+
+html[data-theme='dark'] .monitor-section.processes-section,
+:root[data-theme='dark'] .monitor-section.processes-section {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+html[data-theme='dark'] .process-table-header,
+:root[data-theme='dark'] .process-table-header {
+  background: #1f6feb;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .process-table-header .th-btn.is-active,
+:root[data-theme='dark'] .process-table-header .th-btn.is-active {
+  background: #da3633;
+}
+
+html[data-theme='dark'] .process-row,
+:root[data-theme='dark'] .process-row {
+  background: #161b22;
+  border-bottom-color: #21262d;
+}
+
+html[data-theme='dark'] .process-row:nth-child(even),
+:root[data-theme='dark'] .process-row:nth-child(even) {
+  background: #0d1117;
+}
+
+html[data-theme='dark'] .process-row .col-mem,
+:root[data-theme='dark'] .process-row .col-mem,
+html[data-theme='dark'] .process-row .col-cpu,
+:root[data-theme='dark'] .process-row .col-cpu {
+  border-right-color: #21262d;
+}
+
+html[data-theme='dark'] .process-row .col-cmd,
+:root[data-theme='dark'] .process-row .col-cmd,
+html[data-theme='dark'] .process-row .text,
+:root[data-theme='dark'] .process-row .text {
+  color: #f0f6fc;
+}
+
+html[data-theme='dark'] .process-row .mini-bar.mem-bar,
+:root[data-theme='dark'] .process-row .mini-bar.mem-bar {
+  background: rgba(234, 88, 12, 0.4);
+}
+
+html[data-theme='dark'] .process-row .mini-bar.cpu-bar,
+:root[data-theme='dark'] .process-row .mini-bar.cpu-bar {
+  background: rgba(34, 197, 94, 0.4);
+}
+
+html[data-theme='dark'] .network-header-row,
+:root[data-theme='dark'] .network-header-row {
+  color: #f0f6fc;
+}
+
+html[data-theme='dark'] .rate-item.up,
+:root[data-theme='dark'] .rate-item.up {
+  color: #ff7b72;
+}
+
+html[data-theme='dark'] .rate-item.down,
+:root[data-theme='dark'] .rate-item.down {
+  color: #3fb950;
+}
+
+html[data-theme='dark'] .iface-select,
+:root[data-theme='dark'] .iface-select {
+  color: #f0f6fc;
+  background: #161b22;
+}
+
+html[data-theme='dark'] .iface-select option,
+:root[data-theme='dark'] .iface-select option {
+  background: #161b22;
+  color: #f0f6fc;
+}
+
+html[data-theme='dark'] .waveform-container,
+:root[data-theme='dark'] .waveform-container {
+  background: #0d1117;
+  border-top-color: #30363d;
+  border-bottom-color: #30363d;
+}
+
+html[data-theme='dark'] .y-axis-labels,
+:root[data-theme='dark'] .y-axis-labels {
+  color: #8b949e;
+  border-right-color: #30363d;
+}
+
+html[data-theme='dark'] .latency-header-row,
+:root[data-theme='dark'] .latency-header-row {
+  color: #f0f6fc;
+}
+
+html[data-theme='dark'] .latency-header-row .latency-ms,
+:root[data-theme='dark'] .latency-header-row .latency-ms {
+  color: #58a6ff;
+}
+
+html[data-theme='dark'] .latency-target,
+:root[data-theme='dark'] .latency-target {
+  color: #8b949e;
+}
+
+html[data-theme='dark'] .latency-grid-row,
+:root[data-theme='dark'] .latency-grid-row {
+  border-top-color: #30363d;
+}
+
+html[data-theme='dark'] .latency-grid-row .grid-num,
+:root[data-theme='dark'] .latency-grid-row .grid-num {
+  color: #8b949e;
+}
+
+html[data-theme='dark'] .ssh-monitor-dock-btn,
+:root[data-theme='dark'] .ssh-monitor-dock-btn {
+  background: #161b22;
+  border-color: #30363d;
+  color: #8b949e;
+  box-shadow: -2px 0 6px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme='dark'] .ssh-monitor-dock-btn:hover,
+:root[data-theme='dark'] .ssh-monitor-dock-btn:hover {
+  background: #21262d;
+  color: #58a6ff;
+}
+
+html[data-theme='dark'] .ssh-monitor-dock-btn.is-active,
+:root[data-theme='dark'] .ssh-monitor-dock-btn.is-active {
+  background: rgba(56, 139, 253, 0.18);
+  border-color: #58a6ff;
+  color: #58a6ff;
+}
+
+/* 监控面板纤细暗色模式滚动条适配 (彻底消除 Win32 17px 原生白色滚动条与箭头) */
+html[data-theme='dark'] .monitor-content-scroll::-webkit-scrollbar-thumb,
+:root[data-theme='dark'] .monitor-content-scroll::-webkit-scrollbar-thumb,
+html[data-theme='dark'] .process-table-body::-webkit-scrollbar-thumb,
+:root[data-theme='dark'] .process-table-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
+html[data-theme='dark'] .monitor-content-scroll::-webkit-scrollbar-thumb:hover,
+:root[data-theme='dark'] .monitor-content-scroll::-webkit-scrollbar-thumb:hover,
+html[data-theme='dark'] .process-table-body::-webkit-scrollbar-thumb:hover,
+:root[data-theme='dark'] .process-table-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.45) !important;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .process-table-body,
+  .monitor-content-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+  }
+  html[data-theme='dark'] .process-table-body,
+  :root[data-theme='dark'] .process-table-body,
+  html[data-theme='dark'] .monitor-content-scroll,
+  :root[data-theme='dark'] .monitor-content-scroll {
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+}
+

@@ -18,29 +18,51 @@
   background: #0d1117;
 }
 
-/* ==================== 终端内容视口完全隐藏原生滚动条 (保持滚轮/快捷键畅快滚动) ==================== */
+/* ==================== 终端内容视口极简纤细优雅滚动条 (VS Code / Tabby 现代风格) ==================== */
 .terminal-pane .xterm,
 .ssh-terminal-view .xterm {
   height: 100%;
 }
 
-.terminal-pane .xterm .xterm-viewport,
+.terminal-pane .xterm-viewport,
 .ssh-terminal-view .xterm-viewport,
 .xterm .xterm-viewport,
 .xterm-viewport {
   overflow-y: auto !important;
-  scrollbar-width: none !important; /* Firefox / 标准现代浏览器与 WebView2 直接彻底隐藏 */
-  -ms-overflow-style: none !important; /* IE / Edge WebView2 专属隐藏指令 */
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent !important;
 }
 
 .terminal-pane .xterm-viewport::-webkit-scrollbar,
 .ssh-terminal-view .xterm-viewport::-webkit-scrollbar,
 .xterm .xterm-viewport::-webkit-scrollbar,
 .xterm-viewport::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+  width: 6px !important;
+  height: 6px !important;
   background: transparent !important;
+}
+
+.terminal-pane .xterm-viewport::-webkit-scrollbar-track,
+.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-track,
+.xterm .xterm-viewport::-webkit-scrollbar-track,
+.xterm-viewport::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+.terminal-pane .xterm-viewport::-webkit-scrollbar-thumb,
+.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-thumb,
+.xterm .xterm-viewport::-webkit-scrollbar-thumb,
+.xterm-viewport::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  border-radius: 4px !important;
+  transition: background-color 0.2s ease !important;
+}
+
+.terminal-pane .xterm-viewport::-webkit-scrollbar-thumb:hover,
+.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-thumb:hover,
+.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover,
+.xterm-viewport::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.48) !important;
 }
 
 .terminal-pane .xterm-viewport::-webkit-scrollbar-button,
@@ -50,27 +72,6 @@
   display: none !important;
   width: 0 !important;
   height: 0 !important;
-}
-
-.terminal-pane .xterm-viewport::-webkit-scrollbar-track,
-.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-track,
-.xterm .xterm-viewport::-webkit-scrollbar-track,
-.xterm-viewport::-webkit-scrollbar-track {
-  display: none !important;
-  background: transparent !important;
-}
-
-.terminal-pane .xterm-viewport::-webkit-scrollbar-thumb,
-.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-thumb,
-.xterm .xterm-viewport::-webkit-scrollbar-thumb,
-.xterm-viewport::-webkit-scrollbar-thumb {
-  display: none !important;
-}
-
-.terminal-pane .xterm-viewport::-webkit-scrollbar-thumb:hover,
-.ssh-terminal-view .xterm-viewport::-webkit-scrollbar-thumb:hover,
-.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.4) !important;
 }
 
 .empty-session-placeholder {

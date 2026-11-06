@@ -1,0 +1,212 @@
+// useSSHMonitor.js: Linux 服务器实时性能监控数据采集与轮询状态管理
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { RunTool } from '@wailsjs/go/main/App'
+
+export function useSSHMonitor({ showToast }) {
+  // 监控面板展开状态 (本地持久化记忆)
+  const isDrawerOpen = ref(
+    localStorage.getItem('toolbox.ssh.monitor_drawer_open') === 'true'
+  )
+
+  const loading = ref(false)
+  const error = ref('')
+  const monitorData = ref(null)
+
+  // 当前选中的网卡名称 ('all' | 'eth0' | 'lo' 等)
+  const selectedIface = ref('all')
+
+  // 进程列表排序依据 ('cpu' | 'mem')
+  const processSortBy = ref('cpu')
+
+  // 系统硬件详情模态框可见性
+  const isSysInfoModalOpen = ref(false)
+
+  // 历史网络收发速率采样缓冲队列 (最多保留 40 组点，用于绘制动态波形图)
+  const trafficHistory = ref([])
+
+  // 历史延时采样队列 (保留最近 3 次)
+  const latencyHistory = ref([0, 0, 0])
+
+  // 轮询定时器句柄与请求防并发锁
+  let pollTimer = null
+  let currentPollingSessionId = ''
+  let isFetching = false
+  let consecutiveFailures = 0
+
+  // 切换监控抽屉展开/折叠
+  function toggleDrawer() {
+    isDrawerOpen.value = !isDrawerOpen.value
+    try {
+      localStorage.setItem('toolbox.ssh.monitor_drawer_open', String(isDrawerOpen.value))
+    } catch {}
+  }
+
+  // 手动拉取一次指标数据 (带防重入锁与通道防爆锁)
+  async function fetchMonitorData(sessionId) {
+    if (!sessionId) return
+    // 若当前会话已有采集请求处于等待或执行阶段，跳过本次触发，严防请求堆叠阻塞 SSH 会话
+    if (isFetching) {
+      return
+    }
+
+    isFetching = true
+    try {
+      const respStr = await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'get_sys_monitor',
+          sessionId,
+        })
+      )
+
+      const data = typeof respStr === 'string' ? JSON.parse(respStr) : respStr
+      monitorData.value = data
+      error.value = ''
+      consecutiveFailures = 0
+
+      // 更新延时历史 (保留最近 3 个样本)
+      const lat = data.latencyMs || 0
+      latencyHistory.value = [...latencyHistory.value.slice(-2), lat]
+
+      // 更新选中网卡的收发速率并入队
+      updateTrafficSample(data)
+    } catch (err) {
+      const errMsg = (err?.message || String(err)).replace(/^错误:\s*/, '')
+      // 如果只是防重入跳过提示，不污染主错误显示
+      if (errMsg.includes('仍在进行中') || errMsg.includes('已自动跳过')) {
+        return
+      }
+      consecutiveFailures++
+      console.warn('获取服务器监控指标失败:', err)
+      error.value = errMsg
+
+      // 若连续失败超过 4 次，暂缓轮询，避免对断网或死机主机死循环发包
+      if (consecutiveFailures >= 4) {
+        stopPolling()
+        error.value = `${errMsg} (已自动暂停轮询，请检查连接)`
+      }
+    } finally {
+      isFetching = false
+      loading.value = false
+    }
+  }
+
+  // 采样并追加网络流量点
+  function updateTrafficSample(data) {
+    if (!data?.networks || data.networks.length === 0) return
+
+    // 查找当前选中网卡，不存在则回退至 all 或首个网卡
+    let target = data.networks.find((nw) => nw.name === selectedIface.value)
+    if (!target) {
+      target = data.networks[0]
+      selectedIface.value = target.name
+    }
+
+    const rxRate = target.rxRate || 0
+    const txRate = target.txRate || 0
+    const peakRate = Math.max(rxRate, txRate)
+
+    const now = Date.now()
+    const point = {
+      time: now,
+      rxRate,
+      txRate,
+      peakRate,
+    }
+
+    const next = [...trafficHistory.value, point]
+    if (next.length > 40) {
+      next.shift()
+    }
+    trafficHistory.value = next
+  }
+
+  // 启动轮询
+  function startPolling(sessionId) {
+    stopPolling()
+    if (!sessionId || !isDrawerOpen.value) return
+
+    currentPollingSessionId = sessionId
+    loading.value = !monitorData.value
+    fetchMonitorData(sessionId)
+
+    pollTimer = setInterval(() => {
+      if (currentPollingSessionId && isDrawerOpen.value) {
+        fetchMonitorData(currentPollingSessionId)
+      }
+    }, 2000)
+  }
+
+  // 停止轮询
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer)
+      pollTimer = null
+    }
+    currentPollingSessionId = ''
+    isFetching = false
+  }
+
+  // 复制 IP 地址
+  function copyIP(ip) {
+    if (!ip) return
+    navigator.clipboard?.writeText(ip).then(
+      () => {
+        showToast?.(`已复制服务器 IP: ${ip}`, 'success')
+      },
+      () => {
+        showToast?.('复制失败，请手动选择复制', 'warn')
+      }
+    )
+  }
+
+  // 计算当前活动网卡指标
+  const currentNetwork = computed(() => {
+    if (!monitorData.value?.networks) return null
+    return (
+      monitorData.value.networks.find((n) => n.name === selectedIface.value) ||
+      monitorData.value.networks[0] ||
+      null
+    )
+  })
+
+  // 可选网卡列表
+  const networkOptions = computed(() => {
+    if (!monitorData.value?.networks) return []
+    return monitorData.value.networks.map((n) => n.name)
+  })
+
+  // 排序后的进程列表 (CPU / 内存双模式)
+  const sortedProcesses = computed(() => {
+    if (!monitorData.value) return []
+    if (processSortBy.value === 'mem') {
+      return monitorData.value.processesMem || []
+    }
+    return monitorData.value.processesCpu || []
+  })
+
+  onBeforeUnmount(() => {
+    stopPolling()
+  })
+
+  return {
+    isDrawerOpen,
+    loading,
+    error,
+    monitorData,
+    selectedIface,
+    processSortBy,
+    isSysInfoModalOpen,
+    trafficHistory,
+    latencyHistory,
+    currentNetwork,
+    networkOptions,
+    sortedProcesses,
+    toggleDrawer,
+    fetchMonitorData,
+    startPolling,
+    stopPolling,
+    copyIP,
+  }
+}
+

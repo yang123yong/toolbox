@@ -2,6 +2,8 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import SFTPActionModals from './SFTPActionModals.vue'
+import { useSFTPDragUpload } from '../composables/useSFTPDragUpload.js'
 
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -11,8 +13,6 @@ const props = defineProps({
 const emit = defineEmits(['close'])
 
 const showUploadDropdown = ref(false)
-const isDraggingOver = ref(false)
-let dragCounter = 0
 
 const newFolderName = ref('')
 const showNewFolderModal = ref(false)
@@ -20,6 +20,18 @@ const renameTarget = ref(null)
 const newRenameName = ref('')
 const showRenameModal = ref(false)
 const deleteConfirmTarget = ref(null)
+
+const {
+  isDraggingOver,
+  onDragEnter,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+} = useSFTPDragUpload({
+  onDropFiles: (files) => {
+    props.sftp.uploadFiles(props.sessionId, files)
+  },
+})
 
 function openDeleteConfirm(entry) {
   deleteConfirmTarget.value = entry
@@ -59,129 +71,6 @@ function triggerUploadFile() {
 function triggerUploadFolder() {
   showUploadDropdown.value = false
   props.sftp.uploadNativeDir(props.sessionId)
-}
-
-// 递归遍历通过拖拽拖入的文件/目录树
-async function getFilesFromDataTransfer(dataTransfer) {
-  const items = dataTransfer.items
-  if (!items || !items.length) {
-    return Array.from(dataTransfer.files || [])
-  }
-
-  const result = []
-
-  async function traverseEntry(entry, path = '') {
-    if (!entry) return
-    const currentPath = path ? `${path}/${entry.name}` : entry.name
-
-    if (entry.isFile) {
-      return new Promise((resolve) => {
-        entry.file(
-          (file) => {
-            Object.defineProperty(file, 'relativePath', {
-              value: currentPath,
-              writable: true,
-              configurable: true,
-            })
-            result.push(file)
-            resolve()
-          },
-          (err) => {
-            console.error('读取拖拽文件失败:', err)
-            resolve()
-          }
-        )
-      })
-    } else if (entry.isDirectory) {
-      const dirReader = entry.createReader()
-      let hasEntries = false
-
-      const readAllEntries = () => {
-        return new Promise((resolve) => {
-          dirReader.readEntries(
-            async (entries) => {
-              if (!entries || entries.length === 0) {
-                resolve()
-              } else {
-                hasEntries = true
-                for (const child of entries) {
-                  await traverseEntry(child, currentPath)
-                }
-                await readAllEntries()
-                resolve()
-              }
-            },
-            (err) => {
-              console.error('读取拖拽目录失败:', err)
-              resolve()
-            }
-          )
-        })
-      }
-
-      await readAllEntries()
-
-      // 若为空文件夹，则记录空文件夹标记以确保在远端自动创建
-      if (!hasEntries) {
-        result.push({
-          isEmptyDir: true,
-          name: entry.name,
-          relativePath: currentPath,
-        })
-      }
-    }
-  }
-
-  const entriesToProcess = []
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i]
-    if (typeof item.webkitGetAsEntry === 'function') {
-      const entry = item.webkitGetAsEntry()
-      if (entry) entriesToProcess.push(entry)
-    }
-  }
-
-  if (entriesToProcess.length > 0) {
-    for (const entry of entriesToProcess) {
-      await traverseEntry(entry)
-    }
-    return result
-  }
-
-  return Array.from(dataTransfer.files || [])
-}
-
-function onDragEnter(e) {
-  e.preventDefault()
-  dragCounter++
-  if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
-    isDraggingOver.value = true
-  }
-}
-
-function onDragOver(e) {
-  e.preventDefault()
-}
-
-function onDragLeave(e) {
-  e.preventDefault()
-  dragCounter--
-  if (dragCounter <= 0) {
-    isDraggingOver.value = false
-    dragCounter = 0
-  }
-}
-
-async function onDrop(e) {
-  e.preventDefault()
-  isDraggingOver.value = false
-  dragCounter = 0
-
-  if (!e.dataTransfer) return
-  const files = await getFilesFromDataTransfer(e.dataTransfer)
-  if (files && files.length > 0) {
-    props.sftp.uploadFiles(props.sessionId, files)
-  }
 }
 
 function openCreateFolder() {
@@ -497,64 +386,22 @@ watch(
       </div>
     </div>
 
-    <!-- 新建文件夹弹窗 -->
-    <div v-if="showNewFolderModal" class="ssh-modal-backdrop" @click.self="showNewFolderModal = false">
-      <div class="ssh-mini-modal" @click.stop>
-        <h4 class="mini-modal-title">新建文件夹</h4>
-        <input
-          v-model="newFolderName"
-          type="text"
-          class="ssh-input mini-input"
-          placeholder="请输入文件夹名称"
-          autofocus
-          @keydown.enter="confirmCreateFolder"
-        />
-        <div class="mini-modal-footer">
-          <button class="ssh-btn cancel-btn" type="button" @click="showNewFolderModal = false">取消</button>
-          <button class="ssh-btn primary-btn" type="button" @click="confirmCreateFolder">确认创建</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 重命名弹窗 -->
-    <div v-if="showRenameModal" class="ssh-modal-backdrop" @click.self="showRenameModal = false">
-      <div class="ssh-mini-modal" @click.stop>
-        <h4 class="mini-modal-title">重命名</h4>
-        <input
-          v-model="newRenameName"
-          type="text"
-          class="ssh-input mini-input"
-          placeholder="请输入新名称"
-          autofocus
-          @keydown.enter="confirmRename"
-        />
-        <div class="mini-modal-footer">
-          <button class="ssh-btn cancel-btn" type="button" @click="showRenameModal = false">取消</button>
-          <button class="ssh-btn primary-btn" type="button" @click="confirmRename">确认修改</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 删除确认弹窗 (UI 原生卡片风格，替代浏览器默认 window.confirm) -->
-    <div v-if="deleteConfirmTarget" class="ssh-modal-backdrop" @click.self="deleteConfirmTarget = null">
-      <div class="ssh-mini-modal delete-confirm-modal" @click.stop>
-        <div class="confirm-modal-header">
-          <div class="confirm-modal-icon danger">
-            <IconBase name="trash" :size="16" />
-          </div>
-          <h4 class="mini-modal-title">删除确认</h4>
-        </div>
-        <p class="confirm-modal-desc">
-          确定要彻底删除{{ deleteConfirmTarget.isDir ? '文件夹' : '文件' }}
-          <span class="delete-target-name">「{{ deleteConfirmTarget.name }}」</span>
-          {{ deleteConfirmTarget.isDir ? '及其内部所有文件' : '' }}吗？<br />
-          <span class="confirm-warning">此操作不可撤销，请谨慎操作。</span>
-        </p>
-        <div class="mini-modal-footer">
-          <button class="ssh-btn cancel-btn" type="button" @click="deleteConfirmTarget = null">取消</button>
-          <button class="ssh-btn danger-btn" type="button" @click="confirmDelete">确认删除</button>
-        </div>
-      </div>
-    </div>
+    <!-- 新建文件夹、重命名与删除确认弹窗集合 -->
+    <SFTPActionModals
+      :show-new-folder-modal="showNewFolderModal"
+      :new-folder-name="newFolderName"
+      :show-rename-modal="showRenameModal"
+      :rename-target="renameTarget"
+      :new-rename-name="newRenameName"
+      :delete-confirm-target="deleteConfirmTarget"
+      @update:show-new-folder-modal="showNewFolderModal = $event"
+      @update:new-folder-name="newFolderName = $event"
+      @confirm-create-folder="confirmCreateFolder"
+      @update:show-rename-modal="showRenameModal = $event"
+      @update:new-rename-name="newRenameName = $event"
+      @confirm-rename="confirmRename"
+      @update:delete-confirm-target="deleteConfirmTarget = $event"
+      @confirm-delete="confirmDelete"
+    />
   </div>
 </template>

@@ -56,21 +56,47 @@ html[data-theme="dark"] .group-add-btn:hover {
   color: #58a6ff;
 }
 
-html[data-theme="dark"] .tree-host-item:hover {
+html[data-theme="dark"] .tree-host-item:hover,
+:root[data-theme="dark"] .tree-host-item:hover {
   background-color: #161b22;
 }
 
-html[data-theme="dark"] .tree-host-item.is-active {
-  background-color: rgba(56, 139, 253, 0.15);
-  border-color: rgba(56, 139, 253, 0.4);
+/* 暗色模式激活主机：暗色抬升卡片、主题蓝描边、高对比度蓝字、轻量微投影，同顶部会话标签页 .ssh-tab-item.is-active 保持 100% 统一 */
+html[data-theme="dark"] .tree-host-item.is-active,
+:root[data-theme="dark"] .tree-host-item.is-active {
+  background-color: #21262d;
+  color: #58a6ff;
+  border-color: #58a6ff;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* 暗色模式非活跃会话单选状态 */
+html[data-theme="dark"] .tree-host-item.is-selected,
+:root[data-theme="dark"] .tree-host-item.is-selected {
+  border-color: rgba(88, 166, 255, 0.4);
+  background-color: rgba(56, 139, 253, 0.08);
 }
 
 html[data-theme="dark"] .host-display-name {
   color: #c9d1d9;
 }
 
-html[data-theme="dark"] .tree-host-item.is-active .host-display-name {
+html[data-theme="dark"] .tree-host-item.is-active .host-display-name,
+:root[data-theme="dark"] .tree-host-item.is-active .host-display-name {
   color: #58a6ff;
+  font-weight: 600;
+}
+
+html[data-theme="dark"] .tree-host-item.is-active .host-server-icon,
+:root[data-theme="dark"] .tree-host-item.is-active .host-server-icon {
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .tree-host-item.is-active .host-target-addr,
+:root[data-theme="dark"] .tree-host-item.is-active .host-target-addr {
+  color: #79c0ff;
+  opacity: 0.85;
 }
 
 html[data-theme="dark"] .host-status-dot {
@@ -120,21 +146,39 @@ html[data-theme="dark"] .context-menu-item.danger:hover {
   color: #f85149;
 }
 
-html[data-theme="dark"] .ssh-tabbar {
+html[data-theme="dark"] .ssh-tabbar,
+:root[data-theme="dark"] .ssh-tabbar {
   background-color: #161b22;
   border-bottom-color: #30363d;
 }
 
-html[data-theme="dark"] .ssh-tab-item {
-  background-color: #21262d;
+html[data-theme="dark"] .ssh-tab-item,
+:root[data-theme="dark"] .ssh-tab-item {
+  background-color: #0d1117;
   border-color: #30363d;
   color: #8b949e;
 }
 
-html[data-theme="dark"] .ssh-tab-item.is-active {
-  background-color: #0d1117;
+html[data-theme="dark"] .ssh-tab-item:hover,
+:root[data-theme="dark"] .ssh-tab-item:hover {
+  background-color: #161b22;
   color: #f0f6fc;
+  border-color: #484f58;
+}
+
+html[data-theme="dark"] .ssh-tab-item.is-active,
+:root[data-theme="dark"] .ssh-tab-item.is-active {
+  background-color: #21262d;
+  color: #58a6ff;
   border-color: #58a6ff;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="dark"] .tab-close-btn:hover,
+:root[data-theme="dark"] .tab-close-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #f85149;
 }
 
 html[data-theme="dark"] .tb-action-btn {
@@ -145,6 +189,13 @@ html[data-theme="dark"] .tb-action-btn {
 
 html[data-theme="dark"] .tb-action-btn:hover {
   background-color: #30363d;
+}
+
+html[data-theme="dark"] .tb-action-btn.monitor-toggle-btn.is-active,
+:root[data-theme="dark"] .tb-action-btn.monitor-toggle-btn.is-active {
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+  border-color: #059669;
 }
 
 html[data-theme="dark"] .sftp-drawer {

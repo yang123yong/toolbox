@@ -2,6 +2,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import SSHSnippetEditModal from './SSHSnippetEditModal.vue'
 import { useClipboard } from '@/composables/useClipboard.js'
 
 const { copy } = useClipboard()
@@ -387,75 +388,20 @@ function handleFileChosen(e) {
     </div>
 
     <!-- 新增 / 编辑自定义指令全局居中模态框 -->
-    <div v-if="isEditModalOpen" class="ssh-modal-backdrop" @click.self="isEditModalOpen = false">
-      <div class="ssh-modal-card" style="max-width: 480px">
-        <div class="ssh-modal-header">
-          <div class="header-title-wrap">
-            <div class="modal-badge-icon">
-              <IconBase name="code" :size="15" />
-            </div>
-            <span class="modal-title">{{ isEditing ? '编辑常用指令' : '新建常用指令' }}</span>
-          </div>
-          <button class="modal-close-btn" type="button" @click="isEditModalOpen = false">
-            <IconBase name="close" :size="12" />
-          </button>
-        </div>
-
-        <div class="ssh-modal-body">
-          <div class="form-item">
-            <label class="form-label required">指令标题</label>
-            <input
-              v-model="formTitle"
-              type="text"
-              class="ssh-input"
-              placeholder="如：查看 Docker 容器日志"
-            />
-          </div>
-
-          <div class="form-item">
-            <label class="form-label">分组分类</label>
-            <input
-              v-model="formGroup"
-              type="text"
-              class="ssh-input"
-              placeholder="如：Docker、网络排查、服务运维"
-              list="snippet-groups-datalist"
-            />
-            <datalist id="snippet-groups-datalist">
-              <option v-for="g in groups" :key="g" :value="g" />
-            </datalist>
-          </div>
-
-          <div class="form-item">
-            <label class="form-label required">Shell 命令内容 (支持 &#123;&#123;变量名&#125;&#125; 动态占位符)</label>
-            <textarea
-              v-model="formCommand"
-              rows="3"
-              class="ssh-textarea key-area"
-              placeholder="如：docker logs -f --tail 100 {{container_name}}"
-            ></textarea>
-          </div>
-
-          <div class="form-item">
-            <label class="form-label">使用说明 (可选)</label>
-            <input
-              v-model="formDesc"
-              type="text"
-              class="ssh-input"
-              placeholder="简要描述指令用途或执行注意点"
-            />
-          </div>
-        </div>
-
-        <div class="ssh-modal-footer">
-          <button class="ssh-btn cancel-btn" type="button" @click="isEditModalOpen = false">取消</button>
-          <div class="footer-right-btns">
-            <button class="ssh-btn primary-btn" type="button" @click="handleSaveForm">
-              保存
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <SSHSnippetEditModal
+      :visible="isEditModalOpen"
+      :is-editing="isEditing"
+      :form-title="formTitle"
+      :form-group="formGroup"
+      :form-command="formCommand"
+      :form-desc="formDesc"
+      :groups="groups"
+      @update:visible="isEditModalOpen = $event"
+      @update:form-title="formTitle = $event"
+      @update:form-group="formGroup = $event"
+      @update:form-command="formCommand = $event"
+      @update:form-desc="formDesc = $event"
+      @save="handleSaveForm"
+    />
   </div>
 </template>

@@ -1,6 +1,6 @@
 <!-- SSHClientTool.vue: SSH 远程终端与 SFTP 文件管理主入口页面 -->
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
@@ -10,18 +10,19 @@ import { useSSHSessions } from './composables/useSSHSessions.js'
 import { useSFTP } from './composables/useSFTP.js'
 import { useSSHSnippets } from './composables/useSSHSnippets.js'
 import { useSSHSessionLogger } from './composables/useSSHSessionLogger.js'
+import { useSSHMonitor } from './composables/useSSHMonitor.js'
 
 import SSHHostSidebar from './components/SSHHostSidebar.vue'
 import SSHTabBar from './components/SSHTabBar.vue'
-import SSHTerminalView from './components/SSHTerminalView.vue'
-import SFTPDrawer from './components/SFTPDrawer.vue'
-import SSHSnippetDrawer from './components/SSHSnippetDrawer.vue'
+import SSHWorkspacePane from './components/SSHWorkspacePane.vue'
 import SSHSnippetParamModal from './components/SSHSnippetParamModal.vue'
 import SSHSessionLogModal from './components/SSHSessionLogModal.vue'
 import HostEditModal from './components/HostEditModal.vue'
 import SFTPFileEditorModal from './components/SFTPFileEditorModal.vue'
+import SSHSystemInfoModal from './components/SSHSystemInfoModal.vue'
 
 import './styles/ssh-client.css'
+import './styles/monitor.css'
 
 const { showToast } = useToast()
 
@@ -95,16 +96,11 @@ const {
   importSnippetsJson,
 } = useSSHSnippets({ showToast })
 
-// 常用指令簿抽屉折叠展开控制 (本地记忆)
-const isSnippetDrawerOpen = ref(
-  localStorage.getItem('toolbox.ssh.snippet_drawer_open') === 'true'
-)
+// 常用指令簿抽屉折叠展开控制 (默认收起不弹出，点击顶部「常用指令」按钮时才按需展开)
+const isSnippetDrawerOpen = ref(false)
 
 function toggleSnippetDrawer() {
   isSnippetDrawerOpen.value = !isSnippetDrawerOpen.value
-  try {
-    localStorage.setItem('toolbox.ssh.snippet_drawer_open', String(isSnippetDrawerOpen.value))
-  } catch {}
 }
 
 // 会话日志弹窗控制
@@ -118,6 +114,22 @@ function handleOpenParamModal(snippet) {
   paramModalSnippet.value = snippet
   paramModalVisible.value = true
 }
+
+// 6. Linux 服务器实时性能监控 (FinalShell 风格)
+const monitor = useSSHMonitor({ showToast })
+
+// 监听当前活跃会话与监控面板展开状态，自适应启停轮询
+watch(
+  [activeSessionId, () => monitor.isDrawerOpen.value, () => activeSession.value?.status],
+  ([sessionId, isOpen, status]) => {
+    if (isOpen && sessionId && status === 'connected') {
+      monitor.startPolling(sessionId)
+    } else {
+      monitor.stopPolling()
+    }
+  },
+  { immediate: true }
+)
 
 // 填入命令行（仅粘贴，不带回车，供用户人工二次确认）
 function handlePasteCommand(command) {
@@ -237,14 +249,44 @@ function handleClearTerminal(sessionId) {
   term?.clear()
 }
 
+// 标签页切换回调：激活对应终端并同步高亮左侧对应主机
 function handleSelectTab(sessionId) {
   activeSessionId.value = sessionId
+  const matchSession = sessions.value.find((s) => s.id === sessionId)
+  if (matchSession?.hostId) {
+    selectedHostId.value = matchSession.hostId
+  }
   nextTick(() => {
     const term = terminalRefs.get(sessionId)
     term?.focus()
     term?.fit()
   })
 }
+
+// 当在侧边栏点击选择主机时：若该主机已存在打开的会话，自动联动激活对应标签页
+function handleSelectHost(hostId) {
+  selectedHostId.value = hostId
+  const matchSession = sessions.value.find((s) => s.hostId === hostId)
+  if (matchSession) {
+    activeSessionId.value = matchSession.id
+    nextTick(() => {
+      const term = terminalRefs.get(matchSession.id)
+      term?.focus()
+      term?.fit()
+    })
+  }
+}
+
+// 深度监听当前激活会话变化（如新建连接、关闭标签页后自动切换等），双向保障左侧主机选中高亮状态同顶栏标签页保持 100% 同步
+watch(
+  () => activeSession.value?.hostId,
+  (newHostId) => {
+    if (newHostId) {
+      selectedHostId.value = newHostId
+    }
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -266,11 +308,12 @@ function handleSelectTab(sessionId) {
         :groups="groups"
         :selected-group="selectedGroup"
         :search-query="searchQuery"
+        :active-host-id="activeSession?.hostId || ''"
         :selected-host-id="selectedHostId"
         :connected-host-ids="connectedHostIds"
         @update:selected-group="selectedGroup = $event"
         @update:search-query="searchQuery = $event"
-        @select-host="selectedHostId = $event"
+        @select-host="handleSelectHost"
         @connect="handleConnect"
         @edit="openEditHostModal"
         @delete="handleDeleteHost"
@@ -309,6 +352,7 @@ function handleSelectTab(sessionId) {
           :active-session="activeSession"
           :is-sidebar-collapsed="isSidebarCollapsed"
           :is-snippet-open="isSnippetDrawerOpen"
+          :is-monitor-open="monitor.isDrawerOpen.value"
           :is-recording="sessionLogger.getSessionRecord(activeSessionId)?.isRecording"
           :recording-duration="sessionLogger.formatDuration(sessionLogger.getSessionRecord(activeSessionId)?.durationSeconds || 0)"
           @toggle-sidebar="toggleSidebarCollapse"
@@ -316,6 +360,7 @@ function handleSelectTab(sessionId) {
           @close-tab="closeTab"
           @toggle-sftp="toggleSftp"
           @toggle-snippets="toggleSnippetDrawer"
+          @toggle-monitor="monitor.toggleDrawer"
           @open-log-modal="isLogModalOpen = true"
           @reconnect="reconnectSession"
           @disconnect="disconnectSession"
@@ -346,49 +391,35 @@ function handleSelectTab(sessionId) {
           </button>
         </div>
 
-        <!-- 活动会话工作区 (支持终端与 SFTP 分栏联动) -->
+        <!-- 活动会话工作区 (支持终端、SFTP、指令簿与实时监控多面板协同) -->
         <template v-else>
-          <div
+          <SSHWorkspacePane
             v-for="s in sessions"
             :key="s.id"
             v-show="activeSessionId === s.id"
-            class="ssh-workspace-split"
-          >
-            <!-- 终端视图 -->
-            <div class="terminal-pane">
-              <SSHTerminalView
-                :ref="(el) => setTerminalRef(s.id, el)"
-                :session-id="s.id"
-                @input="sendInput(s.id, $event)"
-                @resize="resizeTerminal(s.id, $event.cols, $event.rows)"
-              />
-            </div>
-
-            <!-- SFTP 联动侧边栏/抽屉 -->
-            <SFTPDrawer
-              v-if="s.sftpOpen"
-              :session-id="s.id"
-              :sftp="sftp"
-              @close="s.sftpOpen = false"
-            />
-
-            <!-- SSH 常用指令簿抽屉 -->
-            <SSHSnippetDrawer
-              v-if="isSnippetDrawerOpen"
-              :snippets="snippets"
-              :groups="snippetGroups"
-              @close="isSnippetDrawerOpen = false"
-              @paste-command="handlePasteCommand"
-              @run-command="handleRunCommand"
-              @open-param-modal="handleOpenParamModal"
-              @add-snippet="addSnippet"
-              @edit-snippet="updateSnippet"
-              @delete-snippet="deleteSnippet"
-              @reset-snippets="resetSnippets"
-              @export-snippets="exportSnippetsJson"
-              @import-snippets="importSnippetsJson"
-            />
-          </div>
+            :session="s"
+            :sftp="sftp"
+            :snippets="snippets"
+            :snippet-groups="snippetGroups"
+            :is-snippet-drawer-open="isSnippetDrawerOpen"
+            :monitor="monitor"
+            @set-terminal-ref="setTerminalRef(s.id, $event)"
+            @send-input="sendInput(s.id, $event)"
+            @resize-terminal="resizeTerminal(s.id, $event.cols, $event.rows)"
+            @close-sftp="s.sftpOpen = false"
+            @close-snippets="isSnippetDrawerOpen = false"
+            @paste-command="handlePasteCommand"
+            @run-command="handleRunCommand"
+            @open-param-modal="handleOpenParamModal"
+            @add-snippet="addSnippet"
+            @edit-snippet="updateSnippet"
+            @delete-snippet="deleteSnippet"
+            @reset-snippets="resetSnippets"
+            @export-snippets="exportSnippetsJson"
+            @import-snippets="importSnippetsJson"
+            @close-monitor="monitor.isDrawerOpen.value = false"
+            @open-sysinfo="monitor.isSysInfoModalOpen.value = true"
+          />
         </template>
       </div>
     </div>
@@ -424,6 +455,13 @@ function handleSelectTab(sessionId) {
       :modal="sftp.editorModal"
       @close="sftp.editorModal.visible = false"
       @save="sftp.saveFileEditor"
+    />
+
+    <!-- 服务器硬件与系统规格详情模态框 -->
+    <SSHSystemInfoModal
+      :visible="monitor.isSysInfoModalOpen.value"
+      :monitor-data="monitor.monitorData.value"
+      @close="monitor.isSysInfoModalOpen.value = false"
     />
   </ToolLayout>
 </template>
