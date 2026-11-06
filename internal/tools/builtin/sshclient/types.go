@@ -52,11 +52,13 @@ type SSHSession struct {
 	isClosed    bool
 
 	// 监控指标缓存与单会话防重入互斥锁
-	monitorMu    sync.Mutex
-	prevCPUTotal uint64
-	prevCPUIdle  uint64
-	prevNetBytes map[string]netDevSample
-	prevNetTime  time.Time
+	monitorMu     sync.Mutex
+	prevCPUTotal  uint64
+	prevCPUIdle   uint64
+	prevProcTicks map[int]uint64
+	prevProcTime  time.Time
+	prevNetBytes  map[string]netDevSample
+	prevNetTime   time.Time
 }
 
 // RequestPayload 前端请求载荷

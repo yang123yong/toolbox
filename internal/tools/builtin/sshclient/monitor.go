@@ -134,15 +134,16 @@ func (t *Tool) getSysMonitor(sessionID string) (*SysMonitorData, error) {
 		return nil, fmt.Errorf("创建监控通道失败: %w", err)
 	}
 
-	// 2. 优化轻量 Shell 脚本：无须外部依赖，合并 ps 为单次执行 (head 30)，避免在远端 Linux 执行两次昂贵排序
+	// 2. 超高速高精瞬时采集脚本：零 sleep、零 top 开销，20ms 内极速返回 /proc 全量统计
+	// 关键：强制设置 LC_ALL=C，彻底杜绝多语言环境（如 进程号/任务）导致字段错位
 	script := `echo "===UPTIME==="; cat /proc/uptime 2>/dev/null; ` +
 		`echo "===LOAD==="; cat /proc/loadavg 2>/dev/null; ` +
 		`echo "===MEM==="; grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached|SwapTotal|SwapFree):' /proc/meminfo 2>/dev/null; ` +
-		`echo "===STAT1==="; grep '^cpu ' /proc/stat 2>/dev/null; ` +
 		`echo "===NET==="; cat /proc/net/dev 2>/dev/null; ` +
-		`sleep 0.1; ` +
-		`echo "===STAT2==="; grep '^cpu ' /proc/stat 2>/dev/null; ` +
-		`echo "===PS==="; ps -eo pid,rss,pmem,pcpu,comm --sort=-pcpu 2>/dev/null | head -n 30; ` +
+		`echo "===STAT==="; grep '^cpu ' /proc/stat 2>/dev/null; ` +
+		`echo "===PROCS==="; cat /proc/[0-9]*/stat 2>/dev/null; ` +
+		`echo "===PS_CPU==="; LC_ALL=C ps -eo pid,rss,pmem,pcpu,comm --sort=-pcpu 2>/dev/null | head -n 35; ` +
+		`echo "===PS_MEM==="; LC_ALL=C ps -eo pid,rss,pmem,pcpu,comm --sort=-rss 2>/dev/null | head -n 35; ` +
 		`echo "===SYSINFO==="; uname -s -r -m 2>/dev/null; grep -m 1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2; grep -c '^processor' /proc/cpuinfo 2>/dev/null; grep -E '^PRETTY_NAME=' /etc/os-release 2>/dev/null; hostname 2>/dev/null`
 
 	type execResult struct {
@@ -196,8 +197,135 @@ func parseMonitorOutput(raw string, sess *SSHSession, latency int64) (*SysMonito
 	// 4. 解析 Memory & Swap
 	mem, swap := parseMemInfo(sections["MEM"])
 
-	// 5. 解析 CPU (基于 STAT1 与 STAT2 100ms 差值精细计算)
-	cpu := parseCPUStat(sections["STAT1"], sections["STAT2"])
+	// 5. 解析系统基本信息
+	sysInfo := parseSysInfo(sections["SYSINFO"])
+	cpuCores := sysInfo.CPUCores
+	if cpuCores <= 0 {
+		cpuCores = 1
+	}
+
+	// 6. 解析 CPU 与进程实时动态增量（基于连续两次轮询之间的真实动态 Delta）
+	var cpu SysCPU
+	var psCPU []SysProcess
+	var psMem []SysProcess
+
+	currTotal, currIdle := getCPUTicks(sections["STAT"])
+	rawProcs := parseProcStatLines(sections["PROCS"])
+
+	sess.mu.Lock()
+	prevTotal := sess.prevCPUTotal
+	prevIdle := sess.prevCPUIdle
+	prevProcTicks := sess.prevProcTicks
+	sess.prevCPUTotal = currTotal
+	sess.prevCPUIdle = currIdle
+
+	currTicksMap := make(map[int]uint64, len(rawProcs))
+	for _, p := range rawProcs {
+		currTicksMap[p.pid] = p.ticks
+	}
+	sess.prevProcTicks = currTicksMap
+	sess.mu.Unlock()
+
+	var dTotal uint64
+	if currTotal > prevTotal && prevTotal > 0 {
+		dTotal = currTotal - prevTotal
+		dIdle := currIdle - prevIdle
+		if dTotal > 0 && dIdle <= dTotal {
+			pct := (1.0 - float64(dIdle)/float64(dTotal)) * 100.0
+			if pct < 0 {
+				pct = 0
+			}
+			if pct > 100 {
+				pct = 100
+			}
+			cpu = SysCPU{Percent: math.Round(pct*10) / 10}
+		}
+	} else if sections["STAT1"] != "" && sections["STAT2"] != "" {
+		cpu = parseCPUStat(sections["STAT1"], sections["STAT2"])
+	}
+
+	if len(rawProcs) > 0 {
+		var procItems []SysProcess
+		for _, p := range rawProcs {
+			var cpuPct float64
+			if dTotal > 0 && prevProcTicks != nil {
+				if prevTick, ok := prevProcTicks[p.pid]; ok && p.ticks >= prevTick {
+					dProc := p.ticks - prevTick
+					// 遵循 Linux top / FinalShell 标准多核归一化 (1满核=100%)
+					cpuPct = (float64(dProc) * float64(cpuCores) / float64(dTotal)) * 100.0
+					if cpuPct < 0 {
+						cpuPct = 0
+					}
+					if cpuPct > float64(cpuCores)*100.0 {
+						cpuPct = float64(cpuCores) * 100.0
+					}
+					cpuPct = math.Round(cpuPct*10) / 10
+				}
+			}
+
+			var memPct float64
+			if mem.TotalBytes > 0 {
+				memPct = math.Round((float64(p.rssBytes)/float64(mem.TotalBytes))*1000) / 10
+			}
+
+			procItems = append(procItems, SysProcess{
+				PID:        p.pid,
+				RSS:        formatBytes(p.rssBytes),
+				RSSBytes:   p.rssBytes,
+				MemPercent: memPct,
+				CPUPercent: cpuPct,
+				Command:    p.comm,
+			})
+		}
+
+		// 按 CPU 增量降序（当 CPU 均为 0 时按 PID 升序排列，完全对齐系统原生 top 与 FinalShell）
+		psCPU = make([]SysProcess, len(procItems))
+		copy(psCPU, procItems)
+		sort.SliceStable(psCPU, func(i, j int) bool {
+			if psCPU[i].CPUPercent != psCPU[j].CPUPercent {
+				return psCPU[i].CPUPercent > psCPU[j].CPUPercent
+			}
+			return psCPU[i].PID < psCPU[j].PID
+		})
+		if len(psCPU) > 12 {
+			psCPU = psCPU[:12]
+		}
+
+		// 按物理常驻内存降序
+		psMem = make([]SysProcess, len(procItems))
+		copy(psMem, procItems)
+		sort.SliceStable(psMem, func(i, j int) bool {
+			if psMem[i].RSSBytes != psMem[j].RSSBytes {
+				return psMem[i].RSSBytes > psMem[j].RSSBytes
+			}
+			return psMem[i].PID < psMem[j].PID
+		})
+		if len(psMem) > 12 {
+			psMem = psMem[:12]
+		}
+	}
+
+	// 优雅降级兼容（无 /proc/[pid]/stat 环境）
+	if len(psCPU) == 0 && len(psMem) == 0 {
+		psCPU = parseProcesses(sections["PS_CPU"])
+		psMem = parseProcesses(sections["PS_MEM"])
+		if len(psCPU) == 0 && len(psMem) == 0 && sections["TOP"] != "" {
+			c, cpuList, memList, okTop := parseTopOutput(sections["TOP"])
+			if okTop {
+				if cpu.Percent == 0 {
+					cpu = c
+				}
+				psCPU = cpuList
+				psMem = memList
+			}
+		}
+		if len(psCPU) > 12 {
+			psCPU = psCPU[:12]
+		}
+		if len(psMem) > 12 {
+			psMem = psMem[:12]
+		}
+	}
 
 	// 6. 解析网卡流量
 	currTime := time.Now()
@@ -212,48 +340,7 @@ func parseMonitorOutput(raw string, sess *SSHSession, latency int64) (*SysMonito
 	sess.prevNetTime = currTime
 	sess.mu.Unlock()
 
-	// 7. 解析进程列表：在 Go 端内存中极速分别构建 CPU Top 12 与内存 Top 12
-	var allPs []SysProcess
-	if psContent, ok := sections["PS"]; ok && strings.TrimSpace(psContent) != "" {
-		allPs = parseProcesses(psContent)
-	} else {
-		// 向上兼容旧版脚本 PS_CPU / PS_MEM 分段
-		allPs = append(parseProcesses(sections["PS_CPU"]), parseProcesses(sections["PS_MEM"])...)
-	}
-
-	// 去除相同 PID 的重复项
-	seenPids := make(map[int]bool)
-	var uniquePs []SysProcess
-	for _, p := range allPs {
-		if !seenPids[p.PID] {
-			seenPids[p.PID] = true
-			uniquePs = append(uniquePs, p)
-		}
-	}
-
-	// 按 CPU 倒序排序并截取 Top 12
-	psCPU := make([]SysProcess, len(uniquePs))
-	copy(psCPU, uniquePs)
-	sort.Slice(psCPU, func(i, j int) bool {
-		return psCPU[i].CPUPercent > psCPU[j].CPUPercent
-	})
-	if len(psCPU) > 12 {
-		psCPU = psCPU[:12]
-	}
-
-	// 按物理内存 RSS 倒序排序并截取 Top 12
-	psMem := make([]SysProcess, len(uniquePs))
-	copy(psMem, uniquePs)
-	sort.Slice(psMem, func(i, j int) bool {
-		return psMem[i].RSSBytes > psMem[j].RSSBytes
-	})
-	if len(psMem) > 12 {
-		psMem = psMem[:12]
-	}
-
-	// 8. 解析系统基本信息
-	sysInfo := parseSysInfo(sections["SYSINFO"])
-
+	// 8. 组装监控返回结构
 	data := &SysMonitorData{
 		IP:           sess.Host,
 		Port:         sess.Port,
@@ -553,6 +640,71 @@ func parseNetDev(content string, prevSamples map[string]netDevSample, dt float64
 	return networks, currentSamples
 }
 
+// rawProcStat 单个进程瞬时 CPU 累计 Tick 与常驻物理内存
+type rawProcStat struct {
+	pid      int
+	comm     string
+	ticks    uint64
+	rssBytes uint64
+}
+
+// parseProcStatLines 解析 /proc/[0-9]*/stat 多行内容
+func parseProcStatLines(content string) []rawProcStat {
+	var list []rawProcStat
+	scanner := bufio.NewScanner(strings.NewReader(content))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		idxSpace := strings.Index(line, " ")
+		if idxSpace < 0 {
+			continue
+		}
+		pid, err := strconv.Atoi(line[:idxSpace])
+		if err != nil {
+			continue
+		}
+		idxOpen := strings.Index(line, "(")
+		idxClose := strings.LastIndex(line, ")")
+		if idxOpen < 0 || idxClose <= idxOpen {
+			continue
+		}
+		comm := line[idxOpen+1 : idxClose]
+		// 过滤探针本身与极高频探测子进程
+		if comm == "cat" || comm == "ps" || comm == "top" || comm == "grep" {
+			continue
+		}
+
+		after := strings.TrimSpace(line[idxClose+1:])
+		fields := strings.Fields(after)
+		// fields[0] is state (Field 3 of stat)
+		// utime is Field 14 -> index 11
+		// stime is Field 15 -> index 12
+		// rss is Field 24 -> index 21
+		if len(fields) <= 21 {
+			continue
+		}
+		utime, _ := strconv.ParseUint(fields[11], 10, 64)
+		stime, _ := strconv.ParseUint(fields[12], 10, 64)
+		rssPages, _ := strconv.ParseUint(fields[21], 10, 64)
+		rssBytes := rssPages * 4096
+
+		// 过滤内核线程 (RSS 物理常驻内存为 0)
+		if rssBytes == 0 {
+			continue
+		}
+
+		list = append(list, rawProcStat{
+			pid:      pid,
+			comm:     comm,
+			ticks:    utime + stime,
+			rssBytes: rssBytes,
+		})
+	}
+	return list
+}
+
 // parseProcesses 解析高负载 Top 进程列表
 func parseProcesses(content string) []SysProcess {
 	var list []SysProcess
@@ -572,10 +724,27 @@ func parseProcesses(content string) []SysProcess {
 		memP, _ := strconv.ParseFloat(fields[2], 64)
 		cpuP, _ := strconv.ParseFloat(fields[3], 64)
 		cmd := strings.Join(fields[4:], " ")
-		// 截取纯命令名称，去掉冗长路径
-		cmdName := filepath.Base(cmd)
+		// 截取纯命令名称，去掉冗长路径并优先提取首个可执行文件名 (如 "node /home/appl" -> "node")
+		cmdWords := strings.Fields(cmd)
+		var exe string
+		if len(cmdWords) > 0 {
+			exe = cmdWords[0]
+		} else {
+			exe = cmd
+		}
+		cmdName := filepath.Base(exe)
 		if cmdName == "." || cmdName == "/" || cmdName == "" {
-			cmdName = cmd
+			cmdName = exe
+		}
+
+		// 1. 过滤探针自身命令，杜绝自监控干扰 (如 ps, top, grep, bash, awk)
+		if cmdName == "ps" || cmdName == "top" || cmdName == "grep" || cmdName == "awk" {
+			continue
+		}
+
+		// 2. 过滤 Linux 内核守护线程 (kthreadd, rcu_gp, netns 等)，其物理常驻内存 RSS 永远为 0
+		if rssKB == 0 {
+			continue
 		}
 
 		list = append(list, SysProcess{
@@ -687,4 +856,167 @@ func isLocalHost(host string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// parseTopOutput 解析 top 批量输出 (提取第 2 轮采样的真实系统 CPU% 与进程列表)
+func parseTopOutput(content string) (SysCPU, []SysProcess, []SysProcess, bool) {
+	// 找到最后一轮 top 采样的起始位置（第 2 轮采样反映精准瞬时增量，消除进程启动至今的平均值偏差）
+	lastTopIdx := strings.LastIndex(content, "top - ")
+	if lastTopIdx < 0 {
+		return SysCPU{}, nil, nil, false
+	}
+	secondIter := content[lastTopIdx:]
+	lines := strings.Split(secondIter, "\n")
+	var cpu SysCPU
+	hasCPU := false
+	var inProcessTable bool
+	var processes []SysProcess
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+
+		// 1. 解析 CPU 使用率行：%Cpu(s):  2.4 us,  2.2 sy,  0.0 ni, 94.5 id,  0.3 wa...
+		if strings.HasPrefix(trimmed, "%Cpu") {
+			parts := strings.Split(trimmed, ",")
+			for _, p := range parts {
+				fields := strings.Fields(p)
+				for i := 0; i < len(fields)-1; i++ {
+					if fields[i+1] == "id" {
+						if idle, err := strconv.ParseFloat(fields[i], 64); err == nil {
+							pct := 100.0 - idle
+							if pct < 0 {
+								pct = 0
+							}
+							if pct > 100 {
+								pct = 100
+							}
+							cpu = SysCPU{Percent: math.Round(pct*10) / 10}
+							hasCPU = true
+						}
+						break
+					}
+				}
+			}
+			continue
+		}
+
+		// 2. 判定进入进程表格（全面兼容英文 PID 与中文 进程号/命令 各种语言环境）
+		if (strings.Contains(trimmed, "PID") || strings.Contains(trimmed, "进程号")) &&
+			(strings.Contains(trimmed, "COMMAND") || strings.Contains(trimmed, "命令") || strings.Contains(trimmed, "%CPU") || strings.Contains(trimmed, "USER")) {
+			inProcessTable = true
+			continue
+		}
+
+		// 3. 解析进程行（无论是否匹配到表头，只要该行首字段为纯数字 PID 且字段数充足，即作为进程行提取）
+		fields := strings.Fields(trimmed)
+		if len(fields) >= 11 {
+			pid, err := strconv.Atoi(fields[0])
+			if err == nil && (inProcessTable || len(processes) > 0 || hasCPU) {
+				inProcessTable = true
+				resBytes := parseTopResBytes(fields[5])
+				cpuP, _ := strconv.ParseFloat(fields[8], 64)
+				memP, _ := strconv.ParseFloat(fields[9], 64)
+				var cmd string
+				if len(fields) >= 12 {
+					cmd = strings.Join(fields[11:], " ")
+				} else {
+					cmd = fields[10]
+				}
+				cmdWords := strings.Fields(cmd)
+				var exe string
+				if len(cmdWords) > 0 {
+					exe = cmdWords[0]
+				} else {
+					exe = cmd
+				}
+				cmdName := filepath.Base(exe)
+				if cmdName == "." || cmdName == "/" || cmdName == "" {
+					cmdName = exe
+				}
+
+				// 1. 过滤探针自身命令 (如 top, ps)
+				if cmdName == "top" || cmdName == "ps" || cmdName == "grep" || cmdName == "awk" {
+					continue
+				}
+
+				// 2. 过滤内核守护线程 (物理内存 resBytes 为 0)
+				if resBytes == 0 {
+					continue
+				}
+
+				processes = append(processes, SysProcess{
+					PID:        pid,
+					RSS:        formatBytes(resBytes),
+					RSSBytes:   resBytes,
+					MemPercent: memP,
+					CPUPercent: cpuP,
+					Command:    cmdName,
+				})
+				continue
+			}
+		}
+	}
+
+	if len(processes) == 0 {
+		return cpu, nil, nil, false
+	}
+
+	// 按 CPU 占用降序（CPU 相同时按物理内存降序打破平局，杜绝低内存守护进程霸榜）
+	psCPU := make([]SysProcess, len(processes))
+	copy(psCPU, processes)
+	sort.SliceStable(psCPU, func(i, j int) bool {
+		if psCPU[i].CPUPercent != psCPU[j].CPUPercent {
+			return psCPU[i].CPUPercent > psCPU[j].CPUPercent
+		}
+		return psCPU[i].RSSBytes > psCPU[j].RSSBytes
+	})
+	if len(psCPU) > 12 {
+		psCPU = psCPU[:12]
+	}
+
+	// 按物理内存占用降序（内存相同时按 CPU 占用降序打破平局）
+	psMem := make([]SysProcess, len(processes))
+	copy(psMem, processes)
+	sort.SliceStable(psMem, func(i, j int) bool {
+		if psMem[i].RSSBytes != psMem[j].RSSBytes {
+			return psMem[i].RSSBytes > psMem[j].RSSBytes
+		}
+		return psMem[i].CPUPercent > psMem[j].CPUPercent
+	})
+	if len(psMem) > 12 {
+		psMem = psMem[:12]
+	}
+
+	return cpu, psCPU, psMem, true
+}
+
+// parseTopResBytes 解析 top RES 列单位 (K, M, G, T 或默认 KiB)
+func parseTopResBytes(raw string) uint64 {
+	s := strings.TrimSpace(strings.ToLower(raw))
+	if s == "" {
+		return 0
+	}
+	switch {
+	case strings.HasSuffix(s, "t"):
+		f, _ := strconv.ParseFloat(strings.TrimSuffix(s, "t"), 64)
+		return uint64(f * 1024 * 1024 * 1024 * 1024)
+	case strings.HasSuffix(s, "g"):
+		f, _ := strconv.ParseFloat(strings.TrimSuffix(s, "g"), 64)
+		return uint64(f * 1024 * 1024 * 1024)
+	case strings.HasSuffix(s, "m"):
+		f, _ := strconv.ParseFloat(strings.TrimSuffix(s, "m"), 64)
+		return uint64(f * 1024 * 1024)
+	case strings.HasSuffix(s, "k"):
+		f, _ := strconv.ParseFloat(strings.TrimSuffix(s, "k"), 64)
+		return uint64(f * 1024)
+	default:
+		// top 默认以 KiB 为纯数字输出
+		if f, err := strconv.ParseFloat(s, 64); err == nil {
+			return uint64(f * 1024)
+		}
+		return 0
+	}
 }

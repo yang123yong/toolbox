@@ -9,6 +9,7 @@ const props = defineProps({
   groups: { type: Array, default: () => [] },
   selectedGroup: { type: String, default: 'all' },
   searchQuery: { type: String, default: '' },
+  activeHostId: { type: String, default: '' },
   selectedHostId: { type: String, default: '' },
   connectedHostIds: { type: [Set, Array], default: () => new Set() },
   isCollapsed: { type: Boolean, default: false },
@@ -337,7 +338,8 @@ onBeforeUnmount(() => {
               :key="h.id"
               class="tree-host-item"
               :class="{
-                'is-active': selectedHostId === h.id,
+                'is-active': activeHostId ? activeHostId === h.id : selectedHostId === h.id,
+                'is-selected': selectedHostId === h.id && (!activeHostId || activeHostId !== h.id),
                 'is-connected': isHostConnected(h.id),
               }"
               @click="emit('select-host', h.id)"

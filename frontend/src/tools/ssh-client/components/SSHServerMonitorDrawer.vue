@@ -93,6 +93,42 @@ function formatRate(b) {
   return Math.round(b) + 'B'
 }
 
+// 当前进程列表排序模式 ('cpu' | 'mem')
+const currentSort = computed(() => props.monitor.processSortBy?.value || 'cpu')
+
+function setSort(mode) {
+  if (props.monitor?.processSortBy) {
+    props.monitor.processSortBy.value = mode
+  }
+}
+
+// 响应式进程列表数据
+const processList = computed(() => {
+  const data = props.monitor.monitorData?.value
+  if (!data) return []
+  if (currentSort.value === 'mem') {
+    return data.processesMem || []
+  }
+  return data.processesCpu || []
+})
+
+// 计算用于相对比例条渲染的动态最大值，保障低负载与高负载均有直观视觉反馈
+const maxMemBytes = computed(() => {
+  let max = 1024 * 1024
+  for (const p of processList.value) {
+    if (p.rssBytes > max) max = p.rssBytes
+  }
+  return max
+})
+
+const maxCpuPercent = computed(() => {
+  let max = 5.0
+  for (const p of processList.value) {
+    if (p.cpuPercent > max) max = p.cpuPercent
+  }
+  return max
+})
+
 onMounted(() => {
   drawWaveform()
 })
@@ -243,17 +279,19 @@ onMounted(() => {
         <div class="process-table-header">
           <button
             class="th-btn"
-            :class="{ 'is-active': monitor.processSortBy.value === 'mem' }"
+            :class="{ 'is-active': currentSort === 'mem' }"
             type="button"
-            @click="monitor.processSortBy.value = 'mem'"
+            title="点击按物理内存排序"
+            @click="setSort('mem')"
           >
             内存
           </button>
           <button
             class="th-btn"
-            :class="{ 'is-active': monitor.processSortBy.value === 'cpu' }"
+            :class="{ 'is-active': currentSort === 'cpu' }"
             type="button"
-            @click="monitor.processSortBy.value = 'cpu'"
+            title="点击按 CPU 占用排序"
+            @click="setSort('cpu')"
           >
             CPU
           </button>
@@ -262,15 +300,15 @@ onMounted(() => {
 
         <div class="process-table-body">
           <div
-            v-for="proc in monitor.sortedProcesses.value"
-            :key="proc.pid"
+            v-for="proc in processList"
+            :key="`${currentSort}-${proc.pid}`"
             class="process-row"
             :title="`PID: ${proc.pid}\n内存: ${proc.rss} (${proc.memPercent}%)\nCPU: ${proc.cpuPercent}%\n命令: ${proc.command}`"
           >
             <div class="col-mem">
               <div
                 class="mini-bar mem-bar"
-                :style="{ width: `${Math.min(100, (proc.memPercent || 0) * 4)}%` }"
+                :style="{ width: `${Math.min(100, Math.max(3, (proc.rssBytes / maxMemBytes) * 100))}%` }"
               ></div>
               <span class="text">{{ proc.rss }}</span>
             </div>
@@ -278,7 +316,7 @@ onMounted(() => {
             <div class="col-cpu">
               <div
                 class="mini-bar cpu-bar"
-                :style="{ width: `${Math.min(100, (proc.cpuPercent || 0) * 2)}%` }"
+                :style="{ width: `${proc.cpuPercent > 0 ? Math.min(100, Math.max(5, (proc.cpuPercent / maxCpuPercent) * 100)) : 0}%` }"
               ></div>
               <span class="text">{{ proc.cpuPercent }}</span>
             </div>
