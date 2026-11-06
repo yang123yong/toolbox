@@ -172,6 +172,9 @@ function initTerminal() {
   terminal.open(terminalContainerRef.value)
   fitAddon.fit()
 
+  // 修复 xterm.js v6 自定义滚动条：缩小宽度、去除底部圆角白点、隐藏箭头
+  fixXtermScrollbar()
+
   // 快捷键拦截与剪贴板增强
   terminal.attachCustomKeyEventHandler((e) => {
     if (e.type !== 'keydown') return true
@@ -220,6 +223,7 @@ function initTerminal() {
     resizeObserver = new ResizeObserver(() => {
       try {
         fitAddon?.fit()
+        fixXtermScrollbar()
       } catch (e) {}
     })
     resizeObserver.observe(terminalContainerRef.value)
@@ -233,8 +237,36 @@ function initTerminal() {
   setTimeout(() => {
     try {
       fitAddon?.fit()
+      fixXtermScrollbar()
     } catch (e) {}
   }, 60)
+}
+
+// 直接操作 xterm.js v6 自定义滚动条 DOM，覆盖 JS 内联样式
+function fixXtermScrollbar() {
+  const root = terminalContainerRef.value
+  if (!root) return
+  const scrollbar = root.querySelector('.xterm-scrollable-element > .scrollbar')
+  if (!scrollbar) return
+  // 缩小滚动条容器宽度
+  scrollbar.style.width = '6px'
+  // 隐藏上下箭头按钮
+  const arrows = scrollbar.querySelectorAll('.scra')
+  arrows.forEach((el) => { el.style.display = 'none' })
+  // 修复滑块：去除圆角避免底部白点，限制最大高度防止溢出
+  const slider = scrollbar.querySelector('.slider')
+  if (slider) {
+    slider.style.width = '6px'
+    slider.style.borderRadius = '0'
+    const containerHeight = scrollbar.clientHeight || 0
+    if (containerHeight > 0) {
+      const currentHeight = slider.clientHeight || 0
+      const maxH = Math.floor(containerHeight * 0.8)
+      if (currentHeight > maxH) {
+        slider.style.height = maxH + 'px'
+      }
+    }
+  }
 }
 
 function handleWindowResize() {
@@ -404,5 +436,30 @@ onBeforeUnmount(() => {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
+}
+
+/* xterm.js v6 自定义滚动条容器与滑块 (覆盖 JS 内联样式，纤细 6px) */
+:deep(.xterm .xterm-scrollable-element > .scrollbar) {
+  width: 6px !important;
+}
+
+/* 隐藏滚动条上下箭头按钮 */
+:deep(.xterm .xterm-scrollable-element > .scrollbar > .scra) {
+  display: none !important;
+}
+
+:deep(.xterm .xterm-scrollable-element > .scrollbar > .slider) {
+  width: 6px !important;
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-radius: 3px !important;
+  transition: background-color 0.2s ease !important;
+}
+
+:deep(.xterm .xterm-scrollable-element > .scrollbar > .slider:hover) {
+  background: rgba(255, 255, 255, 0.48) !important;
+}
+
+:deep(.xterm .xterm-scrollable-element > .scrollbar > .slider.active) {
+  background: rgba(255, 255, 255, 0.65) !important;
 }
 </style>

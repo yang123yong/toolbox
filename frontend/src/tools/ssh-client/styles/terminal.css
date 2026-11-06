@@ -74,6 +74,41 @@
   height: 0 !important;
 }
 
+/* xterm.js v6 自定义滚动条容器与滑块 (覆盖 JS 内联样式，纤细 6px) */
+.terminal-pane .xterm .xterm-scrollable-element > .scrollbar,
+.ssh-terminal-view .xterm .xterm-scrollable-element > .scrollbar,
+.xterm .xterm-scrollable-element > .scrollbar {
+  width: 6px !important;
+}
+
+/* 隐藏滚动条上下箭头按钮 */
+.terminal-pane .xterm .xterm-scrollable-element > .scrollbar > .scra,
+.ssh-terminal-view .xterm .xterm-scrollable-element > .scrollbar > .scra,
+.xterm .xterm-scrollable-element > .scrollbar > .scra {
+  display: none !important;
+}
+
+.terminal-pane .xterm .xterm-scrollable-element > .scrollbar > .slider,
+.ssh-terminal-view .xterm .xterm-scrollable-element > .scrollbar > .slider,
+.xterm .xterm-scrollable-element > .scrollbar > .slider {
+  width: 6px !important;
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  border-radius: 3px !important;
+  transition: background-color 0.2s ease !important;
+}
+
+.terminal-pane .xterm .xterm-scrollable-element > .scrollbar > .slider:hover,
+.ssh-terminal-view .xterm .xterm-scrollable-element > .scrollbar > .slider:hover,
+.xterm .xterm-scrollable-element > .scrollbar > .slider:hover {
+  background-color: rgba(255, 255, 255, 0.48) !important;
+}
+
+.terminal-pane .xterm .xterm-scrollable-element > .scrollbar > .slider.active,
+.ssh-terminal-view .xterm .xterm-scrollable-element > .scrollbar > .slider.active,
+.xterm .xterm-scrollable-element > .scrollbar > .slider.active {
+  background-color: rgba(255, 255, 255, 0.65) !important;
+}
+
 .empty-session-placeholder {
   display: flex;
   flex-direction: column;

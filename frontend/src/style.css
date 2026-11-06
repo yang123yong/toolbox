@@ -654,6 +654,36 @@ html[data-theme="light"] .mono-box {
     height: 0 !important;
 }
 
+/* xterm.js v6 自定义滚动条容器与滑块 (覆盖 JS 内联样式，纤细 6px) */
+.xterm .xterm-scrollable-element > .scrollbar,
+.xterm-scrollable-element > .scrollbar {
+    width: 6px !important;
+}
+
+/* 隐藏滚动条上下箭头按钮 */
+.xterm .xterm-scrollable-element > .scrollbar > .scra,
+.xterm-scrollable-element > .scrollbar > .scra {
+    display: none !important;
+}
+
+.xterm .xterm-scrollable-element > .scrollbar > .slider,
+.xterm-scrollable-element > .scrollbar > .slider {
+    width: 6px !important;
+    background: rgba(255, 255, 255, 0.22) !important;
+    border-radius: 3px !important;
+    transition: background-color 0.2s ease !important;
+}
+
+.xterm .xterm-scrollable-element > .scrollbar > .slider:hover,
+.xterm-scrollable-element > .scrollbar > .slider:hover {
+    background: rgba(255, 255, 255, 0.5) !important;
+}
+
+.xterm .xterm-scrollable-element > .scrollbar > .slider.active,
+.xterm-scrollable-element > .scrollbar > .slider.active {
+    background: rgba(255, 255, 255, 0.65) !important;
+}
+
 html,
 body,
 #app {
