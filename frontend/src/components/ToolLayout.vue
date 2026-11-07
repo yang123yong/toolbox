@@ -60,7 +60,7 @@ const {favorites, toggleFavorite, theme, toggleTheme, compactHeader, toggleCompa
 const {copied, copy} = useClipboard()
 
 const isStandalone = inject('isStandalone', ref(false))
-const { isLaunching, launchTool } = useStandaloneLauncher()
+const { isLaunching, launchTool, isTargetLaunching } = useStandaloneLauncher()
 
 async function popOutWindow() {
     if (!props.tool?.id) return
@@ -138,13 +138,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <button
             v-if="!isStandalone"
             class="icon-btn popout-trigger-btn"
-            :class="{ 'is-launching': isLaunching }"
+            :class="{ 'is-launching': isTargetLaunching(tool.id) }"
             :disabled="isLaunching"
             type="button"
-            :title="isLaunching ? '正在唤起独立窗口...' : '在独立窗口中打开'"
+            :title="isTargetLaunching(tool.id) ? '正在唤起独立窗口...' : '在独立窗口中打开'"
             @click="popOutWindow"
         >
-          <span v-if="isLaunching" class="spin-ring"></span>
+          <span v-if="isTargetLaunching(tool.id)" class="spin-ring"></span>
           <IconBase v-else name="popout" :size="16"/>
         </button>
         <button

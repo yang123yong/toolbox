@@ -1,6 +1,9 @@
 <!-- TcpModeHeader.vue: TCP 调试工具顶部模式切换选项卡与独立窗口弹出控制栏 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
+import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
+
+const { isTargetLaunching } = useStandaloneLauncher()
 
 defineProps({
   showModeTabs: {
@@ -62,28 +65,28 @@ defineEmits(['switch-mode', 'popout-client', 'popout-server'])
       <button
         v-if="!isStandalone || subMode !== 'client'"
         class="popout-btn"
-        :class="{ 'is-launching': isLaunching }"
+        :class="{ 'is-launching': isTargetLaunching('tcp-debugger:client') }"
         :disabled="isLaunching"
         type="button"
         title="在独立窗口中单独打开 TCP 客户端，适合左右分屏联动调试"
         @click="$emit('popout-client')"
       >
-        <span v-if="isLaunching" class="spin-ring-sm"></span>
+        <span v-if="isTargetLaunching('tcp-debugger:client')" class="spin-ring-sm"></span>
         <IconBase v-else name="popout" :size="13"/>
-        <span>{{ isLaunching ? '正在打开...' : '独立打开客户端' }}</span>
+        <span>{{ isTargetLaunching('tcp-debugger:client') ? '正在打开...' : '独立打开客户端' }}</span>
       </button>
       <button
         v-if="!isStandalone || subMode !== 'server'"
         class="popout-btn"
-        :class="{ 'is-launching': isLaunching }"
+        :class="{ 'is-launching': isTargetLaunching('tcp-debugger:server') }"
         :disabled="isLaunching"
         type="button"
         title="在独立窗口中单独打开 TCP 服务端，适合左右分屏联动调试"
         @click="$emit('popout-server')"
       >
-        <span v-if="isLaunching" class="spin-ring-sm"></span>
+        <span v-if="isTargetLaunching('tcp-debugger:server')" class="spin-ring-sm"></span>
         <IconBase v-else name="popout" :size="13"/>
-        <span>{{ isLaunching ? '正在打开...' : '独立打开服务端' }}</span>
+        <span>{{ isTargetLaunching('tcp-debugger:server') ? '正在打开...' : '独立打开服务端' }}</span>
       </button>
     </div>
   </div>

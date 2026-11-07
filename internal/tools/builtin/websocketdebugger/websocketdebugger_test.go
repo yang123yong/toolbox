@@ -1,0 +1,144 @@
+package websocketdebugger
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"testing"
+	"time"
+)
+
+func TestWebSocketDebuggerLifecycle(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// 1. 验证元信息
+	info := tool.Info()
+	if info.ID != ToolID {
+		t.Fatalf("期望 ID 为 %q，实际为 %q", ToolID, info.ID)
+	}
+
+	// 2. 初始状态
+	statusPayload, _ := json.Marshal(Payload{Action: ActionStatus})
+	rawRes, err := tool.Run(ctx, string(statusPayload))
+	if err != nil {
+		t.Fatalf("查询初始状态失败: %v", err)
+	}
+	overall, ok := rawRes.(OverallStatus)
+	if !ok || overall.Server.Running || overall.Client.Connected {
+		t.Fatalf("初始状态应为未连接/未运行: %+v", overall)
+	}
+
+	// 3. 启动 Mock 服务端 (找一个空闲端口，如 18991)
+	port := 18991
+	startPayload, _ := json.Marshal(Payload{
+		Action: ActionServerStart,
+		Host:   "127.0.0.1",
+		Port:   port,
+		Path:   "/ws",
+	})
+	resStart, err := tool.Run(ctx, string(startPayload))
+	if err != nil {
+		t.Fatalf("启动 WebSocket 服务端失败: %v", err)
+	}
+	startStatus := resStart.(OverallStatus)
+	if !startStatus.Server.Running {
+		t.Fatalf("服务端应处于运行中: %+v", startStatus.Server)
+	}
+
+	defer func() {
+		stopPayload, _ := json.Marshal(Payload{Action: ActionServerStop})
+		_, _ = tool.Run(ctx, string(stopPayload))
+	}()
+
+	// 4. 客户端连接本地 Mock 服务
+	connectPayload, _ := json.Marshal(Payload{
+		Action: ActionClientConnect,
+		URL:    fmt.Sprintf("ws://127.0.0.1:%d/ws", port),
+		Headers: map[string]string{
+			"X-Client-Tag": "UnitTester",
+		},
+	})
+	resConn, err := tool.Run(ctx, string(connectPayload))
+	if err != nil {
+		t.Fatalf("客户端连接失败: %v", err)
+	}
+	connStatus := resConn.(OverallStatus)
+	if !connStatus.Client.Connected {
+		t.Fatalf("客户端应当处于已连接状态: %+v", connStatus.Client)
+	}
+
+	time.Sleep(100 * time.Millisecond)
+
+	// 5. 客户端发送文本消息至服务端
+	testMsg := "Hello WebSocket Server!"
+	sendPayload, _ := json.Marshal(Payload{
+		Action:   ActionClientSend,
+		Data:     testMsg,
+		DataType: "text",
+	})
+	_, err = tool.Run(ctx, string(sendPayload))
+	if err != nil {
+		t.Fatalf("客户端发送消息失败: %v", err)
+	}
+
+	time.Sleep(100 * time.Millisecond)
+
+	// 检查状态与日志
+	resAfterSend, _ := tool.Run(ctx, string(statusPayload))
+	statAfterSend := resAfterSend.(OverallStatus)
+	if statAfterSend.Client.TxBytes <= 0 {
+		t.Fatalf("客户端 TxBytes 应大于 0，实际 %d", statAfterSend.Client.TxBytes)
+	}
+	if statAfterSend.Server.RxBytes <= 0 {
+		t.Fatalf("服务端 RxBytes 应大于 0，实际 %d", statAfterSend.Server.RxBytes)
+	}
+
+	// 6. 服务端广播回送给客户端
+	serverReply := "{\"status\":\"ok\",\"reply\":\"echo\"}"
+	srvSendPayload, _ := json.Marshal(Payload{
+		Action:   ActionServerSend,
+		ClientID: "all",
+		Data:     serverReply,
+		DataType: "text",
+	})
+	_, err = tool.Run(ctx, string(srvSendPayload))
+	if err != nil {
+		t.Fatalf("服务端发送消息失败: %v", err)
+	}
+
+	time.Sleep(100 * time.Millisecond)
+
+	// 7. 发送 Ping 帧
+	pingPayload, _ := json.Marshal(Payload{
+		Action: ActionClientSend,
+		Data:   "ping-data",
+		IsPing: true,
+	})
+	_, err = tool.Run(ctx, string(pingPayload))
+	if err != nil {
+		t.Fatalf("发送 Ping 帧失败: %v", err)
+	}
+
+	// 8. 客户端主动断开
+	disconnPayload, _ := json.Marshal(Payload{Action: ActionClientDisconnect})
+	resDisconn, err := tool.Run(ctx, string(disconnPayload))
+	if err != nil {
+		t.Fatalf("客户端断开连接失败: %v", err)
+	}
+	disconnStatus := resDisconn.(OverallStatus)
+	if disconnStatus.Client.Connected {
+		t.Fatalf("客户端应当已断开: %+v", disconnStatus.Client)
+	}
+
+	// 9. 清理日志
+	clearPayload, _ := json.Marshal(Payload{Action: ActionClearLogs})
+	resClear, err := tool.Run(ctx, string(clearPayload))
+	if err != nil {
+		t.Fatalf("清理日志失败: %v", err)
+	}
+	clearStatus := resClear.(OverallStatus)
+	if len(clearStatus.Logs) != 0 {
+		t.Fatalf("日志应当被清空，实际还剩 %d 条", len(clearStatus.Logs))
+	}
+}

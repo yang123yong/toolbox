@@ -160,6 +160,10 @@ onMounted(async () => {
                 targetTitle = 'TCP 客户端 - Toolbox'
             } else if (toolId === 'tcp-debugger' && parsedSubMode === 'server') {
                 targetTitle = 'TCP 服务端 - Toolbox'
+            } else if (toolId === 'websocket-debugger' && parsedSubMode === 'client') {
+                targetTitle = 'WebSocket 客户端 - Toolbox'
+            } else if (toolId === 'websocket-debugger' && parsedSubMode === 'server') {
+                targetTitle = 'WebSocket 服务端 - Toolbox'
             } else {
                 const toolMeta = byId.value[toolId]
                 targetTitle = toolMeta?.name ? `${toolMeta.name} - Toolbox` : 'Toolbox'
@@ -192,6 +196,12 @@ const windowTitle = computed(() => {
         }
         if (activeId.value === 'tcp-debugger' && subMode.value === 'server') {
             return 'TCP 服务端 - Toolbox'
+        }
+        if (activeId.value === 'websocket-debugger' && subMode.value === 'client') {
+            return 'WebSocket 客户端 - Toolbox'
+        }
+        if (activeId.value === 'websocket-debugger' && subMode.value === 'server') {
+            return 'WebSocket 服务端 - Toolbox'
         }
         if (activeTool.value) {
             return `${activeTool.value.name} - Toolbox`

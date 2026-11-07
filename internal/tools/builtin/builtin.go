@@ -38,6 +38,7 @@ import (
 	"toolbox/internal/tools/builtin/timestampconv"
 	"toolbox/internal/tools/builtin/w200pwatch"
 	"toolbox/internal/tools/builtin/webbrowser"
+	"toolbox/internal/tools/builtin/websocketdebugger"
 )
 
 // RegisterAll 把所有内置工具模块注册到注册中心。
@@ -69,4 +70,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(databaseclient.New())
 	r.Register(licenseissuer.New())
 	r.Register(sshclient.New())
+	r.Register(websocketdebugger.New())
 }

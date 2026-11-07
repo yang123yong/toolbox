@@ -13,13 +13,27 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 27 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 27", len(list))
+	if len(list) != 28 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 28", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
 	for _, info := range list {
 		byID[info.ID] = info
+	}
+
+	wsTool, ok := byID["websocket-debugger"]
+	if !ok {
+		t.Fatal("未找到 websocket-debugger 工具")
+	}
+	if got := tools.CategoryOf(wsTool.Category).Key; got != tools.CatCommunication {
+		t.Fatalf("websocket-debugger 分类应为 %q，实际 %q", tools.CatCommunication, got)
+	}
+	if wsTool.Runtime != tools.RuntimeBackend {
+		t.Fatalf("websocket-debugger Runtime 应为 %q，实际 %q", tools.RuntimeBackend, wsTool.Runtime)
+	}
+	if len(wsTool.Keywords) == 0 {
+		t.Fatal("websocket-debugger 应当填写 Keywords 以支撑搜索")
 	}
 
 	redisTool, ok := byID["redis-client"]

@@ -4,6 +4,7 @@ import { useToast } from './useToast.js'
 
 // 全局单例状态：跨所有组件共享启动反馈
 const isLaunching = ref(false)
+const launchingId = ref('')
 const launchingTool = ref('')
 const launchProgress = ref(0)
 let launchTimer = null
@@ -12,10 +13,16 @@ let progressTimer = null
 export function useStandaloneLauncher() {
     const { showToast } = useToast()
 
+    // 判断具体某个目标是否正在启动中 (避免所有按钮一并转圈)
+    function isTargetLaunching(targetId) {
+        return isLaunching.value && launchingId.value === targetId
+    }
+
     async function launchTool(targetId, targetName = '') {
         if (!targetId || isLaunching.value) return false
 
         isLaunching.value = true
+        launchingId.value = targetId
         launchingTool.value = targetName || targetId
         launchProgress.value = 10
 
@@ -46,6 +53,7 @@ export function useStandaloneLauncher() {
             console.error('启动独立窗口失败:', err)
             showToast(`启动独立窗口失败: ${err?.message || err}`, 'error', 3000)
             isLaunching.value = false
+            launchingId.value = ''
             launchProgress.value = 0
             if (progressTimer) clearInterval(progressTimer)
             return false
@@ -53,6 +61,8 @@ export function useStandaloneLauncher() {
             if (launchTimer) clearTimeout(launchTimer)
             launchTimer = setTimeout(() => {
                 isLaunching.value = false
+                launchingId.value = ''
+                launchingTool.value = ''
                 launchProgress.value = 0
                 if (progressTimer) {
                     clearInterval(progressTimer)
@@ -64,8 +74,10 @@ export function useStandaloneLauncher() {
 
     return {
         isLaunching,
+        launchingId,
         launchingTool,
         launchProgress,
         launchTool,
+        isTargetLaunching,
     }
 }

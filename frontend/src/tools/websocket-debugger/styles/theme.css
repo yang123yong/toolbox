@@ -1,0 +1,358 @@
+/* theme.css: WebSocket 调试工具浅色模式 (Light Theme) 专项精细化适配与高对比度防护 */
+
+html[data-theme="light"] .ws-debugger-container {
+  background-color: var(--bg, #f4f6fa) !important;
+  color: var(--text, #090d16) !important;
+}
+
+/* 顶部模式切换栏 */
+html[data-theme="light"] .ws-mode-tabs {
+  background-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .ws-mode-tab {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .ws-mode-tab:hover {
+  color: #0f172a !important;
+  background: rgba(15, 23, 42, 0.05) !important;
+}
+
+html[data-theme="light"] .ws-mode-tab.active {
+  background-color: #ffffff !important;
+  color: var(--accent, #1d4ed8) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+}
+
+html[data-theme="light"] .status-summary {
+  color: #64748b !important;
+}
+
+/* 独立子窗口弹出按钮 */
+html[data-theme="light"] .popout-btn {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+}
+
+html[data-theme="light"] .popout-btn:hover:not(:disabled) {
+  border-color: var(--accent, #1d4ed8) !important;
+  color: var(--accent, #1d4ed8) !important;
+  background-color: #f8fafc !important;
+}
+
+/* 卡片容器 */
+html[data-theme="light"] .ws-conn-card,
+html[data-theme="light"] .ws-send-card,
+html[data-theme="light"] .ws-stream-wrapper,
+html[data-theme="light"] .server-clients-strip {
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* 表单输入与下拉框 */
+html[data-theme="light"] .ws-select,
+html[data-theme="light"] .ws-input,
+html[data-theme="light"] .ws-textarea {
+  background-color: #ffffff !important;
+  color: #090d16 !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-theme="light"] .ws-select:focus,
+html[data-theme="light"] .ws-input:focus,
+html[data-theme="light"] .ws-textarea:focus {
+  border-color: var(--accent, #1d4ed8) !important;
+}
+
+/* 按钮微调 */
+html[data-theme="light"] .ws-btn-subtle {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .ws-btn-subtle:hover {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
+}
+
+html[data-theme="light"] .ws-btn-icon-square {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .ws-btn-icon-square:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .ws-btn-mini {
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .ws-btn-mini:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* 状态条 */
+html[data-theme="light"] .latency-tag,
+html[data-theme="light"] .local-addr-tag,
+html[data-theme="light"] .listen-tag,
+html[data-theme="light"] .clients-tag {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .type-radio {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .type-radio.active {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+}
+
+html[data-theme="light"] .data-type-toggle {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* 消息流工具栏与滚动背景 */
+html[data-theme="light"] .stream-toolbar {
+  background: #ffffff !important;
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] .stream-scroll-box {
+  background: #f8fafc !important;
+}
+
+html[data-theme="light"] .pills-box {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .pill-btn {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .pill-btn.active {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+}
+
+html[data-theme="light"] .pill-btn.rx-pill.active {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="light"] .pill-btn.tx-pill.active {
+  color: #15803d !important;
+}
+
+html[data-theme="light"] .pill-btn.sys-pill.active {
+  color: #b45309 !important;
+}
+
+html[data-theme="light"] .ws-search-input {
+  background: #ffffff !important;
+  color: #090d16 !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* 消息流卡片 */
+html[data-theme="light"] .stream-item {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+}
+
+html[data-theme="light"] .stream-item:hover {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-theme="light"] .stream-item.tx {
+  border-left-color: #16a34a !important;
+}
+
+html[data-theme="light"] .stream-item.rx {
+  border-left-color: #2563eb !important;
+}
+
+html[data-theme="light"] .stream-item.sys {
+  border-left-color: #f59e0b !important;
+}
+
+html[data-theme="light"] .stream-item.sys.error {
+  border-left-color: #dc2626 !important;
+}
+
+html[data-theme="light"] .dir-badge.tx {
+  background: rgba(22, 163, 74, 0.12) !important;
+  color: #15803d !important;
+}
+
+html[data-theme="light"] .dir-badge.rx {
+  background: rgba(37, 99, 235, 0.12) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="light"] .dir-badge.sys {
+  background: rgba(245, 158, 11, 0.12) !important;
+  color: #b45309 !important;
+}
+
+html[data-theme="light"] .type-badge {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .time-tag,
+html[data-theme="light"] .client-id-tag,
+html[data-theme="light"] .addr-tag,
+html[data-theme="light"] .len-tag {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .item-text {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .item-text.is-json {
+  color: #0284c7 !important;
+}
+
+/* 空状态 */
+html[data-theme="light"] .empty-icon-wrap {
+  background: rgba(15, 23, 42, 0.05) !important;
+  color: #94a3b8 !important;
+}
+
+html[data-theme="light"] .empty-title {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .empty-desc {
+  color: #64748b !important;
+}
+
+/* 服务端客户端卡片 */
+html[data-theme="light"] .client-card {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .client-id-badge {
+  background: rgba(37, 99, 235, 0.12) !important;
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="light"] .client-addr {
+  color: #0f172a !important;
+}
+
+/* 弹窗样式 */
+html[data-theme="light"] .ws-modal-card {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #090d16 !important;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-theme="light"] .ws-modal-header,
+html[data-theme="light"] .detail-tabs {
+  background: #ffffff !important;
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] .ws-modal-title {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .detail-tab-btn {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .detail-tab-btn:hover {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .detail-tab-btn.active {
+  color: var(--accent, #1d4ed8) !important;
+  border-bottom-color: var(--accent, #1d4ed8) !important;
+}
+
+html[data-theme="light"] .detail-meta-bar {
+  background: #f8fafc !important;
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] .meta-k {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .meta-v {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .detail-content-area {
+  background: #f1f5f9 !important;
+}
+
+html[data-theme="light"] .detail-code-block {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .detail-code-block.json-block {
+  color: #0369a1 !important;
+}
+
+html[data-theme="light"] .detail-code-block.hex-block {
+  color: #6d28d9 !important;
+}
+
+html[data-theme="light"] .ws-modal-footer {
+  background: #f8fafc !important;
+  border-top-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] .ws-btn-secondary {
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .ws-btn-secondary:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .empty-headers-hint {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .section-title {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .section-desc {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .ws-checkbox-label {
+  color: #0f172a !important;
+}
+

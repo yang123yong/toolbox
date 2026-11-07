@@ -1,0 +1,123 @@
+/* server-panel.css: 服务端面板、在线客户端横向滚动卡片与广播发送面板样式 */
+
+.ws-server-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ws-server-panel .field-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-server-panel .field-prefix {
+  font-size: 12px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
+
+.ws-server-panel .mini-input {
+  width: 90px;
+}
+
+.ws-server-panel .host-field .mini-input {
+  width: 100px;
+}
+
+.ws-server-panel .path-field .mini-input {
+  width: 80px;
+}
+
+.ws-server-panel .target-select {
+  width: 180px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+/* 客户端在线列表滚动横条 */
+.server-clients-strip {
+  background: var(--bg-card, #223047);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.strip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.strip-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #eaf0f7);
+}
+
+.client-cards-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.client-cards-scroll::-webkit-scrollbar {
+  height: 4px;
+}
+
+.client-cards-scroll::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb, rgba(255, 255, 255, 0.2));
+  border-radius: 2px;
+}
+
+.client-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--bg-input, #16202e);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.client-id-badge {
+  background: rgba(59, 130, 246, 0.2);
+  color: var(--accent, #60a5fa);
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.client-addr {
+  color: var(--text, #eaf0f7);
+}
+
+.client-time {
+  color: var(--text-secondary, #94a3b8);
+}
+
+.kick-btn {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  border-color: transparent !important;
+}
+
+.kick-btn:hover {
+  background: rgba(239, 68, 68, 0.2) !important;
+  color: var(--danger, #ef4444) !important;
+}

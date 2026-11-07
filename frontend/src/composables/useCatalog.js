@@ -167,6 +167,7 @@ const FALLBACK_TOOLS = [
     {id: 'mqtt-server', name: 'MQTT 服务端', description: '轻量级内嵌 MQTT Broker 调试服务器：支持 MQTT 3.1.1/5.0、TCP/WebSocket 双监听与全量抓包', category: 'communication', icon: 'server'},
     {id: 'redis-client', name: 'Redis 调试工具', description: '轻量 Redis 数据库客户端与键值监视器', category: 'communication', icon: 'database'},
     {id: 'database-client', name: '数据库客户端', description: '支持 MySQL, SQLite, PostgreSQL 数据查询与结构管理', category: 'communication', icon: 'database'},
+    {id: 'websocket-debugger', name: 'WebSocket 调试', description: '全能 WebSocket 客户端与 Mock 服务端长连接调试', category: 'communication', icon: 'network', docPath: 'docs/WebSocket调试工具使用说明.md'},
 ]
 
 async function load(force = false) {

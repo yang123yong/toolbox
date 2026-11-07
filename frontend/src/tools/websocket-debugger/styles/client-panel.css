@@ -1,0 +1,292 @@
+/* client-panel.css: 客户端连接卡片、状态监控条与发送面板样式 */
+
+.ws-client-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ws-conn-card {
+  background: var(--bg-card, #223047);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.conn-main-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.preset-dropdown-wrap {
+  width: 130px;
+  flex-shrink: 0;
+}
+
+.url-input-wrap {
+  flex: 1;
+  min-width: 180px;
+}
+
+.ws-select,
+.ws-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  background: var(--bg-input, #16202e);
+  color: var(--text, #eaf0f7);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.ws-select:focus,
+.ws-input:focus {
+  border-color: var(--accent, #3b82f6);
+}
+
+.ws-select:disabled,
+.ws-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent, #3b82f6);
+  display: inline-block;
+}
+
+/* 连接状态横条 */
+.conn-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border, rgba(255, 255, 255, 0.08));
+  font-size: 12px;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+  display: inline-block;
+}
+
+.status-dot.online {
+  background: var(--success, #10b981);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+}
+
+.status-label {
+  font-weight: 500;
+  color: var(--text, #eaf0f7);
+}
+
+.latency-tag,
+.local-addr-tag,
+.listen-tag,
+.clients-tag {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+}
+
+.error-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--danger, #ef4444);
+  font-size: 12px;
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stat-pill {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  display: flex;
+  gap: 4px;
+}
+
+.stat-pill.tx {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+
+.stat-pill.rx {
+  background: rgba(59, 130, 246, 0.12);
+  color: #3b82f6;
+}
+
+/* 发送卡片 */
+.ws-send-card {
+  background: var(--bg-card, #223047);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.send-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toolbar-left,
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #eaf0f7);
+}
+
+.data-type-toggle {
+  display: inline-flex;
+  background: var(--bg-input, #16202e);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 5px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.type-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.type-radio input {
+  display: none;
+}
+
+.type-radio.active {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.12));
+  color: var(--text, #eaf0f7);
+  font-weight: 500;
+}
+
+.ws-btn-mini {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ws-btn-mini:hover {
+  color: var(--text, #eaf0f7);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.2));
+}
+
+.auto-clear-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  cursor: pointer;
+}
+
+.mini-ping-btn {
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+}
+
+.send-input-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.ws-textarea {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  background: var(--bg-input, #16202e);
+  color: var(--text, #eaf0f7);
+  font-family: var(--font-mono, Consolas, Monaco, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+}
+
+.ws-textarea:focus {
+  border-color: var(--accent, #3b82f6);
+}
+
+.send-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.shortcut-tip {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  opacity: 0.8;
+}
+
+.send-submit-btn {
+  min-width: 100px;
+}
