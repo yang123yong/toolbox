@@ -77,6 +77,16 @@ async function handleClose() {
   showExitModal.value = true
 }
 
+async function handleLaunchPet() {
+  try {
+    if (window?.go?.main?.App?.OpenToolInNewWindow) {
+      await window.go.main.App.OpenToolInNewWindow('pet')
+    }
+  } catch (e) {
+    console.error('打开桌宠失败:', e)
+  }
+}
+
 async function confirmQuit() {
   showExitModal.value = false
   try {
@@ -209,6 +219,18 @@ onUnmounted(() => {
             试用结束
           </template>
         </span>
+      </button>
+
+      <!-- 桌面宠物快捷开启胶囊 -->
+      <button
+        v-if="!isStandalone"
+        class="pet-launch-pill"
+        type="button"
+        title="开启 YHY 桌面元气助手娘"
+        @click.stop="handleLaunchPet"
+      >
+        <IconBase name="pet" :size="13" class="pet-launch-icon" />
+        <span class="pet-launch-label">桌宠</span>
       </button>
 
       <div class="window-controls">
@@ -727,6 +749,41 @@ html[data-theme="light"] .sidebar-toggle-btn:hover {
   background: rgba(239, 68, 68, 0.14);
   color: #f87171;
   border-color: rgba(239, 68, 68, 0.35);
+}
+
+/* 顶栏桌宠胶囊按钮 */
+.pet-launch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  transition: all 0.15s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pet-launch-pill:hover {
+  border-color: #009688;
+  color: #009688;
+  background: rgba(0, 150, 136, 0.08);
+}
+
+.pet-launch-icon {
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.pet-launch-label {
+  line-height: 1;
+  font-size: 11.5px;
 }
 
 /* 窗口控制按钮组 */

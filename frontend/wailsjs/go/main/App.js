@@ -34,6 +34,10 @@ export function ListTools() {
   return window['go']['main']['App']['ListTools']();
 }
 
+export function MovePetDelta(arg1, arg2) {
+  return window['go']['main']['App']['MovePetDelta'](arg1, arg2);
+}
+
 export function OpenDocFile(arg1) {
   return window['go']['main']['App']['OpenDocFile'](arg1);
 }
@@ -54,6 +58,14 @@ export function RemoveLicense() {
   return window['go']['main']['App']['RemoveLicense']();
 }
 
+export function RemovePetBorder() {
+  return window['go']['main']['App']['RemovePetBorder']();
+}
+
 export function RunTool(arg1, arg2) {
   return window['go']['main']['App']['RunTool'](arg1, arg2);
+}
+
+export function SetMouseThrough(arg1) {
+  return window['go']['main']['App']['SetMouseThrough'](arg1);
 }

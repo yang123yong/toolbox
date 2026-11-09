@@ -1,4 +1,24 @@
 /* style.css: 全局基础与工具样式定义，支持明暗主题、响应式栅格与紧凑模式布局 */
+
+/* 桌宠全透明运行环境保障（彻底去除任何底色与白色/蓝色矩形框、杜绝拖拽白边） */
+html.pet-mode,
+body.pet-mode,
+body.pet-mode #app,
+.pet-mode,
+.pet-root {
+    background: transparent !important;
+    background-color: transparent !important;
+    outline: none !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+html.pet-mode *:focus,
+html.pet-mode *:active,
+html.pet-mode *:focus-visible {
+    outline: none !important;
+}
+
 :root,
 html[data-theme="dark"],
 body[data-theme="dark"] {

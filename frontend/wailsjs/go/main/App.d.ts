@@ -19,6 +19,8 @@ export function ListCategories():Promise<Array<tools.CategoryMeta>>;
 
 export function ListTools():Promise<Array<tools.Info>>;
 
+export function MovePetDelta(arg1:number,arg2:number):Promise<boolean>;
+
 export function OpenDocFile(arg1:string):Promise<void>;
 
 export function OpenToolInNewWindow(arg1:string):Promise<void>;
@@ -29,4 +31,8 @@ export function RelaunchAsAdmin():Promise<void>;
 
 export function RemoveLicense():Promise<license.LicenseStatus>;
 
+export function RemovePetBorder():Promise<boolean>;
+
 export function RunTool(arg1:string,arg2:string):Promise<any>;
+
+export function SetMouseThrough(arg1:boolean):Promise<boolean>;

@@ -10,6 +10,7 @@ import ToolSettingsModal from '@/components/ToolSettingsModal.vue'
 import DocViewerModal from '@/components/DocViewerModal.vue'
 import StandaloneLaunchOverlay from '@/components/StandaloneLaunchOverlay.vue'
 import ShortcutPromptModal from '@/components/ShortcutPromptModal.vue'
+import Pet from '@/pet/components/Pet.vue'
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
@@ -37,6 +38,11 @@ function parseToolTarget(raw) {
 }
 
 const parsedInitial = parseToolTarget(urlTool)
+const isPetMode = ref(parsedInitial.toolId === 'pet' || (urlParams && urlParams.get('pet') === '1'))
+if (isPetMode.value && typeof document !== 'undefined') {
+    document.documentElement.classList.add('pet-mode')
+    document.body.classList.add('pet-mode')
+}
 const subMode = ref(parsedInitial.subMode)
 provide('subMode', subMode)
 
@@ -144,6 +150,14 @@ onMounted(async () => {
             }
         }
 
+        if (rawStartup === 'pet' || isPetMode.value) {
+            isPetMode.value = true
+            document.documentElement.classList.add('pet-mode')
+            document.body.classList.add('pet-mode')
+            startupChecked.value = true
+            return
+        }
+
         if (rawStartup) {
             const { toolId, subMode: parsedSubMode } = parseToolTarget(rawStartup)
             isStandalone.value = true
@@ -190,6 +204,9 @@ const activeComponent = computed(() => resolveToolComponent(activeId.value))
 const searchResults = computed(() => search(paletteQuery.value))
 
 const windowTitle = computed(() => {
+    if (isPetMode.value) {
+        return 'YHY Desktop Pet'
+    }
     if (isStandalone.value) {
         if (activeId.value === 'tcp-debugger' && subMode.value === 'client') {
             return 'TCP 客户端 - Toolbox'
@@ -208,13 +225,11 @@ const windowTitle = computed(() => {
         }
         return 'Toolbox'
     }
-    if (activeTabId.value !== 'home' && byId.value[activeTabId.value]) {
-        return `${byId.value[activeTabId.value].name} - Toolbox 工具箱`
-    }
     return 'Toolbox 工具箱'
 })
 
 watch(windowTitle, (title) => {
+    if (!startupChecked.value && !isPetMode.value) return
     try {
         WindowSetTitle(title)
     } catch (e) {}
@@ -501,7 +516,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-root" :class="{ 'immersive-frameless': hideTitleBar }">
+  <Pet v-if="isPetMode" />
+  <div v-else-if="startupChecked" class="app-root" :class="{ 'immersive-frameless': hideTitleBar }">
     <TitleBar
         v-if="!hideTitleBar"
         :title="windowTitle"

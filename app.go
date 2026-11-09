@@ -48,12 +48,43 @@ func (a *App) GetStartupTool() string {
 }
 
 // OpenToolInNewWindow 启动自身的一个独立进程，以独立窗口模式打开指定工具。
+// 若 id 为空或 "home"，则打开常规主窗口；其他则通过 --tool=id 打开。
 func (a *App) OpenToolInNewWindow(id string) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("获取可执行文件路径失败: %w", err)
+	// 需求3：若请求打开主菜单/主工具箱，且主窗口已在运行，直接唤醒置顶，绝不重复打开多个工具箱
+	if id == "" || id == "home" {
+		if ActivateWindowByTitle("Toolbox 工具箱") {
+			return nil
+		}
 	}
-	cmd := exec.Command(exe, "--tool="+id)
+
+	// 需求1 & 2：若请求打开桌宠，且桌宠已在运行，直接唤醒置顶
+	if id == "pet" {
+		if ActivateWindowByTitle("YHY Desktop Pet") {
+			return nil
+		}
+	}
+
+	exe, err := os.Executable()
+	if err != nil || strings.Contains(exe, "go-build") {
+		if abs, absErr := filepath.Abs("toolbox.exe"); absErr == nil {
+			if _, statErr := os.Stat(abs); statErr == nil {
+				exe = abs
+			}
+		}
+	}
+	if absExe, absErr := filepath.Abs(exe); absErr == nil {
+		exe = absExe
+	}
+
+	var cmd *exec.Cmd
+	if id == "" || id == "home" {
+		cmd = exec.Command(exe)
+	} else if id == "pet" {
+		cmd = exec.Command(exe, "--pet")
+	} else {
+		cmd = exec.Command(exe, "--tool="+id)
+	}
+	cmd.Dir = filepath.Dir(exe)
 	return cmd.Start()
 }
 

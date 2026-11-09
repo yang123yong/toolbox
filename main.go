@@ -16,10 +16,32 @@ var assets embed.FS
 
 func main() {
 	var startupTool string
+	isPetMode := false
 	for _, arg := range os.Args[1:] {
+		if arg == "--pet" || arg == "-pet" {
+			isPetMode = true
+			startupTool = "pet"
+			break
+		}
 		if strings.HasPrefix(arg, "--tool=") {
 			startupTool = strings.TrimPrefix(arg, "--tool=")
+			if startupTool == "pet" {
+				isPetMode = true
+			}
 			break
+		}
+	}
+
+	// 单实例校验：
+	// 需求2：桌宠单实例，若桌宠已在运行，唤醒已有桌宠并直接退出
+	if isPetMode {
+		if ActivateWindowByTitle("YHY Desktop Pet") {
+			return
+		}
+	} else if startupTool == "" {
+		// 需求3：主工具箱单实例，若主窗口已在运行，激活置顶并不再重复打开
+		if ActivateWindowByTitle("Toolbox 工具箱") {
+			return
 		}
 	}
 
@@ -31,8 +53,21 @@ func main() {
 	height := 800
 	minWidth := 1024
 	minHeight := 680
+	alwaysOnTop := false
+	bgColour := &options.RGBA{R: 27, G: 38, B: 54, A: 255}
+	webviewTransparent := false
 
-	if startupTool != "" {
+	if isPetMode {
+		startupTool = "pet"
+		title = "YHY Desktop Pet"
+		width = 200
+		height = 240
+		minWidth = 160
+		minHeight = 180
+		alwaysOnTop = true
+		bgColour = &options.RGBA{R: 0, G: 0, B: 0, A: 0}
+		webviewTransparent = true
+	} else if startupTool != "" {
 		baseToolID := startupTool
 		subMode := ""
 		if strings.Contains(startupTool, ":") {
@@ -76,24 +111,26 @@ func main() {
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:     title,
-		Width:     width,
-		Height:    height,
-		Frameless: true,
-		MinWidth:  minWidth,
-		MinHeight: minHeight,
+		Title:       title,
+		Width:       width,
+		Height:      height,
+		Frameless:   true,
+		MinWidth:    minWidth,
+		MinHeight:   minHeight,
+		AlwaysOnTop: alwaysOnTop,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
+		BackgroundColour: bgColour,
 		OnStartup:        app.startup,
 		Bind: []interface{}{
 			app,
 		},
 		Windows: &windows.Options{
-			WebviewIsTransparent:              false,
-			WindowIsTranslucent:               false,
-			DisableFramelessWindowDecorations: false,
+			WebviewIsTransparent:              webviewTransparent,
+			WindowIsTranslucent:               isPetMode,
+			DisableFramelessWindowDecorations: isPetMode,
+			BackdropType:                      windows.None,
 		},
 	})
 
