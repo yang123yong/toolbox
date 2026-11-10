@@ -13,6 +13,7 @@ import '@/pet/styles/pet.css'
 import { ANIMATION_STATES } from '../config/petConfig.js'
 import { usePetState } from '../composables/usePetState.js'
 import { usePetInteraction } from '../composables/usePetInteraction.js'
+import { usePetAIBehavior } from '../composables/usePetAIBehavior.js'
 import { useAI } from '@/composables/useAI.js'
 import PetCharacter from './PetCharacter.vue'
 import PetBubble from './PetBubble.vue'
@@ -50,6 +51,7 @@ const CHAT_WIDTH = 360
 const CHAT_HEIGHT = 580
 
 const isAIChatOpen = ref(false)
+const petBehavior = usePetAIBehavior(petState, interaction, { aiConfig, isAIChatOpen })
 
 async function openAIChat() {
   isAIChatOpen.value = true
@@ -223,7 +225,7 @@ onUnmounted(() => {
         :animation-state="currentAnimation"
         :mood="mood"
         :scale-ratio="scaleRatio"
-        @poke="handlePoke"
+        @poke="petBehavior.handlePokeAI"
         @dblclick="handleDoubleClick"
         @dragend="interaction.onDragEnd"
       />

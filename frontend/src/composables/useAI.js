@@ -5,6 +5,7 @@ import { GetAIConfig, SaveAIConfig, TestAIConnection, AskAI } from '@wailsjs/go/
 const aiConfig = ref({
   enabled: true,
   enableThinking: false,
+  enableAutonomousPet: true,
   provider: 'dashscope',
   url: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
   apiKey: 'sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco',

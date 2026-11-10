@@ -21,6 +21,7 @@ const { showToast } = useToast()
 const form = ref({
   enabled: true,
   enableThinking: false,
+  enableAutonomousPet: true,
   provider: 'dashscope',
   url: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
   apiKey: 'sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco',
@@ -86,6 +87,7 @@ function resetAllDefaults() {
   form.value = {
     enabled: true,
     enableThinking: false,
+    enableAutonomousPet: true,
     provider: 'dashscope',
     url: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
     apiKey: 'sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco',
@@ -130,6 +132,17 @@ async function handleToggleThinking() {
   }
 }
 
+async function handleToggleAutonomousPet() {
+  const nextVal = form.value.enableAutonomousPet
+  const res = await saveConfig(form.value)
+  if (res.success) {
+    showToast(nextVal ? '已开启桌宠 AI 自主感知与灵动行为 ✨' : '已关闭桌宠 AI 自主行为', 'info')
+  } else {
+    form.value.enableAutonomousPet = !nextVal
+    showToast(`保存状态失败: ${res.error}`, 'error')
+  }
+}
+
 async function handleSave(silent = false) {
   const res = await saveConfig(form.value)
   if (res.success) {
@@ -155,6 +168,7 @@ onMounted(async () => {
       ...loaded,
       enabled: loaded.enabled !== false,
       enableThinking: !!loaded.enableThinking,
+      enableAutonomousPet: loaded.enableAutonomousPet !== false,
     }
   }
 })
@@ -331,6 +345,29 @@ onMounted(async () => {
                 v-model="form.enableThinking"
                 type="checkbox"
                 @change="handleToggleThinking"
+              />
+              <span class="ai-switch-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- AI 灵动桌宠自主行为 (Autonomous Pet Behavior) -->
+        <div class="ai-form-item">
+          <div class="ai-setting-row">
+            <div class="ai-setting-info">
+              <div class="ai-setting-title-wrap">
+                <span class="ai-form-label">AI 灵动桌宠自主感知 (Autonomous Behavior)</span>
+                <span v-if="form.enableAutonomousPet" class="ai-thinking-badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border-color: rgba(16, 185, 129, 0.3);">已开启自省</span>
+              </div>
+              <span class="ai-form-hint">
+                开启后桌宠「悠悠」将感知当前作息与工作情境，低频自发进行趣味自言自语与情景动作（3~6 分钟一次心跳，轻量低消耗）
+              </span>
+            </div>
+            <label class="ai-switch-control" :title="form.enableAutonomousPet ? '点击关闭桌宠自主行为 (即刻生效)' : '点击开启桌宠自主行为 (即刻生效)'">
+              <input
+                v-model="form.enableAutonomousPet"
+                type="checkbox"
+                @change="handleToggleAutonomousPet"
               />
               <span class="ai-switch-slider"></span>
             </label>

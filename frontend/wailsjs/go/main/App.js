@@ -10,6 +10,10 @@ export function CreateDesktopShortcut() {
   return window['go']['main']['App']['CreateDesktopShortcut']();
 }
 
+export function DecidePetBehavior(arg1, arg2) {
+  return window['go']['main']['App']['DecidePetBehavior'](arg1, arg2);
+}
+
 export function GetAIConfig() {
   return window['go']['main']['App']['GetAIConfig']();
 }

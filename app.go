@@ -238,3 +238,8 @@ func (a *App) SelectImageDialog() (string, error) {
 	b64 := base64.StdEncoding.EncodeToString(data)
 	return fmt.Sprintf("data:%s;base64,%s", mimeType, b64), nil
 }
+
+// DecidePetBehavior 根据当前系统与桌面情境，调用大模型决策下发桌宠的自主自言自语与动作
+func (a *App) DecidePetBehavior(triggerReason string, extraContext string) *ai.PetBehaviorIntent {
+	return a.aiService.DecidePetBehavior(triggerReason, extraContext)
+}

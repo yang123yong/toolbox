@@ -3,6 +3,7 @@ export namespace ai {
 	export class Config {
 	    enabled: boolean;
 	    enableThinking: boolean;
+	    enableAutonomousPet: boolean;
 	    provider: string;
 	    url: string;
 	    apiKey: string;
@@ -18,12 +19,33 @@ export namespace ai {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.enabled = source["enabled"];
 	        this.enableThinking = source["enableThinking"];
+	        this.enableAutonomousPet = source["enableAutonomousPet"];
 	        this.provider = source["provider"];
 	        this.url = source["url"];
 	        this.apiKey = source["apiKey"];
 	        this.model = source["model"];
 	        this.systemPrompt = source["systemPrompt"];
 	        this.temperature = source["temperature"];
+	    }
+	}
+	export class PetBehaviorIntent {
+	    action: string;
+	    expression: string;
+	    speech: string;
+	    mood: string;
+	    durationMs: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PetBehaviorIntent(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.action = source["action"];
+	        this.expression = source["expression"];
+	        this.speech = source["speech"];
+	        this.mood = source["mood"];
+	        this.durationMs = source["durationMs"];
 	    }
 	}
 	export class Response {

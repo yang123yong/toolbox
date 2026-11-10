@@ -9,6 +9,8 @@ export function AskAI(arg1:string,arg2:string):Promise<ai.Response>;
 
 export function CreateDesktopShortcut():Promise<void>;
 
+export function DecidePetBehavior(arg1:string,arg2:string):Promise<ai.PetBehaviorIntent>;
+
 export function GetAIConfig():Promise<ai.Config>;
 
 export function GetLicenseStatus():Promise<license.LicenseStatus>;
