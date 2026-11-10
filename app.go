@@ -3,12 +3,16 @@ package main
 import (
 	"context"
 	"embed"
+	"encoding/base64"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"toolbox/internal/ai"
 	"toolbox/internal/license"
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin"
@@ -22,6 +26,7 @@ type App struct {
 	ctx         context.Context
 	registry    *tools.Registry
 	startupTool string
+	aiService   *ai.Service
 }
 
 // NewApp creates a new App application struct
@@ -33,6 +38,7 @@ func NewApp(startupTool string) *App {
 	return &App{
 		registry:    registry,
 		startupTool: startupTool,
+		aiService:   ai.NewService(),
 	}
 }
 
@@ -167,4 +173,68 @@ func (a *App) OpenDocFile(docPath string) error {
 		return err
 	}
 	return exec.Command("cmd", "/c", "start", "", absPath).Start()
+}
+
+// GetAIConfig 获取大模型全局配置
+func (a *App) GetAIConfig() *ai.Config {
+	return a.aiService.GetConfig()
+}
+
+// SaveAIConfig 保存大模型全局配置到磁盘
+func (a *App) SaveAIConfig(cfg *ai.Config) error {
+	return a.aiService.SaveConfig(cfg)
+}
+
+// TestAIConnection 测试当前或新配置的连通性
+func (a *App) TestAIConnection(cfg *ai.Config) (string, error) {
+	return a.aiService.TestConnection(cfg)
+}
+
+// AskAI 发送用户提示词与可选的 Base64 图片，获取大模型智能回复与情绪联动
+func (a *App) AskAI(prompt string, imageBase64 string) (*ai.Response, error) {
+	return a.aiService.Chat(prompt, imageBase64)
+}
+
+// SelectImageDialog 打开系统原生文件选取对话框，安全选取本地图片并返回 Base64 Data URL
+func (a *App) SelectImageDialog() (string, error) {
+	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "选择图片或截图",
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "图片文件 (*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp)",
+				Pattern:     "*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp",
+			},
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	if file == "" {
+		return "", nil
+	}
+
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("读取图片文件失败: %w", err)
+	}
+
+	if len(data) > 10*1024*1024 {
+		return "", fmt.Errorf("图片过大，请选择 10MB 以内的图片")
+	}
+
+	ext := strings.ToLower(filepath.Ext(file))
+	mimeType := "image/png"
+	switch ext {
+	case ".jpg", ".jpeg":
+		mimeType = "image/jpeg"
+	case ".webp":
+		mimeType = "image/webp"
+	case ".gif":
+		mimeType = "image/gif"
+	case ".bmp":
+		mimeType = "image/bmp"
+	}
+
+	b64 := base64.StdEncoding.EncodeToString(data)
+	return fmt.Sprintf("data:%s;base64,%s", mimeType, b64), nil
 }

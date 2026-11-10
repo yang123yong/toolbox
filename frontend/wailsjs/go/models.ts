@@ -1,3 +1,50 @@
+export namespace ai {
+	
+	export class Config {
+	    enabled: boolean;
+	    enableThinking: boolean;
+	    provider: string;
+	    url: string;
+	    apiKey: string;
+	    model: string;
+	    systemPrompt: string;
+	    temperature: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Config(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.enableThinking = source["enableThinking"];
+	        this.provider = source["provider"];
+	        this.url = source["url"];
+	        this.apiKey = source["apiKey"];
+	        this.model = source["model"];
+	        this.systemPrompt = source["systemPrompt"];
+	        this.temperature = source["temperature"];
+	    }
+	}
+	export class Response {
+	    content: string;
+	    mood: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Response(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.content = source["content"];
+	        this.mood = source["mood"];
+	        this.error = source["error"];
+	    }
+	}
+
+}
+
 export namespace license {
 	
 	export class LicenseStatus {

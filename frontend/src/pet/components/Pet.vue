@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 /**
  * Pet.vue - YHY 纯净桌面萌宠核心舞台组件（位置记忆+昼夜关怀+零CPU休眠版）
  * 完备支持：
@@ -7,16 +7,22 @@
  * - 智能昼夜问候 + 45分钟久坐喝水健康关怀
  * - 单击戳戳萌趣互动、双击呼出工具箱、悬停右上角退出
  */
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted, ref, computed, watch } from 'vue'
 import { WindowSetSize } from '@wailsjs/runtime/runtime'
 import '@/pet/styles/pet.css'
+import { ANIMATION_STATES } from '../config/petConfig.js'
 import { usePetState } from '../composables/usePetState.js'
 import { usePetInteraction } from '../composables/usePetInteraction.js'
+import { useAI } from '@/composables/useAI.js'
 import PetCharacter from './PetCharacter.vue'
 import PetBubble from './PetBubble.vue'
+import PetAIChat from './PetAIChat.vue'
 
 const petState = usePetState()
 const interaction = usePetInteraction(petState)
+const { aiConfig, loadConfig } = useAI()
+
+const isAIEnabled = computed(() => aiConfig.value?.enabled !== false)
 
 const {
   currentAnimation,
@@ -40,6 +46,88 @@ const {
 
 const BASE_WIDTH = 200
 const BASE_HEIGHT = 240
+const CHAT_WIDTH = 360
+const CHAT_HEIGHT = 580
+
+const isAIChatOpen = ref(false)
+
+async function openAIChat() {
+  isAIChatOpen.value = true
+  try {
+    if (window?.go?.main?.App?.GetPetPosition) {
+      const pos = await window.go.main.App.GetPetPosition()
+      if (pos) {
+        const dx = CHAT_WIDTH - pos.width
+        const dy = CHAT_HEIGHT - pos.height
+        const targetX = Math.max(0, pos.x - dx)
+        const targetY = Math.max(0, pos.y - dy)
+        if (window?.go?.main?.App?.SetPetPosition) {
+          await window.go.main.App.SetPetPosition(targetX, targetY)
+        }
+      }
+    }
+    WindowSetSize(CHAT_WIDTH, CHAT_HEIGHT)
+  } catch (e) {}
+}
+
+async function closeAIChat() {
+  isAIChatOpen.value = false
+  try {
+    if (window?.go?.main?.App?.GetPetPosition) {
+      const pos = await window.go.main.App.GetPetPosition()
+      if (pos) {
+        const dx = BASE_WIDTH - pos.width
+        const dy = BASE_HEIGHT - pos.height
+        const targetX = Math.max(0, pos.x - dx)
+        const targetY = Math.max(0, pos.y - dy)
+        if (window?.go?.main?.App?.SetPetPosition) {
+          await window.go.main.App.SetPetPosition(targetX, targetY)
+        }
+      }
+    }
+    WindowSetSize(BASE_WIDTH, BASE_HEIGHT)
+  } catch (e) {}
+}
+
+let aiPollTimer = null
+
+watch(isAIEnabled, (enabled) => {
+  if (!enabled && isAIChatOpen.value) {
+    closeAIChat()
+  }
+})
+
+function toggleAIChat() {
+  if (!isAIEnabled.value) {
+    interaction.showSpeech('AI 智能体已关闭，可在偏好设置开启~', 3000)
+    return
+  }
+  if (isAIChatOpen.value) {
+    closeAIChat()
+  } else {
+    openAIChat()
+  }
+}
+
+function handleAIStart() {
+  petState.playAction(ANIMATION_STATES.WORKING, 0)
+}
+
+function handleAIResponse(msg) {
+  let nextAnim = ANIMATION_STATES.HAPPY
+  if (msg?.mood === 'shy') nextAnim = ANIMATION_STATES.SHY
+  else if (msg?.mood === 'alert') nextAnim = ANIMATION_STATES.SURPRISED
+  else if (msg?.mood === 'working') nextAnim = ANIMATION_STATES.WORKING
+
+  petState.playAction(nextAnim, 3200)
+  const shortText = msg?.content ? (msg.content.length > 26 ? msg.content.substring(0, 24) + '...' : msg.content) : '收到啦！'
+  interaction.showSpeech(shortText, 3500)
+}
+
+function handleAIError() {
+  petState.playAction(ANIMATION_STATES.SURPRISED, 3200)
+  interaction.showSpeech('唔...连接出错了，检查下设置中心吧', 3500)
+}
 
 onMounted(async () => {
   try {
@@ -50,6 +138,15 @@ onMounted(async () => {
       window.go.main.App.RemovePetBorder()
     }
   } catch (err) {}
+
+  // 0. 加载 AI 启用状态并建立轮询与焦点同步
+  try {
+    await loadConfig()
+  } catch (e) {}
+  aiPollTimer = setInterval(() => {
+    loadConfig()
+  }, 2000)
+  window.addEventListener('focus', loadConfig)
 
   // 1. 恢复上次记忆的桌面坐标
   await petState.loadAndApplyPosition()
@@ -65,12 +162,21 @@ onMounted(async () => {
   // 4. 启动工具箱状态监听 (打开进入工作，隐藏/退出退出工作)
   interaction.startToolboxWatcher()
 })
+
+onUnmounted(() => {
+  if (aiPollTimer) {
+    clearInterval(aiPollTimer)
+    aiPollTimer = null
+  }
+  window.removeEventListener('focus', loadConfig)
+})
 </script>
 
 <template>
-  <div class="pet-root" @contextmenu.prevent>
-    <!-- 1. 悬停微型关闭按钮 (仅在鼠标悬停宠物时浮现，轻点即可退出) -->
+  <div class="pet-root" @contextmenu.prevent="toggleAIChat">
+    <!-- 1. 悬停微型关闭按钮 (AI 面板打开时隐藏，避免顶栏重叠) -->
     <button
+      v-if="!isAIChatOpen"
       class="pet-hover-close-btn"
       title="退出桌宠"
       @click.stop="closePet"
@@ -78,15 +184,35 @@ onMounted(async () => {
       ✕
     </button>
 
-    <!-- 2. 头顶萌趣对话气泡 (带有 4 款标准表情头像贴纸联动) -->
+    <!-- 2. 微型 AI 呼唤胶囊按钮 (AI 面板打开时隐藏；全局停用时彻底隐藏) -->
+    <button
+      v-if="!isAIChatOpen && isAIEnabled"
+      class="pet-ai-pill-btn"
+      title="呼唤 AI 悠悠 (问答/截屏诊断，亦可右键桌宠)"
+      @click.stop="toggleAIChat"
+    >
+      ✨ AI
+    </button>
+
+    <!-- 3. 通义千问多模态智能对话面板 (展开时浮现在头顶正上方) -->
+    <PetAIChat
+      :open="isAIChatOpen"
+      @close="closeAIChat"
+      @ai-start="handleAIStart"
+      @ai-response="handleAIResponse"
+      @ai-error="handleAIError"
+    />
+
+    <!-- 4. 头顶萌趣对话气泡 (带有 4 款标准表情头像贴纸联动，聊天面板打开时隐藏避免重叠) -->
     <PetBubble
+      v-if="!isAIChatOpen"
       :text="speechText"
       :visible="isSpeechVisible"
       :expression-src="currentExpression"
       @close="hideSpeech"
     />
 
-    <!-- 3. 角色核心渲染舞台 (居中紧凑渲染，足底扎根) -->
+    <!-- 5. 角色核心渲染舞台 (居中紧凑渲染，足底扎根) -->
     <div
       class="pet-character-container"
       @mouseenter="handleMouseEnter"
@@ -166,6 +292,59 @@ html[data-theme="dark"] .pet-hover-close-btn:hover {
   color: #f87171;
   border-color: #f87171;
   background: #0f172a;
+}
+
+/* 悬停微型 AI 呼唤胶囊按钮 */
+.pet-ai-pill-btn {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 150, 136, 0.45);
+  background: rgba(255, 255, 255, 0.92);
+  color: #009688;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  opacity: 0.7;
+  transform: scale(0.92);
+  transition: all 0.2s ease;
+  z-index: 500;
+  outline: none;
+  box-shadow: 0 2px 6px rgba(0, 150, 136, 0.15);
+}
+
+.pet-root:hover .pet-ai-pill-btn,
+.pet-ai-pill-btn.active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.pet-ai-pill-btn:hover,
+.pet-ai-pill-btn.active {
+  background: #009688;
+  color: #ffffff;
+  border-color: #009688;
+  box-shadow: 0 2px 10px rgba(0, 150, 136, 0.4);
+}
+
+html[data-theme="dark"] .pet-ai-pill-btn {
+  background: rgba(30, 41, 59, 0.92);
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+html[data-theme="dark"] .pet-ai-pill-btn:hover,
+html[data-theme="dark"] .pet-ai-pill-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #38bdf8;
+  box-shadow: 0 2px 12px rgba(56, 189, 248, 0.4);
 }
 
 .pet-character-container {

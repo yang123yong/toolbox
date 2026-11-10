@@ -11,6 +11,7 @@ import SettingsAppearanceTab from './settings/SettingsAppearanceTab.vue'
 import SettingsToolsTab from './settings/SettingsToolsTab.vue'
 import SettingsBackupTab from './settings/SettingsBackupTab.vue'
 import SettingsLicenseTab from './settings/SettingsLicenseTab.vue'
+import SettingsAITab from './settings/SettingsAITab.vue'
 import './settings/styles/settings-modal.css'
 
 const props = defineProps({
@@ -69,8 +70,17 @@ function switchTab(tab) {
   currentTab.value = tab
 }
 
-function handleClose() {
+const aiTabRef = ref(null)
+
+async function handleClose() {
   if (isCanClose.value) {
+    if (currentTab.value === 'ai' && aiTabRef.value?.save) {
+      try {
+        await aiTabRef.value.save(true)
+      } catch (e) {
+        console.error('自动保存 AI 设置失败:', e)
+      }
+    }
     emit('close')
   } else {
     showToast('当前试用已结束，需导入有效许可证后方可使用', 'warn')
@@ -150,6 +160,16 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
         <button
           class="tab-item"
+          :class="{ active: currentTab === 'ai', disabled: !isCanClose }"
+          type="button"
+          @click="switchTab('ai')"
+        >
+          <IconBase name="sparkle" :size="14" />
+          <span class="tab-title">AI 大模型</span>
+        </button>
+
+        <button
+          class="tab-item"
           :class="{ active: currentTab === 'license' }"
           type="button"
           @click="switchTab('license')"
@@ -198,7 +218,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         v-show="currentTab === 'backup'"
       />
 
-      <!-- ================= TAB 4: 软件授权许可证 ================= -->
+      <!-- ================= TAB 4: AI 大模型 (通义千问) ================= -->
+      <SettingsAITab
+        ref="aiTabRef"
+        v-show="currentTab === 'ai'"
+      />
+
+      <!-- ================= TAB 5: 软件授权许可证 ================= -->
       <SettingsLicenseTab
         v-show="currentTab === 'license'"
       />
@@ -209,6 +235,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <template v-if="currentTab === 'tools'"><IconBase name="check" :size="12" /> 勾选后即刻自动保存生效</template>
           <template v-else-if="currentTab === 'appearance'"><IconBase name="check" :size="12" /> 主题模式即刻自动应用并记忆保存</template>
           <template v-else-if="currentTab === 'backup'"><IconBase name="shield" :size="12" /> 支持 AES-256 强加密打包与一键增量合并/全量覆盖恢复</template>
+          <template v-else-if="currentTab === 'ai'"><IconBase name="sparkle" :size="12" /> 开关切换与配置变更即刻自动保存生效</template>
           <template v-else>采用 Ed25519 硬件绑定离线安全验签技术</template>
         </span>
         <button

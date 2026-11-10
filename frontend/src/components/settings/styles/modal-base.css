@@ -19,10 +19,10 @@
 
 .settings-modal-card {
   position: relative;
-  width: 90%;
-  max-width: 760px;
+  width: 92%;
+  max-width: 920px;
   height: 84vh;
-  max-height: 720px;
+  max-height: 740px;
   background-color: var(--bg-card, #1c1c24);
   border: 1px solid var(--border, #33333d);
   border-radius: 12px;
@@ -133,6 +133,15 @@
   flex-shrink: 0;
   box-sizing: border-box;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.settings-nav-tabs::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .tab-item {
