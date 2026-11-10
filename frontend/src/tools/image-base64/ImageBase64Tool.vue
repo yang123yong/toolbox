@@ -24,6 +24,7 @@ const {
   imgFileSizeText,
   imgDimensions,
   imgMimeType,
+  pureBase64,
   dataUrl,
   htmlCode,
   cssCode,
@@ -63,6 +64,7 @@ const {
         :img-mime-type="imgMimeType"
         :img-preview="imgPreview"
         :data-url="dataUrl"
+        :pure-base64="pureBase64"
         :html-code="htmlCode"
         :css-code="cssCode"
         @file-drop="handleFileDrop"

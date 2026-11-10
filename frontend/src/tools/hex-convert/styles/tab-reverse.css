@@ -1,0 +1,76 @@
+/* tab-reverse.css: 文本与字节序列反转选项卡专属样式 */
+.tab-text-reverse .reverse-options-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.03));
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.reverse-options-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.reverse-check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-dim);
+}
+
+.reverse-check-item:hover {
+  color: var(--text);
+}
+
+.reverse-options-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-example-chip {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-example-chip:hover {
+  background: var(--btn-active-bg, rgba(255, 255, 255, 0.08));
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-swap-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: var(--accent, #38bdf8);
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-swap-main:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: var(--accent, #38bdf8);
+}
+

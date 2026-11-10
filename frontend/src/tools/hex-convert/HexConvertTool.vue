@@ -9,10 +9,12 @@ import { useHexNumbers } from './composables/useHexNumbers.js'
 import { useBase64Hex } from './composables/useBase64Hex.js'
 import { useStringHex } from './composables/useStringHex.js'
 import { useRadixChecksum } from './composables/useRadixChecksum.js'
+import { useTextReverse } from './composables/useTextReverse.js'
 import TabHexNumbers from './components/TabHexNumbers.vue'
 import TabBase64Hex from './components/TabBase64Hex.vue'
 import TabStringHex from './components/TabStringHex.vue'
 import TabRadixChecksum from './components/TabRadixChecksum.vue'
+import TabTextReverse from './components/TabTextReverse.vue'
 import './styles/hex-convert.css'
 
 defineProps({
@@ -32,7 +34,7 @@ function handleCopy(text, tip = '已复制') {
   copy(String(text), tip)
 }
 
-const activeTab = ref('bytes') // 'bytes' | 'base64' | 'string' | 'radix'
+const activeTab = ref('bytes') // 'bytes' | 'base64' | 'string' | 'radix' | 'reverse'
 
 // Tab 1: 16 进制与数值
 const { bytesState, swapEndian, setHexExample, numberView } = useHexNumbers()
@@ -45,6 +47,9 @@ const { strState, convertStrToHex, convertHexToStr } = useStringHex(run, runner)
 
 // Tab 4: 多进制换算与校验和
 const { radixState, updateFromBin, updateFromOct, updateFromDec, updateFromHexRadix, calculateChecksums } = useRadixChecksum()
+
+// Tab 5: 文本与字节反转
+const { reverseState, stats: reverseStats, doReverse, swapInputOutput, clearAll: clearReverse, setExample: setReverseExample } = useTextReverse()
 
 // 初始化
 convertStrToHex()
@@ -102,6 +107,16 @@ function handleTabsWheel(e) {
           <IconBase name="grid" :size="15" class="tab-icon" />
           <span>多进制与校验和</span>
         </button>
+
+        <button
+          type="button"
+          class="hex-tab-btn"
+          :class="{ active: activeTab === 'reverse' }"
+          @click="activeTab = 'reverse'"
+        >
+          <IconBase name="reverse" :size="15" class="tab-icon" />
+          <span>文本反转</span>
+        </button>
       </nav>
 
       <!-- TAB 1: 16 进制与大小端数值 -->
@@ -141,6 +156,18 @@ function handleTabsWheel(e) {
         :update-from-oct="updateFromOct"
         :update-from-dec="updateFromDec"
         :update-from-hex-radix="updateFromHexRadix"
+        :handle-copy="handleCopy"
+      />
+
+      <!-- TAB 5: 文本与字节反转 -->
+      <TabTextReverse
+        v-if="activeTab === 'reverse'"
+        :reverse-state="reverseState"
+        :stats="reverseStats"
+        :do-reverse="doReverse"
+        :swap-input-output="swapInputOutput"
+        :clear-all="clearReverse"
+        :set-example="setReverseExample"
         :handle-copy="handleCopy"
       />
     </div>

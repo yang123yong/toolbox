@@ -28,6 +28,10 @@ defineProps({
     type: String,
     default: '',
   },
+  pureBase64: {
+    type: String,
+    default: '',
+  },
   htmlCode: {
     type: String,
     default: '',
@@ -100,10 +104,16 @@ function triggerFileInput() {
           <div class="output-item">
             <div class="output-head">
               <span>Data URL (标准语法: data:image/...;base64,...)</span>
-              <button class="copy-btn" type="button" @click="emit('copy', dataUrl, 'Data URL')">
-                <IconBase name="copy" :size="12" />
-                <span>复制 DataURL</span>
-              </button>
+              <div class="output-btn-group">
+                <button class="copy-btn" type="button" @click="emit('copy', dataUrl, 'Data URL')">
+                  <IconBase name="copy" :size="12" />
+                  <span>复制 DataURL</span>
+                </button>
+                <button class="copy-btn copy-btn-pure" type="button" title="仅复制 Base64 编码本体 (不含 data:image/... 前缀)" @click="emit('copy', pureBase64, '纯 Base64')">
+                  <IconBase name="copy" :size="12" />
+                  <span>复制纯 Base64</span>
+                </button>
+              </div>
             </div>
             <textarea class="code-textarea" readonly :value="dataUrl" rows="3"></textarea>
           </div>
