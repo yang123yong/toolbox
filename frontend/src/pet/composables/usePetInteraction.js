@@ -1,12 +1,17 @@
-/**
- * usePetInteraction.js - YHY 桌宠鼠标与交互状态机（纯净待机专注版）
- * 依据用户最新要求：丢弃多余动作切换，专注做好纯净待机微动下的鼠标交互与台词系统
+﻿/**
+ * usePetInteraction.js - YHY 桌宠鼠标与交互状态机
+ * 包含：
+ * - 智能昼夜问候系统 (根据当前时间自动问候)
+ * - 久坐喝水关怀 (45分钟定时提醒活动与饮水)
+ * - 工具箱状态动态联动 (打开进入 working，隐藏/退出切回 idle)
+ * - 戳一戳互动反馈 (happy/shy/surprised 随机触发)
+ * - 桌面坐标持久化记忆
  */
 
 import { ref, onMounted, onUnmounted } from 'vue'
 import { Quit } from '@wailsjs/runtime/runtime'
 
-// 纯净待机与互动专属台词库
+// 待机与互动台词库
 export const IDLE_QUOTES = [
   '主人，今天也要加油哦！',
   '工具箱 28 项全模块就绪，随时待命~',
@@ -23,6 +28,37 @@ export const POKE_QUOTES = [
   '主人写代码辛苦啦，注意休息喝水哦~',
 ]
 
+export const SURPRISED_QUOTES = [
+  '诶？！吓悠悠一跳！Σ(っ °Д °;)っ',
+  '哇！主人突然戳过来，警觉！(°ロ°)',
+  '喵呀！发生什么事了？雷达启动！⚡',
+  '呜哇，悠悠还在专注巡逻呢，被突袭啦~',
+]
+
+export const WORKING_QUOTES = [
+  '正在全神贯注配合工具箱工作，主人加油写代码哦~💻',
+  '数据与指令处理中，悠悠全力护航！✨',
+  '敲键盘声音真好听，专注的主人最帅啦~',
+]
+
+/**
+ * 根据一天中的当前时刻返回温暖问候台词
+ */
+export function getGreetingQuote() {
+  const hour = new Date().getHours()
+  if (hour >= 6 && hour < 11) {
+    return '早上好主人！新的一天也要元气满满哦~✨'
+  } else if (hour >= 11 && hour < 14) {
+    return '主人该吃午饭啦，注意劳逸结合哦~🍚'
+  } else if (hour >= 14 && hour < 18) {
+    return '下午好！写代码顺顺利利，遇到问题找我呀~☕'
+  } else if (hour >= 18 && hour < 22) {
+    return '傍晚啦，今天收获满满！准备下班了吗？🌆'
+  } else {
+    return '夜深了，早点休息不要熬夜改 bug 啦，身体要紧~🌙'
+  }
+}
+
 export function usePetInteraction(petState) {
   // 对话气泡状态
   const speechText = ref('')
@@ -36,6 +72,14 @@ export function usePetInteraction(petState) {
 
   // 悬停感知计时器
   let hoverTimer = null
+
+  // 久坐关怀计时器 (45分钟)
+  let sedentaryTimer = null
+  let isSedentaryAlert = false
+
+  // 工具箱运行状态监听定时器
+  let toolboxWatcherTimer = null
+  let lastToolboxActive = null
 
   /**
    * 显示对话气泡 (自动定时淡出，支持单次持续配置)
@@ -68,16 +112,97 @@ export function usePetInteraction(petState) {
   }
 
   /**
-   * 单击互动 (戳一戳：触发欢快/害羞萌趣动作与对话)
+   * 触发时间段问候
+   */
+  function triggerGreeting() {
+    showSpeech(getGreetingQuote(), 3600)
+  }
+
+  /**
+   * 启动久坐关怀计时追踪 (每 45 分钟提醒一次)
+   */
+  function startSedentaryTracker() {
+    if (sedentaryTimer) clearInterval(sedentaryTimer)
+    const INTERVAL_MS = 45 * 60 * 1000
+    sedentaryTimer = setInterval(() => {
+      if (petState.currentAnimation.value !== 'sleep') {
+        isSedentaryAlert = true
+        petState.playAction('happy', 3200)
+        showSpeech('主人已经连续工作 45 分钟啦，站起来活动活动筋骨，喝口温水润润嗓子吧~🍵', 5000)
+      }
+    }, INTERVAL_MS)
+  }
+
+  /**
+   * 启动工具箱主窗口状态监听器 (每 800ms 查询一次工具箱是否处于打开且可见状态)
+   */
+  function startToolboxWatcher() {
+    if (toolboxWatcherTimer) clearInterval(toolboxWatcherTimer)
+    toolboxWatcherTimer = setInterval(async () => {
+      try {
+        if (window?.go?.main?.App?.IsToolboxActive) {
+          const isActive = await window.go.main.App.IsToolboxActive()
+          if (lastToolboxActive === null) {
+            lastToolboxActive = isActive
+            if (isActive) {
+              petState.setToolboxWorking(true)
+            }
+          } else if (isActive !== lastToolboxActive) {
+            lastToolboxActive = isActive
+            if (isActive) {
+              // 工具箱打开或从最小化恢复 -> 进入工作状态
+              petState.setToolboxWorking(true)
+              showSpeech('主人打开工具箱啦，悠悠进入认真工作状态~💻', 3000)
+            } else {
+              // 工具箱隐藏/最小化/退出 -> 退出工作状态
+              petState.setToolboxWorking(false)
+              showSpeech('工具箱已收起，悠悠待命中~✨', 2400)
+            }
+          }
+        }
+      } catch (err) {}
+    }, 800)
+  }
+
+  /**
+   * 单击互动 (戳一戳：触发欢快/害羞/惊讶萌趣动作与对话)
    */
   function handlePoke() {
     petState.resetAutoSleepTimer()
+    if (isSedentaryAlert) {
+      isSedentaryAlert = false
+      showSpeech('收到主人！休息完毕，喝口水继续冲鸭~💪', 2800)
+      return
+    }
+
     const result = petState.triggerPoke()
     if (result === 'wake') {
       showSpeech('唔... 睡醒啦！主人好呀~✨', 2600)
+    } else if (result === 'surprised') {
+      const quote = SURPRISED_QUOTES[Math.floor(Math.random() * SURPRISED_QUOTES.length)]
+      showSpeech(quote, 2600)
+    } else if (petState.isToolboxWorking.value) {
+      const quote = WORKING_QUOTES[Math.floor(Math.random() * WORKING_QUOTES.length)]
+      showSpeech(quote, 2600)
     } else {
       const quote = POKE_QUOTES[Math.floor(Math.random() * POKE_QUOTES.length)]
       showSpeech(quote, 2600)
+    }
+  }
+
+  /**
+   * 拖拽结束回调：保存桌面坐标到 localStorage
+   */
+  async function onDragEnd() {
+    let pos = null
+    try {
+      if (window?.go?.main?.App?.GetPetPosition) {
+        pos = await window.go.main.App.GetPetPosition()
+      }
+    } catch (e) {}
+
+    if (pos) {
+      petState.savePosition(pos.x, pos.y)
     }
   }
 
@@ -94,13 +219,19 @@ export function usePetInteraction(petState) {
    */
   function handleMouseEnter() {
     if (hoverTimer) clearTimeout(hoverTimer)
+
     // 若角色正在睡觉充能，保持安静入睡，不吵醒它
     if (petState.currentAnimation.value === 'sleep') {
       return
     }
+
     hoverTimer = setTimeout(() => {
       if (!isSpeechVisible.value) {
-        showSpeech('主人好呀~ 单击我互动，双击开工具箱哦', 2800)
+        if (petState.isToolboxWorking.value) {
+          showSpeech('工具箱协同中，轻戳有惊喜，双击切前台哦~💻', 2800)
+        } else {
+          showSpeech('主人好呀~ 单击我互动，双击开工具箱哦', 2800)
+        }
       }
     }, 900)
   }
@@ -110,6 +241,7 @@ export function usePetInteraction(petState) {
       clearTimeout(hoverTimer)
       hoverTimer = null
     }
+
     // 鼠标离开桌宠超过 2 分钟无操作，自动休眠计时开始
     petState.resetAutoSleepTimer()
   }
@@ -158,98 +290,60 @@ export function usePetInteraction(petState) {
     } catch (err) {
       console.warn('启动工具失败:', err)
     }
-    closeContextMenu()
   }
 
   /**
-   * 切换最上层显示置顶
-   */
-  async function toggleAlwaysOnTop() {
-    isAlwaysOnTop.value = !isAlwaysOnTop.value
-    if (window?.runtime?.WindowSetAlwaysOnTop) {
-      try {
-        await window.runtime.WindowSetAlwaysOnTop(isAlwaysOnTop.value)
-      } catch (err) {}
-    }
-    showSpeech(isAlwaysOnTop.value ? '已置顶显示' : '已取消置顶', 1800)
-  }
-
-  /**
-   * 切换鼠标穿透 (支持快捷键和恢复提示)
+   * 切换鼠标穿透
    */
   async function toggleMouseThrough() {
     isMouseThrough.value = !isMouseThrough.value
-    closeContextMenu()
-
     try {
       if (window?.go?.main?.App?.SetMouseThrough) {
         await window.go.main.App.SetMouseThrough(isMouseThrough.value)
       }
-    } catch (err) {}
-
-    if (isMouseThrough.value) {
-      showSpeech('鼠标穿透已开启！按【Ctrl+Shift+P】重新交互', 3500)
-    } else {
-      showSpeech('鼠标穿透已关闭，恢复正常交互~', 2000)
+    } catch (err) {
+      console.warn('切换鼠标穿透失败:', err)
     }
   }
 
   /**
-   * 窗口最小化与关闭
+   * 切换最上层显示
    */
-  function minimizePet() {
-    closeContextMenu()
-    if (window?.runtime?.WindowMinimise) {
-      window.runtime.WindowMinimise()
-    }
+  function toggleAlwaysOnTop() {
+    isAlwaysOnTop.value = !isAlwaysOnTop.value
   }
 
+  /**
+   * 退出桌宠
+   */
   function closePet() {
-    closeContextMenu()
     try {
       Quit()
-    } catch (e) {
-      if (window?.runtime?.Quit) {
-        window.runtime.Quit()
-      } else if (window?.close) {
-        window.close()
-      }
+    } catch (err) {
+      window.close()
     }
   }
-
-  // 全局快捷键监听（按 Escape 关闭菜单，按 Ctrl+Shift+P 解除穿透）
-  function handleKeyDown(e) {
-    if (e.key === 'Escape') {
-      closeContextMenu()
-    }
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'p' || e.key === 'P')) {
-      toggleMouseThrough()
-    }
-  }
-
-  onMounted(() => {
-    window.addEventListener('keydown', handleKeyDown)
-    // 启动初始问候
-    setTimeout(() => {
-      showSpeech('YHY 元气助手娘上线啦~', 2500)
-    }, 600)
-  })
 
   onUnmounted(() => {
-    window.removeEventListener('keydown', handleKeyDown)
     if (speechTimer) clearTimeout(speechTimer)
     if (hoverTimer) clearTimeout(hoverTimer)
+    if (sedentaryTimer) clearInterval(sedentaryTimer)
+    if (toolboxWatcherTimer) clearInterval(toolboxWatcherTimer)
   })
 
   return {
     speechText,
     isSpeechVisible,
-    showSpeech,
-    hideSpeech,
-    triggerRandomQuote,
     isContextMenuOpen,
     isMouseThrough,
     isAlwaysOnTop,
+    showSpeech,
+    hideSpeech,
+    triggerRandomQuote,
+    triggerGreeting,
+    startSedentaryTracker,
+    startToolboxWatcher,
+    onDragEnd,
     handlePoke,
     handleDoubleClick,
     handleMouseEnter,
@@ -258,9 +352,8 @@ export function usePetInteraction(petState) {
     closeContextMenu,
     openMainWindow,
     launchTool,
-    toggleAlwaysOnTop,
     toggleMouseThrough,
-    minimizePet,
+    toggleAlwaysOnTop,
     closePet,
   }
 }

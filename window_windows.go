@@ -18,6 +18,8 @@ var (
 	procShowWindow            = user32.NewProc("ShowWindow")
 	procSetForegroundWindow   = user32.NewProc("SetForegroundWindow")
 	procIsIconic              = user32.NewProc("IsIconic")
+	procSystemParametersInfo  = user32.NewProc("SystemParametersInfoW")
+	procIsWindowVisible       = user32.NewProc("IsWindowVisible")
 	dwmapi                    = syscall.NewLazyDLL("dwmapi.dll")
 	procDwmSetWindowAttribute = dwmapi.NewProc("DwmSetWindowAttribute")
 )
@@ -71,6 +73,67 @@ func RemoveWindowBorder(title string) bool {
 	procDwmSetWindowAttribute.Call(hwnd, uintptr(dwmwaCornerPref), uintptr(unsafe.Pointer(&cornerNone)), 4)
 
 	return true
+}
+
+// PetWindowRect 描述桌宠窗口或工作区的矩形坐标
+type PetWindowRect struct {
+	X      int `json:"x"`
+	Y      int `json:"y"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+// GetPetPosition 获取桌宠窗口当前的物理屏幕位置与尺寸
+func (a *App) GetPetPosition() *PetWindowRect {
+	hwnd := findPetHwnd()
+	if hwnd == 0 {
+		return nil
+	}
+	var rect RECT
+	ret, _, _ := procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&rect)))
+	if ret == 0 {
+		return nil
+	}
+	return &PetWindowRect{
+		X:      int(rect.Left),
+		Y:      int(rect.Top),
+		Width:  int(rect.Right - rect.Left),
+		Height: int(rect.Bottom - rect.Top),
+	}
+}
+
+// SetPetPosition 精确设置桌宠窗口的物理屏幕坐标，杜绝白边闪烁
+func (a *App) SetPetPosition(x, y int) bool {
+	hwnd := findPetHwnd()
+	if hwnd == 0 {
+		return false
+	}
+	r, _, _ := procSetWindowPos.Call(
+		hwnd,
+		0,
+		uintptr(int32(x)),
+		uintptr(int32(y)),
+		0,
+		0,
+		swpNoSize|swpNoZOrder|swpNoActivate,
+	)
+	return r != 0
+}
+
+// GetScreenWorkArea 获取主屏幕可用工作区尺寸（已剔除任务栏）
+func (a *App) GetScreenWorkArea() *PetWindowRect {
+	var rect RECT
+	spiGetWorkArea := uintptr(0x0030)
+	ret, _, _ := procSystemParametersInfo.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&rect)), 0)
+	if ret == 0 {
+		return nil
+	}
+	return &PetWindowRect{
+		X:      int(rect.Left),
+		Y:      int(rect.Top),
+		Width:  int(rect.Right - rect.Left),
+		Height: int(rect.Bottom - rect.Top),
+	}
 }
 
 // MovePetDelta 供前端拖拽直接平移 Win32 窗口，杜绝 WM_NCLBUTTONDOWN 引起的系统拖拽边框
@@ -144,5 +207,28 @@ func ActivateWindowByTitle(title string) bool {
 		procShowWindow.Call(hwnd, swShow)
 	}
 	procSetForegroundWindow.Call(hwnd)
+	return true
+}
+
+// IsToolboxActive 检测工具箱主窗口是否处于打开且处于非最小化、可见状态
+func (a *App) IsToolboxActive() bool {
+	titlePtr, err := syscall.UTF16PtrFromString("Toolbox 工具箱")
+	if err != nil {
+		return false
+	}
+	hwnd, _, _ := procFindWindow.Call(0, uintptr(unsafe.Pointer(titlePtr)))
+	if hwnd == 0 {
+		return false
+	}
+	// 检查是否处于最小化状态
+	iconic, _, _ := procIsIconic.Call(hwnd)
+	if iconic != 0 {
+		return false
+	}
+	// 检查窗口是否处于可见状态
+	vis, _, _ := procIsWindowVisible.Call(hwnd)
+	if vis == 0 {
+		return false
+	}
 	return true
 }

@@ -1,10 +1,11 @@
-<script setup>
+﻿<script setup>
 /**
- * Pet.vue - YHY 纯净桌面萌宠核心舞台组件（无右键菜单轻量紧凑版）
- * 依据用户最新要求：
- * - 彻底去掉右键菜单，窗口尺寸极致缩减为 200×240，紧致包裹角色与气泡，绝无大片空白阻挡
- * - 完备支持：7大动作驱动、单击戳戳互动、双击呼出主工具箱、平滑无边框拖拽
- * - 悬停时右上角优雅浮现极简微型关闭按钮「✕」，支持随时随地退出桌宠
+ * Pet.vue - YHY 纯净桌面萌宠核心舞台组件（位置记忆+昼夜关怀+零CPU休眠版）
+ * 完备支持：
+ * - 记忆上次桌面位置 (退出或下次打开自动恢复)
+ * - 0.0% CPU 极低功耗休眠策略 (2分钟无交互入睡后彻底停止渲染调度)
+ * - 智能昼夜问候 + 45分钟久坐喝水健康关怀
+ * - 单击戳戳萌趣互动、双击呼出工具箱、悬停右上角退出
  */
 import { onMounted } from 'vue'
 import { WindowSetSize } from '@wailsjs/runtime/runtime'
@@ -40,7 +41,7 @@ const {
 const BASE_WIDTH = 200
 const BASE_HEIGHT = 240
 
-onMounted(() => {
+onMounted(async () => {
   try {
     WindowSetSize(BASE_WIDTH, BASE_HEIGHT)
   } catch (err) {}
@@ -49,6 +50,20 @@ onMounted(() => {
       window.go.main.App.RemovePetBorder()
     }
   } catch (err) {}
+
+  // 1. 恢复上次记忆的桌面坐标
+  await petState.loadAndApplyPosition()
+
+  // 2. 启动智能昼夜问候
+  setTimeout(() => {
+    interaction.triggerGreeting()
+  }, 1000)
+
+  // 3. 启动 45 分钟久坐喝水健康关怀追踪
+  interaction.startSedentaryTracker()
+
+  // 4. 启动工具箱状态监听 (打开进入工作，隐藏/退出退出工作)
+  interaction.startToolboxWatcher()
 })
 </script>
 
@@ -63,7 +78,7 @@ onMounted(() => {
       ✕
     </button>
 
-    <!-- 2. 头顶萌趣对话气泡 (带有 7 款标准表情头像贴纸联动) -->
+    <!-- 2. 头顶萌趣对话气泡 (带有 4 款标准表情头像贴纸联动) -->
     <PetBubble
       :text="speechText"
       :visible="isSpeechVisible"
@@ -84,6 +99,7 @@ onMounted(() => {
         :scale-ratio="scaleRatio"
         @poke="handlePoke"
         @dblclick="handleDoubleClick"
+        @dragend="interaction.onDragEnd"
       />
     </div>
   </div>

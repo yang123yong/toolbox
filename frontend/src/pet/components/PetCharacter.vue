@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 /**
  * PetCharacter.vue - YHY 桌宠角色渲染与高可靠鼠标交互层
  * 依据手册第三、五、六、八章规范：
@@ -28,7 +28,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['poke', 'dblclick', 'contextmenu'])
+const emit = defineEmits(['poke', 'dblclick', 'contextmenu', 'dragend'])
 
 const actionCssClass = computed(() => {
   if (props.mood === MOOD_STATES.HAPPY) return 'pet-anim-happy'
@@ -77,6 +77,7 @@ function onWindowMouseUp(e) {
   // 1. 若发生过拖拽，不触发任何点击交互
   if (isDragging || dist >= 6) {
     isDragging = false
+    emit('dragend')
     return
   }
 

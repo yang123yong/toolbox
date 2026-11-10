@@ -1,4 +1,4 @@
-/**
+﻿/**
  * PetAnimationManager.js - YHY 桌面宠物核心动画控制器
  * 严格按照《YHY 桌宠素材使用与开发手册》第六章标准实现：
  * - 纯净 JavaScript 定时帧切换 + 状态机
@@ -28,6 +28,8 @@ export class PetAnimationManager {
     this.rafId = null
     this.lastFrameTime = 0
     this.stateTimer = null
+    this.isDeepSleeping = false
+    this.sleepLoopCount = 0
 
     // 预加载缓存集合
     this.imageCache = new Map()
@@ -129,6 +131,8 @@ export class PetAnimationManager {
    * @param {object} [overrideOptions] - 临时覆盖配置 (如 fps, duration)
    */
   setAnimation(animName, overrideOptions = {}) {
+    this.isDeepSleeping = false
+    this.sleepLoopCount = 0
     const config = ANIMATION_CONFIGS[animName]
     if (!config) {
       console.warn(`[PetAnimationManager] 未知的动画状态: ${animName}`)
@@ -206,6 +210,18 @@ export class PetAnimationManager {
         this.currentFrameIndex++
         if (this.currentFrameIndex >= config.frames.length) {
           if (config.loop) {
+            // 极致节能策略：若处于 SLEEP 睡眠充能状态，在播放满 5 轮入睡呼吸动画后停留在静谧睡姿帧，彻底停止 RAF 调度循环，实现 0.0% CPU 零能耗
+            if (this.currentAnimation === ANIMATION_STATES.SLEEP) {
+              this.sleepLoopCount++
+              if (this.sleepLoopCount >= 5) {
+                this.currentFrameIndex = config.frames.length - 1
+                this.currentFrameSrc = config.frames[this.currentFrameIndex]
+                this._emit('frame', this.currentFrameSrc)
+                this._stopSequenceLoop()
+                this.isDeepSleeping = true
+                return
+              }
+            }
             this.currentFrameIndex = 0
           } else {
             this.currentFrameIndex = config.frames.length - 1

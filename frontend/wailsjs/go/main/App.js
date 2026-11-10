@@ -10,6 +10,14 @@ export function GetLicenseStatus() {
   return window['go']['main']['App']['GetLicenseStatus']();
 }
 
+export function GetPetPosition() {
+  return window['go']['main']['App']['GetPetPosition']();
+}
+
+export function GetScreenWorkArea() {
+  return window['go']['main']['App']['GetScreenWorkArea']();
+}
+
 export function GetStartupTool() {
   return window['go']['main']['App']['GetStartupTool']();
 }
@@ -24,6 +32,10 @@ export function HasDesktopShortcut() {
 
 export function ImportLicense(arg1) {
   return window['go']['main']['App']['ImportLicense'](arg1);
+}
+
+export function IsToolboxActive() {
+  return window['go']['main']['App']['IsToolboxActive']();
 }
 
 export function ListCategories() {
@@ -68,4 +80,8 @@ export function RunTool(arg1, arg2) {
 
 export function SetMouseThrough(arg1) {
   return window['go']['main']['App']['SetMouseThrough'](arg1);
+}
+
+export function SetPetPosition(arg1, arg2) {
+  return window['go']['main']['App']['SetPetPosition'](arg1, arg2);
 }
