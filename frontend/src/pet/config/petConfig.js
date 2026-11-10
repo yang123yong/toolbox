@@ -38,18 +38,18 @@ export const CANVAS_SPEC = {
   centerX: 128,
 }
 
-// 4 大动作 8 帧独立逐帧序列表 (/pet/animations/<action>/frame_001.png ~ frame_008.png)
-export const IDLE_FRAMES = Array.from({ length: 8 }, (_, i) => `/pet/animations/idle/frame_${String(i + 1).padStart(3, '0')}.png`)
-export const HAPPY_FRAMES = Array.from({ length: 8 }, (_, i) => `/pet/animations/happy/frame_${String(i + 1).padStart(3, '0')}.png`)
-export const SHY_FRAMES = Array.from({ length: 8 }, (_, i) => `/pet/animations/shy/frame_${String(i + 1).padStart(3, '0')}.png`)
-export const SLEEP_FRAMES = Array.from({ length: 8 }, (_, i) => `/pet/animations/sleep/frame_${String(i + 1).padStart(3, '0')}.png`)
+// 4 大动作 8 帧独立逐帧序列表 (/pet/animations/<action>/frame_001.webp ~ frame_008.webp)
+export const IDLE_FRAMES = Array.from({ length: 8 }, (_, i) => `/pet/animations/idle/frame_${String(i + 1).padStart(3, '0')}.webp`)
+export const HAPPY_FRAMES = Array.from({ length: 8 }, (_, i) => `/pet/animations/happy/frame_${String(i + 1).padStart(3, '0')}.webp`)
+export const SHY_FRAMES = Array.from({ length: 8 }, (_, i) => `/pet/animations/shy/frame_${String(i + 1).padStart(3, '0')}.webp`)
+export const SLEEP_FRAMES = Array.from({ length: 8 }, (_, i) => `/pet/animations/sleep/frame_${String(i + 1).padStart(3, '0')}.webp`)
 
 // 4 款核心独立表情贴纸 (/pet/expressions/)
 export const EXPRESSION_STICKERS = {
-  normal: '/pet/expressions/normal.png',
-  happy: '/pet/expressions/happy.png',
-  shy: '/pet/expressions/shy.png',
-  sleepy: '/pet/expressions/sleepy.png',
+  normal: '/pet/expressions/normal.webp',
+  happy: '/pet/expressions/happy.webp',
+  shy: '/pet/expressions/shy.webp',
+  sleepy: '/pet/expressions/sleepy.webp',
 }
 
 // 动画播放配置表 (4 大序列：8 帧循环、帧率)

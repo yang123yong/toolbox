@@ -6,6 +6,9 @@
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
+  "postBuildHooks": {
+    "windows/amd64": "powershell -ExecutionPolicy Bypass -File ../../scripts/compress.ps1 ${bin}"
+  },
   "author": {
     "name": "yanghuayong",
     "email": "1171687901@qq.com"

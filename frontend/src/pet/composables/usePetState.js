@@ -15,7 +15,7 @@ export function usePetState() {
 
   // 核心动画与渲染状态
   const currentAnimation = ref(ANIMATION_STATES.IDLE)
-  const currentFrameSrc = ref('/pet/animations/idle/frame_001.png')
+  const currentFrameSrc = ref('/pet/animations/idle/frame_001.webp')
   const mood = ref(MOOD_STATES.NORMAL)
   const isPreloaded = ref(false)
   const scaleLevel = ref('normal') // 'mini' | 'normal' | 'large'

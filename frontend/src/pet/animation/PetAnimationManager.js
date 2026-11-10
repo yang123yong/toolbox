@@ -19,7 +19,7 @@ export class PetAnimationManager {
   constructor(options = {}) {
     this.currentAnimation = ANIMATION_STATES.IDLE
     this.currentFrameIndex = 0
-    this.currentFrameSrc = IDLE_FRAMES[0] || '/pet/animations/idle/frame_001.png'
+    this.currentFrameSrc = IDLE_FRAMES[0] || '/pet/animations/idle/frame_001.webp'
     this.isPlaying = false
     this.isPaused = false
     this.customFps = null
@@ -159,7 +159,7 @@ export class PetAnimationManager {
     } else {
       // 独立立绘姿态 (如 working, sleep, peek, cuddle)
       this._stopSequenceLoop()
-      this.currentFrameSrc = config.src || IDLE_FRAMES[0] || '/pet/animations/idle/frame_001.png'
+      this.currentFrameSrc = config.src || IDLE_FRAMES[0] || '/pet/animations/idle/frame_001.webp'
       this._emit('frame', this.currentFrameSrc)
 
       // 若非循环动作，在指定时长后自动过渡到下一个动作
@@ -270,7 +270,7 @@ export class PetAnimationManager {
     }
     this.currentAnimation = ANIMATION_STATES.IDLE
     this.currentFrameIndex = 0
-    this.currentFrameSrc = IDLE_FRAMES[0] || '/pet/animations/idle/frame_001.png'
+    this.currentFrameSrc = IDLE_FRAMES[0] || '/pet/animations/idle/frame_001.webp'
     this._emit('frame', this.currentFrameSrc)
   }
 

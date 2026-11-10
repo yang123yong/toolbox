@@ -17,7 +17,7 @@ const props = defineProps({
   },
   expressionSrc: {
     type: String,
-    default: '/pet/expressions/normal.png',
+    default: '/pet/expressions/normal.webp',
   },
 })
 
