@@ -195,6 +195,15 @@ func (a *App) AskAI(prompt string, imageBase64 string) (*ai.Response, error) {
 	return a.aiService.Chat(prompt, imageBase64)
 }
 
+// AskPetAI attaches actual pet state to the companion conversation.
+func (a *App) AskPetAI(prompt, imageBase64, petContext string) (*ai.Response, error) {
+	return a.aiService.ChatWithContext(prompt, imageBase64, petContext)
+}
+
+func (a *App) GetPetMemory() (*ai.PetMemory, error) { return a.aiService.GetPetMemory() }
+func (a *App) SavePetProfile(profile ai.PetProfile) error { return a.aiService.SavePetProfile(profile) }
+func (a *App) ClearPetMemory(forgetProfile bool) error { return a.aiService.ClearPetMemory(forgetProfile) }
+
 // SelectImageDialog 打开系统原生文件选取对话框，安全选取本地图片并返回 Base64 Data URL
 func (a *App) SelectImageDialog() (string, error) {
 	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{

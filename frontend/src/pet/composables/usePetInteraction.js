@@ -14,9 +14,9 @@ import { Quit } from '@wailsjs/runtime/runtime'
 // 待机与互动台词库
 export const IDLE_QUOTES = [
   '主人，今天也要加油哦！',
-  '工具箱 28 项全模块就绪，随时待命~',
-  '坐在发光工具箱上看着主人写代码~',
-  '遇到死锁或端口占用别慌，双击唤醒工具箱！',
+  '今天想陪主人玩什么呢~',
+  '晒晒太阳，等主人来摸摸头~',
+  '悠悠的小心愿：多陪主人一会儿！',
   '悠悠会一直在桌面上乖乖陪着主人哦~',
 ]
 
@@ -25,7 +25,7 @@ export const POKE_QUOTES = [
   '嘻嘻，摸摸头，头发会乱掉的啦！(>▽<)',
   '呀！被主人戳到了~',
   '收到主人的元气戳戳！✨',
-  '主人写代码辛苦啦，注意休息喝水哦~',
+  '摸摸头就又有精神啦~',
 ]
 
 export const SURPRISED_QUOTES = [
@@ -36,9 +36,9 @@ export const SURPRISED_QUOTES = [
 ]
 
 export const WORKING_QUOTES = [
-  '正在全神贯注配合工具箱工作，主人加油写代码哦~💻',
-  '数据与指令处理中，悠悠全力护航！✨',
-  '敲键盘声音真好听，专注的主人最帅啦~',
+  '主人忙的时候，悠悠就在旁边乖乖等~',
+  '等主人忙完，再一起玩吧~',
+  '偷偷送你一点好运气~',
 ]
 
 /**
@@ -51,11 +51,11 @@ export function getGreetingQuote() {
   } else if (hour >= 11 && hour < 14) {
     return '主人该吃午饭啦，注意劳逸结合哦~🍚'
   } else if (hour >= 14 && hour < 18) {
-    return '下午好！写代码顺顺利利，遇到问题找我呀~☕'
+    return '下午好！悠悠想和你分享一个小拥抱~'
   } else if (hour >= 18 && hour < 22) {
     return '傍晚啦，今天收获满满！准备下班了吗？🌆'
   } else {
-    return '夜深了，早点休息不要熬夜改 bug 啦，身体要紧~🌙'
+    return '夜深了，悠悠有点困啦，轻轻陪你道声晚安~'
   }
 }
 
@@ -129,7 +129,7 @@ export function usePetInteraction(petState) {
       if (petState.currentAnimation.value !== 'sleep') {
         isSedentaryAlert = true
         petState.playSequence(['stretch', 'drink'], { priority: 20 })
-        showSpeech('主人已经连续工作 45 分钟啦，站起来活动活动筋骨，喝口温水润润嗓子吧~🍵', 5000)
+        showSpeech('悠悠已经陪你 45 分钟啦，站起来活动活动筋骨，喝口温水润润嗓子吧~🍵', 5000)
       }
     }, INTERVAL_MS)
   }
@@ -153,11 +153,11 @@ export function usePetInteraction(petState) {
             if (isActive) {
               // 工具箱打开或从最小化恢复 -> 进入工作状态
               petState.setToolboxWorking(true)
-              showSpeech('主人打开工具箱啦，悠悠进入认真工作状态~💻', 3000)
+              showSpeech('主人先忙，悠悠安静陪着你~', 3000)
             } else {
               // 工具箱隐藏/最小化/退出 -> 退出工作状态
               petState.setToolboxWorking(false)
-              showSpeech('工具箱已收起，悠悠待命中~✨', 2400)
+              showSpeech('主人回来啦，要陪悠悠玩一会儿吗~', 2400)
             }
           }
         }
@@ -173,7 +173,7 @@ export function usePetInteraction(petState) {
     if (isSedentaryAlert) {
       isSedentaryAlert = false
       petState.playAction('nod', undefined, { force: true, priority: 50 })
-      showSpeech('收到主人！休息完毕，喝口水继续冲鸭~💪', 2800)
+      showSpeech('收到摸摸头啦，悠悠很开心~', 2800)
       return
     }
 

@@ -120,6 +120,7 @@ function handleAIResponse(msg) {
   if (msg?.mood === 'shy') nextAnim = ANIMATION_STATES.SHY
   else if (msg?.mood === 'alert') nextAnim = ANIMATION_STATES.SURPRISED
   else if (msg?.mood === 'working') nextAnim = ANIMATION_STATES.WORKING
+  else if (msg?.mood === 'normal') nextAnim = ANIMATION_STATES.IDLE
 
   petState.playAction(nextAnim, getActionConfig(nextAnim).durationMs || 3200, { force: true, priority: 60 })
   const shortText = msg?.content ? (msg.content.length > 26 ? msg.content.substring(0, 24) + '...' : msg.content) : '收到啦！'
@@ -190,7 +191,7 @@ onUnmounted(() => {
     <button
       v-if="!isAIChatOpen && isAIEnabled"
       class="pet-ai-pill-btn"
-      title="呼唤 AI 悠悠 (问答/截屏诊断，亦可右键桌宠)"
+      title="陪悠悠聊天（也可右键桌宠）"
       @click.stop="toggleAIChat"
     >
       ✨ AI
@@ -199,6 +200,7 @@ onUnmounted(() => {
     <!-- 3. 通义千问多模态智能对话面板 (展开时浮现在头顶正上方) -->
     <PetAIChat
       :open="isAIChatOpen"
+      :pet-context="JSON.stringify({ animation: currentAnimation, mood, toolboxVisible: petState.isToolboxWorking.value })"
       @close="closeAIChat"
       @ai-start="handleAIStart"
       @ai-response="handleAIResponse"

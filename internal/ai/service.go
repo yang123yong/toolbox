@@ -18,9 +18,12 @@ import (
 )
 
 type Service struct {
-	mu         sync.RWMutex
-	config     *Config
-	configPath string
+	mu             sync.RWMutex
+	chatMu         sync.Mutex
+	memoryMu       sync.Mutex
+	memoryRevision uint64
+	config         *Config
+	configPath     string
 	httpClient *http.Client
 }
 
@@ -61,6 +64,7 @@ func (s *Service) load() {
 		}
 		return
 	}
+	c.SystemPrompt = migrateCompanionPrompt(c.SystemPrompt)
 	s.config = &c
 }
 
@@ -81,6 +85,9 @@ func (s *Service) SaveConfig(cfg *Config) error {
 	if cfg == nil {
 		return errors.New("配置不能为空")
 	}
+	copyCfg := *cfg
+	copyCfg.SystemPrompt = migrateCompanionPrompt(copyCfg.SystemPrompt)
+	cfg = &copyCfg
 	s.config = cfg
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
@@ -103,21 +110,14 @@ func (s *Service) TestConnection(cfg *Config) (string, error) {
 }
 
 func (s *Service) Chat(prompt string, imageBase64 string) (*Response, error) {
-	cfg := s.GetConfig()
-	if !cfg.Enabled {
-		return nil, errors.New("AI 大模型服务尚未启用，请在设置中心开启")
-	}
-	if strings.TrimSpace(cfg.APIKey) == "" && cfg.Provider != "ollama" {
-		return nil, errors.New("尚未配置 API Key，请在偏好设置中配置 API 密钥")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-
-	return s.sendChatRequest(ctx, cfg, prompt, imageBase64)
+	return s.ChatWithContext(prompt, imageBase64, "")
 }
 
 func (s *Service) sendChatRequest(ctx context.Context, cfg *Config, prompt string, imageBase64 string) (*Response, error) {
+	return s.sendConversation(ctx, cfg, prompt, imageBase64, nil)
+}
+
+func (s *Service) sendConversation(ctx context.Context, cfg *Config, prompt, imageBase64 string, history []ChatMessage) (*Response, error) {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" && imageBase64 == "" {
 		return nil, errors.New("发送内容与图片不能同时为空")
@@ -130,14 +130,14 @@ func (s *Service) sendChatRequest(ctx context.Context, cfg *Config, prompt strin
 
 	// 1. 判断是否为 DashScope 多模态专用接口
 	if strings.Contains(url, "multimodal-generation/generation") || cfg.Provider == "dashscope" {
-		return s.sendDashScopeMultimodal(ctx, cfg, url, prompt, imageBase64)
+		return s.sendDashScopeMultimodal(ctx, cfg, url, prompt, imageBase64, history)
 	}
 
 	// 2. 否则默认走 OpenAI / 通用兼容接口 (/chat/completions)
-	return s.sendOpenAICompatible(ctx, cfg, url, prompt, imageBase64)
+	return s.sendOpenAICompatible(ctx, cfg, url, prompt, imageBase64, history)
 }
 
-func (s *Service) sendDashScopeMultimodal(ctx context.Context, cfg *Config, url, prompt, imageBase64 string) (*Response, error) {
+func (s *Service) sendDashScopeMultimodal(ctx context.Context, cfg *Config, url, prompt, imageBase64 string, history []ChatMessage) (*Response, error) {
 	userContents := make([]map[string]interface{}, 0, 2)
 	if prompt != "" {
 		userContents = append(userContents, map[string]interface{}{"text": prompt})
@@ -164,6 +164,9 @@ func (s *Service) sendDashScopeMultimodal(ctx context.Context, cfg *Config, url,
 			"role":    "system",
 			"content": []map[string]interface{}{{"text": systemPromptText}},
 		})
+	}
+	for _, msg := range history {
+		messages = append(messages, map[string]interface{}{"role": msg.Role, "content": []map[string]interface{}{{"text": msg.Content}}})
 	}
 	messages = append(messages, map[string]interface{}{
 		"role":    "user",
@@ -273,7 +276,7 @@ func (s *Service) sendDashScopeMultimodal(ctx context.Context, cfg *Config, url,
 	}, nil
 }
 
-func (s *Service) sendOpenAICompatible(ctx context.Context, cfg *Config, url, prompt, imageBase64 string) (*Response, error) {
+func (s *Service) sendOpenAICompatible(ctx context.Context, cfg *Config, url, prompt, imageBase64 string, history []ChatMessage) (*Response, error) {
 	if imageBase64 != "" && (cfg.Provider == "deepseek" || strings.Contains(url, "deepseek.com")) {
 		return nil, errors.New("DeepSeek 官方目前主要支持纯文本与代码逻辑推理，若需视觉截图诊断请在设置中切换为「通义千问 (DashScope)」或「OpenAI」视觉模型~")
 	}
@@ -304,6 +307,9 @@ func (s *Service) sendOpenAICompatible(ctx context.Context, cfg *Config, url, pr
 			"role":    "system",
 			"content": systemPromptText,
 		})
+	}
+	for _, msg := range history {
+		messages = append(messages, map[string]interface{}{"role": msg.Role, "content": msg.Content})
 	}
 	messages = append(messages, map[string]interface{}{
 		"role":    "user",
@@ -426,23 +432,28 @@ var thinkRegex = regexp.MustCompile(`(?s)<think>.*?</think>`)
 
 func stripThinkTags(content string) string {
 	cleaned := thinkRegex.ReplaceAllString(content, "")
+	if index := strings.Index(cleaned, "<think>"); index >= 0 {
+		cleaned = cleaned[:index]
+	}
 	return strings.TrimSpace(cleaned)
 }
 
 func inferMood(content string) string {
-	lower := strings.ToLower(content)
-	if strings.Contains(lower, "错误") || strings.Contains(lower, "异常") || strings.Contains(lower, "失败") ||
-		strings.Contains(lower, "bug") || strings.Contains(lower, "panic") || strings.Contains(lower, "error") ||
-		strings.Contains(lower, "危险") || strings.Contains(lower, "严重") {
-		return "alert"
+	text := stripThinkTags(content)
+	for _, word := range []string{"害羞", "谢谢", "喜欢", "摸摸头", "抱抱"} {
+		if strings.Contains(text, word) {
+			return "shy"
+		}
 	}
-	if strings.Contains(lower, "夸奖") || strings.Contains(lower, "害羞") || strings.Contains(lower, "可爱") ||
-		strings.Contains(lower, "谢谢") || strings.Contains(lower, "喜欢") {
-		return "shy"
+	for _, word := range []string{"担心", "难过", "累了", "慢慢来", "陪着你"} {
+		if strings.Contains(text, word) {
+			return "normal"
+		}
 	}
-	if strings.Contains(lower, "正在处理") || strings.Contains(lower, "代码") || strings.Contains(lower, "sql") ||
-		strings.Contains(lower, "查询") || strings.Contains(lower, "脚本") || strings.Contains(lower, "分析") {
-		return "working"
+	for _, word := range []string{"危险", "紧急", "当心"} {
+		if strings.Contains(text, word) {
+			return "alert"
+		}
 	}
 	return "happy"
 }
@@ -461,12 +472,12 @@ var fallbackPetQuotes = []struct {
 	Expression string
 	Speech     string
 }{
-	{"happy", "happy", "主人写代码的样子最专注帅气啦~✨"},
+	{"happy", "happy", "今天想陪主人玩一会儿~✨"},
 	{"shy", "shy", "盯——（悄悄看着主人的侧脸）(⁄ ⁄•⁄ω⁄•⁄ ⁄)"},
-	{"working", "happy", "数据流转一切顺畅，悠悠随时待命！💻"},
-	{"happy", "normal", "遇到疑难 Bug 别着急，揉揉眼睛深呼吸~🌸"},
-	{"sleep", "sleepy", "有点困困的… 趴在工具箱上打个小盹~💤"},
-	{"surprised", "surprised", "雷达扫描中！捕获到一只认真工作的主人！⚡"},
+	{"working", "happy", "悠悠在旁边乖乖陪着你~"},
+	{"happy", "normal", "心情不好的时候，也可以抱抱悠悠~🌸"},
+	{"sleep", "sleepy", "有点困困的… 蜷起来打个小盹~💤"},
+	{"surprised", "surprised", "咦，是主人来陪悠悠玩了吗？✨"},
 }
 
 // DecidePetBehavior 根据当前系统与桌面情境，调用大模型生成桌宠的自主自言自语与动作
@@ -485,7 +496,7 @@ func (s *Service) DecidePetBehavior(triggerReason, extraContext string) *PetBeha
 	} else if hour >= 6 && hour < 12 {
 		timeDesc += " (清晨/上午)"
 	} else if hour >= 12 && hour < 18 {
-		timeDesc += " (下午工作时间)"
+		timeDesc += " (下午)"
 	} else {
 		timeDesc += " (夜晚)"
 	}
@@ -495,20 +506,27 @@ func (s *Service) DecidePetBehavior(triggerReason, extraContext string) *PetBeha
 	case "poke":
 		scenario = "主人刚刚用鼠标轻轻戳了一下你的小脑袋"
 	case "working":
-		scenario = "主人打开了技术工具箱，正在专注排查网络/数据库/接口代码"
+		scenario = "工具箱窗口当前可见，主人可能正在忙。安静陪着，不猜测具体操作"
 	case "night":
-		scenario = "现在已经是深夜时间了，主人依然在电脑前工作或改代码"
+		scenario = "现在是深夜，轻轻道晚安或表达困意，不认定主人正在工作"
 	case "sedentary":
 		scenario = "主人已经连续使用电脑很久了，需要温暖提醒主人活动肩颈或喝水"
 	case "idle":
 		scenario = "你自己在桌面上发呆闲坐了一会儿，想自言自语说一句心里话或伸个懒腰"
 	}
 
-	systemPrompt := "你是桌面萌宠「悠悠」，一位元气可爱、科技感满满、贴心又带一点小傲娇的少女助手。请根据当前情境，输出一句10~22字以内的自言自语台词，并搭配身体动作。" + petActionPrompt() + "严禁输出任何分析、解释或代码块标记。"
+	systemPrompt := migrateCompanionPrompt(cfg.SystemPrompt) + "\n自主互动规则：你是主人养在桌面上的小宠物「悠悠」，温柔活泼、喜欢摸头和玩耍。根据已知偏好和情境，用一句10~22字的短句回应并搭配动作。安静陪伴优先，不主动讲技术，不编造屏幕内容、主人的情绪或已经完成的活动。不重复最近台词，避免不断催促。" + petActionPrompt() + "严禁输出任何分析、解释或代码块标记。"
 
 	userPrompt := fmt.Sprintf("当前时间: %s。情境: %s。", timeDesc, scenario)
 	if extraContext != "" {
-		userPrompt += " 补充环境信息: " + extraContext
+		userPrompt += " 补充相处信息: " + limitText(extraContext, 1200)
+	}
+
+	if memory, err := s.GetPetMemory(); err == nil {
+		systemPrompt += memoryPrompt(memory, "")
+		if len(memory.Messages) >= 2 {
+			userPrompt += " 最近主人说：" + limitText(memory.Messages[len(memory.Messages)-2].Content, 180)
+		}
 	}
 
 	// 拷贝一份配置，使用快速温度与人设，避免过长思考
@@ -542,7 +560,7 @@ func (s *Service) getFallbackIntent(triggerReason string) *PetBehaviorIntent {
 			Action     string
 			Expression string
 			Speech     string
-		}{"sleep", "sleepy", "夜深啦，主人早点休息，身体比 Bug 更重要哦~🌙"}
+		}{"sleep", "sleepy", "夜深啦，悠悠也想钻进小被窝了~"}
 	} else if triggerReason == "poke" {
 		item = struct {
 			Action     string
@@ -597,7 +615,7 @@ func (s *Service) parsePetIntent(raw string) *PetBehaviorIntent {
 		expr = definition.Expression
 	}
 
-	speech := strings.TrimSpace(parsed.Speech)
+	speech := limitText(parsed.Speech, 40)
 	// 去除可能携带的引号
 	speech = strings.Trim(speech, `"'“”`)
 

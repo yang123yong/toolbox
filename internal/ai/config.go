@@ -18,6 +18,7 @@ type Response struct {
 	Content string `json:"content"`
 	Mood    string `json:"mood"` // "happy" | "shy" | "alert" | "working" | "normal"
 	Error   string `json:"error,omitempty"`
+	MemoryWarning string `json:"memoryWarning,omitempty"`
 }
 
 // DefaultConfig 返回预设的通义千问大模型配置
@@ -30,7 +31,7 @@ func DefaultConfig() *Config {
 		URL:                 "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
 		APIKey:              "sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco",
 		Model:               "qwen3.7-plus",
-		SystemPrompt:        "你是 Toolbox 工具箱的桌面智能助手「悠悠」，一位元气可爱、技术过硬的科技少女。你熟悉 Go、Vue、网络协议、数据库、串口与系统运维，能够用亲切自然、简洁明了的中文解答主人的技术疑问。适当带有可爱的语气词（如~、呀、✨），遇到错误时会提醒主人注意。",
+		SystemPrompt:        companionPrompts.Default,
 		Temperature:         0.7,
 	}
 }

@@ -1,5 +1,6 @@
 <!-- SettingsAITab.vue: 设置弹窗 - AI 大模型 (通义千问多模态) 全局配置选项卡 -->
 <script setup>
+import companionPrompts from '../../../../internal/ai/companion_prompt.json' with { type: 'json' }
 import { ref, onMounted } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { useAI } from '@/composables/useAI.js'
@@ -26,7 +27,7 @@ const form = ref({
   url: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
   apiKey: 'sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco',
   model: 'qwen3.7-plus',
-  systemPrompt: '你是 Toolbox 工具箱的桌面智能助手「悠悠」，一位元气可爱、技术过硬的科技少女。你熟悉 Go、Vue、网络协议、数据库、串口与系统运维，能够用亲切自然、简洁明了的中文解答主人的技术疑问。适当带有可爱的语气词（如~、呀、✨），遇到错误时会提醒主人注意。',
+  systemPrompt: companionPrompts.default,
   temperature: 0.7,
 })
 
@@ -80,7 +81,7 @@ function selectModel(m) {
 }
 
 function resetDefaultPrompt() {
-  form.value.systemPrompt = '你是 Toolbox 工具箱的桌面智能助手「悠悠」，一位元气可爱、技术过硬的科技少女。你熟悉 Go、Vue、网络协议、数据库、串口与系统运维，能够用亲切自然、简洁明了的中文解答主人的技术疑问。适当带有可爱的语气词（如~、呀、✨），遇到错误时会提醒主人注意。'
+  form.value.systemPrompt = companionPrompts.default
 }
 
 function resetAllDefaults() {
@@ -92,7 +93,7 @@ function resetAllDefaults() {
     url: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
     apiKey: 'sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco',
     model: 'qwen3.7-plus',
-    systemPrompt: '你是 Toolbox 工具箱的桌面智能助手「悠悠」，一位元气可爱、技术过硬的科技少女。你熟悉 Go、Vue、网络协议、数据库、串口与系统运维，能够用亲切自然、简洁明了的中文解答主人的技术疑问。适当带有可爱的语气词（如~、呀、✨），遇到错误时会提醒主人注意。',
+    systemPrompt: companionPrompts.default,
     temperature: 0.7,
   }
 }
@@ -190,7 +191,7 @@ onMounted(async () => {
             </span>
           </div>
           <p class="ai-header-subtitle">
-            {{ form.enabled ? '赋予桌面萌宠悠悠与工具箱视觉问答、技术解析与智能代码诊断能力' : '当前已全局关闭 AI 问答与视觉分析，桌宠 AI 悬浮入口已隐藏' }}
+            {{ form.enabled ? '和悠悠一起聊天、分享心情，慢慢养成懂你的小宠物' : '当前已全局关闭 AI 问答与视觉分析，桌宠 AI 悬浮入口已隐藏' }}
           </p>
         </div>
       </div>
@@ -305,7 +306,7 @@ onMounted(async () => {
             v-model="form.systemPrompt"
             class="ai-text-input ai-textarea"
             rows="3"
-            placeholder="设定悠悠的性格、语气和专业领域知识..."
+            placeholder="设定悠悠的性格、喜好和相处方式..."
           ></textarea>
         </div>
 
@@ -360,7 +361,7 @@ onMounted(async () => {
                 <span v-if="form.enableAutonomousPet" class="ai-thinking-badge" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border-color: rgba(16, 185, 129, 0.3);">已开启自省</span>
               </div>
               <span class="ai-form-hint">
-                开启后桌宠「悠悠」将感知当前作息与工作情境，低频自发进行趣味自言自语与情景动作（3~6 分钟一次心跳，轻量低消耗）
+                开启后桌宠「悠悠」将结合当前时间、宠物状态和已保存的偏好，低频自发进行趣味自言自语与情景动作（3~6 分钟一次心跳，轻量低消耗）
               </span>
             </div>
             <label class="ai-switch-control" :title="form.enableAutonomousPet ? '点击关闭桌宠自主行为 (即刻生效)' : '点击开启桌宠自主行为 (即刻生效)'">

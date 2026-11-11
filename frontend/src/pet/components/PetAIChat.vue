@@ -4,6 +4,7 @@
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { marked } from 'marked'
 import IconBase from '@/components/IconBase.vue'
+import PetMemoryPanel from './PetMemoryPanel.vue'
 import { useAI } from '@/composables/useAI.js'
 
 // 配置 marked 解析规则
@@ -13,6 +14,7 @@ marked.setOptions({
 })
 
 const props = defineProps({
+  petContext: { type: String, default: '' },
   open: {
     type: Boolean,
     default: false,
@@ -23,59 +25,71 @@ const emit = defineEmits(['close', 'ai-start', 'ai-response', 'ai-error'])
 
 const { aiConfig, isAsking, ask } = useAI()
 
-// 根据厂商与模型代号动态适配服务描述
-const providerDesc = computed(() => {
-  const p = (aiConfig.value?.provider || 'dashscope').toLowerCase()
-  const m = (aiConfig.value?.model || '').toLowerCase()
-
-  if (p === 'deepseek') {
-    if (m.includes('reasoner') || m.includes('pro')) {
-      return 'DeepSeek 旗舰推理 · 随叫随到'
-    }
-    if (m.includes('flash')) {
-      return 'DeepSeek 极速响应 · 随叫随到'
-    }
-    return 'DeepSeek 官方大模型 · 随叫随到'
-  }
-  if (p === 'ollama') {
-    return '本地私有模型 · 离线部署'
-  }
-  if (p === 'openai') {
-    if (m.includes('deepseek')) {
-      return 'DeepSeek 智能大模型 · 随叫随到'
-    }
-    if (m.includes('gpt')) {
-      return 'OpenAI 视觉大模型 · 随叫随到'
-    }
-    if (m.includes('claude')) {
-      return 'Claude 视觉大模型 · 随叫随到'
-    }
-    return 'OpenAI 兼容大模型 · 随叫随到'
-  }
-  return '通义千问视觉大模型 · 随叫随到'
-})
-
-const providerLabel = computed(() => {
-  const p = (aiConfig.value?.provider || 'dashscope').toLowerCase()
-  const m = (aiConfig.value?.model || '').toLowerCase()
-
-  if (p === 'deepseek') {
-    if (m.includes('reasoner')) return 'DeepSeek-R1 推理引擎'
-    return 'DeepSeek 官方引擎'
-  }
-  if (p === 'ollama') return '本地 Ollama 引擎'
-  if (p === 'openai') {
-    if (m.includes('deepseek')) return 'DeepSeek 智能模型'
-    if (m.includes('gpt')) return 'OpenAI 视觉模型'
-    if (m.includes('claude')) return 'Claude 智能模型'
-    return 'OpenAI 兼容模型'
-  }
-  return '通义千问多模态大模型'
-})
+const providerDesc = computed(() => '陪你聊天，慢慢熟悉彼此')
 
 function getGreetingText() {
-  const modelName = aiConfig.value?.model || 'qwen3.7-plus'
-  return `嗨主人！我是悠悠✨ 已接入 ${providerLabel.value}（${modelName}）！代码诊断、网络协议排查、SQL优化，或者直接截图粘贴（Ctrl+V）给我看，我都能解答哦~`
+  const name = memory.value?.profile?.nickname || '主人'
+  return `嗨，${name}！悠悠在这里。今天想摸摸头、陪我玩，还是说说你的心情？也可以在「记忆」里告诉我你喜欢怎样相处。`
+}
+
+const memory = ref(null)
+const showMemory = ref(false)
+const isMemoryBusy = ref(false)
+const historyReady = ref(false)
+let disposed = false
+
+function memoryAPI() {
+  const api = window?.go?.main?.App
+  if (!api?.GetPetMemory || !api?.SavePetProfile || !api?.ClearPetMemory) {
+    throw new Error('宠物记忆接口未就绪，请重新编译并启动应用')
+  }
+  return api
+}
+
+async function loadMemory() {
+  if (isMemoryBusy.value || historyReady.value) return
+  isMemoryBusy.value = true
+  try {
+    const saved = await memoryAPI().GetPetMemory()
+    if (disposed) return
+    memory.value = saved
+    if (saved?.messages?.length) {
+      messages.value = saved.messages.map((msg, index) => ({
+        ...msg, id: `saved-${index}`, time: '', mood: 'happy', isTyping: false,
+      }))
+    } else {
+      messages.value[0].content = getGreetingText()
+    }
+    historyReady.value = true
+    scrollToBottom()
+  } catch (err) {
+    showCopyFeedback(err?.message || String(err))
+  } finally {
+    isMemoryBusy.value = false
+  }
+}
+
+async function saveProfile(profile) {
+  isMemoryBusy.value = true
+  try {
+    await memoryAPI().SavePetProfile(profile)
+    memory.value = await memoryAPI().GetPetMemory()
+    if (messages.value.length === 1 && messages.value[0].id === 1) messages.value[0].content = getGreetingText()
+    showCopyFeedback('相处偏好已经保存')
+    showMemory.value = false
+  } catch (err) {
+    showCopyFeedback(err?.message || String(err))
+  } finally { isMemoryBusy.value = false }
+}
+
+async function toggleMemory() {
+  if (!historyReady.value) await loadMemory()
+  if (historyReady.value) {
+    try { memory.value = await memoryAPI().GetPetMemory() }
+    catch (err) { showCopyFeedback(err?.message || String(err)) }
+  }
+  // Keep the reset control reachable if a damaged memory file cannot be loaded.
+  showMemory.value = !showMemory.value
 }
 
 const messages = ref([
@@ -195,6 +209,7 @@ function scrollToBottom() {
 
 // 粘贴剪贴板截图侦听
 function handlePaste(e) {
+  if (!props.open || showMemory.value) return
   const items = e.clipboardData?.items
   if (!items) return
 
@@ -257,18 +272,25 @@ function removeImage() {
   attachedImage.value = ''
 }
 
-function clearHistory() {
-  stopTypewriter()
-  messages.value = [
-    {
-      id: Date.now(),
-      role: 'assistant',
-      content: `记忆已刷新~ 已连接 ${providerLabel.value}，主人现在有什么需要我帮忙解答的吗？✨`,
-      time: formatTime(new Date()),
-      mood: 'happy',
-      isTyping: false,
-    },
-  ]
+async function clearHistory(forgetProfile = false) {
+  if (isAsking.value || isMemoryBusy.value) return
+  isMemoryBusy.value = true
+  try {
+    await memoryAPI().ClearPetMemory(forgetProfile)
+    stopTypewriter()
+    memory.value = await memoryAPI().GetPetMemory()
+    historyReady.value = true
+    messages.value = [{ id: 1, role: 'assistant', content: getGreetingText(), time: formatTime(new Date()), mood: 'happy', isTyping: false }]
+    showMemory.value = false
+    showCopyFeedback(forgetProfile ? '聊天、摘记和相处档案均已清空' : '聊天和摘记已清空，相处偏好仍保留')
+  } catch (err) {
+    showCopyFeedback(err?.message || String(err))
+  } finally { isMemoryBusy.value = false }
+}
+
+function chooseCare(text) {
+  inputPrompt.value = text
+  textareaRef.value?.focus()
 }
 
 function showCopyFeedback(msg) {
@@ -292,7 +314,7 @@ async function handleSend() {
   const img = attachedImage.value
 
   if (!text && !img) return
-  if (isAsking.value) return
+  if (isAsking.value || isMemoryBusy.value || !historyReady.value) return
   if (aiConfig.value?.enabled === false) {
     showCopyFeedback('AI 智能体已被停用，请在设置中开启')
     return
@@ -304,7 +326,7 @@ async function handleSend() {
   messages.value.push({
     id: userMsgId,
     role: 'user',
-    content: text || '（发送了一张截图）',
+    content: text || '（分享了一张图片）',
     image: img || null,
     time: formatTime(new Date()),
   })
@@ -317,7 +339,9 @@ async function handleSend() {
   emit('ai-start')
 
   try {
-    const res = await ask(text, img)
+    const res = await ask(text, img, props.petContext)
+    if (disposed) return
+    if (res?.memoryWarning) showCopyFeedback(res.memoryWarning)
     const fullContent = res?.content || '（悠悠没有收到内容）'
     const mood = res?.mood || 'happy'
 
@@ -331,6 +355,7 @@ async function handleSend() {
       isTyping: true,
     })
     messages.value.push(assistantMsg)
+    messages.value = messages.value.slice(-12)
     scrollToBottom()
 
     // 逐字打字机流式动效输出
@@ -338,6 +363,7 @@ async function handleSend() {
       emit('ai-response', assistantMsg)
     })
   } catch (err) {
+    if (disposed) return
     const errMsg = err?.message || String(err)
     const errObj = {
       id: Date.now() + 1,
@@ -348,6 +374,7 @@ async function handleSend() {
       mood: 'alert',
     }
     messages.value.push(errObj)
+    messages.value = messages.value.slice(-12)
     emit('ai-error', errObj)
   } finally {
     scrollToBottom()
@@ -416,6 +443,7 @@ function renderMarkdown(rawText, isTyping = false) {
 
 watch(() => props.open, (val) => {
   if (val) {
+    loadMemory()
     nextTick(() => {
       textareaRef.value?.focus()
       scrollToBottom()
@@ -424,10 +452,12 @@ watch(() => props.open, (val) => {
 })
 
 onMounted(() => {
+  if (props.open) loadMemory()
   window.addEventListener('paste', handlePaste)
 })
 
 onUnmounted(() => {
+  disposed = true
   stopTypewriter()
   window.removeEventListener('paste', handlePaste)
 })
@@ -449,8 +479,7 @@ onUnmounted(() => {
           </div>
           <div class="chat-title-info">
             <div class="chat-name-row">
-              <span class="chat-name">悠悠 AI 伴侣</span>
-              <span class="model-badge">{{ aiConfig.model || 'qwen3.7-plus' }}</span>
+              <span class="chat-name">悠悠的小窝</span>
               <span v-if="aiConfig.enableThinking" class="header-thinking-badge" title="深度思考模式已开启">💭 思考</span>
             </div>
             <span class="chat-desc">{{ providerDesc }}</span>
@@ -458,10 +487,12 @@ onUnmounted(() => {
         </div>
 
         <div class="chat-header-actions">
+          <button class="memory-toggle-btn" :disabled="isAsking || isTyping || isMemoryBusy" @click="toggleMemory">记忆</button>
           <button
             class="header-btn"
-            title="清空聊天记录"
-            @click="clearHistory"
+            title="清空聊天和摘记，保留相处偏好"
+            :disabled="isAsking || isTyping || isMemoryBusy"
+            @click="clearHistory(false)"
           >
             <IconBase name="trash" :size="13" />
           </button>
@@ -475,8 +506,10 @@ onUnmounted(() => {
         </div>
       </header>
 
+      <PetMemoryPanel v-if="showMemory" :memory="memory" :busy="isMemoryBusy" @save="saveProfile" @forget="clearHistory(true)" @close="showMemory = false" />
+
       <!-- 消息列表视口 -->
-      <div ref="messagesContainerRef" class="chat-messages-viewport custom-scroll">
+      <div v-show="!showMemory" ref="messagesContainerRef" class="chat-messages-viewport custom-scroll">
         <div
           v-for="msg in messages"
           :key="msg.id"
@@ -542,7 +575,7 @@ onUnmounted(() => {
               <span class="dot"></span>
               <span class="dot"></span>
             </div>
-            <span class="thinking-text">悠悠正在深度思考中...💭</span>
+            <span class="thinking-text">悠悠正在认真听你说...</span>
           </div>
         </div>
       </div>
@@ -553,8 +586,8 @@ onUnmounted(() => {
           <img :src="attachedImage" alt="已粘贴图片" />
         </div>
         <div class="attachment-info">
-          <span class="attachment-label">📸 已附加视觉分析图片</span>
-          <span class="attachment-hint">悠悠将结合多模态大模型为您解析</span>
+          <span class="attachment-label">已附加图片</span>
+          <span class="attachment-hint">和悠悠一起看看这张图片</span>
         </div>
         <button class="attachment-remove-btn" title="移除图片" @click="removeImage">
           ✕
@@ -567,12 +600,17 @@ onUnmounted(() => {
       </div>
 
       <!-- 底部输入框与操作栏 -->
-      <footer class="chat-input-area">
+      <footer v-if="!showMemory" class="chat-input-area">
+        <div class="care-actions">
+          <button :disabled="isAsking || !historyReady" @click="chooseCare('给悠悠一份小零食，摸摸头。')">喂点零食</button>
+          <button :disabled="isAsking || !historyReady" @click="chooseCare('悠悠，来陪我玩一会儿吧！')">一起玩</button>
+          <button :disabled="isAsking || !historyReady" @click="chooseCare('悠悠，今天有点累，想和你聊聊天。')">说说心情</button>
+        </div>
         <textarea
           ref="textareaRef"
           v-model="inputPrompt"
           class="chat-textarea"
-          placeholder="问悠悠任何技术问题，或 Ctrl+V 粘贴截图... (Enter 发送)"
+          placeholder="今天心情怎么样？也可以摸摸悠悠的头…"
           rows="2"
           @keydown="handleKeydown"
         ></textarea>
@@ -599,7 +637,7 @@ onUnmounted(() => {
 
           <button
             class="send-msg-btn"
-            :disabled="(!inputPrompt.trim() && !attachedImage) || isAsking"
+            :disabled="(!inputPrompt.trim() && !attachedImage) || isAsking || isMemoryBusy || !historyReady"
             @click="handleSend"
           >
             <IconBase v-if="!isAsking" name="send" :size="13" />
@@ -613,6 +651,13 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.care-actions { display: flex; gap: 5px; overflow-x: auto; overflow-y: hidden; margin-bottom: 6px; }
+.care-actions button, .memory-toggle-btn { white-space: nowrap; flex-shrink: 0; padding: 3px 6px; font-size: 10px; background: #e0f2f1; color: #0f766e; border: 1px solid #99d5cd; border-radius: 6px; }
+html[data-theme="dark"] .care-actions button, html[data-theme="dark"] .memory-toggle-btn { background: #164e63; color: #e0f2fe; border-color: #155e75; }
+.chat-header-title-wrap, .chat-title-info { min-width: 0; }
+.chat-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-header-actions { flex-shrink: 0; }
+
 .pet-ai-chat-panel {
   position: absolute;
   top: 10px;

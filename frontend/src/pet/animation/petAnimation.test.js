@@ -270,3 +270,39 @@ test('AI respects action availability, bounds durations, and leaves sleeping pet
     assert.equal(ctx.calls.at(-1)[1], 10000)
   } finally { ctx.app.unmount(); globalThis.window = originalWindow }
 })
+
+
+test('AI requests carry actual context and respect cooldown even after a failed request', async () => {
+  const originalWindow = globalThis.window
+  const originalNow = Date.now
+  let time = originalNow()
+  Date.now = () => time
+  const requests = []
+  globalThis.window = { go: { main: { App: { DecidePetBehavior: async (reason, context) => {
+    requests.push({ reason, context: JSON.parse(context) })
+    return { action: 'happy', speech: '一起玩吧', durationMs: 2000 }
+  } } } } }
+  const ctx = mountAI()
+  try {
+    ctx.state.isToolboxWorking.value = true
+    await ctx.behavior.triggerAIMonologue('working')
+    await ctx.behavior.triggerAIMonologue('poke')
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].context.animation, 'idle')
+    assert.equal(requests[0].context.toolboxVisible, true)
+    time += 31_000
+    await ctx.behavior.triggerAIMonologue('poke')
+    assert.equal(requests.length, 2)
+    assert.equal(requests[1].context.previousSpeech, '一起玩吧')
+    assert.equal(ctx.speech.length, 1, 'duplicate speech must not repeat')
+    time += 31_000
+    globalThis.window.go.main.App.DecidePetBehavior = async () => { requests.push({}); throw new Error('offline') }
+    await ctx.behavior.triggerAIMonologue('poke')
+    await ctx.behavior.triggerAIMonologue('poke')
+    assert.equal(requests.length, 3, 'failed requests should also cool down')
+  } finally {
+    ctx.app.unmount()
+    globalThis.window = originalWindow
+    Date.now = originalNow
+  }
+})

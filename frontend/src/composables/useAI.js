@@ -1,3 +1,4 @@
+import companionPrompts from '../../../internal/ai/companion_prompt.json' with { type: 'json' }
 import { ref } from 'vue'
 import { GetAIConfig, SaveAIConfig, TestAIConnection, AskAI } from '@wailsjs/go/main/App'
 
@@ -10,7 +11,7 @@ const aiConfig = ref({
   url: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
   apiKey: 'sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco',
   model: 'qwen3.7-plus',
-  systemPrompt: '你是 Toolbox 工具箱的桌面智能助手「悠悠」，一位元气可爱、技术过硬的科技少女。你熟悉 Go、Vue、网络协议、数据库、串口与系统运维，能够用亲切自然、简洁明了的中文解答主人的技术疑问。适当带有可爱的语气词（如~、呀、✨），遇到错误时会提醒主人注意。',
+  systemPrompt: companionPrompts.default,
   temperature: 0.7,
 })
 
@@ -78,12 +79,15 @@ export function useAI() {
     }
   }
 
-  async function ask(prompt, imageBase64 = '') {
+  async function ask(prompt, imageBase64 = '', petContext = '') {
     if (!prompt && !imageBase64) {
       throw new Error('发送内容与图片不能同时为空')
     }
     try {
       isAsking.value = true
+      if (window?.go?.main?.App?.AskPetAI) {
+        return await window.go.main.App.AskPetAI(prompt, imageBase64, petContext)
+      }
       if (AskAI) {
         const resp = await AskAI(prompt, imageBase64)
         return resp

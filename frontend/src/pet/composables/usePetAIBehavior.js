@@ -8,7 +8,7 @@
  *
  * 2. 情境自言自语决策 (Autonomous Monologue)：
  *    - 基于环境情境（时间段、工作状态、闲置发呆、深夜关怀）异步请求大模型
- *    - 防抖与互斥：AI 聊天面板开启时不打扰；60 秒内不重复自言自语
+ *    - 防抖与互斥：AI 聊天面板开启时不打扰；自主互动至少间隔 3 分钟，戳一戳请求间隔 30 秒
  *    - 优雅降级：网络波动或无 Key 时无缝降级为本地趣味语录，绝对零报错
  *
  * 3. 灵动心跳轮询 (Living Heartbeat)：
@@ -23,6 +23,8 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
 
   // 上次自言自语时间戳
   let lastMonologueTime = 0
+  let lastRequestTime = 0
+  let lastSpeech = ''
   let loopTimer = null
   let greetingTimer = null
   let disposed = false
@@ -34,6 +36,7 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
    */
   function executePetAction(intent, { allowSpeech = false } = {}) {
     if (!intent) return
+    if (intent.speech && intent.speech === lastSpeech) return false
 
     const config = getActionConfig(intent.action)
     if (!config?.enabled || !config.aiEnabled) return false
@@ -41,7 +44,10 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
       ? Math.max(500, Math.min(10000, intent.durationMs))
       : (config.durationMs || 3800)
     const accepted = petState.playAction(config.id, durationMs, { priority: 15 })
-    if ((accepted || allowSpeech) && intent.speech) interaction.showSpeech(intent.speech, durationMs)
+    if ((accepted || allowSpeech) && intent.speech) {
+      lastSpeech = intent.speech
+      interaction.showSpeech(intent.speech, durationMs)
+    }
     return accepted
   }
 
@@ -59,16 +65,23 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
 
     const revisionAtRequest = petState.actionRevision.value
     const now = Date.now()
-    if (reason === 'idle' && now - lastMonologueTime < 45 * 1000) {
-      return // 闲置自言自语至少间隔 45 秒
-    }
+    const cooldown = reason === 'poke' ? 30 * 1000 : 3 * 60 * 1000
+    if (lastRequestTime && now - lastRequestTime < cooldown) return
+    if (reason !== 'poke' && lastMonologueTime && now - lastMonologueTime < cooldown) return
 
     if (isDeciding.value) return
     isDeciding.value = true
+    lastRequestTime = now
 
     try {
       if (window?.go?.main?.App?.DecidePetBehavior) {
-        const intent = await window.go.main.App.DecidePetBehavior(reason, extraContext)
+        const context = JSON.stringify({
+          animation: petState.currentAnimation.value,
+          toolboxVisible: !!petState.isToolboxWorking?.value,
+          previousSpeech: lastSpeech,
+          note: String(extraContext).slice(0, 400),
+        })
+        const intent = await window.go.main.App.DecidePetBehavior(reason, context)
         if (!disposed && intent && !isAIChatOpen?.value && aiConfig?.value?.enabled !== false &&
             aiConfig?.value?.enableAutonomousPet !== false && petState.actionRevision.value === revisionAtRequest) {
           lastMonologueTime = Date.now()
@@ -88,7 +101,7 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
   function handlePokeAI() {
     // Always acknowledge locally, including the confirmation of a rest reminder.
     interaction.handlePoke()
-    const isSpecial = Math.random() < 0.8 // 80% 概率获得 AI 专属灵动台词
+    const isSpecial = Math.random() < 0.35 // 偶尔请求 AI，其余互动在本地即时回应
     if (isSpecial && !isDeciding.value && aiConfig?.value?.enabled !== false && aiConfig?.value?.enableAutonomousPet !== false) {
       // 关键体验优化：先由小脑即时触发身体物理反馈 (0ms 无延迟)，再异步由 AI 呈现独创台词
       triggerAIMonologue('poke')
