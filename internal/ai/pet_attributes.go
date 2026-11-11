@@ -23,6 +23,18 @@ func (s *Service) UpdatePetReminders(prefs pet.ReminderPreferences) (*pet.Snapsh
 	return pet.NewService(filepath.Dir(s.configPath)).UpdateReminders(prefs)
 }
 
+func (s *Service) ClaimPetLifeEvent() (*pet.LifeClaim, error) {
+	return pet.NewService(filepath.Dir(s.configPath)).ClaimLifeEvent()
+}
+
+func (s *Service) RespondPetLifeEvent(id, choice string) (*pet.Interaction, error) {
+	return pet.NewService(filepath.Dir(s.configPath)).RespondLifeEvent(id, choice)
+}
+
+func (s *Service) SetPetLifeEventsEnabled(enabled bool) (*pet.Snapshot, error) {
+	return pet.NewService(filepath.Dir(s.configPath)).SetLifeEventsEnabled(enabled)
+}
+
 func (s *Service) petAttributesPrompt() string {
 	attributes, err := s.GetPetAttributes()
 	if err != nil {

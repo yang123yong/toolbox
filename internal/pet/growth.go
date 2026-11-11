@@ -86,6 +86,10 @@ func initializeCompanion(r *Record, now time.Time) bool {
 		r.Reminders.Sent = map[string]int64{}
 		changed = true
 	}
+	if r.Life == nil {
+		r.Life = &LifeState{Enabled: true, Recent: []string{}}
+		changed = true
+	}
 	return changed
 }
 
@@ -94,11 +98,15 @@ func addDiary(g *Growth, id, title, message string, now time.Time) bool {
 		return false
 	}
 	g.Milestones[id] = true
-	g.Diary = append([]DiaryEntry{{ID: id, At: now.UnixMilli(), Title: title, Message: message}}, g.Diary...)
+	appendDiary(g, DiaryEntry{ID: id, At: now.UnixMilli(), Title: title, Message: message})
+	return true
+}
+
+func appendDiary(g *Growth, entry DiaryEntry) {
+	g.Diary = append([]DiaryEntry{entry}, g.Diary...)
 	if len(g.Diary) > 60 {
 		g.Diary = g.Diary[:60]
 	}
-	return true
 }
 
 func recordMilestones(r *Record, now time.Time) bool {

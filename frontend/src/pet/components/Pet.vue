@@ -16,6 +16,7 @@ import { usePetInteraction } from '../composables/usePetInteraction.js'
 import { usePetAIBehavior } from '../composables/usePetAIBehavior.js'
 import { usePetCare } from '../composables/usePetCare.js'
 import { usePetNeeds } from '../composables/usePetNeeds.js'
+import { usePetLifeEvents } from '../composables/usePetLifeEvents.js'
 import { useAI } from '@/composables/useAI.js'
 import PetCharacter from './PetCharacter.vue'
 import PetBubble from './PetBubble.vue'
@@ -88,6 +89,7 @@ const CHAT_HEIGHT = 580
 const isAIChatOpen = ref(false)
 const petBehavior = usePetAIBehavior(petState, interaction, { aiConfig, isAIChatOpen })
 usePetNeeds(petState, interaction, petCare, isAIChatOpen, petBehavior.isDeciding)
+const lifeEvents = usePetLifeEvents(petState, interaction, petCare, isAIChatOpen, petBehavior.isDeciding)
 
 async function openAIChat() {
   isAIChatOpen.value = true
@@ -250,7 +252,10 @@ onUnmounted(() => {
       :text="speechText"
       :visible="isSpeechVisible"
       :expression-src="currentExpression"
+      :choices="lifeEvents.visibleEvent.value?.choices || []"
+      :busy="petCare.isActing.value"
       @close="hideSpeech"
+      @choose="lifeEvents.respond"
     />
 
     <!-- 5. 角色核心渲染舞台 (居中紧凑渲染，足底扎根) -->

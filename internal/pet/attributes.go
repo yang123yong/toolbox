@@ -27,6 +27,7 @@ type Record struct {
 	Events        []Event          `json:"events"`
 	Growth        *Growth          `json:"growth"`
 	Reminders     *ReminderState   `json:"reminders"`
+	Life          *LifeState       `json:"life"`
 }
 
 type Snapshot struct {
@@ -170,13 +171,7 @@ func applyInteraction(record *Record, action string, now time.Time) (bool, strin
 		record.RestUntil = 0
 		message, animation = "悠悠揉揉眼睛，轻轻和你打招呼。", "wave"
 	}
-	day := now.Format("2006-01-02")
-	if record.AffectionDay != day {
-		record.AffectionDay, record.AffectionGain = day, 0
-	}
-	gain = math.Min(gain, math.Max(0, 12-record.AffectionGain))
-	record.AffectionGain += gain
-	record.Affection = bounded(record.Affection + gain)
+	gainAffection(record, gain, now)
 	record.Happiness, record.Energy, record.Satiety = bounded(record.Happiness), bounded(record.Energy), bounded(record.Satiety)
 	record.Cooldowns[action] = now.Add(duration).UnixMilli()
 	developCompanion(record, action, now)
@@ -186,4 +181,14 @@ func applyInteraction(record *Record, action string, now time.Time) (bool, strin
 		record.Events = record.Events[:12]
 	}
 	return true, message, animation, nil
+}
+
+func gainAffection(record *Record, gain float64, now time.Time) {
+	day := now.Format("2006-01-02")
+	if record.AffectionDay != day {
+		record.AffectionDay, record.AffectionGain = day, 0
+	}
+	gain = math.Min(gain, math.Max(0, 12-record.AffectionGain))
+	record.AffectionGain += gain
+	record.Affection = bounded(record.Affection + gain)
 }

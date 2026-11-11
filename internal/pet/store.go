@@ -59,6 +59,9 @@ func (s *Service) transaction(action string, update func(*Record, time.Time) (bo
 	}
 	changed := initializeCompanion(&record, now)
 	record = project(record, now)
+	if expireLifeEvent(&record, now) {
+		changed = true
+	}
 	if recordMilestones(&record, now) {
 		changed = true
 	}

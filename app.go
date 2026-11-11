@@ -222,6 +222,18 @@ func (a *App) UpdatePetReminders(prefs pet.ReminderPreferences) (*pet.Snapshot, 
 	return a.aiService.UpdatePetReminders(prefs)
 }
 
+func (a *App) ClaimPetLifeEvent() (*pet.LifeClaim, error) {
+	return a.aiService.ClaimPetLifeEvent()
+}
+
+func (a *App) RespondPetLifeEvent(id, choice string) (*pet.Interaction, error) {
+	return a.aiService.RespondPetLifeEvent(id, choice)
+}
+
+func (a *App) SetPetLifeEventsEnabled(enabled bool) (*pet.Snapshot, error) {
+	return a.aiService.SetPetLifeEventsEnabled(enabled)
+}
+
 // SelectImageDialog 打开系统原生文件选取对话框，安全选取本地图片并返回 Base64 Data URL
 func (a *App) SelectImageDialog() (string, error) {
 	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{

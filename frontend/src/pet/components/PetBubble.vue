@@ -7,6 +7,8 @@
  * - 自动定时淡出，支持单击立即关闭
  */
 const props = defineProps({
+  choices: { type: Array, default: () => [] },
+  busy: { type: Boolean, default: false },
   text: {
     type: String,
     default: '',
@@ -21,7 +23,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'choose'])
 </script>
 
 <template>
@@ -29,10 +31,11 @@ const emit = defineEmits(['close'])
     <div
       v-if="visible && text"
       class="pet-speech-bubble"
+      :class="{ 'life-event-bubble': choices.length }"
       style="--wails-draggable: no-drag;"
-      @click.stop="emit('close')"
+      @click.stop="!choices.length && emit('close')"
     >
-      <div v-if="expressionSrc" class="bubble-avatar-wrapper">
+      <div v-if="expressionSrc && !choices.length" class="bubble-avatar-wrapper">
         <img
           :src="expressionSrc"
           alt="表情"
@@ -42,6 +45,10 @@ const emit = defineEmits(['close'])
       </div>
       <div class="bubble-content">
         <span class="bubble-text">{{ text }}</span>
+        <div v-if="choices.length" class="bubble-choices" role="group" aria-label="回应生活小事件">
+          <button v-for="choice in choices" :key="choice.id" :disabled="busy" @click.stop="emit('choose', choice.id)">{{ choice.label }}</button>
+          <button class="bubble-later" @click.stop="emit('close')">稍后再看</button>
+        </div>
       </div>
       <!-- 气泡下方指向角色头部的箭头 -->
       <div class="bubble-arrow"></div>
@@ -104,7 +111,19 @@ html[data-theme="dark"] .bubble-avatar-wrapper {
 
 .bubble-content {
   flex: 1;
+  min-width: 0;
 }
+
+.life-event-bubble { box-sizing: border-box; cursor: default; }
+.life-event-bubble .bubble-text { display: block; overflow: visible; font-size: 11px; }
+.bubble-choices { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.bubble-choices button { flex-shrink: 0; white-space: nowrap; font-size: 10px; padding: 4px 6px; margin: 0; border: 1px solid #b7d8ce; border-radius: 6px; background: #ecf7f1; color: #285c4c; cursor: pointer; }
+.bubble-choices button:hover:not(:disabled) { background: #d9eee2; color: #234f40; }
+.bubble-choices button:disabled { opacity: .5; cursor: default; }
+.bubble-choices .bubble-later { flex-basis: 100%; border-color: transparent; padding: 2px 0; background: transparent; color: #64748b; text-align: left; }
+html[data-theme="dark"] .bubble-choices button { background: #203c38; color: #c5eadd; border-color: #41675e; }
+html[data-theme="dark"] .bubble-choices button:hover:not(:disabled) { background: #2c5149; color: #e3fff0; }
+html[data-theme="dark"] .bubble-choices .bubble-later { background: transparent; color: #a8b9c4; border-color: transparent; }
 
 .bubble-text {
   font-size: 11.5px;

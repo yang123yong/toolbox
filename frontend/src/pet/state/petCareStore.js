@@ -52,5 +52,19 @@ export function createPetCareStore(getAPI) {
     return { attributes: await backend.UpdatePetReminders(preferences) }
   })
 
-  return { attributes, error, isLoading, isActing, refresh, interact, updateReminders }
+  const claimLifeEvent = () => mutate((backend) => {
+    if (!backend.ClaimPetLifeEvent) throw new Error('生活小事件接口未就绪，请重新编译并启动桌面应用')
+    return backend.ClaimPetLifeEvent()
+  })
+  const respondLifeEvent = (id, choice) => mutate((backend) => {
+    if (!backend.RespondPetLifeEvent) throw new Error('生活小事件接口未就绪，请重新编译并启动桌面应用')
+    return backend.RespondPetLifeEvent(id, choice)
+  })
+  const setLifeEventsEnabled = (enabled) => mutate(async (backend) => {
+    if (!backend.SetPetLifeEventsEnabled) throw new Error('生活小事件接口未就绪，请重新编译并启动桌面应用')
+    return { attributes: await backend.SetPetLifeEventsEnabled(enabled) }
+  })
+
+  return { attributes, error, isLoading, isActing, refresh, interact, updateReminders,
+    claimLifeEvent, respondLifeEvent, setLifeEventsEnabled }
 }

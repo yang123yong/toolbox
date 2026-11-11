@@ -43,6 +43,9 @@ func nextNeed(r *Record, now time.Time) *NeedNotice {
 		(prefs.LastAt > 0 && stamp-prefs.LastAt < int64(30*time.Minute/time.Millisecond)) {
 		return nil
 	}
+	if r.Life != nil && r.Life.LastAt > 0 && stamp-r.Life.LastAt < int64(30*time.Minute/time.Millisecond) {
+		return nil
+	}
 	var notice *NeedNotice
 	switch {
 	case r.Satiety < 15:

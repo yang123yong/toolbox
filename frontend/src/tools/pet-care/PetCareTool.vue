@@ -8,10 +8,11 @@ const props = defineProps({ tool: { type: Object, required: true } })
 const emit = defineEmits(['back', 'open-doc'])
 const activeTabId = inject('activeTabId', ref('pet-care'))
 const active = computed(() => activeTabId.value === props.tool.id)
-const { attributes, error, isLoading, isActing, refresh, interact, updateReminders } = usePetCare({ poll: true, active })
+const { attributes, error, isLoading, isActing, refresh, interact, updateReminders, respondLifeEvent, setLifeEventsEnabled } = usePetCare({ poll: true, active })
 const clock = ref(Date.now())
 const feedback = ref('')
 const journalView = ref('diary')
+const lifeFeedback = ref('')
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
 const tendencies = [
   { id: 'playful', label: '一起玩耍', icon: 'sparkle' },
@@ -38,6 +39,10 @@ const valueOf = (key) => Math.round(attributes.value?.[key] || 0)
 const secondsUntil = (stamp) => Math.max(0, Math.ceil(((stamp || 0) - clock.value) / 1000))
 const restSeconds = computed(() => secondsUntil(attributes.value?.restUntil))
 const snoozed = computed(() => secondsUntil(attributes.value?.reminders?.snoozedUntil) > 0)
+const pendingLifeEvent = computed(() => {
+  const event = attributes.value?.life?.pending
+  return event?.expiresAt > clock.value ? event : null
+})
 const interactionCount = computed(() => Object.values(attributes.value?.growth?.counts || {}).reduce((total, count) => total + count, 0))
 const daysTogether = computed(() => Math.max(1, Math.floor((clock.value - (attributes.value?.createdAt || clock.value)) / 86400000) + 1))
 const portrait = computed(() => {
@@ -71,6 +76,22 @@ async function reminderPatch(patch) {
   } catch (err) { feedback.value = err?.message || String(err) }
 }
 const timeLabel = (stamp) => new Date(stamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+async function replyToLife(choice) {
+  const event = pendingLifeEvent.value
+  if (!event || isActing.value) return
+  try {
+    const result = await respondLifeEvent(event.id, choice)
+    lifeFeedback.value = result.message
+    clock.value = Date.now()
+  } catch (err) { lifeFeedback.value = err?.message || String(err) }
+}
+async function toggleLifeEvents() {
+  if (isActing.value) return
+  try {
+    await setLifeEventsEnabled(!attributes.value.life.enabled)
+    lifeFeedback.value = attributes.value.life.enabled ? '悠悠会在空闲时和你分享新的小发现。' : '已关闭主动小事件，待回应的小事仍可在这里查看。'
+  } catch (err) { lifeFeedback.value = err?.message || String(err) }
+}
 const diaryDate = (stamp) => new Date(stamp).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 </script>
 
@@ -119,6 +140,20 @@ const diaryDate = (stamp) => new Date(stamp).toLocaleDateString('zh-CN', { month
             <div class="reminder-times"><span>安静时段</span><label>从<select aria-label="安静开始时间" :value="attributes.reminders.quietStart" :disabled="isActing" @change="reminderPatch({ quietStart: Number($event.target.value) })"><option v-for="hour in hours" :key="hour" :value="hour">{{ String(hour).padStart(2, '0') }}:00</option></select></label><label>到<select aria-label="安静结束时间" :value="attributes.reminders.quietEnd" :disabled="isActing" @change="reminderPatch({ quietEnd: Number($event.target.value) })"><option v-for="hour in hours" :key="hour" :value="hour">{{ String(hour).padStart(2, '0') }}:00</option></select></label></div>
             <div class="reminder-snooze"><button class="quiet-btn" :disabled="isActing || !attributes.reminders.enabled" @click="reminderPatch({ snoozedUntil: snoozed ? 0 : Date.now() + 3600000 })"><IconBase :name="snoozed ? 'sun' : 'moon'" :size="14" />{{ snoozed ? '恢复需求提醒' : '暂停一小时' }}</button><span v-if="snoozed">约 {{ Math.ceil(secondsUntil(attributes.reminders.snoozedUntil) / 60) }} 分钟后恢复</span><span v-else>起止相同表示全天可提醒</span></div>
           </div>
+        </section>
+
+        <section v-if="attributes.life" class="care-section life-section">
+          <div class="section-heading"><h3><IconBase name="sparkle" :size="16" />日常里的小发现</h3><button class="quiet-btn" role="switch" :aria-checked="attributes.life.enabled" aria-label="生活小事件" :disabled="isActing" @click="toggleLifeEvents">{{ attributes.life.enabled ? '小事件已开启' : '小事件已关闭' }}</button></div>
+          <div v-if="pendingLifeEvent" class="life-story">
+            <span class="mood-pill">一件等你回应的小事</span>
+            <h4>{{ pendingLifeEvent.title }}</h4>
+            <p>{{ pendingLifeEvent.text }}</p>
+            <div class="life-options" role="group" aria-label="回应生活小事件"><button v-for="choice in pendingLifeEvent.choices" :key="choice.id" class="quiet-btn" :disabled="isActing" @click="replyToLife(choice.id)">{{ choice.label }}</button><button class="quiet-btn life-skip" :disabled="isActing" @click="replyToLife('skip')">这次略过</button></div>
+            <p class="section-note">约 {{ Math.max(1, Math.ceil(secondsUntil(pendingLifeEvent.expiresAt) / 3600)) }} 小时内都可以回应。不着急，错过也不会扣属性。</p>
+          </div>
+          <p v-else class="section-note">{{ attributes.life.enabled ? '悠悠醒着、空闲时，偶尔会捡到小叶子、送来纸条，或邀请你一起发现点什么。' : '先安静地陪着你，想听新的小故事时再开启。' }}</p>
+          <p v-if="lifeFeedback" class="care-feedback" role="status">{{ lifeFeedback }}</p>
+          <p class="section-note life-rules">每天最多 3 件，至少间隔 3 小时；沿用上方的安静时段和暂停时间。回应后记入成长日记。</p>
         </section>
 
         <section class="care-section">

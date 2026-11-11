@@ -71,3 +71,29 @@ test('reminder settings update shared attributes without counting a care interac
   assert.equal(store.attributes.value.reminders.enabled, false)
   assert.equal(store.attributes.value.affection, 20)
 })
+
+test('life claims invalidate older polls and responses consume the shared pending story', async () => {
+  let resolveRead
+  const event = { id: 'leaf-1', choices: [{ id: 'keep' }] }
+  const calls = []
+  const store = createPetCareStore(() => ({
+    GetPetAttributes: () => new Promise((resolve) => { resolveRead = resolve }),
+    InteractWithPet: () => { throw new Error('not a care interaction') },
+    ClaimPetLifeEvent: async () => ({ event, attributes: { life: { enabled: true, pending: event } } }),
+    RespondPetLifeEvent: async (id, choice) => {
+      calls.push([id, choice])
+      return { accepted: true, attributes: { life: { enabled: true, pending: null } } }
+    },
+    SetPetLifeEventsEnabled: async (enabled) => ({ life: { enabled, pending: null } }),
+  }))
+  const poll = store.refresh()
+  await store.claimLifeEvent()
+  resolveRead({ life: { pending: null } })
+  await poll
+  assert.equal(store.attributes.value.life.pending.id, 'leaf-1')
+  await store.respondLifeEvent(event.id, 'keep')
+  assert.deepEqual(calls, [['leaf-1', 'keep']])
+  assert.equal(store.attributes.value.life.pending, null)
+  await store.setLifeEventsEnabled(false)
+  assert.equal(store.attributes.value.life.enabled, false)
+})

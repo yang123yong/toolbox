@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test:pet": "node --test src/pet/animation/petAnimation.test.js src/pet/state/petCareStore.test.js src/pet/state/petNeeds.test.js",
+    "test:pet": "node --test src/pet/animation/petAnimation.test.js src/pet/state/petCareStore.test.js src/pet/state/petNeeds.test.js src/pet/state/petLifeEvents.test.js",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
