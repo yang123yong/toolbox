@@ -153,11 +153,11 @@ export function usePetInteraction(petState) {
             if (isActive) {
               // 工具箱打开或从最小化恢复 -> 进入工作状态
               petState.setToolboxWorking(true)
-              showSpeech('主人先忙，悠悠安静陪着你~', 3000)
+              if (!petState.isResting?.value) showSpeech('主人先忙，悠悠安静陪着你~', 3000)
             } else {
               // 工具箱隐藏/最小化/退出 -> 退出工作状态
               petState.setToolboxWorking(false)
-              showSpeech('主人回来啦，要陪悠悠玩一会儿吗~', 2400)
+              if (!petState.isResting?.value) showSpeech('主人回来啦，要陪悠悠玩一会儿吗~', 2400)
             }
           }
         }

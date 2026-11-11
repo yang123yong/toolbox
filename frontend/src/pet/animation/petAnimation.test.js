@@ -186,6 +186,20 @@ test('deep sleep stays still after visibility changes and wakes on interaction',
   assert.equal(callbacks.size, 1)
 })
 
+test('care rest takes precedence over toolbox and AI animations until explicitly woken', async () => {
+  const m = manager()
+  const scheduler = new PetActionScheduler(m)
+  scheduler.setResting(true); await flush()
+  scheduler.setWorking(true)
+  assert.equal(m.currentAnimation, 'sleep')
+  assert.equal(scheduler.play('happy', 1000, { force: true, priority: 60 }), false)
+  await tick(7000)
+  assert.equal(m.isDeepSleeping, true)
+  scheduler.setResting(false); await flush()
+  assert.equal(m.currentAnimation, 'working')
+  scheduler.destroy()
+})
+
 test('essential preloading is deduplicated and omits rare poses', async () => {
   const urls = []
   const m = manager(async (url) => { urls.push(url); return {} })

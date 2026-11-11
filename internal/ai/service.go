@@ -517,6 +517,8 @@ func (s *Service) DecidePetBehavior(triggerReason, extraContext string) *PetBeha
 
 	systemPrompt := migrateCompanionPrompt(cfg.SystemPrompt) + "\n自主互动规则：你是主人养在桌面上的小宠物「悠悠」，温柔活泼、喜欢摸头和玩耍。根据已知偏好和情境，用一句10~22字的短句回应并搭配动作。安静陪伴优先，不主动讲技术，不编造屏幕内容、主人的情绪或已经完成的活动。不重复最近台词，避免不断催促。" + petActionPrompt() + "严禁输出任何分析、解释或代码块标记。"
 
+	systemPrompt += s.petAttributesPrompt()
+
 	userPrompt := fmt.Sprintf("当前时间: %s。情境: %s。", timeDesc, scenario)
 	if extraContext != "" {
 		userPrompt += " 补充相处信息: " + limitText(extraContext, 1200)

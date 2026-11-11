@@ -59,6 +59,7 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
   async function triggerAIMonologue(reason = 'idle', extraContext = '') {
     // 互斥与冷却判定
     if (isAIChatOpen?.value) return // 正在对话时不打扰
+    if (petState.isResting?.value) return
     if (petState.currentAnimation.value === ANIMATION_STATES.SLEEP && reason !== 'poke') return
     if (aiConfig?.value?.enabled === false) return
     if (aiConfig?.value?.enableAutonomousPet === false) return

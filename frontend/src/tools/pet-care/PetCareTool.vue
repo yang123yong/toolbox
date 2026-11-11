@@ -1,0 +1,119 @@
+<script setup>
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
+import ToolLayout from '@/components/ToolLayout.vue'
+import IconBase from '@/components/IconBase.vue'
+import { usePetCare } from '@/pet/composables/usePetCare.js'
+
+const props = defineProps({ tool: { type: Object, required: true } })
+const emit = defineEmits(['back', 'open-doc'])
+const activeTabId = inject('activeTabId', ref('pet-care'))
+const active = computed(() => activeTabId.value === props.tool.id)
+const { attributes, error, isLoading, isActing, refresh, interact } = usePetCare({ poll: true, active })
+const clock = ref(Date.now())
+const feedback = ref('')
+let clockTimer
+onMounted(() => { clockTimer = setInterval(() => { clock.value = Date.now() }, 1000) })
+onUnmounted(() => clearInterval(clockTimer))
+
+const meters = computed(() => [
+  { key: 'happiness', label: '心情', icon: 'sun', color: '#e49a47', description: '玩耍和摸摸头，会积攒小快乐' },
+  { key: 'affection', label: '好感', icon: 'paw', color: '#d97991', description: '每次真诚陪伴，都让彼此更亲近' },
+  { key: 'energy', label: '精力', icon: 'lightning', color: '#78a386', description: '玩累了，睡一小觉慢慢恢复' },
+  { key: 'satiety', label: '饱腹', icon: 'box', color: '#7f9ec5', description: '小零食吃饱刚好，不需要一直喂' },
+])
+const actions = [
+  { id: 'feed', name: '喂点零食', icon: 'box', hint: '饱腹 +22 · 心情 +4' },
+  { id: 'play', name: '一起玩耍', icon: 'sparkle', hint: '心情 +12 · 精力 −12' },
+  { id: 'pet', name: '摸摸脑袋', icon: 'paw', hint: '心情 +5 · 好感慢慢增长' },
+  { id: 'rest', name: '休息一会', icon: 'moon', hint: '小憩 10 分钟 · 恢复精力' },
+]
+const valueOf = (key) => Math.round(attributes.value?.[key] || 0)
+const secondsUntil = (stamp) => Math.max(0, Math.ceil(((stamp || 0) - clock.value) / 1000))
+const restSeconds = computed(() => secondsUntil(attributes.value?.restUntil))
+const daysTogether = computed(() => Math.max(1, Math.floor((clock.value - (attributes.value?.createdAt || clock.value)) / 86400000) + 1))
+const portrait = computed(() => {
+  const mood = attributes.value?.mood
+  return ['sleepy', 'happy', 'normal'].includes(mood) ? mood : attributes.value?.resting ? 'sleepy' : 'normal'
+})
+function disabled(action) {
+  return !attributes.value || isActing.value || secondsUntil(attributes.value.cooldowns?.[action]) > 0 ||
+    (attributes.value.resting && action !== 'wake')
+}
+async function care(action) {
+  try {
+    const result = await interact(action)
+    clock.value = Date.now()
+    feedback.value = result.message
+  } catch (err) { feedback.value = err?.message || String(err) }
+}
+async function showPet() {
+  try {
+    if (!window?.go?.main?.App?.OpenToolInNewWindow) throw new Error('请在桌面应用中呼唤悠悠')
+    await window.go.main.App.OpenToolInNewWindow('pet')
+  } catch (err) { feedback.value = err?.message || String(err) }
+}
+const timeLabel = (stamp) => new Date(stamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+</script>
+
+<template>
+  <ToolLayout :tool="tool" :status="isActing ? '悠悠正在回应' : '属性自动保存 · 与桌宠同步'" @back="emit('back')" @open-doc="emit('open-doc', $event)">
+    <div class="pet-care-page custom-scroll">
+      <div class="care-topline">
+        <span class="eyebrow">悠悠的日常</span>
+        <button class="quiet-btn" :disabled="isLoading || isActing" @click="refresh"><IconBase name="refresh" :size="14" />刷新状态</button>
+      </div>
+      <p v-if="error" class="care-error" role="alert">{{ error }} <span v-if="attributes">当前展示上次读取的属性。</span></p>
+      <div v-if="!attributes" class="care-empty">
+        <IconBase name="paw" :size="34" />
+        <p>{{ isLoading ? '正在看看悠悠的小窝…' : '还没有读到悠悠的属性' }}</p>
+        <button class="quiet-btn" :disabled="isLoading" @click="refresh">重新读取</button>
+      </div>
+      <template v-else>
+        <section class="pet-hero">
+          <div class="portrait-wrap"><img :src="`/pet/expressions/${portrait}.webp`" alt="悠悠当前的心情" /></div>
+          <div class="hero-copy">
+            <div class="hero-title"><h2>悠悠的小窝</h2><span class="mood-pill">{{ attributes.moodLabel }}</span></div>
+            <p class="pet-thought">{{ attributes.suggestion }}</p>
+            <div class="hero-meta"><span>相伴第 {{ daysTogether }} 天</span><span class="meta-dot"></span><span>{{ attributes.relationship }}</span></div>
+          </div>
+          <button class="call-pet-btn" @click="showPet"><IconBase name="pet" :size="17" />呼唤悠悠</button>
+        </section>
+
+        <div class="attribute-grid">
+          <article v-for="meter in meters" :key="meter.key" class="attribute-card" :style="{ '--meter-color': meter.color }">
+            <div class="meter-title"><span><IconBase :name="meter.icon" :size="17" />{{ meter.label }}</span><strong>{{ valueOf(meter.key) }}<small> / 100</small></strong></div>
+            <div class="meter-track" role="progressbar" :aria-label="meter.label" :aria-valuenow="valueOf(meter.key)" aria-valuemin="0" aria-valuemax="100"><i :style="{ width: `${valueOf(meter.key)}%` }"></i></div>
+            <p>{{ meter.description }}</p>
+          </article>
+        </div>
+
+        <section class="care-section">
+          <div class="section-heading"><h3>陪它做点小事</h3><span>每一点陪伴，都算数</span></div>
+          <div v-if="attributes.resting" class="rest-banner"><IconBase name="moon" :size="18" /><span>小憩中，约 {{ Math.ceil(restSeconds / 60) }} 分钟后醒来</span><button class="quiet-btn" :disabled="isActing" @click="care('wake')">轻轻叫醒</button></div>
+          <div class="care-action-grid">
+            <button v-for="action in actions" :key="action.id" class="care-action" :disabled="disabled(action.id)" @click="care(action.id)">
+              <span class="action-symbol"><IconBase :name="action.icon" :size="22" /></span>
+              <strong>{{ action.name }}</strong><small>{{ secondsUntil(attributes.cooldowns?.[action.id]) ? `${secondsUntil(attributes.cooldowns[action.id])} 秒后再来` : action.hint }}</small>
+            </button>
+          </div>
+          <p class="care-feedback" aria-live="polite">{{ feedback || '不用急着把数值填满，按照你们喜欢的节奏相处。' }}</p>
+        </section>
+
+        <section class="care-bottom-grid">
+          <div class="care-section">
+            <div class="section-heading"><h3>最近的小回忆</h3><IconBase name="clock" :size="16" /></div>
+            <p v-if="!attributes.events?.length" class="section-note">第一次摸摸头，会成为你们的小回忆。</p>
+            <ol v-else class="memory-events"><li v-for="(event, index) in attributes.events.slice(0, 5)" :key="`${event.at}-${index}`"><span>{{ timeLabel(event.at) }}</span><p>{{ event.message }}</p></li></ol>
+          </div>
+          <div class="care-section care-notes">
+            <h3>慢慢熟悉，慢慢长大</h3>
+            <p>好感每天最多增长 12 点，离线不会降低好感。心情和饱腹会缓慢变化，久别后也不必担心。</p>
+            <p>休息逐步恢复精力；喂食、玩耍、摸头和聊天都有自己的冷却。这里的互动无需调用 AI。</p>
+          </div>
+        </section>
+      </template>
+    </div>
+  </ToolLayout>
+</template>
+
+<style scoped src="./pet-care.css"></style>

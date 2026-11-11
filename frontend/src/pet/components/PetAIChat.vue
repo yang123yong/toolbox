@@ -6,6 +6,7 @@ import { marked } from 'marked'
 import IconBase from '@/components/IconBase.vue'
 import PetMemoryPanel from './PetMemoryPanel.vue'
 import { useAI } from '@/composables/useAI.js'
+import { usePetCare } from '../composables/usePetCare.js'
 
 // 配置 marked 解析规则
 marked.setOptions({
@@ -24,6 +25,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'ai-start', 'ai-response', 'ai-error'])
 
 const { aiConfig, isAsking, ask } = useAI()
+const { isActing: isCaring, interact: interactWithPet } = usePetCare()
 
 const providerDesc = computed(() => '陪你聊天，慢慢熟悉彼此')
 
@@ -291,6 +293,11 @@ async function clearHistory(forgetProfile = false) {
 function chooseCare(text) {
   inputPrompt.value = text
   textareaRef.value?.focus()
+}
+
+async function care(action) {
+  try { showCopyFeedback((await interactWithPet(action)).message) }
+  catch (err) { showCopyFeedback(err?.message || String(err)) }
 }
 
 function showCopyFeedback(msg) {
@@ -602,8 +609,8 @@ onUnmounted(() => {
       <!-- 底部输入框与操作栏 -->
       <footer v-if="!showMemory" class="chat-input-area">
         <div class="care-actions">
-          <button :disabled="isAsking || !historyReady" @click="chooseCare('给悠悠一份小零食，摸摸头。')">喂点零食</button>
-          <button :disabled="isAsking || !historyReady" @click="chooseCare('悠悠，来陪我玩一会儿吧！')">一起玩</button>
+          <button :disabled="isCaring" @click="care('feed')">喂点零食</button>
+          <button :disabled="isCaring" @click="care('play')">一起玩</button>
           <button :disabled="isAsking || !historyReady" @click="chooseCare('悠悠，今天有点累，想和你聊聊天。')">说说心情</button>
         </div>
         <textarea

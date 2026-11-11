@@ -24,6 +24,7 @@ import (
 	"toolbox/internal/tools/builtin/mqttclient"
 	"toolbox/internal/tools/builtin/mqttserver"
 	"toolbox/internal/tools/builtin/netip"
+	"toolbox/internal/tools/builtin/petcare"
 	"toolbox/internal/tools/builtin/pingtrace"
 	"toolbox/internal/tools/builtin/portinspector"
 	"toolbox/internal/tools/builtin/quicknotepad"
@@ -71,4 +72,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(licenseissuer.New())
 	r.Register(sshclient.New())
 	r.Register(websocketdebugger.New())
+	r.Register(petcare.New())
 }

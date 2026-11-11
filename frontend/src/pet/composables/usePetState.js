@@ -24,6 +24,7 @@ export function usePetState() {
   const isPreloaded = ref(false)
   const scaleLevel = ref('normal') // 'mini' | 'normal' | 'large'
   const isToolboxWorking = ref(false)
+  const isResting = ref(false)
   let autoSleepTimer = null
 
   // 尺寸缩放比例计算
@@ -52,7 +53,7 @@ export function usePetState() {
   // 重置挂机自动休眠计时（工作中不触发休眠；鼠标离开或无交互超过 2 分钟进入睡眠）
   function resetAutoSleepTimer() {
     if (autoSleepTimer) clearTimeout(autoSleepTimer)
-    if (isToolboxWorking.value) {
+    if (isToolboxWorking.value || isResting.value) {
       return
     }
     autoSleepTimer = setTimeout(() => {
@@ -73,6 +74,13 @@ export function usePetState() {
   function setToolboxWorking(active) {
     isToolboxWorking.value = Boolean(active)
     scheduler.setWorking(active)
+    resetAutoSleepTimer()
+  }
+
+  function setResting(active) {
+    if (isResting.value === Boolean(active)) return
+    isResting.value = Boolean(active)
+    scheduler.setResting(active)
     resetAutoSleepTimer()
   }
 
@@ -171,6 +179,8 @@ export function usePetState() {
     scaleRatio,
     currentExpression,
     isToolboxWorking,
+    isResting,
+    setResting,
     setToolboxWorking,
     setScale,
     playAction,

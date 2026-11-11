@@ -14,6 +14,7 @@ import { ANIMATION_STATES, getActionConfig } from '../config/petConfig.js'
 import { usePetState } from '../composables/usePetState.js'
 import { usePetInteraction } from '../composables/usePetInteraction.js'
 import { usePetAIBehavior } from '../composables/usePetAIBehavior.js'
+import { usePetCare } from '../composables/usePetCare.js'
 import { useAI } from '@/composables/useAI.js'
 import PetCharacter from './PetCharacter.vue'
 import PetBubble from './PetBubble.vue'
@@ -21,6 +22,38 @@ import PetAIChat from './PetAIChat.vue'
 
 const petState = usePetState()
 const interaction = usePetInteraction(petState)
+const petCare = usePetCare({ poll: true })
+let lastCareEvent = null
+let localPokePending = false
+watch(petCare.attributes, (state) => {
+  if (!state) return
+  petState.setResting(state.resting)
+  const event = state.events?.[0]
+  const key = event ? `${event.at}-${event.action}` : ''
+  const previous = lastCareEvent
+  lastCareEvent = key
+  // Establish a baseline on startup; saved memories should not replay.
+  if (previous === null || !key || key === previous || localPokePending || event.action === 'chat') return
+  const animations = { feed: 'happy', play: 'happy', pet: 'shy', wake: 'wave' }
+  if (animations[event.action]) petState.playAction(animations[event.action], undefined, { force: true, priority: 50 })
+  interaction.showSpeech(event.message, 3500)
+})
+
+async function handlePetPoke() {
+  if (petCare.isActing.value) return
+  const wasResting = petCare.attributes.value?.resting
+  if (!wasResting) petBehavior.handlePokeAI()
+  localPokePending = true
+  try {
+    const result = await petCare.interact(wasResting ? 'wake' : 'pet')
+    petState.setResting(result.attributes.resting)
+    if (wasResting && result.accepted) {
+      petState.playAction('wave', undefined, { force: true, priority: 50 })
+      interaction.showSpeech(result.message, 3000)
+    }
+  } catch (err) { interaction.showSpeech(err?.message || String(err), 3500) }
+  finally { localPokePending = false }
+}
 const { aiConfig, loadConfig } = useAI()
 
 const isAIEnabled = computed(() => aiConfig.value?.enabled !== false)
@@ -116,6 +149,7 @@ function handleAIStart() {
 }
 
 function handleAIResponse(msg) {
+  petCare.refresh()
   let nextAnim = ANIMATION_STATES.NOD
   if (msg?.mood === 'shy') nextAnim = ANIMATION_STATES.SHY
   else if (msg?.mood === 'alert') nextAnim = ANIMATION_STATES.SURPRISED
@@ -156,7 +190,7 @@ onMounted(async () => {
 
   // 2. 启动智能昼夜问候
   setTimeout(() => {
-    interaction.triggerGreeting()
+    if (!petState.isResting.value) interaction.triggerGreeting()
   }, 1000)
 
   // 3. 启动 45 分钟久坐喝水健康关怀追踪
@@ -227,7 +261,7 @@ onUnmounted(() => {
         :animation-state="currentAnimation"
         :mood="mood"
         :scale-ratio="scaleRatio"
-        @poke="petBehavior.handlePokeAI"
+        @poke="handlePetPoke"
         @dblclick="handleDoubleClick"
         @dragend="interaction.onDragEnd"
       />

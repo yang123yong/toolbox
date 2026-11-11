@@ -14,6 +14,7 @@ import (
 
 	"toolbox/internal/ai"
 	"toolbox/internal/license"
+	"toolbox/internal/pet"
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin"
 )
@@ -203,6 +204,15 @@ func (a *App) AskPetAI(prompt, imageBase64, petContext string) (*ai.Response, er
 func (a *App) GetPetMemory() (*ai.PetMemory, error) { return a.aiService.GetPetMemory() }
 func (a *App) SavePetProfile(profile ai.PetProfile) error { return a.aiService.SavePetProfile(profile) }
 func (a *App) ClearPetMemory(forgetProfile bool) error { return a.aiService.ClearPetMemory(forgetProfile) }
+
+// GetPetAttributes reads the shared pet save used by every window.
+func (a *App) GetPetAttributes() (*pet.Snapshot, error) {
+	return a.aiService.GetPetAttributes()
+}
+
+func (a *App) InteractWithPet(action string) (*pet.Interaction, error) {
+	return a.aiService.InteractWithPet(action)
+}
 
 // SelectImageDialog 打开系统原生文件选取对话框，安全选取本地图片并返回 Base64 Data URL
 func (a *App) SelectImageDialog() (string, error) {

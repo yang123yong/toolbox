@@ -177,7 +177,7 @@ func (s *Service) ChatWithContext(prompt, imageBase64, contextText string) (*Res
 	if err != nil {
 		return nil, err
 	}
-	cfg.SystemPrompt = migrateCompanionPrompt(cfg.SystemPrompt) + memoryPrompt(&memory, contextText)
+	cfg.SystemPrompt = migrateCompanionPrompt(cfg.SystemPrompt) + memoryPrompt(&memory, contextText) + s.petAttributesPrompt()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	response, err := s.sendConversation(ctx, cfg, prompt, imageBase64, memory.Messages)
@@ -205,6 +205,9 @@ func (s *Service) ChatWithContext(prompt, imageBase64, contextText string) (*Res
 	compactMemory(&memory)
 	if err := s.writeMemoryLocked(memory); err != nil {
 		response.MemoryWarning = "本次回复未能存入记忆，下次聊天可能接不上：" + err.Error()
+	}
+	if _, err := s.InteractWithPet("chat"); err != nil {
+		response.MemoryWarning += " 聊天成功，但养成属性暂未更新。"
 	}
 	return response, nil
 }

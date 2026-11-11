@@ -1,0 +1,50 @@
+import { ref } from 'vue'
+
+export function createPetCareStore(getAPI) {
+  const attributes = ref(null)
+  const error = ref('')
+  const isLoading = ref(false)
+  const isActing = ref(false)
+  let generation = 0
+
+  function api() {
+    const backend = getAPI()
+    if (!backend?.GetPetAttributes || !backend?.InteractWithPet) {
+      throw new Error('宠物属性接口未就绪，请重新编译并启动桌面应用')
+    }
+    return backend
+  }
+
+  async function refresh() {
+    if (isLoading.value || isActing.value) return
+    isLoading.value = true
+    const revision = generation
+    try {
+      const state = await api().GetPetAttributes()
+      if (revision === generation) {
+        attributes.value = state
+        error.value = ''
+      }
+    } catch (err) {
+      if (revision === generation) error.value = err?.message || String(err)
+    } finally { isLoading.value = false }
+  }
+
+  async function interact(action) {
+    if (isActing.value) throw new Error('悠悠还在回应上一次互动，请稍等一下')
+    isActing.value = true
+    ++generation
+    try {
+      const result = await api().InteractWithPet(action)
+      if (!result?.attributes) throw new Error('没有收到宠物属性，请稍后重试')
+      attributes.value = result.attributes
+      error.value = ''
+      return result
+    } catch (err) {
+      error.value = err?.message || String(err)
+      throw err
+    } finally { isActing.value = false }
+  }
+
+  return { attributes, error, isLoading, isActing, refresh, interact }
+}

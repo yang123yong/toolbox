@@ -7,6 +7,7 @@ export class PetActionScheduler {
     this.onChange = onChange
     this.onError = onError
     this.isWorking = false
+    this.isResting = false
     this.active = null
     this.queue = []
     this.revision = 0
@@ -19,6 +20,7 @@ export class PetActionScheduler {
   play(id, durationMs, options = {}) {
     const requested = getActionConfig(id)
     if (!requested || this.destroyed) return false
+    if (this.isResting && id !== 'sleep') return false
     // New poses can be wired before their artwork arrives, without broken URLs.
     const config = requested.enabled ? requested : getActionConfig(requested.fallbackAction)
     if (!config?.enabled) return false
@@ -70,11 +72,18 @@ export class PetActionScheduler {
   }
 
   restore() {
-    return this.play(this.isWorking ? 'working' : 'idle', 0, { force: true, isBase: true })
+    return this.play(this.isResting ? 'sleep' : this.isWorking ? 'working' : 'idle', 0, { force: true, isBase: true })
+  }
+
+  setResting(active) {
+    if (this.isResting === Boolean(active)) return
+    this.isResting = Boolean(active)
+    this.restore()
   }
 
   setWorking(active) {
     this.isWorking = Boolean(active)
+    if (this.isResting) return
     if (!this.active || this.active.isBase || (active && this.active.id === 'sleep')) this.restore()
   }
 
