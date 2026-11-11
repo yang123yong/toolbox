@@ -214,6 +214,14 @@ func (a *App) InteractWithPet(action string) (*pet.Interaction, error) {
 	return a.aiService.InteractWithPet(action)
 }
 
+func (a *App) ClaimPetNeed() (*pet.NeedNotice, error) {
+	return a.aiService.ClaimPetNeed()
+}
+
+func (a *App) UpdatePetReminders(prefs pet.ReminderPreferences) (*pet.Snapshot, error) {
+	return a.aiService.UpdatePetReminders(prefs)
+}
+
 // SelectImageDialog 打开系统原生文件选取对话框，安全选取本地图片并返回 Base64 Data URL
 func (a *App) SelectImageDialog() (string, error) {
 	file, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{

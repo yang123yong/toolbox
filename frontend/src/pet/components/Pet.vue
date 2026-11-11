@@ -15,14 +15,16 @@ import { usePetState } from '../composables/usePetState.js'
 import { usePetInteraction } from '../composables/usePetInteraction.js'
 import { usePetAIBehavior } from '../composables/usePetAIBehavior.js'
 import { usePetCare } from '../composables/usePetCare.js'
+import { usePetNeeds } from '../composables/usePetNeeds.js'
 import { useAI } from '@/composables/useAI.js'
 import PetCharacter from './PetCharacter.vue'
 import PetBubble from './PetBubble.vue'
 import PetAIChat from './PetAIChat.vue'
 
-const petState = usePetState()
-const interaction = usePetInteraction(petState)
 const petCare = usePetCare({ poll: true })
+const personality = computed(() => petCare.attributes.value?.personality?.id || 'discovering')
+const petState = usePetState({ personality })
+const interaction = usePetInteraction(petState)
 let lastCareEvent = null
 let localPokePending = false
 watch(petCare.attributes, (state) => {
@@ -85,6 +87,7 @@ const CHAT_HEIGHT = 580
 
 const isAIChatOpen = ref(false)
 const petBehavior = usePetAIBehavior(petState, interaction, { aiConfig, isAIChatOpen })
+usePetNeeds(petState, interaction, petCare, isAIChatOpen, petBehavior.isDeciding)
 
 async function openAIChat() {
   isAIChatOpen.value = true

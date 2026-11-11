@@ -58,3 +58,16 @@ test('missing backend displays a real error without inventing attributes', async
   assert.equal(store.attributes.value, null)
   assert.match(store.error.value, /重新编译/)
 })
+
+test('reminder settings update shared attributes without counting a care interaction', async () => {
+  let saved
+  const store = createPetCareStore(() => ({
+    GetPetAttributes: async () => ({ affection: 20 }),
+    InteractWithPet: async () => { throw new Error('should not be called') },
+    UpdatePetReminders: async (preferences) => { saved = preferences; return { affection: 20, reminders: preferences } },
+  }))
+  await store.updateReminders({ enabled: false, quietStart: 22, quietEnd: 8, snoozedUntil: 0 })
+  assert.equal(saved.enabled, false)
+  assert.equal(store.attributes.value.reminders.enabled, false)
+  assert.equal(store.attributes.value.affection, 20)
+})

@@ -25,16 +25,19 @@ type Record struct {
 	AffectionDay  string           `json:"affectionDay"`
 	AffectionGain float64          `json:"affectionGain"`
 	Events        []Event          `json:"events"`
+	Growth        *Growth          `json:"growth"`
+	Reminders     *ReminderState   `json:"reminders"`
 }
 
 type Snapshot struct {
 	Record
-	AsOf         int64  `json:"asOf"`
-	Resting      bool   `json:"resting"`
-	Mood         string `json:"mood"`
-	MoodLabel    string `json:"moodLabel"`
-	Relationship string `json:"relationship"`
-	Suggestion   string `json:"suggestion"`
+	AsOf         int64       `json:"asOf"`
+	Resting      bool        `json:"resting"`
+	Mood         string      `json:"mood"`
+	MoodLabel    string      `json:"moodLabel"`
+	Relationship string      `json:"relationship"`
+	Suggestion   string      `json:"suggestion"`
+	Personality  Personality `json:"personality"`
 }
 
 type Interaction struct {
@@ -45,11 +48,13 @@ type Interaction struct {
 }
 
 func newRecord(now time.Time) Record {
-	return Record{
+	r := Record{
 		Version: 1, CreatedAt: now.UnixMilli(), UpdatedAt: now.UnixMilli(),
 		Happiness: 75, Affection: 20, Energy: 85, Satiety: 75,
 		Cooldowns: map[string]int64{}, Events: []Event{},
 	}
+	initializeCompanion(&r, now)
+	return r
 }
 
 func bounded(value float64) float64 {
@@ -89,6 +94,7 @@ func project(record Record, now time.Time) Record {
 
 func snapshot(record Record, now time.Time) *Snapshot {
 	s := &Snapshot{Record: record, AsOf: now.UnixMilli(), Resting: record.RestUntil > now.UnixMilli()}
+	s.Personality = personality(record.Growth)
 	s.Relationship = "初识伙伴"
 	if record.Affection >= 80 {
 		s.Relationship = "亲密家人"
@@ -173,6 +179,8 @@ func applyInteraction(record *Record, action string, now time.Time) (bool, strin
 	record.Affection = bounded(record.Affection + gain)
 	record.Happiness, record.Energy, record.Satiety = bounded(record.Happiness), bounded(record.Energy), bounded(record.Satiety)
 	record.Cooldowns[action] = now.Add(duration).UnixMilli()
+	developCompanion(record, action, now)
+	message = personalityResponse(record.Growth, action, message)
 	record.Events = append([]Event{{At: stamp, Action: action, Message: message}}, record.Events...)
 	if len(record.Events) > 12 {
 		record.Events = record.Events[:12]

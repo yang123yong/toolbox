@@ -183,6 +183,12 @@ export function usePetInteraction(petState) {
     } else if (result === 'surprised') {
       const quote = SURPRISED_QUOTES[Math.floor(Math.random() * SURPRISED_QUOTES.length)]
       showSpeech(quote, 2600)
+    } else if (petState.personality?.value === 'affectionate') {
+      showSpeech('悠悠把脑袋靠过来，今天也想和你贴近一点。', 2800)
+    } else if (petState.personality?.value === 'playful') {
+      showSpeech('主人来啦！悠悠攒了好多想一起玩的小点子。', 2800)
+    } else if (petState.personality?.value === 'gentle') {
+      showSpeech('在呢，悠悠就这样安安稳稳地陪着你。', 2800)
     } else if (petState.isToolboxWorking.value) {
       const quote = WORKING_QUOTES[Math.floor(Math.random() * WORKING_QUOTES.length)]
       showSpeech(quote, 2600)

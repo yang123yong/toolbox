@@ -13,7 +13,7 @@ import { PetAnimationManager } from '../animation/PetAnimationManager.js'
 import { PetActionScheduler } from '../animation/PetActionScheduler.js'
 import { ANIMATION_STATES, MOOD_STATES, EXPRESSION_STICKERS, getActionConfig } from '../config/petConfig.js'
 
-export function usePetState() {
+export function usePetState({ personality = ref('discovering') } = {}) {
   const animManager = new PetAnimationManager({ autoPreload: false })
 
   // 核心动画与渲染状态
@@ -141,11 +141,16 @@ export function usePetState() {
     }
 
     // 2. 待机或工作中戳一戳：三选一随机触发
-    const pokeActions = [
+    const defaultActions = [
       ANIMATION_STATES.HAPPY,
       ANIMATION_STATES.SHY,
       ANIMATION_STATES.SURPRISED,
     ]
+    const pokeActions = {
+      playful: [ANIMATION_STATES.HAPPY, ANIMATION_STATES.HAPPY, ANIMATION_STATES.SURPRISED],
+      affectionate: [ANIMATION_STATES.SHY, ANIMATION_STATES.SHY, ANIMATION_STATES.HAPPY],
+      gentle: [ANIMATION_STATES.SHY, ANIMATION_STATES.HAPPY],
+    }[personality.value] || defaultActions
     const chosen = pokeActions[Math.floor(Math.random() * pokeActions.length)]
     playAction(chosen, 2600, { force: true, priority: 50 })
     return chosen
@@ -179,6 +184,7 @@ export function usePetState() {
     scaleRatio,
     currentExpression,
     isToolboxWorking,
+    personality,
     isResting,
     setResting,
     setToolboxWorking,

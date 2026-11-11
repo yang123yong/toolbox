@@ -30,12 +30,12 @@ export function createPetCareStore(getAPI) {
     } finally { isLoading.value = false }
   }
 
-  async function interact(action) {
+  async function mutate(call) {
     if (isActing.value) throw new Error('悠悠还在回应上一次互动，请稍等一下')
     isActing.value = true
     ++generation
     try {
-      const result = await api().InteractWithPet(action)
+      const result = await call(api())
       if (!result?.attributes) throw new Error('没有收到宠物属性，请稍后重试')
       attributes.value = result.attributes
       error.value = ''
@@ -46,5 +46,11 @@ export function createPetCareStore(getAPI) {
     } finally { isActing.value = false }
   }
 
-  return { attributes, error, isLoading, isActing, refresh, interact }
+  const interact = (action) => mutate((backend) => backend.InteractWithPet(action))
+  const updateReminders = (preferences) => mutate(async (backend) => {
+    if (!backend.UpdatePetReminders) throw new Error('提醒设置接口未就绪，请重新编译并启动桌面应用')
+    return { attributes: await backend.UpdatePetReminders(preferences) }
+  })
+
+  return { attributes, error, isLoading, isActing, refresh, interact, updateReminders }
 }

@@ -18,6 +18,10 @@ type Service struct {
 func NewService(dir string) *Service { return &Service{dir: dir, now: time.Now} }
 
 func (s *Service) withRecord(action string) (*Snapshot, *Interaction, error) {
+	return s.transaction(action, nil)
+}
+
+func (s *Service) transaction(action string, update func(*Record, time.Time) (bool, error)) (*Snapshot, *Interaction, error) {
 	if err := os.MkdirAll(s.dir, 0700); err != nil {
 		return nil, nil, err
 	}
@@ -53,7 +57,11 @@ func (s *Service) withRecord(action string) (*Snapshot, *Interaction, error) {
 			return nil, nil, errors.New("宠物存档版本或时间无效，原文件已保留")
 		}
 	}
+	changed := initializeCompanion(&record, now)
 	record = project(record, now)
+	if recordMilestones(&record, now) {
+		changed = true
+	}
 	var result *Interaction
 	if action != "" {
 		accepted, message, animation, err := applyInteraction(&record, action, now)
@@ -62,8 +70,16 @@ func (s *Service) withRecord(action string) (*Snapshot, *Interaction, error) {
 		}
 		result = &Interaction{Accepted: accepted, Message: message, Animation: animation}
 	}
-	// A rejected action or a read does not rewrite the save or extend its clock.
-	if missing || (result != nil && result.Accepted) {
+	if update != nil {
+		updated, err := update(&record, now)
+		if err != nil {
+			return nil, nil, err
+		}
+		changed = changed || updated
+	}
+	// Routine reads and rejected care do not write. Upgrades, new milestones,
+	// settings and claimed reminders are persisted with the projected attributes.
+	if missing || changed || (result != nil && result.Accepted) {
 		if err := s.save(path, record); err != nil {
 			return nil, nil, fmt.Errorf("保存宠物属性失败: %w", err)
 		}

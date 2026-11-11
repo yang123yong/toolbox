@@ -8,9 +8,16 @@ const props = defineProps({ tool: { type: Object, required: true } })
 const emit = defineEmits(['back', 'open-doc'])
 const activeTabId = inject('activeTabId', ref('pet-care'))
 const active = computed(() => activeTabId.value === props.tool.id)
-const { attributes, error, isLoading, isActing, refresh, interact } = usePetCare({ poll: true, active })
+const { attributes, error, isLoading, isActing, refresh, interact, updateReminders } = usePetCare({ poll: true, active })
 const clock = ref(Date.now())
 const feedback = ref('')
+const journalView = ref('diary')
+const hours = Array.from({ length: 24 }, (_, hour) => hour)
+const tendencies = [
+  { id: 'playful', label: '一起玩耍', icon: 'sparkle' },
+  { id: 'affectionate', label: '亲近陪伴', icon: 'paw' },
+  { id: 'gentle', label: '安心照顾', icon: 'moon' },
+]
 let clockTimer
 onMounted(() => { clockTimer = setInterval(() => { clock.value = Date.now() }, 1000) })
 onUnmounted(() => clearInterval(clockTimer))
@@ -30,6 +37,8 @@ const actions = [
 const valueOf = (key) => Math.round(attributes.value?.[key] || 0)
 const secondsUntil = (stamp) => Math.max(0, Math.ceil(((stamp || 0) - clock.value) / 1000))
 const restSeconds = computed(() => secondsUntil(attributes.value?.restUntil))
+const snoozed = computed(() => secondsUntil(attributes.value?.reminders?.snoozedUntil) > 0)
+const interactionCount = computed(() => Object.values(attributes.value?.growth?.counts || {}).reduce((total, count) => total + count, 0))
 const daysTogether = computed(() => Math.max(1, Math.floor((clock.value - (attributes.value?.createdAt || clock.value)) / 86400000) + 1))
 const portrait = computed(() => {
   const mood = attributes.value?.mood
@@ -52,7 +61,17 @@ async function showPet() {
     await window.go.main.App.OpenToolInNewWindow('pet')
   } catch (err) { feedback.value = err?.message || String(err) }
 }
+async function reminderPatch(patch) {
+  const prefs = attributes.value?.reminders
+  if (!prefs || isActing.value) return
+  try {
+    await updateReminders({ enabled: prefs.enabled, quietStart: prefs.quietStart, quietEnd: prefs.quietEnd, snoozedUntil: prefs.snoozedUntil, ...patch })
+    clock.value = Date.now()
+    feedback.value = '需求提醒设置已保存，悠悠会按你的节奏来。'
+  } catch (err) { feedback.value = err?.message || String(err) }
+}
 const timeLabel = (stamp) => new Date(stamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+const diaryDate = (stamp) => new Date(stamp).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 </script>
 
 <template>
@@ -87,6 +106,21 @@ const timeLabel = (stamp) => new Date(stamp).toLocaleTimeString('zh-CN', { hour:
           </article>
         </div>
 
+        <section class="growth-overview">
+          <div class="care-section personality-card">
+            <div class="section-heading"><h3>正在长出的小性格</h3><span class="mood-pill">{{ attributes.personality?.label || '慢慢熟悉中' }}</span></div>
+            <p class="personality-description">{{ attributes.personality?.description || '继续一起相处，悠悠会慢慢长出自己的小习惯。' }}</p>
+            <div class="tendency-list"><span v-for="trait in tendencies" :key="trait.id"><IconBase :name="trait.icon" :size="14" />{{ trait.label }}<strong>{{ attributes.growth?.traits?.[trait.id] || 0 }}</strong></span></div>
+            <p class="section-note">每天慢慢积攒相处印记，不用重复点击；多样的陪伴也会养出随和的悠悠。</p>
+          </div>
+          <div v-if="attributes.reminders" class="care-section reminder-card">
+            <div class="section-heading"><h3>想要什么，轻轻告诉你</h3><button class="quiet-btn" role="switch" :aria-checked="attributes.reminders.enabled" aria-label="需求提醒" :disabled="isActing" @click="reminderPatch({ enabled: !attributes.reminders.enabled })">{{ attributes.reminders.enabled ? '提醒已开启' : '提醒已关闭' }}</button></div>
+            <p class="section-note">饿了、累了或想要陪伴时，悠悠会轻声表达。聊天、工作和睡觉时保持安静。</p>
+            <div class="reminder-times"><span>安静时段</span><label>从<select aria-label="安静开始时间" :value="attributes.reminders.quietStart" :disabled="isActing" @change="reminderPatch({ quietStart: Number($event.target.value) })"><option v-for="hour in hours" :key="hour" :value="hour">{{ String(hour).padStart(2, '0') }}:00</option></select></label><label>到<select aria-label="安静结束时间" :value="attributes.reminders.quietEnd" :disabled="isActing" @change="reminderPatch({ quietEnd: Number($event.target.value) })"><option v-for="hour in hours" :key="hour" :value="hour">{{ String(hour).padStart(2, '0') }}:00</option></select></label></div>
+            <div class="reminder-snooze"><button class="quiet-btn" :disabled="isActing || !attributes.reminders.enabled" @click="reminderPatch({ snoozedUntil: snoozed ? 0 : Date.now() + 3600000 })"><IconBase :name="snoozed ? 'sun' : 'moon'" :size="14" />{{ snoozed ? '恢复需求提醒' : '暂停一小时' }}</button><span v-if="snoozed">约 {{ Math.ceil(secondsUntil(attributes.reminders.snoozedUntil) / 60) }} 分钟后恢复</span><span v-else>起止相同表示全天可提醒</span></div>
+          </div>
+        </section>
+
         <section class="care-section">
           <div class="section-heading"><h3>陪它做点小事</h3><span>每一点陪伴，都算数</span></div>
           <div v-if="attributes.resting" class="rest-banner"><IconBase name="moon" :size="18" /><span>小憩中，约 {{ Math.ceil(restSeconds / 60) }} 分钟后醒来</span><button class="quiet-btn" :disabled="isActing" @click="care('wake')">轻轻叫醒</button></div>
@@ -101,14 +135,22 @@ const timeLabel = (stamp) => new Date(stamp).toLocaleTimeString('zh-CN', { hour:
 
         <section class="care-bottom-grid">
           <div class="care-section">
-            <div class="section-heading"><h3>最近的小回忆</h3><IconBase name="clock" :size="16" /></div>
-            <p v-if="!attributes.events?.length" class="section-note">第一次摸摸头，会成为你们的小回忆。</p>
-            <ol v-else class="memory-events"><li v-for="(event, index) in attributes.events.slice(0, 5)" :key="`${event.at}-${index}`"><span>{{ timeLabel(event.at) }}</span><p>{{ event.message }}</p></li></ol>
+            <div class="section-heading"><h3>把小日子记下来</h3><span>{{ interactionCount }} 次相处，慢慢积攒</span></div>
+            <div class="journal-tabs" role="group" aria-label="回忆类型"><button class="quiet-btn" :aria-pressed="journalView === 'diary'" @click="journalView = 'diary'">成长日记</button><button class="quiet-btn" :aria-pressed="journalView === 'recent'" @click="journalView = 'recent'">近期互动</button></div>
+            <template v-if="journalView === 'diary'">
+              <p v-if="!attributes.growth?.diary?.length" class="section-note">下一次陪伴，会留下新的成长足迹。</p>
+              <ol v-else class="growth-diary custom-scroll"><li v-for="entry in attributes.growth.diary" :key="entry.id"><time :datetime="new Date(entry.at).toISOString()">{{ diaryDate(entry.at) }}</time><div><strong>{{ entry.title }}</strong><p>{{ entry.message }}</p></div></li></ol>
+            </template>
+            <template v-else>
+              <p v-if="!attributes.events?.length" class="section-note">第一次摸摸头，会成为你们的小回忆。</p>
+              <ol v-else class="memory-events"><li v-for="(event, index) in attributes.events.slice(0, 5)" :key="`${event.at}-${index}`"><span>{{ timeLabel(event.at) }}</span><p>{{ event.message }}</p></li></ol>
+            </template>
           </div>
           <div class="care-section care-notes">
             <h3>慢慢熟悉，慢慢长大</h3>
             <p>好感每天最多增长 12 点，离线不会降低好感。心情和饱腹会缓慢变化，久别后也不必担心。</p>
             <p>休息逐步恢复精力；喂食、玩耍、摸头和聊天都有自己的冷却。这里的互动无需调用 AI。</p>
+            <p>性格影响动作与回应；首次互动、关系升级和相伴纪念会留在成长日记里。需求提醒使用本地规则，同类一小时内只提醒一次。</p>
           </div>
         </section>
       </template>
