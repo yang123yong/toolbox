@@ -65,7 +65,7 @@ func (a *App) OpenToolInNewWindow(id string) error {
 
 	// 需求1 & 2：若请求打开桌宠，且桌宠已在运行，直接唤醒置顶
 	if id == "pet" {
-		if ActivateWindowByTitle("YHY Desktop Pet") {
+		if ActivateWindowByTitle("Desktop Pet") {
 			return nil
 		}
 	}

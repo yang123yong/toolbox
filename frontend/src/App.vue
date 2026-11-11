@@ -205,7 +205,7 @@ const searchResults = computed(() => search(paletteQuery.value))
 
 const windowTitle = computed(() => {
     if (isPetMode.value) {
-        return 'YHY Desktop Pet'
+        return 'Desktop Pet'
     }
     if (isStandalone.value) {
         if (activeId.value === 'tcp-debugger' && subMode.value === 'client') {

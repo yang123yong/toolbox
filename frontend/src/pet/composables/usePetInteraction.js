@@ -1,5 +1,5 @@
 ﻿/**
- * usePetInteraction.js - YHY 桌宠鼠标与交互状态机
+ * usePetInteraction.js - 悠悠 桌宠鼠标与交互状态机
  * 包含：
  * - 智能昼夜问候系统 (根据当前时间自动问候)
  * - 久坐喝水关怀 (45分钟定时提醒活动与饮水)
@@ -207,7 +207,7 @@ export function usePetInteraction(petState) {
   }
 
   /**
-   * 双击互动 (打开 YHY 工具箱大本营)
+   * 双击互动 (打开 悠悠 工具箱大本营)
    */
   async function handleDoubleClick() {
     showSpeech('正在为您打开工具箱大本营~✨', 2400)

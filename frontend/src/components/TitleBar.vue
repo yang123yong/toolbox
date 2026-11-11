@@ -226,7 +226,7 @@ onUnmounted(() => {
         v-if="!isStandalone"
         class="pet-launch-pill"
         type="button"
-        title="开启 YHY 桌面元气助手娘"
+        title="开启 悠悠 桌面元气助手娘"
         @click.stop="handleLaunchPet"
       >
         <IconBase name="pet" :size="13" class="pet-launch-icon" />

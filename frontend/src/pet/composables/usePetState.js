@@ -1,5 +1,5 @@
 ﻿/**
- * usePetState.js - YHY 桌宠状态管理 Composable
+ * usePetState.js - 悠悠 桌宠状态管理 Composable
  * 核心功能：
  * - 6 大核心动作：待机微动 (idle)、跳跃欢呼 (happy)、害羞揉脸 (shy)、警觉惊讶 (surprised)、认真工作 (working)、睡眠充能 (sleep)
  * - 戳一戳互动反馈：睡眠时唤醒，待机/工作中随机 happy / shy / surprised，2.6 秒后平滑切回原状态

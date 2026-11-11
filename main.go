@@ -35,7 +35,7 @@ func main() {
 	// 单实例校验：
 	// 需求2：桌宠单实例，若桌宠已在运行，唤醒已有桌宠并直接退出
 	if isPetMode {
-		if ActivateWindowByTitle("YHY Desktop Pet") {
+		if ActivateWindowByTitle("Desktop Pet") {
 			return
 		}
 	} else if startupTool == "" {
@@ -59,7 +59,7 @@ func main() {
 
 	if isPetMode {
 		startupTool = "pet"
-		title = "YHY Desktop Pet"
+		title = "Desktop Pet"
 		width = 200
 		height = 240
 		minWidth = 160

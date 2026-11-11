@@ -41,7 +41,7 @@ defineProps({
       <div class="card-head">
         <div class="card-title">
           <IconBase name="reverse" :size="15" class="card-title-icon" />
-          <span>文本与字节反转配置</span>
+          <span>文本与字节反转</span>
         </div>
 
         <div class="card-actions">
@@ -50,31 +50,10 @@ defineProps({
             <span class="f-label">反转模式:</span>
             <select v-model="reverseState.mode" class="styled-select-small">
               <option value="chars">整体字符倒序 (ABC ➔ CBA)</option>
-              <option value="hex-bytes">16 进制字节翻转 (大小端重排)</option>
-              <option value="lines">按行倒序 (第 1 行 ➔ 最后 1 行)</option>
-              <option value="words">单词词语倒序 (Hello World ➔ World Hello)</option>
-              <option value="line-chars">逐行内字符倒序 (保持行序)</option>
-            </select>
-          </div>
-
-          <!-- Hex 模式专用步长配置 -->
-          <div v-if="reverseState.mode === 'hex-bytes'" class="filter-group">
-            <span class="f-label">字节步长:</span>
-            <select v-model="reverseState.hexStep" class="styled-select-small">
-              <option value="1">1 字节 (2 字符 / 8位 Byte)</option>
-              <option value="2">2 字节 (4 字符 / 16位 Word)</option>
-              <option value="4">4 字节 (8 字符 / 32位 DWord)</option>
-            </select>
-          </div>
-
-          <!-- Hex 模式专用分隔符配置 -->
-          <div v-if="reverseState.mode === 'hex-bytes'" class="filter-group">
-            <span class="f-label">Hex 表现:</span>
-            <select v-model="reverseState.hexSeparator" class="styled-select-small">
-              <option value="space">空格分隔 (AA BB CC)</option>
-              <option value="none">紧凑无空格 (AABBCC)</option>
-              <option value="prefix-0x">0x 前缀 (0xAA 0xBB)</option>
-              <option value="comma">逗号分隔 (AA, BB)</option>
+              <option value="hex-bytes">Hex 字节翻转 (大小端重排)</option>
+              <option value="lines">按行倒序 (首行 ➔ 末行)</option>
+              <option value="words">逐词倒序 (Word by Word)</option>
+              <option value="line-chars">逐行内字符倒序</option>
             </select>
           </div>
 
@@ -87,6 +66,41 @@ defineProps({
               <button type="button" class="btn-example-chip" @click="setExample('lines')">多行</button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Hex 模式专用独立参数子工具栏 (空间充裕，绝不挤压主标题栏) -->
+      <div v-if="reverseState.mode === 'hex-bytes'" class="hex-sub-toolbar">
+        <div class="hex-sub-left">
+          <div class="hex-sub-badge">
+            <IconBase name="binary" :size="13" />
+            <span>Hex 字节翻转参数</span>
+          </div>
+
+          <!-- Hex 模式专用步长配置 -->
+          <div class="filter-group">
+            <span class="f-label">字节序步长:</span>
+            <select v-model="reverseState.hexStep" class="styled-select-small">
+              <option value="1">1 字节 (8位 Byte / 2字符)</option>
+              <option value="2">2 字节 (16位 Word / 4字符)</option>
+              <option value="4">4 字节 (32位 DWord / 8字符)</option>
+            </select>
+          </div>
+
+          <!-- Hex 模式专用分隔符配置 -->
+          <div class="filter-group">
+            <span class="f-label">输出格式:</span>
+            <select v-model="reverseState.hexSeparator" class="styled-select-small">
+              <option value="space">空格分隔 (AA BB CC)</option>
+              <option value="none">紧凑无空格 (AABBCC)</option>
+              <option value="prefix-0x">0x 前缀 (0xAA 0xBB)</option>
+              <option value="comma">逗号分隔 (AA, BB)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="hex-sub-right">
+          <span>💡 适用于网络协议封包、Modbus 与硬件大小端 (Endianness) 字节序重排</span>
         </div>
       </div>
 

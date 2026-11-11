@@ -1,5 +1,5 @@
 ﻿/**
- * petConfig.js - YHY 桌面宠物精简核心配置规范
+ * petConfig.js - 悠悠 桌面宠物精简核心配置规范
  * 包含：
  * - 待机微动 (idle)
  * - 跳跃欢呼 (happy)
@@ -12,9 +12,9 @@
 // 角色核心元数据
 export const PET_INFO = {
   id: 'yhy-pet',
-  name: 'YHY 元气助手娘',
-  title: 'YHY Desktop Pet',
-  author: 'YHY Toolbox Team',
+  name: '元气助手娘',
+  title: 'Desktop Pet',
+  author: '悠悠 Toolbox Team',
   version: '1.0.0',
 }
 

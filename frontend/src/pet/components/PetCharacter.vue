@@ -1,6 +1,6 @@
 ﻿<script setup>
 /**
- * PetCharacter.vue - YHY 桌宠角色渲染与高可靠鼠标交互层
+ * PetCharacter.vue - 悠悠 桌宠角色渲染与高可靠鼠标交互层
  * 依据手册第三、五、六、八章规范：
  * - 纯透明画布展现，无任何浏览器默认 title 提示框
  * - 512×640 统一宽高比与足底基线锁定 (Y=634)
@@ -137,7 +137,7 @@ function handleContextMenu(e) {
       <!-- 高性能 GPU 加速帧渲染层，足底严格对齐 -->
       <img
         :src="frameSrc"
-        alt="YHY 元气助手娘"
+        alt="元气助手娘"
         class="pet-character-img"
         draggable="false"
       />

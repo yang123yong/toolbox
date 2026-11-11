@@ -1,5 +1,5 @@
 /**
- * usePetAIBehavior.js - YHY 桌宠 AI 自主感知与灵动行为驱动器 (第一步核心)
+ * usePetAIBehavior.js - 悠悠 桌宠 AI 自主感知与灵动行为驱动器 (第一步核心)
  *
  * 核心机制：
  * 1. 动作指令分发协议 (Action Protocol Dispatcher)：
@@ -109,7 +109,7 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
    * 戳一戳联动 AI 反应 (高频点击走小脑，偶发带来 AI 独特反应)
    */
   function handlePokeAI() {
-    const isSpecial = Math.random() < 0.65 // 65% 概率获得 AI 专属灵动台词
+    const isSpecial = Math.random() < 0.8 // 80% 概率获得 AI 专属灵动台词
     if (isSpecial && !isDeciding.value && aiConfig?.value?.enabled !== false && aiConfig?.value?.enableAutonomousPet !== false) {
       // 关键体验优化：先由小脑即时触发身体物理反馈 (0ms 无延迟)，再异步由 AI 呈现独创台词
       petState.triggerPoke()

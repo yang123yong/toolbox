@@ -43,7 +43,7 @@ type RECT struct {
 }
 
 func findPetHwnd() uintptr {
-	names := []string{"YHY Desktop Pet", "Toolbox - Desktop Pet", "Toolbox 工具箱"}
+	names := []string{"Desktop Pet", "Toolbox - Desktop Pet", "Toolbox 工具箱"}
 	for _, name := range names {
 		p, err := syscall.UTF16PtrFromString(name)
 		if err == nil {
@@ -181,12 +181,12 @@ func SetWindowPassThroughByTitle(title string, enable bool) bool {
 
 // SetMouseThrough 前端调用的鼠标穿透接口
 func (a *App) SetMouseThrough(enable bool) bool {
-	return SetWindowPassThroughByTitle("YHY Desktop Pet", enable)
+	return SetWindowPassThroughByTitle("Desktop Pet", enable)
 }
 
 // RemovePetBorder 消除桌宠窗口在 Windows 上的外框与拖拽高亮白边
 func (a *App) RemovePetBorder() bool {
-	return RemoveWindowBorder("YHY Desktop Pet")
+	return RemoveWindowBorder("Desktop Pet")
 }
 
 // ActivateWindowByTitle 激活指定标题的已有窗口（若最小化则恢复，并置于前台），成功返回 true
