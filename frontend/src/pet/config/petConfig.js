@@ -10,7 +10,7 @@ export const ANIMATION_STATES = Object.freeze(Object.fromEntries(actions.map(({ 
 export const MOOD_STATES = Object.freeze({ NORMAL: 'normal', HAPPY: 'happy', SHY: 'shy', ALERT: 'alert', WORKING: 'working', SLEEPY: 'sleepy' })
 export const CANVAS_SPEC = { width: 256, height: 256, baselineY: 239, centerX: 128 }
 export const EXPRESSION_STICKERS = Object.freeze(Object.fromEntries(
-  ['normal', 'happy', 'shy', 'surprised', 'sleepy'].map((id) => [id, `/pet/expressions/${id}.webp`]),
+  ['normal', 'happy', 'shy', 'surprised', 'sleepy', 'working'].map((id) => [id, `/pet/expressions/${id}.webp`]),
 ))
 
 export const ANIMATION_CONFIGS = Object.freeze(Object.fromEntries(actions.map((action) => [action.id, Object.freeze({

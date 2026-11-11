@@ -63,7 +63,7 @@
     "id": "working",
     "label": "工作",
     "mood": "working",
-    "expression": "normal",
+    "expression": "working",
     "frameCount": 8,
     "fps": 8,
     "loop": true,
@@ -103,7 +103,7 @@
     "interruptible": true,
     "aiEnabled": true,
     "preload": false,
-    "enabled": false,
+    "enabled": true,
     "fallbackAction": "happy"
   },
   {
@@ -119,7 +119,7 @@
     "interruptible": true,
     "aiEnabled": true,
     "preload": false,
-    "enabled": false,
+    "enabled": true,
     "fallbackAction": "idle"
   },
   {
@@ -135,7 +135,7 @@
     "interruptible": true,
     "aiEnabled": true,
     "preload": false,
-    "enabled": false,
+    "enabled": true,
     "fallbackAction": "happy"
   },
   {
@@ -151,7 +151,7 @@
     "interruptible": true,
     "aiEnabled": true,
     "preload": false,
-    "enabled": false,
+    "enabled": true,
     "fallbackAction": "idle"
   }
 ]
