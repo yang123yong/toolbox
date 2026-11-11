@@ -31,13 +31,16 @@ const props = defineProps({
 const emit = defineEmits(['poke', 'dblclick', 'contextmenu', 'dragend'])
 
 const actionCssClass = computed(() => {
-  if (props.mood === MOOD_STATES.HAPPY) return 'pet-anim-happy'
+  // New frame sequences already contain their own body motion.
+  if (props.animationState === ANIMATION_STATES.HAPPY) return 'pet-anim-happy'
   return ''
 })
 
 const moodCssClass = computed(() => {
   if (props.mood === MOOD_STATES.HAPPY) return 'is-happy'
   if (props.mood === MOOD_STATES.ALERT) return 'is-alert'
+  if (props.mood === MOOD_STATES.WORKING) return 'is-working'
+  if (props.mood === MOOD_STATES.SLEEPY) return 'is-sleeping'
   return 'is-normal'
 })
 

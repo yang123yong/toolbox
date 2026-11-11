@@ -5,6 +5,10 @@ import {fileURLToPath, URL} from 'node:url'
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
     plugins: [vue()],
+    server: {
+        // The frontend and Go share the pet action manifest in internal/ai.
+        fs: { allow: [fileURLToPath(new URL('..', import.meta.url))] },
+    },
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url)),

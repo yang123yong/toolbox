@@ -115,6 +115,7 @@ export function usePetInteraction(petState) {
    * 触发时间段问候
    */
   function triggerGreeting() {
+    petState.playAction('wave', undefined, { priority: 20 })
     showSpeech(getGreetingQuote(), 3600)
   }
 
@@ -127,7 +128,7 @@ export function usePetInteraction(petState) {
     sedentaryTimer = setInterval(() => {
       if (petState.currentAnimation.value !== 'sleep') {
         isSedentaryAlert = true
-        petState.playAction('happy', 3200)
+        petState.playSequence(['stretch', 'drink'], { priority: 20 })
         showSpeech('主人已经连续工作 45 分钟啦，站起来活动活动筋骨，喝口温水润润嗓子吧~🍵', 5000)
       }
     }, INTERVAL_MS)
@@ -171,6 +172,7 @@ export function usePetInteraction(petState) {
     petState.resetAutoSleepTimer()
     if (isSedentaryAlert) {
       isSedentaryAlert = false
+      petState.playAction('nod', undefined, { force: true, priority: 50 })
       showSpeech('收到主人！休息完毕，喝口水继续冲鸭~💪', 2800)
       return
     }

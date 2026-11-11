@@ -1,4 +1,4 @@
-﻿/**
+/**
  * usePetState.js - 悠悠 桌宠状态管理 Composable
  * 核心功能：
  * - 6 大核心动作：待机微动 (idle)、跳跃欢呼 (happy)、害羞揉脸 (shy)、警觉惊讶 (surprised)、认真工作 (working)、睡眠充能 (sleep)
@@ -10,19 +10,20 @@
 
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { PetAnimationManager } from '../animation/PetAnimationManager.js'
-import { ANIMATION_STATES, MOOD_STATES, EXPRESSION_STICKERS } from '../config/petConfig.js'
+import { PetActionScheduler } from '../animation/PetActionScheduler.js'
+import { ANIMATION_STATES, MOOD_STATES, EXPRESSION_STICKERS, getActionConfig } from '../config/petConfig.js'
 
 export function usePetState() {
-  const animManager = new PetAnimationManager({ autoPreload: true })
+  const animManager = new PetAnimationManager({ autoPreload: false })
 
   // 核心动画与渲染状态
   const currentAnimation = ref(ANIMATION_STATES.IDLE)
+  const actionRevision = ref(0)
   const currentFrameSrc = ref('/pet/animations/idle/frame_001.webp')
   const mood = ref(MOOD_STATES.NORMAL)
   const isPreloaded = ref(false)
   const scaleLevel = ref('normal') // 'mini' | 'normal' | 'large'
   const isToolboxWorking = ref(false)
-  let tempActionTimer = null
   let autoSleepTimer = null
 
   // 尺寸缩放比例计算
@@ -32,42 +33,20 @@ export function usePetState() {
     return 1.0
   })
 
-  // 对应头像贴纸映射（在对话气泡左侧呈现）
-  const currentExpression = computed(() => {
-    if (currentAnimation.value === ANIMATION_STATES.HAPPY || mood.value === MOOD_STATES.HAPPY) {
-      return EXPRESSION_STICKERS.happy
-    }
-    if (currentAnimation.value === ANIMATION_STATES.SHY || mood.value === MOOD_STATES.SHY) {
-      return EXPRESSION_STICKERS.shy
-    }
-    if (currentAnimation.value === ANIMATION_STATES.SURPRISED || mood.value === MOOD_STATES.ALERT) {
-      return EXPRESSION_STICKERS.surprised
-    }
-    if (currentAnimation.value === ANIMATION_STATES.SLEEP || mood.value === MOOD_STATES.SLEEPY) {
-      return EXPRESSION_STICKERS.sleepy
-    }
-    return EXPRESSION_STICKERS.normal
+  const currentExpression = computed(() => EXPRESSION_STICKERS[getActionConfig(currentAnimation.value)?.expression] || EXPRESSION_STICKERS.normal)
+
+  const scheduler = new PetActionScheduler(animManager, {
+    onChange(id, config) {
+      actionRevision.value++
+      currentAnimation.value = id
+      mood.value = config.mood || MOOD_STATES.NORMAL
+      resetAutoSleepTimer()
+    },
+    onError(id) { console.warn(`桌宠动作素材加载失败: ${id}`) },
   })
 
   function setScale(level) {
-    scaleLevel.value = level
-  }
-
-  // 根据动作同步情绪状态
-  function updateMoodByAction(actionId) {
-    if (actionId === ANIMATION_STATES.HAPPY) {
-      mood.value = MOOD_STATES.HAPPY
-    } else if (actionId === ANIMATION_STATES.SHY) {
-      mood.value = MOOD_STATES.SHY
-    } else if (actionId === ANIMATION_STATES.SURPRISED) {
-      mood.value = MOOD_STATES.ALERT
-    } else if (actionId === ANIMATION_STATES.WORKING) {
-      mood.value = MOOD_STATES.WORKING
-    } else if (actionId === ANIMATION_STATES.SLEEP) {
-      mood.value = MOOD_STATES.SLEEPY
-    } else {
-      mood.value = MOOD_STATES.NORMAL
-    }
+    if (['mini', 'normal', 'large'].includes(level)) scaleLevel.value = level
   }
 
   // 重置挂机自动休眠计时（工作中不触发休眠；鼠标离开或无交互超过 2 分钟进入睡眠）
@@ -83,53 +62,18 @@ export function usePetState() {
     }, 120000) // 2 分钟 = 120,000 毫秒
   }
 
-  /**
-   * 切换播放指定动作
-   */
-  function playAction(actionId, durationMs = 0) {
-    const nextAction = isToolboxWorking.value ? ANIMATION_STATES.WORKING : ANIMATION_STATES.IDLE
-    playActionWithNext(actionId, durationMs, nextAction)
+  function playAction(actionId, durationMs, options = {}) {
+    return scheduler.play(actionId, durationMs, options)
   }
 
-  function playActionWithNext(actionId, durationMs = 0, nextAction = ANIMATION_STATES.IDLE) {
-    if (tempActionTimer) {
-      clearTimeout(tempActionTimer)
-      tempActionTimer = null
-    }
-
-    currentAnimation.value = actionId
-    updateMoodByAction(actionId)
-    animManager.setAnimation(actionId)
-
-    if (durationMs > 0) {
-      tempActionTimer = setTimeout(() => {
-        currentAnimation.value = nextAction
-        updateMoodByAction(nextAction)
-        animManager.setAnimation(nextAction)
-        if (nextAction !== ANIMATION_STATES.WORKING) {
-          resetAutoSleepTimer()
-        }
-      }, durationMs)
-    } else if (actionId !== ANIMATION_STATES.WORKING) {
-      resetAutoSleepTimer()
-    }
+  function playSequence(steps, options = {}) {
+    return scheduler.playSequence(steps, options)
   }
 
-  /**
-   * 联动工具箱主窗口状态
-   * 当打开工具箱时进入 working 工作状态，隐藏/退出时切回 idle
-   */
   function setToolboxWorking(active) {
-    isToolboxWorking.value = active
-    if (active) {
-      if (autoSleepTimer) clearTimeout(autoSleepTimer)
-      playActionWithNext(ANIMATION_STATES.WORKING, 0)
-    } else {
-      if (currentAnimation.value === ANIMATION_STATES.WORKING) {
-        playActionWithNext(ANIMATION_STATES.IDLE, 0)
-      }
-      resetAutoSleepTimer()
-    }
+    isToolboxWorking.value = Boolean(active)
+    scheduler.setWorking(active)
+    resetAutoSleepTimer()
   }
 
   /**
@@ -184,7 +128,7 @@ export function usePetState() {
   function triggerPoke() {
     // 1. 如果角色正在睡觉，轻戳触发唤醒跳跃欢呼动作 (持续 2.6 秒后回归对应状态)
     if (currentAnimation.value === ANIMATION_STATES.SLEEP) {
-      playAction(ANIMATION_STATES.HAPPY, 2600)
+      playAction(ANIMATION_STATES.WAVE, undefined, { force: true, priority: 50 })
       return 'wake'
     }
 
@@ -195,7 +139,7 @@ export function usePetState() {
       ANIMATION_STATES.SURPRISED,
     ]
     const chosen = pokeActions[Math.floor(Math.random() * pokeActions.length)]
-    playAction(chosen, 2600)
+    playAction(chosen, 2600, { force: true, priority: 50 })
     return chosen
   }
 
@@ -205,30 +149,21 @@ export function usePetState() {
       currentFrameSrc.value = src
     })
 
-    animManager.on('stateChange', ({ name }) => {
-      currentAnimation.value = name
-    })
-
-    animManager.on('loadProgress', ({ progress }) => {
-      if (progress >= 1.0) {
-        isPreloaded.value = true
-      }
-    })
-
-    // 默认启动 8 帧平滑待机循环，并启动挂机 2 分钟休眠倒计时
-    animManager.setAnimation(ANIMATION_STATES.IDLE)
+    animManager.preloadEssentialAssets().then((success) => { isPreloaded.value = success })
+    scheduler.restore()
     resetAutoSleepTimer()
   })
 
   onUnmounted(() => {
-    if (tempActionTimer) clearTimeout(tempActionTimer)
     if (autoSleepTimer) clearTimeout(autoSleepTimer)
+    scheduler.destroy()
     animManager.destroy()
   })
 
   return {
     animManager,
     currentAnimation,
+    actionRevision,
     currentFrameSrc,
     mood,
     isPreloaded,
@@ -239,6 +174,7 @@ export function usePetState() {
     setToolboxWorking,
     setScale,
     playAction,
+    playSequence,
     triggerPoke,
     resetAutoSleepTimer,
     savePosition,

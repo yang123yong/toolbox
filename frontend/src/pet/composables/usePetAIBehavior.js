@@ -16,7 +16,7 @@
  */
 
 import { ref, onMounted, onUnmounted } from 'vue'
-import { ANIMATION_STATES } from '../config/petConfig.js'
+import { ANIMATION_STATES, getActionConfig } from '../config/petConfig.js'
 
 export function usePetAIBehavior(petState, interaction, options = {}) {
   const { aiConfig, isAIChatOpen } = options
@@ -24,51 +24,25 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
   // 上次自言自语时间戳
   let lastMonologueTime = 0
   let loopTimer = null
+  let greetingTimer = null
+  let disposed = false
   const isDeciding = ref(false)
 
   /**
    * 执行动作意图 (Action Protocol Dispatcher)
    * @param {Object} intent 动作意图对象
    */
-  function executePetAction(intent) {
+  function executePetAction(intent, { allowSpeech = false } = {}) {
     if (!intent) return
 
-    const action = intent.action || 'happy'
-    const speech = intent.speech || ''
-    const durationMs = intent.durationMs || 3800
-
-    // 1. 映射动画枚举
-    let targetAnim = ANIMATION_STATES.HAPPY
-    switch (action) {
-      case 'idle':
-        targetAnim = ANIMATION_STATES.IDLE
-        break
-      case 'happy':
-        targetAnim = ANIMATION_STATES.HAPPY
-        break
-      case 'shy':
-        targetAnim = ANIMATION_STATES.SHY
-        break
-      case 'surprised':
-        targetAnim = ANIMATION_STATES.SURPRISED
-        break
-      case 'working':
-        targetAnim = ANIMATION_STATES.WORKING
-        break
-      case 'sleep':
-        targetAnim = ANIMATION_STATES.SLEEP
-        break
-      default:
-        targetAnim = ANIMATION_STATES.HAPPY
-    }
-
-    // 2. 调度小脑动作播放
-    petState.playAction(targetAnim, durationMs)
-
-    // 3. 弹出气泡台词
-    if (speech) {
-      interaction.showSpeech(speech, durationMs)
-    }
+    const config = getActionConfig(intent.action)
+    if (!config?.enabled || !config.aiEnabled) return false
+    const durationMs = Number.isFinite(intent.durationMs)
+      ? Math.max(500, Math.min(10000, intent.durationMs))
+      : (config.durationMs || 3800)
+    const accepted = petState.playAction(config.id, durationMs, { priority: 15 })
+    if ((accepted || allowSpeech) && intent.speech) interaction.showSpeech(intent.speech, durationMs)
+    return accepted
   }
 
   /**
@@ -79,9 +53,11 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
   async function triggerAIMonologue(reason = 'idle', extraContext = '') {
     // 互斥与冷却判定
     if (isAIChatOpen?.value) return // 正在对话时不打扰
+    if (petState.currentAnimation.value === ANIMATION_STATES.SLEEP && reason !== 'poke') return
     if (aiConfig?.value?.enabled === false) return
     if (aiConfig?.value?.enableAutonomousPet === false) return
 
+    const revisionAtRequest = petState.actionRevision.value
     const now = Date.now()
     if (reason === 'idle' && now - lastMonologueTime < 45 * 1000) {
       return // 闲置自言自语至少间隔 45 秒
@@ -93,9 +69,10 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
     try {
       if (window?.go?.main?.App?.DecidePetBehavior) {
         const intent = await window.go.main.App.DecidePetBehavior(reason, extraContext)
-        if (intent && !isAIChatOpen?.value) {
+        if (!disposed && intent && !isAIChatOpen?.value && aiConfig?.value?.enabled !== false &&
+            aiConfig?.value?.enableAutonomousPet !== false && petState.actionRevision.value === revisionAtRequest) {
           lastMonologueTime = Date.now()
-          executePetAction(intent)
+          executePetAction(intent, { allowSpeech: reason === 'poke' })
         }
       }
     } catch (err) {
@@ -109,13 +86,12 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
    * 戳一戳联动 AI 反应 (高频点击走小脑，偶发带来 AI 独特反应)
    */
   function handlePokeAI() {
+    // Always acknowledge locally, including the confirmation of a rest reminder.
+    interaction.handlePoke()
     const isSpecial = Math.random() < 0.8 // 80% 概率获得 AI 专属灵动台词
     if (isSpecial && !isDeciding.value && aiConfig?.value?.enabled !== false && aiConfig?.value?.enableAutonomousPet !== false) {
       // 关键体验优化：先由小脑即时触发身体物理反馈 (0ms 无延迟)，再异步由 AI 呈现独创台词
-      petState.triggerPoke()
       triggerAIMonologue('poke')
-    } else {
-      interaction.handlePoke()
     }
   }
 
@@ -139,7 +115,7 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
       }
 
       await triggerAIMonologue(reason)
-      scheduleNextTick()
+      if (!disposed) scheduleNextTick()
     }, nextInterval)
   }
 
@@ -156,7 +132,7 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
 
   onMounted(() => {
     // 启动 30 秒后进行首次环境感知问候 (若此时未打开对话)
-    setTimeout(() => {
+    greetingTimer = setTimeout(() => {
       const hour = new Date().getHours()
       if (hour >= 23 || hour < 5) {
         triggerAIMonologue('night')
@@ -167,6 +143,8 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
   })
 
   onUnmounted(() => {
+    disposed = true
+    if (greetingTimer) clearTimeout(greetingTimer)
     stopAutonomousLoop()
   })
 

@@ -10,7 +10,7 @@
 import { onMounted, onUnmounted, ref, computed, watch } from 'vue'
 import { WindowSetSize } from '@wailsjs/runtime/runtime'
 import '@/pet/styles/pet.css'
-import { ANIMATION_STATES } from '../config/petConfig.js'
+import { ANIMATION_STATES, getActionConfig } from '../config/petConfig.js'
 import { usePetState } from '../composables/usePetState.js'
 import { usePetInteraction } from '../composables/usePetInteraction.js'
 import { usePetAIBehavior } from '../composables/usePetAIBehavior.js'
@@ -112,22 +112,22 @@ function toggleAIChat() {
 }
 
 function handleAIStart() {
-  petState.playAction(ANIMATION_STATES.WORKING, 0)
+  petState.playAction(ANIMATION_STATES.WORKING, 0, { force: true, priority: 60 })
 }
 
 function handleAIResponse(msg) {
-  let nextAnim = ANIMATION_STATES.HAPPY
+  let nextAnim = ANIMATION_STATES.NOD
   if (msg?.mood === 'shy') nextAnim = ANIMATION_STATES.SHY
   else if (msg?.mood === 'alert') nextAnim = ANIMATION_STATES.SURPRISED
   else if (msg?.mood === 'working') nextAnim = ANIMATION_STATES.WORKING
 
-  petState.playAction(nextAnim, 3200)
+  petState.playAction(nextAnim, getActionConfig(nextAnim).durationMs || 3200, { force: true, priority: 60 })
   const shortText = msg?.content ? (msg.content.length > 26 ? msg.content.substring(0, 24) + '...' : msg.content) : '收到啦！'
   interaction.showSpeech(shortText, 3500)
 }
 
 function handleAIError() {
-  petState.playAction(ANIMATION_STATES.SURPRISED, 3200)
+  petState.playAction(ANIMATION_STATES.SURPRISED, 3200, { force: true, priority: 60 })
   interaction.showSpeech('唔...连接出错了，检查下设置中心吧', 3500)
 }
 

@@ -449,7 +449,7 @@ func inferMood(content string) string {
 
 // PetBehaviorIntent 描述由 AI 决策下发的桌宠自主灵动行为与台词气泡
 type PetBehaviorIntent struct {
-	Action     string `json:"action"`     // "idle" | "happy" | "shy" | "surprised" | "working" | "sleep"
+	Action     string `json:"action"`     // 动作 ID，来源于 pet_actions.json
 	Expression string `json:"expression"` // "normal" | "happy" | "shy" | "surprised" | "sleepy"
 	Speech     string `json:"speech"`     // 10~25 字简短气泡台词
 	Mood       string `json:"mood"`       // "happy" | "shy" | "alert" | "working" | "sleepy" | "normal"
@@ -504,7 +504,7 @@ func (s *Service) DecidePetBehavior(triggerReason, extraContext string) *PetBeha
 		scenario = "你自己在桌面上发呆闲坐了一会儿，想自言自语说一句心里话或伸个懒腰"
 	}
 
-	systemPrompt := "你是桌面萌宠「悠悠」，一位元气可爱、科技感满满、贴心又带一点小傲娇的少女助手。请根据当前情境，输出一句10~22字以内的自言自语台词，并搭配身体动作。必须输出严格的单行纯JSON对象：{\"action\":\"happy|shy|surprised|working|sleep|idle\",\"expression\":\"normal|happy|shy|surprised|sleepy\",\"speech\":\"台词内容\"}。严禁输出任何分析、解释或代码块标记。"
+	systemPrompt := "你是桌面萌宠「悠悠」，一位元气可爱、科技感满满、贴心又带一点小傲娇的少女助手。请根据当前情境，输出一句10~22字以内的自言自语台词，并搭配身体动作。" + petActionPrompt() + "严禁输出任何分析、解释或代码块标记。"
 
 	userPrompt := fmt.Sprintf("当前时间: %s。情境: %s。", timeDesc, scenario)
 	if extraContext != "" {
@@ -580,23 +580,21 @@ func (s *Service) parsePetIntent(raw string) *PetBehaviorIntent {
 		return nil
 	}
 
-	validActions := map[string]bool{
-		"idle": true, "happy": true, "shy": true,
-		"surprised": true, "working": true, "sleep": true,
-	}
 	validExpressions := map[string]bool{
 		"normal": true, "happy": true, "shy": true,
 		"surprised": true, "sleepy": true,
 	}
 
 	action := strings.ToLower(strings.TrimSpace(parsed.Action))
-	if !validActions[action] {
+	definition, exists := petActions[action]
+	if !exists || !definition.AIEnabled || !definition.Enabled {
 		action = "happy"
+		definition = petActions[action]
 	}
 
 	expr := strings.ToLower(strings.TrimSpace(parsed.Expression))
 	if !validExpressions[expr] {
-		expr = "happy"
+		expr = definition.Expression
 	}
 
 	speech := strings.TrimSpace(parsed.Speech)
@@ -607,7 +605,15 @@ func (s *Service) parsePetIntent(raw string) *PetBehaviorIntent {
 		Action:     action,
 		Expression: expr,
 		Speech:     speech,
-		Mood:       inferMood(speech),
-		DurationMs: 4000,
+		Mood:       definition.Mood,
+		DurationMs: petIntentDuration(definition),
 	}
+}
+
+// Autonomous intents are always temporary, including idle/working/sleep.
+func petIntentDuration(action petActionDefinition) int {
+	if action.DurationMs > 0 {
+		return action.DurationMs
+	}
+	return 4000
 }
