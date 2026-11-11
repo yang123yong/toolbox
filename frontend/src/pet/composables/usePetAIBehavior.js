@@ -102,7 +102,7 @@ export function usePetAIBehavior(petState, interaction, options = {}) {
   function handlePokeAI() {
     // Always acknowledge locally, including the confirmation of a rest reminder.
     interaction.handlePoke()
-    const isSpecial = Math.random() < 0.35 // 偶尔请求 AI，其余互动在本地即时回应
+    const isSpecial = Math.random() < 0.8 // 80% 概率触发 AI 灵动台词反应
     if (isSpecial && !isDeciding.value && aiConfig?.value?.enabled !== false && aiConfig?.value?.enableAutonomousPet !== false) {
       // 关键体验优化：先由小脑即时触发身体物理反馈 (0ms 无延迟)，再异步由 AI 呈现独创台词
       triggerAIMonologue('poke')
