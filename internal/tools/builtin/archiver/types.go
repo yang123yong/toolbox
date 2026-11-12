@@ -2,14 +2,15 @@ package archiver
 
 // Action 常量定义
 const (
-	ActionInspect              = "inspect"
-	ActionExtract              = "extract"
-	ActionCompress             = "compress"
-	ActionReadPreview          = "read-preview"
-	ActionSelectArchiveFile    = "select-archive-file"
-	ActionSelectDestDir        = "select-dest-dir"
+	ActionInspect               = "inspect"
+	ActionExtract               = "extract"
+	ActionExtractTemp           = "extract-temp"
+	ActionCompress              = "compress"
+	ActionReadPreview           = "read-preview"
+	ActionSelectArchiveFile     = "select-archive-file"
+	ActionSelectDestDir         = "select-dest-dir"
 	ActionSelectCompressSources = "select-compress-sources"
-	ActionSelectSaveArchive    = "select-save-archive"
+	ActionSelectSaveArchive     = "select-save-archive"
 )
 
 // Payload 前端调用入参载荷
@@ -23,6 +24,7 @@ type Payload struct {
 	Format           string   `json:"format,omitempty"`           // zip, tar.gz, tar.bz2
 	CompressionLevel string   `json:"compressionLevel,omitempty"` // store, fast, default, best
 	PreviewPath      string   `json:"previewPath,omitempty"`
+	InternalPath     string   `json:"internalPath,omitempty"`
 	DefaultDir       string   `json:"defaultDir,omitempty"`
 	DefaultName      string   `json:"defaultName,omitempty"`
 }
@@ -57,6 +59,13 @@ type ExtractResult struct {
 	SkippedCount   int    `json:"skippedCount"`
 	TargetDir      string `json:"targetDir"`
 	DurationMs     int64  `json:"durationMs"`
+}
+
+// SingleExtractResult 单文件临时解压结果（供代码编辑器或外部查看）
+type SingleExtractResult struct {
+	FilePath string `json:"filePath"` // 本地绝对路径
+	FileName string `json:"fileName"` // 文件名
+	Size     int64  `json:"size"`     // 字节数
 }
 
 // CompressResult 压缩创建执行结果

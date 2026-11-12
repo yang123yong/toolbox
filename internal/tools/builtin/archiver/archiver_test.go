@@ -227,3 +227,91 @@ func TestToolRunDispatch(t *testing.T) {
 		t.Fatalf("预期在缺失 archivePath 时报错，但成功返回")
 	}
 }
+
+func TestGBKZipEncodingAndExtractTemp(t *testing.T) {
+	tempDir := t.TempDir()
+	zipPath := filepath.Join(tempDir, "0903gbk_archive.zip")
+
+	// 1. 手动写入带有 GBK 编码目录名的 ZIP 包
+	outFile, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatalf("创建 ZIP 失败: %v", err)
+	}
+
+	zw := zip.NewWriter(outFile)
+	// GBK 编码: "0903数据库/mes_boot.sql"
+	// "数": 0xca 0xfd, "据": 0xbe 0xdd, "库": 0xbf 0xe2
+	gbkName := "0903\xca\xfd\xbe\xdd\xbf\xe2/mes_boot.sql"
+	h := &zip.FileHeader{
+		Name:    gbkName,
+		Method:  zip.Deflate,
+		NonUTF8: true,
+	}
+	w, err := zw.CreateHeader(h)
+	if err != nil {
+		t.Fatalf("创建 GBK 条目失败: %v", err)
+	}
+	sqlContent := "CREATE TABLE `sys_user` (`id` int(11) NOT NULL);"
+	if _, err := w.Write([]byte(sqlContent)); err != nil {
+		t.Fatalf("写入内容失败: %v", err)
+	}
+	zw.Close()
+	outFile.Close()
+
+	// 2. 测试 InspectArchive 正确解码为 UTF-8 "0903数据库/mes_boot.sql"
+	inspectRes, err := InspectArchive(zipPath)
+	if err != nil {
+		t.Fatalf("InspectArchive 失败: %v", err)
+	}
+
+	var foundDecodedEntry bool
+	for _, e := range inspectRes.Entries {
+		if strings.Contains(e.Path, "0903数据库/mes_boot.sql") {
+			foundDecodedEntry = true
+			if strings.Contains(e.Path, "\ufffd") {
+				t.Fatalf("路径中包含 UTF-8 替换符乱码: %s", e.Path)
+			}
+		}
+	}
+	if !foundDecodedEntry {
+		t.Fatalf("未成功将 GBK 路径解码为 0903数据库/mes_boot.sql, 实际条目: %+v", inspectRes.Entries)
+	}
+
+	// 3. 测试 ReadPreview 通过解码后的路径能准确读取
+	prevRes, err := ReadPreview(zipPath, "0903数据库/mes_boot.sql")
+	if err != nil {
+		t.Fatalf("ReadPreview 无法找到解码后的文件: %v", err)
+	}
+	if prevRes.Content != sqlContent {
+		t.Fatalf("ReadPreview 内容不匹配: %s", prevRes.Content)
+	}
+
+	// 4. 测试 ExtractSingleFileToTemp 临时解压为独立文件（供代码编辑器打开）
+	singleRes, err := ExtractSingleFileToTemp(zipPath, "0903数据库/mes_boot.sql")
+	if err != nil {
+		t.Fatalf("ExtractSingleFileToTemp 失败: %v", err)
+	}
+	if singleRes.FileName != "mes_boot.sql" {
+		t.Errorf("期望文件名 mes_boot.sql, 实际: %s", singleRes.FileName)
+	}
+	diskContent, err := os.ReadFile(singleRes.FilePath)
+	if err != nil || string(diskContent) != sqlContent {
+		t.Fatalf("临时解压文件内容错误: %v, content: %s", err, string(diskContent))
+	}
+
+	// 5. 测试 ActionExtractTemp 经由 Tool.Run 正常分发
+	tool := New()
+	runPayload, _ := json.Marshal(Payload{
+		Action:       ActionExtractTemp,
+		ArchivePath:  zipPath,
+		InternalPath: "0903数据库/mes_boot.sql",
+	})
+	resAny, err := tool.Run(context.Background(), string(runPayload))
+	if err != nil {
+		t.Fatalf("ActionExtractTemp Run 调度失败: %v", err)
+	}
+	resObj, ok := resAny.(*SingleExtractResult)
+	if !ok || resObj.FilePath == "" {
+		t.Fatalf("调度返回类型不正确: %+v", resAny)
+	}
+}

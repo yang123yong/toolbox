@@ -66,6 +66,16 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		}
 		return ExtractArchive(p.ArchivePath, p.TargetDir, p.SelectedFiles, p.Overwrite)
 
+	case ActionExtractTemp:
+		internalPath := p.InternalPath
+		if internalPath == "" {
+			internalPath = p.PreviewPath
+		}
+		if p.ArchivePath == "" || internalPath == "" {
+			return nil, fmt.Errorf("缺少归档文件路径或内部提取文件路径")
+		}
+		return ExtractSingleFileToTemp(p.ArchivePath, internalPath)
+
 	case ActionCompress:
 		if len(p.SourcePaths) == 0 {
 			return nil, fmt.Errorf("缺少待压缩的源文件或文件夹列表 (sourcePaths)")

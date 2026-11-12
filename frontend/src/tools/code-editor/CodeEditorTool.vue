@@ -5,6 +5,7 @@ import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useCodeEditor } from './composables/useCodeEditor.js'
 import { useCodeMirror } from './composables/useCodeMirror.js'
+import { getAndClearPendingOpenFile } from './composables/codeEditorBridge.js'
 import EditorTabBar from './components/EditorTabBar.vue'
 import EditorToolbar from './components/EditorToolbar.vue'
 import EditorStatusBar from './components/EditorStatusBar.vue'
@@ -249,18 +250,31 @@ onMounted(() => {
   // 4. 检查 Windows 资源管理器右键菜单状态
   checkContextMenuStatus()
 
-  // 5. 检查启动时是否有通过命令行或系统右键菜单传入的文件路径
-  if (window?.go?.main?.App?.GetStartupFile) {
+  // 5. 检查跨工具调度或启动时传入的文件路径
+  const pending = getAndClearPendingOpenFile()
+  if (pending) {
+    openFile(pending)
+  } else if (window?.go?.main?.App?.GetStartupFile) {
     window.go.main.App.GetStartupFile().then((filePath) => {
       if (filePath) {
         openFile(filePath)
       }
     })
   }
+
+  // 6. 监听跨工具即时打开文件通知
+  window.addEventListener('toolbox:code-editor-open-file', handleExternalOpenFile)
 })
+
+function handleExternalOpenFile(e) {
+  if (e.detail?.filePath) {
+    openFile(e.detail.filePath)
+  }
+}
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
+  window.removeEventListener('toolbox:code-editor-open-file', handleExternalOpenFile)
   if (themeObserver) {
     themeObserver.disconnect()
     themeObserver = null

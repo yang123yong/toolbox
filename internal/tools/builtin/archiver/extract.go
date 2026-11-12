@@ -5,9 +5,11 @@ import (
 	"archive/zip"
 	"compress/bzip2"
 	"compress/gzip"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -89,13 +91,14 @@ func extractZip(archivePath, targetDir string, filter map[string]bool, overwrite
 	var extracted, skipped int
 
 	for _, f := range zr.File {
-		cleanName := cleanArchivePath(f.Name)
+		decodedName := decodeZipEntryName(f)
+		cleanName := cleanArchivePath(decodedName)
 		if cleanName == "" {
 			continue
 		}
 
 		// 若指定了挑选文件，则判断是否匹配选中的文件或其父目录
-		if len(filter) > 0 && !isSelected(cleanName, filter) {
+		if len(filter) > 0 && !isSelected(cleanName, filter) && !isSelected(cleanArchivePath(f.Name), filter) {
 			continue
 		}
 
@@ -104,7 +107,7 @@ func extractZip(archivePath, targetDir string, filter map[string]bool, overwrite
 			return extracted, skipped, err
 		}
 
-		if f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/") {
+		if f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/") || strings.HasSuffix(decodedName, "/") {
 			if err := os.MkdirAll(destPath, 0755); err != nil {
 				return extracted, skipped, fmt.Errorf("创建目录失败 [%s]: %w", destPath, err)
 			}
@@ -180,12 +183,13 @@ func extractTar(archivePath, targetDir string, filter map[string]bool, overwrite
 			return extracted, skipped, fmt.Errorf("读取 TAR 节点失败: %w", err)
 		}
 
-		cleanName := cleanArchivePath(header.Name)
+		decodedName := decodeTarEntryName(header.Name)
+		cleanName := cleanArchivePath(decodedName)
 		if cleanName == "" {
 			continue
 		}
 
-		if len(filter) > 0 && !isSelected(cleanName, filter) {
+		if len(filter) > 0 && !isSelected(cleanName, filter) && !isSelected(cleanArchivePath(header.Name), filter) {
 			continue
 		}
 
@@ -194,7 +198,7 @@ func extractTar(archivePath, targetDir string, filter map[string]bool, overwrite
 			return extracted, skipped, err
 		}
 
-		if header.Typeflag == tar.TypeDir || strings.HasSuffix(header.Name, "/") {
+		if header.Typeflag == tar.TypeDir || strings.HasSuffix(header.Name, "/") || strings.HasSuffix(decodedName, "/") {
 			if err := os.MkdirAll(destPath, 0755); err != nil {
 				return extracted, skipped, fmt.Errorf("创建目录失败 [%s]: %w", destPath, err)
 			}
@@ -239,5 +243,125 @@ func isSelected(cleanPath string, filter map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// ExtractSingleFileToTemp 将压缩包中的单个文件解压到系统临时目录，供代码编辑器直接打开
+func ExtractSingleFileToTemp(archivePath, internalPath string) (*SingleExtractResult, error) {
+	cleanTarget := cleanArchivePath(internalPath)
+	if cleanTarget == "" || cleanTarget == "." {
+		return nil, fmt.Errorf("无效的内部文件路径: %s", internalPath)
+	}
+
+	// 生成基于压缩包路径哈希的独立临时目录，避免重名冲突
+	hashBytes := sha256.Sum256([]byte(archivePath))
+	hashStr := fmt.Sprintf("%x", hashBytes[:6])
+	tempDir := filepath.Join(os.TempDir(), "toolbox_preview", hashStr)
+	if err := os.MkdirAll(tempDir, 0755); err != nil {
+		return nil, fmt.Errorf("创建临时解压目录失败: %w", err)
+	}
+
+	destPath, err := sanitizeExtractPath(tempDir, cleanTarget)
+	if err != nil {
+		return nil, err
+	}
+
+	format := detectFormat(archivePath)
+	switch format {
+	case "zip":
+		zr, err := zip.OpenReader(archivePath)
+		if err != nil {
+			return nil, fmt.Errorf("打开 ZIP 归档失败: %w", err)
+		}
+		defer zr.Close()
+
+		for _, f := range zr.File {
+			decodedName := decodeZipEntryName(f)
+			if cleanArchivePath(decodedName) == cleanTarget || cleanArchivePath(f.Name) == cleanTarget {
+				if f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/") || strings.HasSuffix(decodedName, "/") {
+					return nil, fmt.Errorf("所选条目是目录，不支持直接作为代码文件打开")
+				}
+				if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
+					return nil, fmt.Errorf("创建父目录失败: %w", err)
+				}
+				rc, err := f.Open()
+				if err != nil {
+					return nil, fmt.Errorf("读取压缩包条目失败: %w", err)
+				}
+				defer rc.Close()
+
+				outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode()&0777)
+				if err != nil {
+					return nil, fmt.Errorf("创建临时文件失败: %w", err)
+				}
+				size, copyErr := io.Copy(outFile, rc)
+				outFile.Close()
+				if copyErr != nil {
+					return nil, fmt.Errorf("写入临时文件失败: %w", copyErr)
+				}
+				_ = os.Chtimes(destPath, f.Modified, f.Modified)
+				return &SingleExtractResult{
+					FilePath: destPath,
+					FileName: path.Base(cleanTarget),
+					Size:     size,
+				}, nil
+			}
+		}
+
+	case "tar", "tar.gz", "tar.bz2":
+		file, err := os.Open(archivePath)
+		if err != nil {
+			return nil, fmt.Errorf("打开归档文件失败: %w", err)
+		}
+		defer file.Close()
+
+		var reader io.Reader = file
+		if format == "tar.gz" {
+			gr, err := gzip.NewReader(file)
+			if err != nil {
+				return nil, fmt.Errorf("解压 GZIP 数据流失败: %w", err)
+			}
+			defer gr.Close()
+			reader = gr
+		} else if format == "tar.bz2" {
+			reader = bzip2.NewReader(file)
+		}
+
+		tr := tar.NewReader(reader)
+		for {
+			header, err := tr.Next()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return nil, fmt.Errorf("读取 TAR 节点失败: %w", err)
+			}
+			decodedName := decodeTarEntryName(header.Name)
+			if cleanArchivePath(decodedName) == cleanTarget || cleanArchivePath(header.Name) == cleanTarget {
+				if header.Typeflag == tar.TypeDir || strings.HasSuffix(header.Name, "/") || strings.HasSuffix(decodedName, "/") {
+					return nil, fmt.Errorf("所选条目是目录，不支持直接作为代码文件打开")
+				}
+				if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
+					return nil, fmt.Errorf("创建父目录失败: %w", err)
+				}
+				outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, os.FileMode(header.Mode)&0777)
+				if err != nil {
+					return nil, fmt.Errorf("创建临时文件失败: %w", err)
+				}
+				size, copyErr := io.Copy(outFile, tr)
+				outFile.Close()
+				if copyErr != nil {
+					return nil, fmt.Errorf("写入临时文件失败: %w", copyErr)
+				}
+				_ = os.Chtimes(destPath, header.ModTime, header.ModTime)
+				return &SingleExtractResult{
+					FilePath: destPath,
+					FileName: path.Base(cleanTarget),
+					Size:     size,
+				}, nil
+			}
+		}
+	}
+
+	return nil, fmt.Errorf("未在压缩包中找到文件: %s", internalPath)
 }
 

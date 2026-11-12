@@ -14,16 +14,37 @@ const props = defineProps({
 const emit = defineEmits([
   'enter-dir',
   'preview-file',
+  'open-in-editor',
   'toggle-select',
   'toggle-select-all',
   'open-archive',
 ])
 
+function isImageEntry(entry) {
+  if (!entry || entry.isDir) return false
+  const name = (entry.name || '').toLowerCase()
+  return (
+    name.endsWith('.png') ||
+    name.endsWith('.jpg') ||
+    name.endsWith('.jpeg') ||
+    name.endsWith('.svg') ||
+    name.endsWith('.gif') ||
+    name.endsWith('.webp') ||
+    name.endsWith('.bmp') ||
+    name.endsWith('.ico')
+  )
+}
+
 function handleRowDoubleClick(entry) {
   if (entry.isDir) {
     emit('enter-dir', entry.path)
   } else {
-    emit('preview-file', entry)
+    // 图片默认触发流式预览弹窗，其余代码/SQL/文本等直接提取并进入代码与文件编辑器
+    if (isImageEntry(entry)) {
+      emit('preview-file', entry)
+    } else {
+      emit('open-in-editor', entry)
+    }
   }
 }
 
@@ -122,6 +143,24 @@ function getFileIcon(entry) {
                   :class="{ 'icon-dir': entry.isDir }"
                 />
                 <span class="entry-name-text" :title="entry.path">{{ entry.name }}</span>
+                <div v-if="!entry.isDir" class="row-actions" @click.stop>
+                  <button
+                    class="row-action-btn"
+                    type="button"
+                    title="解压并在代码编辑器中打开"
+                    @click="emit('open-in-editor', entry)"
+                  >
+                    <IconBase name="code" :size="12" />
+                  </button>
+                  <button
+                    class="row-action-btn"
+                    type="button"
+                    title="即时预览"
+                    @click="emit('preview-file', entry)"
+                  >
+                    <IconBase name="eye" :size="12" />
+                  </button>
+                </div>
               </div>
             </td>
 

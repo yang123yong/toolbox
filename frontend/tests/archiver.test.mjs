@@ -1,6 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { useArchiver, formatBytes } from '../src/tools/archiver/composables/useArchiver.js'
+import { getAndClearPendingOpenFile } from '../src/tools/code-editor/composables/codeEditorBridge.js'
+
+const eventListeners = new Map()
+globalThis.window = {
+  addEventListener(event, fn) {
+    if (!eventListeners.has(event)) eventListeners.set(event, [])
+    eventListeners.get(event).push(fn)
+  },
+  removeEventListener(event, fn) {
+    if (eventListeners.has(event)) {
+      const arr = eventListeners.get(event).filter((f) => f !== fn)
+      eventListeners.set(event, arr)
+    }
+  },
+  dispatchEvent(event) {
+    const list = eventListeners.get(event.type) || []
+    for (const fn of list) fn(event)
+    return true
+  },
+}
 
 test('formatBytes utility formats human-readable file sizes correctly', () => {
   assert.equal(formatBytes(0), '0 B')
@@ -205,5 +225,46 @@ test('archiver extract and compress modal execution flows', async () => {
   assert.deepEqual(compressCalledWith.sourcePaths, ['D:/data/docs'])
   assert.equal(compressCalledWith.compressionLevel, 'best')
   assert.equal(arch.compressModal.value.visible, false)
+})
+
+test('archiver openInEditor extracts single file to temp and notifies editor', async () => {
+  let extractTempPayload = null
+  let toolOpenedDetail = null
+
+  // 模拟 window 事件系统
+  globalThis.window.addEventListener('toolbox:open-tool', (e) => {
+    toolOpenedDetail = e.detail
+  })
+
+  const arch = useArchiver({
+    runTool: async (payload) => {
+      if (payload.action === 'extract-temp') {
+        extractTempPayload = payload
+        return {
+          filePath: 'C:/Users/temp/mes_boot.sql',
+          fileName: 'mes_boot.sql',
+          size: 1024,
+        }
+      }
+      return null
+    },
+  })
+
+  arch.archivePath.value = 'D:/test/0903数据库.zip'
+  const entry = {
+    path: '0903数据库/mes_boot.sql',
+    name: 'mes_boot.sql',
+    isDir: false,
+    size: 1024,
+  }
+
+  await arch.openInEditor(entry)
+
+  assert.equal(extractTempPayload.action, 'extract-temp')
+  assert.equal(extractTempPayload.archivePath, 'D:/test/0903数据库.zip')
+  assert.equal(extractTempPayload.internalPath, '0903数据库/mes_boot.sql')
+  assert.equal(toolOpenedDetail.id, 'code-editor')
+  assert.equal(toolOpenedDetail.filePath, 'C:/Users/temp/mes_boot.sql')
+  assert.equal(getAndClearPendingOpenFile(), 'C:/Users/temp/mes_boot.sql')
 })
 

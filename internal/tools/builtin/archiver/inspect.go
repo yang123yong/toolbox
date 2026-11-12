@@ -66,12 +66,13 @@ func inspectZip(archivePath string, fi os.FileInfo) (*InspectResult, error) {
 	dirSet := make(map[string]bool)
 
 	for _, f := range zr.File {
-		cleanPath := cleanArchivePath(f.Name)
+		decodedName := decodeZipEntryName(f)
+		cleanPath := cleanArchivePath(decodedName)
 		if cleanPath == "" || cleanPath == "." {
 			continue
 		}
 
-		isDir := f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/")
+		isDir := f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/") || strings.HasSuffix(decodedName, "/")
 		if isDir {
 			cleanPath = strings.TrimSuffix(cleanPath, "/")
 			dirSet[cleanPath] = true
@@ -174,12 +175,13 @@ func inspectTar(archivePath string, fi os.FileInfo, format string) (*InspectResu
 			return nil, fmt.Errorf("读取 TAR 头部失败: %w", err)
 		}
 
-		cleanPath := cleanArchivePath(header.Name)
+		decodedName := decodeTarEntryName(header.Name)
+		cleanPath := cleanArchivePath(decodedName)
 		if cleanPath == "" || cleanPath == "." {
 			continue
 		}
 
-		isDir := header.Typeflag == tar.TypeDir || strings.HasSuffix(header.Name, "/")
+		isDir := header.Typeflag == tar.TypeDir || strings.HasSuffix(header.Name, "/") || strings.HasSuffix(decodedName, "/")
 		if isDir {
 			cleanPath = strings.TrimSuffix(cleanPath, "/")
 			dirSet[cleanPath] = true

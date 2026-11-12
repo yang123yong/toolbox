@@ -1,5 +1,6 @@
 // useArchiver.js: 压缩与解压归档管理器核心逻辑 Composable
 import { ref, computed } from 'vue'
+import { setPendingOpenFile } from '../../code-editor/composables/codeEditorBridge.js'
 
 export function useArchiver({ runTool }) {
   // 当前打开的归档状态
@@ -342,6 +343,37 @@ export function useArchiver({ runTool }) {
     }
   }
 
+  // 提取单个文件并直接使用代码与文件编辑器打开
+  async function openInEditor(entry) {
+    if (!entry || entry.isDir) return
+    statusMessage.value = `正在解压并准备打开 ${entry.name}...`
+    try {
+      const res = await runTool({
+        action: 'extract-temp',
+        archivePath: archivePath.value,
+        internalPath: entry.path,
+      })
+      if (res && res.filePath) {
+        statusMessage.value = `已提取 ${entry.name}，正在通过代码与文件编辑器打开...`
+        setPendingOpenFile(res.filePath)
+        window.dispatchEvent(
+          new CustomEvent('toolbox:open-tool', {
+            detail: { id: 'code-editor', filePath: res.filePath },
+          })
+        )
+        window.dispatchEvent(
+          new CustomEvent('toolbox:code-editor-open-file', {
+            detail: { filePath: res.filePath },
+          })
+        )
+      } else {
+        statusMessage.value = `提取文件失败：未返回解压路径`
+      }
+    } catch (err) {
+      statusMessage.value = `提取打开失败: ${err.message || err}`
+    }
+  }
+
   return {
     // 状态
     archivePath,
@@ -380,6 +412,7 @@ export function useArchiver({ runTool }) {
     selectSaveArchive,
     executeCompress,
     openPreview,
+    openInEditor,
   }
 }
 

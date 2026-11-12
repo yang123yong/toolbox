@@ -12,7 +12,7 @@ const props = defineProps({
   error: { type: String, default: '' },
 })
 
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'open-in-editor'])
 
 const copied = ref(false)
 
@@ -77,7 +77,15 @@ async function copyContent() {
           <!-- 二进制或其他无法预览的格式 -->
           <div v-else class="preview-center-hint info">
             <IconBase name="box" :size="24" class="hint-icon" />
-            <span>该文件属于二进制或暂不支持预览的格式，请解压后使用对应软件查看</span>
+            <span>该文件暂不支持内联流式预览</span>
+            <button
+              class="arch-btn primary mt-2"
+              type="button"
+              @click="emit('open-in-editor', entry); emit('close')"
+            >
+              <IconBase name="code" :size="13" />
+              <span>解压并使用代码与文件编辑器打开</span>
+            </button>
           </div>
         </div>
 
@@ -98,7 +106,15 @@ async function copyContent() {
               <IconBase name="copy" :size="12" />
               <span>{{ copied ? '已复制！' : '复制全文' }}</span>
             </button>
-            <button class="arch-btn primary" type="button" @click="emit('close')">
+            <button
+              class="arch-btn primary"
+              type="button"
+              @click="emit('open-in-editor', entry); emit('close')"
+            >
+              <IconBase name="code" :size="12" />
+              <span>在代码编辑器中打开</span>
+            </button>
+            <button class="arch-btn" type="button" @click="emit('close')">
               关闭
             </button>
           </div>

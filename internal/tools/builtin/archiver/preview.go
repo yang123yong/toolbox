@@ -97,7 +97,7 @@ func readZipEntry(archivePath, target string) ([]byte, error) {
 	defer zr.Close()
 
 	for _, f := range zr.File {
-		if cleanArchivePath(f.Name) == target {
+		if cleanArchivePath(decodeZipEntryName(f)) == target || cleanArchivePath(f.Name) == target {
 			rc, err := f.Open()
 			if err != nil {
 				return nil, fmt.Errorf("打开条目失败: %w", err)
@@ -141,7 +141,7 @@ func readTarEntry(archivePath, target, format string) ([]byte, error) {
 			return nil, fmt.Errorf("读取 TAR 条目失败: %w", err)
 		}
 
-		if cleanArchivePath(header.Name) == target {
+		if cleanArchivePath(decodeTarEntryName(header.Name)) == target || cleanArchivePath(header.Name) == target {
 			limitReader := io.LimitReader(tr, maxPreviewBytes)
 			return io.ReadAll(limitReader)
 		}

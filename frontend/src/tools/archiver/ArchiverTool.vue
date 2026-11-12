@@ -62,6 +62,7 @@ const {
   selectSaveArchive,
   executeCompress,
   openPreview,
+  openInEditor,
 } = useArchiver({
   runTool: (payload) => runner.run(payload),
 })
@@ -137,6 +138,7 @@ async function handleDrop(e) {
         :loading="loading"
         @enter-dir="enterDir"
         @preview-file="openPreview"
+        @open-in-editor="openInEditor"
         @toggle-select="toggleSelect"
         @toggle-select-all="toggleSelectAll"
         @open-archive="selectAndOpenArchive"
@@ -190,6 +192,7 @@ async function handleDrop(e) {
         :loading="previewModal.loading"
         :error="previewModal.error"
         @close="previewModal.visible = false"
+        @open-in-editor="openInEditor"
       />
     </div>
   </ToolLayout>
