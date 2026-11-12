@@ -1,8 +1,16 @@
 // 快捷记事本模态弹窗与右键菜单调度业务 Composable
 import { reactive, computed, onMounted, onUnmounted } from 'vue'
 
-export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner, triggerSave, flushSave }) {
+export function useNotepadModals({
+  state,
+  activeFile,
+  getNodeDisplayName,
+  runner,
+  triggerSave,
+  flushSave = async () => true,
+}) {
   const { run } = runner
+  const safeFlushSave = async () => (typeof flushSave === 'function' ? await flushSave() : true)
 
   const modals = reactive({
     // 重命名模态框
@@ -42,6 +50,19 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
       visible: false,
     },
 
+    // 通用二次确认模态框 (替代 window.confirm)
+    confirm: {
+      visible: false,
+      title: '确认提示',
+      message: '',
+      icon: 'alert',
+      confirmText: '确定',
+      cancelText: '取消',
+      isDanger: false,
+      onConfirm: null,
+      onCancel: null,
+    },
+
     // 右键上下文菜单
     contextMenu: {
       visible: false,
@@ -59,7 +80,8 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
 
   // ===================== 新建节点 =====================
   async function openCreateModal(type = 'file', parentId = '') {
-    if (!await flushSave()) return
+    closeContextMenu()
+    if (!await safeFlushSave()) return
     modals.create.draftId = ''
     modals.create.type = type
     modals.create.parentId = parentId
@@ -70,7 +92,7 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
 
   async function confirmCreate() {
     if (modals.create.draftId) {
-      if (await flushSave()) { modals.create.visible = false; modals.create.draftId = '' }
+      if (await safeFlushSave()) { modals.create.visible = false; modals.create.draftId = '' }
       else modals.create.error = '保存失败，内容已保留在当前窗口，请重试或导出'
       return
     }
@@ -126,7 +148,7 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
     if (type === 'file') state.activeId = newId
     modals.create.draftId = newId
     triggerSave()
-    if (await flushSave()) {
+    if (await safeFlushSave()) {
       modals.create.visible = false
       modals.create.draftId = ''
       modals.create.error = ''
@@ -135,6 +157,7 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
 
   // ===================== 重命名 =====================
   function openRenameModal(nodeId, defaultName = '') {
+    closeContextMenu()
     const node = state.nodes.find((n) => n.id === nodeId)
     if (!node) return
     modals.rename.nodeId = nodeId
@@ -178,7 +201,7 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
 
     node.name = finalName
     triggerSave()
-    if (await flushSave()) {
+    if (await safeFlushSave()) {
       modals.rename.visible = false
       modals.rename.error = ''
     } else modals.rename.error = '保存失败，重命名已保留为待保存更改，请重试'
@@ -186,6 +209,7 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
 
   // ===================== 移动目录 =====================
   function openMoveModal(nodeId) {
+    closeContextMenu()
     modals.move.nodeId = nodeId
     const node = state.nodes.find((n) => n.id === nodeId)
     modals.move.targetParentId = node ? node.parentId : ''
@@ -203,7 +227,8 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
 
   // ===================== 删除确认 =====================
   async function openDeleteModal(nodeId, deleteType = 'soft') {
-    if (!await flushSave()) return
+    closeContextMenu()
+    if (!await safeFlushSave()) return
     const node = state.nodes.find((n) => n.id === nodeId)
     if (!node) return
 
@@ -215,7 +240,7 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
     modals.delete.deleteType = deleteType
 
     if (deleteType === 'hard') {
-      if (!await flushSave()) return
+      if (!await safeFlushSave()) return
       if (isFolder && children.length > 0) {
         modals.delete.message = `确定要彻底删除目录「${displayName}」及其 ${children.length} 个子项吗？此操作将从磁盘永久销毁，不可恢复！`
       } else {
@@ -254,10 +279,11 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
     if (isFolder) collectChildren(nodeId)
 
     if (deleteType === 'hard') {
-      if (!await flushSave()) return
+      if (!await safeFlushSave()) return
       const res = await run({ action: 'hard-delete', id: nodeId, revision: state.revision }, `已彻底删除 ${getNodeDisplayName(node)}`)
       if (res && res.nodes) {
         state.nodes = res.nodes
+        state.revision = res.revision || state.revision
         if (res.trash) state.trash = res.trash
       }
       state.openTabs = state.openTabs.filter((id) => !idsToDelete.has(id))
@@ -278,7 +304,34 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
 
   // ===================== 回收站弹窗 =====================
   function openTrashModal() {
+    closeContextMenu()
     modals.trash.visible = true
+  }
+
+  // ===================== 通用二次确认弹窗 =====================
+  function openConfirmModal(options = {}) {
+    closeContextMenu()
+    modals.confirm.title = options.title || '操作确认'
+    modals.confirm.message = options.message || ''
+    modals.confirm.icon = options.icon || (options.isDanger ? 'alert' : 'info')
+    modals.confirm.confirmText = options.confirmText || '确定'
+    modals.confirm.cancelText = options.cancelText || '取消'
+    modals.confirm.isDanger = !!options.isDanger
+    modals.confirm.onConfirm = options.onConfirm || null
+    modals.confirm.onCancel = options.onCancel || null
+    modals.confirm.visible = true
+  }
+
+  function handleConfirmOk() {
+    const cb = modals.confirm.onConfirm
+    modals.confirm.visible = false
+    if (typeof cb === 'function') cb()
+  }
+
+  function handleConfirmCancel() {
+    const cb = modals.confirm.onCancel
+    modals.confirm.visible = false
+    if (typeof cb === 'function') cb()
   }
 
   // ===================== 上下文菜单 =====================
@@ -315,6 +368,9 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
     openDeleteModal,
     confirmDelete,
     openTrashModal,
+    openConfirmModal,
+    handleConfirmOk,
+    handleConfirmCancel,
     onContextMenu,
     closeContextMenu,
   }

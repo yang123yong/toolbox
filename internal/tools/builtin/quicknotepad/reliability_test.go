@@ -43,6 +43,28 @@ func TestExternalChangesRejectStaleSnapshot(t *testing.T) {
 	}
 }
 
+func TestForceSaveOverwritesConflict(t *testing.T) {
+	tool, loaded := testNotebook(t)
+	external := filepath.Join(tool.baseDir, "external.txt")
+	if err := os.WriteFile(external, []byte("external"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	loaded.Nodes[0].Content = "force overwrite edit"
+	if err := runNotebookSave(tool, loaded); err == nil {
+		t.Fatal("expected failure without force")
+	}
+	raw, err := json.Marshal(Payload{Action: ActionSaveAll, Revision: loaded.Revision, Nodes: loaded.Nodes, ActiveID: loaded.ActiveID, OpenTabs: loaded.OpenTabs, Force: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tool.Run(context.Background(), string(raw)); err != nil {
+		t.Fatalf("force save failed: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(tool.baseDir, loaded.Nodes[0].ID)); err != nil || string(data) != "force overwrite edit" {
+		t.Fatalf("note was not overwritten: %v, content: %s", err, string(data))
+	}
+}
+
 func TestInvalidTreeLeavesExistingNotesIntact(t *testing.T) {
 	tool, loaded := testNotebook(t)
 	original := loaded.Nodes[0]
@@ -79,7 +101,7 @@ func TestRestoreCollisionAndTraversalDoNotOverwrite(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tool.getTrashDir(), "123_"+name), []byte("trash"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tool.restoreFromTrash("123_"+name); err == nil {
+	if _, err := tool.restoreFromTrash("123_" + name); err == nil {
 		t.Fatal("restored over an existing note")
 	}
 	if _, err := tool.hardDeleteNode("../outside"); err == nil {

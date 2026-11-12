@@ -134,6 +134,10 @@ export function useNotepadState(runner) {
     return ''
   }
 
+  function hasUnsavedChanges() {
+    return loaded && changeVersion !== savedVersion
+  }
+
   // 加载数据
   async function loadData() {
     if (firstLoad && retainedDraft) {
@@ -148,7 +152,6 @@ export function useNotepadState(runner) {
       return
     }
     firstLoad = false
-    if (changeVersion !== savedVersion && !window.confirm('当前有未保存内容。重新加载前，请先复制或导出需要保留的内容。仍要重新加载吗？')) return
     state.loading = true
     const res = await run({ action: 'load' }, '已读取笔记本')
     state.loading = false
@@ -180,27 +183,35 @@ export function useNotepadState(runner) {
     }, 1200)
   }
 
-  function flushSave() {
+  function flushSave(force = false) {
     if (saveTimer) {
       clearTimeout(saveTimer)
       saveTimer = null
     }
-    if (!loaded || changeVersion === savedVersion) return Promise.resolve(true)
+    if (!force && (!loaded || changeVersion === savedVersion)) return Promise.resolve(true)
     if (activeFile.value) {
       activeFile.value.updatedAt = new Date().toLocaleString('zh-CN', { hour12: false })
     }
-    return saveData()
+    return saveData(force)
   }
 
-  async function saveData() {
-    if (saving) { await saving; return feedback.saveState === 'error' ? false : flushSave() }
-    if (!loaded || changeVersion === savedVersion) return true
+  async function saveData(force = false) {
+    if (saving) { await saving; return feedback.saveState === 'error' ? false : flushSave(force) }
+    if (!force && (!loaded || changeVersion === savedVersion)) return true
     saving = (async () => {
       const version = changeVersion
       feedback.saveState = 'saving'
       feedback.saveError = ''
       try {
-        const res = await silentRun({action: 'save-all', revision: state.revision, activeId: state.activeId, openTabs: [...state.openTabs], nodes: JSON.parse(JSON.stringify(state.nodes))}, {throwOnError: true})
+        const payload = {
+          action: 'save-all',
+          revision: state.revision,
+          activeId: state.activeId,
+          openTabs: [...state.openTabs],
+          nodes: JSON.parse(JSON.stringify(state.nodes)),
+        }
+        if (force) payload.force = true
+        const res = await silentRun(payload, {throwOnError: true})
         if (!res) throw new Error('保存失败，桌面后端未返回结果')
         state.revision = res.revision
         savedVersion = version
@@ -394,7 +405,6 @@ export function useNotepadState(runner) {
   }
 
   async function emptyTrash() {
-    if (!window.confirm('确定永久清空回收站吗？此操作不可撤销。')) return
     const res = await run({ action: 'empty-trash' }, '已清空回收站')
     if (res) state.trash = []
   }
@@ -450,7 +460,9 @@ export function useNotepadState(runner) {
 
   return {
     state,
+    feedback,
     activeFile,
+    hasUnsavedChanges,
     openTabFiles,
     treeChildrenMap,
     getChildren,

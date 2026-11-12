@@ -5,6 +5,7 @@ import RenameModal from './RenameModal.vue'
 import MoveModal from './MoveModal.vue'
 import DeleteModal from './DeleteModal.vue'
 import TrashModal from './TrashModal.vue'
+import ConfirmModal from './ConfirmModal.vue'
 
 defineProps({
   modals: {
@@ -32,6 +33,8 @@ const emit = defineEmits([
   'confirm-delete',
   'empty-trash',
   'restore-item',
+  'confirm-ok',
+  'confirm-cancel',
 ])
 </script>
 
@@ -74,6 +77,14 @@ const emit = defineEmits([
       @close="modals.trash.visible = false"
       @empty-trash="emit('empty-trash')"
       @restore-item="emit('restore-item', $event)"
+    />
+
+    <!-- 通用操作确认弹窗 (替代原生 window.confirm) -->
+    <ConfirmModal
+      v-if="modals.confirm"
+      :modal="modals.confirm"
+      @close="emit('confirm-cancel')"
+      @confirm="emit('confirm-ok')"
     />
   </div>
 </template>

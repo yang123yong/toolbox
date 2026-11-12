@@ -171,6 +171,54 @@ test('failed notebook saves retain the draft when switching away and back', asyn
   second.app.unmount()
 })
 
+test('notepad modals open and handle actions safely with or without flushSave', async () => {
+  const { useNotepadModals } = await import('../src/tools/quick-notepad/composables/useNotepadModals.js')
+  let flushed = false
+  const state = {
+    revision: 'r0',
+    nodes: [
+      { id: 'f1', parentId: '', type: 'file', name: 'demo.txt', content: 'hello' },
+      { id: 'dir1', parentId: '', type: 'folder', name: 'notes' },
+    ],
+    openTabs: ['f1'],
+    activeId: 'f1',
+  }
+  const runner = { run: async () => ({}) }
+  const modalsWithFlush = useNotepadModals({
+    state,
+    activeFile: { value: state.nodes[0] },
+    getNodeDisplayName: n => n.name,
+    runner,
+    triggerSave: () => {},
+    flushSave: async () => { flushed = true; return true },
+  })
+
+  await modalsWithFlush.openCreateModal('file')
+  assert.equal(flushed, true)
+  assert.equal(modalsWithFlush.modals.create.visible, true)
+  assert.equal(modalsWithFlush.modals.create.type, 'file')
+
+  await modalsWithFlush.openDeleteModal('f1', 'soft')
+  assert.equal(modalsWithFlush.modals.delete.visible, true)
+  assert.equal(modalsWithFlush.modals.delete.deleteType, 'soft')
+
+  // Verify resilience even if flushSave is omitted
+  const modalsWithoutFlush = useNotepadModals({
+    state,
+    activeFile: { value: state.nodes[0] },
+    getNodeDisplayName: n => n.name,
+    runner,
+    triggerSave: () => {},
+  })
+  await modalsWithoutFlush.openCreateModal('folder')
+  assert.equal(modalsWithoutFlush.modals.create.visible, true)
+  assert.equal(modalsWithoutFlush.modals.create.type, 'folder')
+
+  await modalsWithoutFlush.openDeleteModal('dir1', 'hard')
+  assert.equal(modalsWithoutFlush.modals.delete.visible, true)
+  assert.equal(modalsWithoutFlush.modals.delete.deleteType, 'hard')
+})
+
 test('hidden tools survive initialization while truly new tools appear', async () => {
   storage.clear()
   storage.set('toolbox.preferences.visible_tools_v3', JSON.stringify(['a']))

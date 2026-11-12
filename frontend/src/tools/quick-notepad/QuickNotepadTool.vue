@@ -36,7 +36,9 @@ const { theme } = usePreferences()
 const notepadState = useNotepadState(runner)
 const {
   state,
+  feedback,
   activeFile,
+  hasUnsavedChanges,
   openTabFiles,
   getChildren,
   getNodeDisplayName,
@@ -101,6 +103,7 @@ const notepadModals = useNotepadModals({
   getNodeDisplayName,
   runner,
   triggerSave,
+  flushSave,
 })
 const {
   modals,
@@ -114,7 +117,11 @@ const {
   openDeleteModal,
   confirmDelete,
   openTrashModal,
+  openConfirmModal,
+  handleConfirmOk,
+  handleConfirmCancel,
   onContextMenu,
+  closeContextMenu,
 } = notepadModals
 
 // 4. 文件导入触发
@@ -128,6 +135,56 @@ function copyContent() {
   if (activeFile.value) {
     copy(activeFile.value.content || '')
   }
+}
+
+async function handleManualSave() {
+  if (feedback.saveState === 'error') {
+    openConfirmModal({
+      title: '解决保存版本冲突',
+      message: '检测到当前笔记库存在版本冲突（外部程序或另一窗口修改了文件）。\n\n点击【强制覆盖保存】将以当前界面的内容为准，强制写入磁盘并生成新版本；\n点击【取消】可先点击“导出当前内容”备份或点击“重新加载”。',
+      icon: 'alert',
+      confirmText: '强制覆盖保存',
+      cancelText: '取消',
+      isDanger: false,
+      onConfirm: async () => {
+        await flushSave(true)
+      },
+    })
+    return
+  }
+  await flushSave(false)
+}
+
+function handleReload() {
+  if (hasUnsavedChanges()) {
+    openConfirmModal({
+      title: '重新加载笔记',
+      message: '当前有未保存的编辑内容。重新加载将从磁盘重新读取，未保存的修改将被放弃。\n\n如需保留当前内容，请点击【取消】并点击“保存 / 重试”或“导出当前内容”。\n\n确定要放弃未保存修改并重新加载吗？',
+      icon: 'alert',
+      confirmText: '放弃修改并重新加载',
+      cancelText: '取消',
+      isDanger: true,
+      onConfirm: () => {
+        loadData()
+      },
+    })
+    return
+  }
+  loadData()
+}
+
+function handleEmptyTrash() {
+  openConfirmModal({
+    title: '清空回收站',
+    message: '确定要永久清空回收站中的所有项目吗？此操作将物理删除文件，不可撤销！',
+    icon: 'flame',
+    confirmText: '永久清空',
+    cancelText: '取消',
+    isDanger: true,
+    onConfirm: () => {
+      emptyTrash()
+    },
+  })
 }
 
 onMounted(() => {
@@ -145,8 +202,8 @@ onMounted(() => {
     @open-doc="emit('open-doc', $event)"
   >
     <template #toolbar>
-      <button type="button" class="ghost" @click="flushSave">保存 / 重试</button>
-      <button type="button" class="ghost" @click="loadData">重新加载</button>
+      <button type="button" class="ghost" @click="handleManualSave">保存 / 重试</button>
+      <button type="button" class="ghost" @click="handleReload">重新加载</button>
       <button type="button" class="ghost" @click="exportFile('txt')">导出当前内容</button>
       <NotepadToolbar
         v-model:view-mode="state.viewMode"
@@ -221,13 +278,14 @@ onMounted(() => {
       :node="modals.contextMenu.node"
       @create-file="openCreateModal('file', $event)"
       @create-folder="openCreateModal('folder', $event)"
-      @open-folder="openStorageFolder"
-      @toggle-pin="togglePin"
+      @open-folder="closeContextMenu(); openStorageFolder()"
+      @toggle-pin="closeContextMenu(); togglePin($event)"
       @rename="openRenameModal"
       @move="openMoveModal"
-      @duplicate="duplicateNode"
+      @duplicate="closeContextMenu(); duplicateNode($event)"
       @delete-soft="openDeleteModal($event, 'soft')"
       @delete-hard="openDeleteModal($event, 'hard')"
+      @close="closeContextMenu"
     />
 
     <!-- 弹窗组件群聚合 -->
@@ -240,8 +298,10 @@ onMounted(() => {
       @save-rename="saveRename"
       @save-move="saveMove"
       @confirm-delete="confirmDelete"
-      @empty-trash="emptyTrash"
+      @empty-trash="handleEmptyTrash"
       @restore-item="restoreTrashItem"
+      @confirm-ok="handleConfirmOk"
+      @confirm-cancel="handleConfirmCancel"
     />
   </ToolLayout>
 </template>

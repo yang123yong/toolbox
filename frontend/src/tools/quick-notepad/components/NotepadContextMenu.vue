@@ -31,6 +31,7 @@ const emit = defineEmits([
   'duplicate',
   'delete-soft',
   'delete-hard',
+  'close',
 ])
 </script>
 
@@ -39,7 +40,7 @@ const emit = defineEmits([
     v-if="visible"
     class="context-menu"
     :style="{ left: x + 'px', top: y + 'px' }"
-    @click.stop
+    @click="emit('close')"
   >
     <div
       class="menu-item"
