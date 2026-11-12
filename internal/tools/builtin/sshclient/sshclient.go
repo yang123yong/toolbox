@@ -16,13 +16,17 @@ type Tool struct {
 	sessions      map[string]*SSHSession
 	ctx           context.Context
 	uploadCancels map[string]context.CancelFunc
+
+	pendingConfirmMu sync.Mutex
+	pendingConfirms  map[string]chan bool
 }
 
 // New 创建 SSH 工具实例
 func New() *Tool {
 	return &Tool{
-		sessions:      make(map[string]*SSHSession),
-		uploadCancels: make(map[string]context.CancelFunc),
+		sessions:        make(map[string]*SSHSession),
+		uploadCancels:   make(map[string]context.CancelFunc),
+		pendingConfirms: make(map[string]chan bool),
 	}
 }
 
@@ -112,7 +116,25 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	case ActionGetSysMonitor:
 		return t.getSysMonitor(p.SessionID)
 
+	case ActionConfirmHostKey:
+		return t.resolveConfirmHostKey(p.RequestID, p.Trust)
+
 	default:
 		return nil, fmt.Errorf("未知操作类型: %s", p.Action)
 	}
+}
+
+// resolveConfirmHostKey 将前端的主机密钥信任结果传递给挂起的 SSH 握手流程
+func (t *Tool) resolveConfirmHostKey(requestID string, trust bool) (any, error) {
+	t.pendingConfirmMu.Lock()
+	ch, ok := t.pendingConfirms[requestID]
+	t.pendingConfirmMu.Unlock()
+	if !ok {
+		return map[string]any{"ok": false, "message": "指纹确认请求已失效或不存在"}, nil
+	}
+	select {
+	case ch <- trust:
+	default:
+	}
+	return map[string]any{"ok": true}, nil
 }

@@ -19,6 +19,35 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
     return sessions.value.find((s) => s.id === activeSessionId.value) || null
   })
 
+  // 同步当前激活会话的状态到底部状态栏，确保连接成功或切换到正常会话时及时清除历史报错
+  function syncActiveFeedback() {
+    const cur = activeSession.value
+    if (!cur) {
+      const isConnecting = sessions.value.some(s => s.status === 'connecting')
+      if (!isConnecting) {
+        Object.assign(feedback, { status: 'idle', statusText: '就绪', error: '' })
+      }
+      return
+    }
+    if (cur.status === 'connected') {
+      Object.assign(feedback, { status: 'idle', statusText: '就绪', error: '' })
+    } else if (cur.status === 'connecting') {
+      Object.assign(feedback, { status: 'running', statusText: `正在连接 ${cur.title}…`, error: '' })
+    } else if (cur.status === 'disconnected' && cur.errorMessage) {
+      Object.assign(feedback, { status: 'error', statusText: cur.errorMessage, error: cur.errorMessage })
+    } else {
+      Object.assign(feedback, { status: 'idle', statusText: '就绪', error: '' })
+    }
+  }
+
+  watch(
+    () => [activeSessionId.value, sessions.value.map(s => `${s.id}:${s.status}:${s.errorMessage}`).join('|')],
+    () => {
+      syncActiveFeedback()
+    },
+    { immediate: true }
+  )
+
   // 建立新会话
   async function connectHost(hostConfig) {
     // 检查是否已有此主机的已连接会话，若有直接激活或新建
@@ -39,6 +68,7 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
 
     sessions.value.push(newSession)
     activeSessionId.value = tempSessionId
+    Object.assign(feedback, { status: 'running', statusText: `正在连接 ${newSession.title}…`, error: '' })
 
     try {
       const payload = {
@@ -68,11 +98,14 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
         targetSession.id = realSessionId
         targetSession.status = 'connected'
         targetSession.connectedAt = Date.now()
+        targetSession.errorMessage = ''
       }
       newSession.id = realSessionId
       newSession.status = 'connected'
       newSession.connectedAt = Date.now()
+      newSession.errorMessage = ''
       activeSessionId.value = realSessionId
+      Object.assign(feedback, { status: 'idle', statusText: '就绪', error: '' })
 
       // 注册 Wails 双向事件监听
       EventsOn(`ssh:output:${realSessionId}`, (base64Chunk) => {

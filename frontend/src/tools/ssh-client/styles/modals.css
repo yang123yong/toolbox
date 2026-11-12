@@ -312,6 +312,166 @@
   display: inline-block;
 }
 
+/* 主机公钥指纹首次连接确认专属模态框 */
+.hostkey-confirm-modal {
+  width: 460px;
+  max-width: 90vw;
+}
+
+.confirm-modal-icon.security {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modal-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.modal-sub-tag {
+  font-size: 11px;
+  color: #2563eb;
+  font-weight: 500;
+}
+
+.hostkey-info-card {
+  background: var(--bg-hover, #f1f5f9);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 6px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.info-label {
+  color: var(--text-secondary, #64748b);
+}
+
+.info-val {
+  color: var(--text, #1e293b);
+  font-weight: 500;
+}
+
+.host-address {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.key-type-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
+}
+
+.fingerprint-box {
+  background: var(--bg-hover, #f8fafc);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 6px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fingerprint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fp-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary, #475569);
+}
+
+.fp-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  font-size: 11px;
+  border-radius: 4px;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-color, #cbd5e1);
+  color: var(--text-secondary, #475569);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fp-copy-btn:hover {
+  background: var(--bg-hover, #f1f5f9);
+  color: #2563eb;
+  border-color: #93c5fd;
+}
+
+.fingerprint-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  color: var(--text, #0f172a);
+  word-break: break-all;
+  line-height: 1.5;
+  background: rgba(0, 0, 0, 0.03);
+  padding: 6px 8px;
+  border-radius: 4px;
+  user-select: all;
+}
+
+.hostkey-security-tip {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-secondary, #64748b);
+  line-height: 1.5;
+}
+
+.hostkey-security-tip code {
+  font-family: monospace;
+  background: rgba(0, 0, 0, 0.05);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.ssh-btn.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #2563eb;
+  border: 1px solid #1d4ed8;
+  color: #ffffff;
+  padding: 0 14px;
+  height: 32px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ssh-btn.primary-btn:hover {
+  background: #1d4ed8;
+  border-color: #1e40af;
+}
+
 .spin-icon {
   animation: spin 1s linear infinite;
 }

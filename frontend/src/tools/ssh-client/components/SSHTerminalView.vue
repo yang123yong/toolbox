@@ -170,7 +170,7 @@ function initTerminal() {
   terminal.loadAddon(fitAddon)
 
   terminal.open(terminalContainerRef.value)
-  fitAddon.fit()
+  safeFit()
 
   // 修复 xterm.js v6 自定义滚动条：缩小宽度、去除底部圆角白点、隐藏箭头
   fixXtermScrollbar()
@@ -213,33 +213,56 @@ function initTerminal() {
     emit('input', data)
   })
 
-  // 监听终端行列变化并同步通知后端
-  terminal.onResize(({ cols, rows }) => {
+  // 监听终端行列变化并同步通知后端 (记录最后一次上报尺寸，避免重复触发 PTY WindowChange 重绘)
+  let lastReportedCols = 0
+  let lastReportedRows = 0
+
+  function reportResize(cols, rows) {
+    // 防御性过滤：绝不上报过渡畸形尺寸 (如切换页签 display:none 导致计算出的 cols=9)
+    if (cols < 20 || rows < 4) return
+    if (cols === lastReportedCols && rows === lastReportedRows) return
+    lastReportedCols = cols
+    lastReportedRows = rows
     emit('resize', { cols, rows })
+  }
+
+  terminal.onResize(({ cols, rows }) => {
+    reportResize(cols, rows)
   })
 
   // 监听容器尺寸调整自适应
   if (window.ResizeObserver) {
-    resizeObserver = new ResizeObserver(() => {
-      try {
-        fitAddon?.fit()
-        fixXtermScrollbar()
-      } catch (e) {}
+    resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        // 当标签页处于非激活 (v-show 隐藏) 或尺寸未完全展开时，忽略临时过渡尺寸
+        if (entry.contentRect.width < 180 || entry.contentRect.height < 80) {
+          return
+        }
+      }
+      safeFit()
     })
     resizeObserver.observe(terminalContainerRef.value)
   }
 
-  // 首次聚焦并向后端上报尺寸
+  // 首次聚焦并向后端上报尺寸 (如果合法)
   terminal.focus()
-  emit('resize', { cols: terminal.cols, rows: terminal.rows })
+  reportResize(terminal.cols, terminal.rows)
 
   // 延时微任务再次适配，确保窗口动画与容器布局完全稳定
   setTimeout(() => {
-    try {
-      fitAddon?.fit()
-      fixXtermScrollbar()
-    } catch (e) {}
+    safeFit()
   }, 60)
+}
+
+// 安全的 fit 自适应：仅当容器可见且具有足够有效宽度时才执行，杜绝在切页签过渡期出现 9 列等畸形尺寸导致终端提示符疯狂换行
+function safeFit() {
+  if (!terminalContainerRef.value || !fitAddon) return
+  const el = terminalContainerRef.value
+  if (el.clientWidth < 180 || el.clientHeight < 80) return
+  try {
+    fitAddon.fit()
+    fixXtermScrollbar()
+  } catch (e) {}
 }
 
 // 直接操作 xterm.js v6 自定义滚动条 DOM，覆盖 JS 内联样式
@@ -288,7 +311,7 @@ function focus() {
 }
 
 function fit() {
-  fitAddon?.fit()
+  safeFit()
 }
 
 defineExpose({

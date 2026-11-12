@@ -1,8 +1,10 @@
 /* tabbar.css: 顶部 SSH 会话标签页栏、侧边栏切换开关、连接状态指示与快捷控制按钮 */
 .ssh-tabbar {
+  container-type: inline-size;
+  container-name: sshtabbar;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
   height: 38px;
   background: var(--bg-secondary, #f8fafc);
   border-bottom: 1px solid var(--border-color, #e2e8f0);
@@ -15,10 +17,9 @@
 .tb-sidebar-toggle-btn {
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: 28px;
+  gap: 4px;
+  height: 27px;
   padding: 0 7px;
-  margin-right: 6px;
   border-radius: 6px;
   border: 1px solid var(--border-color, #e2e8f0);
   background: var(--bg-primary, #ffffff);
@@ -56,28 +57,74 @@
   align-items: center;
   gap: 4px;
   overflow-x: auto;
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
 }
 .tabs-scroll-wrap::-webkit-scrollbar {
+  display: none;
   height: 0px;
 }
 
-.ssh-tab-item {
-  display: flex;
+/* 标签导航指示箭头组 (溢出时展示) */
+.tabs-nav-arrows {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 10px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tab-scroll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-primary, #ffffff);
+  color: var(--text-secondary, #64748b);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.tab-scroll-btn:hover:not(:disabled) {
+  background: var(--bg-hover, #f1f5f9);
+  color: #2563eb;
+  border-color: #93c5fd;
+}
+
+.tab-scroll-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  border-color: transparent;
+  background: transparent;
+}
+
+/* 标签页主体：支持优雅弹性收缩，单标签最高 145px，多标签时自适应收缩至 65px */
+.ssh-tab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 6px 0 8px;
   background: var(--bg-hover, #f1f5f9);
   border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: 5px;
+  font-size: 11.5px;
   color: var(--text-secondary, #64748b);
   cursor: pointer;
   user-select: none;
   transition: all 0.15s ease;
   white-space: nowrap;
+  flex: 0 1 145px;
+  max-width: 150px;
+  min-width: 65px;
+  box-sizing: border-box;
 }
 
 .ssh-tab-item:hover {
@@ -86,13 +133,15 @@
   border-color: #cbd5e1;
 }
 
-/* 浅色模式激活标签：白底、主题蓝描边与高亮字体、轻量微投影 */
+/* 浅色模式激活标签：白底、主题蓝描边与高亮字体、微投影并优先保全宽度 */
 .ssh-tab-item.is-active {
   background: #ffffff;
   color: #2563eb;
   border-color: #3b82f6;
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(37, 99, 235, 0.12);
+  flex: 0 0 auto;
+  max-width: 165px;
 }
 
 .status-indicator {
@@ -100,6 +149,7 @@
   height: 7px;
   border-radius: 50%;
   background-color: #10b981;
+  flex-shrink: 0;
 }
 
 .status-indicator.connecting {
@@ -109,6 +159,7 @@
 
 .status-indicator.disconnected {
   background-color: #ef4444;
+  flex-shrink: 0;
 }
 
 @keyframes pulse {
@@ -118,97 +169,244 @@
 }
 
 .tab-title {
-  max-width: 140px;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+/* 多会话序号徽标 (#1, #2, #3...) */
+.tab-seq-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 3px;
+  height: 15px;
+  line-height: 15px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.06);
+  color: inherit;
+  opacity: 0.85;
+  flex-shrink: 0;
 }
 
 .tab-close-btn {
   background: transparent;
   border: none;
   color: inherit;
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: pointer;
-  padding: 2px;
+  padding: 0 !important;
+  margin-left: 1px;
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  min-height: 15px;
   border-radius: 3px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   transition: all 0.12s ease;
 }
 
 .tab-close-btn:hover {
   opacity: 1;
-  background: rgba(0, 0, 0, 0.08);
+  background: rgba(239, 68, 68, 0.12);
   color: #ef4444;
 }
 
+/* 右侧操作工具栏：锁定不收缩，杜绝右侧按钮被挤出或截断 */
 .tabbar-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
-.tb-action-btn {
+/* 分段胶囊底槽设计：将面板按钮整合为整洁紧凑的工具簇，大幅缩减横向占用 */
+.action-btn-group.panel-group {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 9px;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-hover, #f1f5f9);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.panel-group .tb-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 23px;
+  padding: 0 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text-secondary, #475569);
+  cursor: pointer;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  user-select: none;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.panel-group .tb-action-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--text, #0f172a);
+}
+
+.panel-group .tb-action-btn.is-active {
+  background: var(--bg-primary, #ffffff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.panel-group .tb-action-btn.sftp-toggle-btn.is-active {
+  color: #4f46e5;
+  font-weight: 500;
+}
+
+.panel-group .tb-action-btn.snippet-toggle-btn.is-active {
+  color: #0284c7;
+  font-weight: 500;
+}
+
+.panel-group .tb-action-btn.monitor-toggle-btn.is-active {
+  color: #059669;
+  font-weight: 500;
+}
+
+.panel-group .tb-action-btn.log-btn.is-recording {
+  color: #dc2626;
+  font-weight: 500;
+}
+
+/* 终端控制类按钮 */
+.action-btn-group.terminal-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.terminal-group .tb-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 25px;
+  padding: 0 7px;
   background: var(--bg-primary, #ffffff);
   border: 1px solid var(--border-color, #cbd5e1);
   border-radius: 5px;
-  font-size: 11.5px;
-  color: var(--text, #334155);
+  font-size: 11px;
+  color: var(--text-secondary, #334155);
   cursor: pointer;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  user-select: none;
   transition: all 0.15s ease;
+  box-sizing: border-box;
 }
 
-.tb-action-btn:hover {
+.terminal-group .tb-action-btn:hover {
   background: var(--bg-hover, #f1f5f9);
+  color: var(--text, #0f172a);
+  border-color: #94a3b8;
 }
 
-.tb-action-btn.sftp-toggle-btn.is-active {
-  background: #6366f1;
-  color: #ffffff;
-  border-color: #4f46e5;
+.action-btn-label {
+  white-space: nowrap;
+  line-height: 1;
 }
 
-.tb-action-btn.snippet-toggle-btn.is-active {
-  background: #0284c7;
-  color: #ffffff;
-  border-color: #0369a1;
+/* 录制中动画红点与胶囊高亮 */
+.rec-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: pulse 1s infinite;
+  flex-shrink: 0;
 }
 
-.tb-action-btn.monitor-toggle-btn.is-active {
-  background: #059669;
-  color: #ffffff;
-  border-color: #047857;
-}
-
-.tb-action-btn.primary {
+.terminal-group .tb-action-btn.primary {
   background: #2563eb;
   color: #ffffff;
   border-color: #1d4ed8;
+  font-weight: 500;
 }
 
-.tb-action-btn.primary:hover {
+.terminal-group .tb-action-btn.primary:hover {
   background: #1d4ed8;
+  color: #ffffff;
+  border-color: #1e40af;
 }
 
-.tb-action-btn.danger {
+.terminal-group .tb-action-btn.danger {
   background: transparent;
   color: #dc2626;
-  border-color: rgba(220, 38, 38, 0.3);
+  border-color: rgba(220, 38, 38, 0.28);
 }
 
-.tb-action-btn.danger:hover {
+.terminal-group .tb-action-btn.danger:hover {
   background: #fee2e2;
+  color: #b91c1c;
   border-color: #dc2626;
 }
 
 .tb-divider {
   width: 1px;
-  height: 16px;
+  height: 14px;
   background: var(--border-color, #cbd5e1);
-  margin: 0 4px;
+  margin: 0 1px;
+  flex-shrink: 0;
+}
+
+/* 容器查询自适应响应式：基于标签栏真实宽度智能收纳 */
+@container sshtabbar (max-width: 860px) {
+  .panel-group .action-btn-label:not(.keep-label) {
+    display: none;
+  }
+  .panel-group .tb-action-btn:not(.is-recording) {
+    width: 24px;
+    min-width: 24px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+@container sshtabbar (max-width: 680px) {
+  .terminal-group .action-btn-label {
+    display: none;
+  }
+  .terminal-group .tb-action-btn {
+    width: 24px;
+    min-width: 24px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* 媒体查询兜底适配 */
+@media (max-width: 1180px) {
+  .panel-group .action-btn-label:not(.keep-label) {
+    display: none;
+  }
+  .panel-group .tb-action-btn:not(.is-recording) {
+    width: 24px;
+    min-width: 24px;
+    padding: 0;
+    justify-content: center;
+  }
 }

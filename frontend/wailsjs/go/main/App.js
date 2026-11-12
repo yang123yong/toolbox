@@ -6,6 +6,22 @@ export function AskAI(arg1, arg2) {
   return window['go']['main']['App']['AskAI'](arg1, arg2);
 }
 
+export function AskPetAI(arg1, arg2, arg3) {
+  return window['go']['main']['App']['AskPetAI'](arg1, arg2, arg3);
+}
+
+export function ClaimPetLifeEvent() {
+  return window['go']['main']['App']['ClaimPetLifeEvent']();
+}
+
+export function ClaimPetNeed() {
+  return window['go']['main']['App']['ClaimPetNeed']();
+}
+
+export function ClearPetMemory(arg1) {
+  return window['go']['main']['App']['ClearPetMemory'](arg1);
+}
+
 export function CreateDesktopShortcut() {
   return window['go']['main']['App']['CreateDesktopShortcut']();
 }
@@ -18,8 +34,20 @@ export function GetAIConfig() {
   return window['go']['main']['App']['GetAIConfig']();
 }
 
+export function GetCompanionBackup() {
+  return window['go']['main']['App']['GetCompanionBackup']();
+}
+
 export function GetLicenseStatus() {
   return window['go']['main']['App']['GetLicenseStatus']();
+}
+
+export function GetPetAttributes() {
+  return window['go']['main']['App']['GetPetAttributes']();
+}
+
+export function GetPetMemory() {
+  return window['go']['main']['App']['GetPetMemory']();
 }
 
 export function GetPetPosition() {
@@ -46,6 +74,10 @@ export function ImportLicense(arg1) {
   return window['go']['main']['App']['ImportLicense'](arg1);
 }
 
+export function InteractWithPet(arg1) {
+  return window['go']['main']['App']['InteractWithPet'](arg1);
+}
+
 export function IsToolboxActive() {
   return window['go']['main']['App']['IsToolboxActive']();
 }
@@ -56,6 +88,14 @@ export function ListCategories() {
 
 export function ListTools() {
   return window['go']['main']['App']['ListTools']();
+}
+
+export function LoadRestorePoint() {
+  return window['go']['main']['App']['LoadRestorePoint']();
+}
+
+export function LoadSecureProfiles(arg1) {
+  return window['go']['main']['App']['LoadSecureProfiles'](arg1);
 }
 
 export function MovePetDelta(arg1, arg2) {
@@ -86,12 +126,32 @@ export function RemovePetBorder() {
   return window['go']['main']['App']['RemovePetBorder']();
 }
 
+export function RespondPetLifeEvent(arg1, arg2) {
+  return window['go']['main']['App']['RespondPetLifeEvent'](arg1, arg2);
+}
+
+export function RestoreCompanionBackup(arg1) {
+  return window['go']['main']['App']['RestoreCompanionBackup'](arg1);
+}
+
 export function RunTool(arg1, arg2) {
   return window['go']['main']['App']['RunTool'](arg1, arg2);
 }
 
 export function SaveAIConfig(arg1) {
   return window['go']['main']['App']['SaveAIConfig'](arg1);
+}
+
+export function SavePetProfile(arg1) {
+  return window['go']['main']['App']['SavePetProfile'](arg1);
+}
+
+export function SaveRestorePoint(arg1) {
+  return window['go']['main']['App']['SaveRestorePoint'](arg1);
+}
+
+export function SaveSecureProfiles(arg1, arg2) {
+  return window['go']['main']['App']['SaveSecureProfiles'](arg1, arg2);
 }
 
 export function SelectImageDialog() {
@@ -102,6 +162,10 @@ export function SetMouseThrough(arg1) {
   return window['go']['main']['App']['SetMouseThrough'](arg1);
 }
 
+export function SetPetLifeEventsEnabled(arg1) {
+  return window['go']['main']['App']['SetPetLifeEventsEnabled'](arg1);
+}
+
 export function SetPetPosition(arg1, arg2) {
   return window['go']['main']['App']['SetPetPosition'](arg1, arg2);
 }
@@ -110,26 +174,6 @@ export function TestAIConnection(arg1) {
   return window['go']['main']['App']['TestAIConnection'](arg1);
 }
 
-export function SaveSecureProfiles(arg1, arg2) {
-  return window['go']['main']['App']['SaveSecureProfiles'](arg1, arg2);
-}
-
-export function LoadSecureProfiles(arg1) {
-  return window['go']['main']['App']['LoadSecureProfiles'](arg1);
-}
-
-export function GetCompanionBackup() {
-  return window['go']['main']['App']['GetCompanionBackup']();
-}
-
-export function RestoreCompanionBackup(arg1) {
-  return window['go']['main']['App']['RestoreCompanionBackup'](arg1);
-}
-
-export function SaveRestorePoint(arg1) {
-  return window['go']['main']['App']['SaveRestorePoint'](arg1);
-}
-
-export function LoadRestorePoint() {
-  return window['go']['main']['App']['LoadRestorePoint']();
+export function UpdatePetReminders(arg1) {
+  return window['go']['main']['App']['UpdatePetReminders'](arg1);
 }

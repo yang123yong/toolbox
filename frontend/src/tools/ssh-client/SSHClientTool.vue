@@ -2,7 +2,9 @@
 <script setup>
 import { writeStorage } from '../../utils/storage.js'
 
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
+import { RunTool } from '@wailsjs/go/main/App'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
@@ -22,6 +24,7 @@ import SSHSessionLogModal from './components/SSHSessionLogModal.vue'
 import HostEditModal from './components/HostEditModal.vue'
 import SFTPFileEditorModal from './components/SFTPFileEditorModal.vue'
 import SSHSystemInfoModal from './components/SSHSystemInfoModal.vue'
+import SSHHostKeyModal from './components/SSHHostKeyModal.vue'
 
 import './styles/ssh-client.css'
 import './styles/monitor.css'
@@ -231,18 +234,34 @@ async function handleSaveHost(hostData) {
   showToast(`主机「${saved.name}」已保存`, 'success')
 }
 
-async function handleDeleteHost(id) {
+const deleteHostTarget = ref(null)
+
+function handleDeleteHost(id) {
   const target = hosts.value.find((h) => h.id === id)
   if (!target) return
-  if (confirm(`确定要删除主机「${target.name}」吗？`)) {
-    try { await deleteHost(id) } catch { return }
+  deleteHostTarget.value = target
+}
+
+async function confirmDeleteHost() {
+  if (!deleteHostTarget.value) return
+  const targetId = deleteHostTarget.value.id
+  deleteHostTarget.value = null
+  try {
+    await deleteHost(targetId)
     showToast('主机已删除', 'info')
+  } catch {
+    // 错误在 composable 中已 toast
   }
 }
 
 async function handleConnect(host) {
+  if (!host) return
   try {
-    await connectHost(host)
+    selectedHostId.value = host.id
+    const realSessionId = await connectHost(host)
+    if (realSessionId) {
+      activeSessionId.value = realSessionId
+    }
     nextTick(() => {
       const term = terminalRefs.get(activeSessionId.value)
       term?.focus()
@@ -250,6 +269,37 @@ async function handleConnect(host) {
     })
   } catch (e) {
     // 错误在 composable 中已 toast
+  }
+}
+
+// 主机公钥指纹首次连接信任确认模态框
+const hostKeyConfirmRequest = ref(null)
+
+onMounted(() => {
+  EventsOn('ssh:confirm_host_key', (data) => {
+    hostKeyConfirmRequest.value = data
+  })
+})
+
+onUnmounted(() => {
+  EventsOff('ssh:confirm_host_key')
+})
+
+async function handleConfirmHostKey(trust) {
+  const req = hostKeyConfirmRequest.value
+  hostKeyConfirmRequest.value = null
+  if (!req?.requestId) return
+  try {
+    await RunTool(
+      'ssh-client',
+      JSON.stringify({
+        action: 'confirm_host_key',
+        requestId: req.requestId,
+        trust: Boolean(trust),
+      })
+    )
+  } catch (err) {
+    console.error('响应主机指纹确认失败:', err)
   }
 }
 
@@ -272,18 +322,9 @@ function handleSelectTab(sessionId) {
   })
 }
 
-// 当在侧边栏点击选择主机时：若该主机已存在打开的会话，自动联动激活对应标签页
+// 当在侧边栏点击选择主机时：选中高亮该主机项
 function handleSelectHost(hostId) {
   selectedHostId.value = hostId
-  const matchSession = sessions.value.find((s) => s.hostId === hostId)
-  if (matchSession) {
-    activeSessionId.value = matchSession.id
-    nextTick(() => {
-      const term = terminalRefs.get(matchSession.id)
-      term?.focus()
-      term?.fit()
-    })
-  }
 }
 
 // 深度监听当前激活会话变化（如新建连接、关闭标签页后自动切换等），双向保障左侧主机选中高亮状态同顶栏标签页保持 100% 同步
@@ -474,6 +515,51 @@ watch(
       :visible="monitor.isSysInfoModalOpen.value"
       :monitor-data="monitor.monitorData.value"
       @close="monitor.isSysInfoModalOpen.value = false"
+    />
+
+    <!-- 删除主机确认模态框 (UI 原生卡片风格，替代浏览器默认 window.confirm) -->
+    <div
+      v-if="deleteHostTarget"
+      class="ssh-modal-backdrop"
+      @click.self="deleteHostTarget = null"
+    >
+      <div class="ssh-mini-modal delete-confirm-modal" @click.stop>
+        <div class="confirm-modal-header">
+          <div class="confirm-modal-icon danger">
+            <IconBase name="trash" :size="16" />
+          </div>
+          <h4 class="mini-modal-title">删除主机确认</h4>
+        </div>
+        <p class="confirm-modal-desc">
+          确定要彻底删除主机
+          <span class="delete-target-name">「{{ deleteHostTarget.name }}」</span>吗？<br />
+          <span class="confirm-warning">此操作将移除该主机的全部保存配置，不可撤销。</span>
+        </p>
+        <div class="mini-modal-footer">
+          <button
+            class="ssh-btn cancel-btn"
+            type="button"
+            @click="deleteHostTarget = null"
+          >
+            取消
+          </button>
+          <button
+            class="ssh-btn danger-btn"
+            type="button"
+            @click="confirmDeleteHost"
+          >
+            确认删除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SSH 主机公钥指纹首次连接确认模态框 (UI 原生卡片风格，替代 Win32 默认弹窗) -->
+    <SSHHostKeyModal
+      :visible="!!hostKeyConfirmRequest"
+      :request="hostKeyConfirmRequest"
+      @confirm="handleConfirmHostKey"
+      @close="handleConfirmHostKey(false)"
     />
   </ToolLayout>
 </template>

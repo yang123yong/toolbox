@@ -175,10 +175,68 @@ html[data-theme="dark"] .ssh-tab-item.is-active,
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 
+html[data-theme="dark"] .tab-seq-badge,
+:root[data-theme="dark"] .tab-seq-badge {
+  background: rgba(255, 255, 255, 0.1);
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .ssh-tab-item.is-active .tab-seq-badge,
+:root[data-theme="dark"] .ssh-tab-item.is-active .tab-seq-badge {
+  background: rgba(88, 166, 255, 0.2);
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .tabs-nav-arrows .tab-scroll-btn,
+:root[data-theme="dark"] .tabs-nav-arrows .tab-scroll-btn {
+  background-color: #21262d;
+  border-color: #30363d;
+  color: #8b949e;
+}
+
+html[data-theme="dark"] .tabs-nav-arrows .tab-scroll-btn:hover:not(:disabled),
+:root[data-theme="dark"] .tabs-nav-arrows .tab-scroll-btn:hover:not(:disabled) {
+  background-color: #30363d;
+  color: #58a6ff;
+  border-color: #58a6ff;
+}
+
+html[data-theme="dark"] .tabs-nav-arrows .tab-scroll-btn:disabled,
+:root[data-theme="dark"] .tabs-nav-arrows .tab-scroll-btn:disabled {
+  background: transparent;
+  border-color: transparent;
+  opacity: 0.25;
+}
+
 html[data-theme="dark"] .tab-close-btn:hover,
 :root[data-theme="dark"] .tab-close-btn:hover {
   background: rgba(255, 255, 255, 0.15);
   color: #f85149;
+}
+
+html[data-theme="dark"] .action-btn-group.panel-group,
+:root[data-theme="dark"] .action-btn-group.panel-group {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+html[data-theme="dark"] .panel-group .tb-action-btn,
+:root[data-theme="dark"] .panel-group .tb-action-btn {
+  color: #8b949e;
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme="dark"] .panel-group .tb-action-btn:hover,
+:root[data-theme="dark"] .panel-group .tb-action-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .panel-group .tb-action-btn.is-active,
+:root[data-theme="dark"] .panel-group .tb-action-btn.is-active {
+  background: #21262d;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 html[data-theme="dark"] .tb-action-btn {
@@ -189,6 +247,21 @@ html[data-theme="dark"] .tb-action-btn {
 
 html[data-theme="dark"] .tb-action-btn:hover {
   background-color: #30363d;
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .tb-action-btn.sftp-toggle-btn.is-active,
+:root[data-theme="dark"] .tb-action-btn.sftp-toggle-btn.is-active {
+  background: rgba(99, 102, 241, 0.22);
+  color: #a5b4fc;
+  border-color: #6366f1;
+}
+
+html[data-theme="dark"] .tb-action-btn.snippet-toggle-btn.is-active,
+:root[data-theme="dark"] .tb-action-btn.snippet-toggle-btn.is-active {
+  background: rgba(2, 132, 199, 0.22);
+  color: #7dd3fc;
+  border-color: #0284c7;
 }
 
 html[data-theme="dark"] .tb-action-btn.monitor-toggle-btn.is-active,
@@ -196,6 +269,29 @@ html[data-theme="dark"] .tb-action-btn.monitor-toggle-btn.is-active,
   background: rgba(16, 185, 129, 0.22);
   color: #34d399;
   border-color: #059669;
+}
+
+html[data-theme="dark"] .tb-action-btn.log-btn.is-recording,
+:root[data-theme="dark"] .tb-action-btn.log-btn.is-recording {
+  background: rgba(248, 81, 73, 0.22);
+  color: #ff7b72;
+  border-color: #f85149;
+}
+
+html[data-theme="dark"] .tb-action-btn.danger {
+  background: transparent;
+  color: #ff7b72;
+  border-color: rgba(248, 81, 73, 0.35);
+}
+
+html[data-theme="dark"] .tb-action-btn.danger:hover {
+  background: rgba(248, 81, 73, 0.16);
+  border-color: #f85149;
+  color: #f85149;
+}
+
+html[data-theme="dark"] .tb-divider {
+  background-color: #30363d;
 }
 
 html[data-theme="dark"] .sftp-drawer {
@@ -432,4 +528,50 @@ html[data-theme="dark"] .empty-unfold-btn {
 
 html[data-theme="dark"] .empty-unfold-btn:hover {
   background-color: #388bfd;
+}
+
+html[data-theme="dark"] .confirm-modal-icon.security {
+  background: rgba(56, 139, 253, 0.15);
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .modal-sub-tag {
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .hostkey-info-card {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+html[data-theme="dark"] .key-type-badge {
+  background: rgba(56, 139, 253, 0.15);
+  color: #58a6ff;
+}
+
+html[data-theme="dark"] .fingerprint-box {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+html[data-theme="dark"] .fp-copy-btn {
+  background: #21262d;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+html[data-theme="dark"] .fp-copy-btn:hover {
+  background: #30363d;
+  color: #58a6ff;
+  border-color: #58a6ff;
+}
+
+html[data-theme="dark"] .fingerprint-code {
+  background: rgba(255, 255, 255, 0.04);
+  color: #f0f6fc;
+}
+
+html[data-theme="dark"] .hostkey-security-tip code {
+  background: rgba(255, 255, 255, 0.08);
+  color: #c9d1d9;
 }

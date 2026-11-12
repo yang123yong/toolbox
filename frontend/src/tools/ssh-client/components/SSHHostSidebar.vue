@@ -150,6 +150,29 @@ function onContextMenu(e, host) {
   }
 }
 
+let clickTimer = null
+
+function handleHostClick(host) {
+  if (clickTimer) {
+    clearTimeout(clickTimer)
+    clickTimer = null
+  }
+  clickTimer = setTimeout(() => {
+    emit('select-host', host.id)
+    emit('connect', host)
+    clickTimer = null
+  }, 220)
+}
+
+function handleHostDblClick(host) {
+  if (clickTimer) {
+    clearTimeout(clickTimer)
+    clickTimer = null
+  }
+  emit('select-host', host.id)
+  emit('connect', host)
+}
+
 function closeContextMenu() {
   contextMenu.value.visible = false
 }
@@ -344,8 +367,9 @@ onBeforeUnmount(() => {
                 'is-selected': selectedHostId === h.id && (!activeHostId || activeHostId !== h.id),
                 'is-connected': isHostConnected(h.id),
               }"
-              @click="emit('select-host', h.id)"
-              @dblclick="emit('connect', h)"
+              title="点击或双击立即新开终端会话"
+              @click="handleHostClick(h)"
+              @dblclick="handleHostDblClick(h)"
               @contextmenu="onContextMenu($event, h)"
             >
               <!-- 连接状态指示小圆点 (在线绿灯微发光 / 离线淡灰) -->
@@ -370,9 +394,9 @@ onBeforeUnmount(() => {
               <div class="host-hover-actions">
                 <button
                   class="tree-icon-btn connect-btn"
-                  title="立即连接 (双击)"
+                  title="立即新开连接会话"
                   type="button"
-                  @click.stop="emit('connect', h)"
+                  @click.stop="handleHostDblClick(h)"
                 >
                   <IconBase name="play" :size="9" />
                 </button>
@@ -413,7 +437,7 @@ onBeforeUnmount(() => {
 
         <button class="context-menu-item" type="button" @click="handleContextAction('connect')">
           <IconBase name="play" :size="11" class="menu-icon connect" />
-          <span>立即建立连接</span>
+          <span>新开终端会话</span>
         </button>
 
         <button class="context-menu-item" type="button" @click="handleContextAction('edit')">

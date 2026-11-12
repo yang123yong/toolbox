@@ -35,6 +35,9 @@ const (
 
 	// 实时性能监控
 	ActionGetSysMonitor = "get_sys_monitor"
+
+	// 主机指纹信任确认
+	ActionConfirmHostKey = "confirm_host_key"
 )
 
 // SSHSession 单个已建立的 SSH 会话状态
@@ -88,6 +91,10 @@ type RequestPayload struct {
 	IsBase64 bool   `json:"isBase64,omitempty"`
 	IsDir    bool   `json:"isDir,omitempty"`
 	MaxBytes int64  `json:"maxBytes,omitempty"`
+
+	// 主机指纹确认参数
+	RequestID string `json:"requestId,omitempty"`
+	Trust     bool   `json:"trust,omitempty"`
 }
 
 // FileEntry 远程文件条目

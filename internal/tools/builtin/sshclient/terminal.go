@@ -59,8 +59,9 @@ func (t *Tool) writeInput(sessionID string, data string) (map[string]any, error)
 
 // resizePTY 调整伪终端窗口尺寸
 func (t *Tool) resizePTY(sessionID string, cols, rows int) (map[string]any, error) {
-	if cols <= 0 || rows <= 0 {
-		return nil, errors.New("尺寸参数无效")
+	if cols < 20 || rows < 4 {
+		// 忽略切页签或隐藏过渡期发生的畸形超小尺寸，防止远端 Bash 重绘产生换行残影
+		return map[string]any{"success": false, "ignored": true}, nil
 	}
 
 	t.mu.RLock()
