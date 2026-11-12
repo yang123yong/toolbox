@@ -214,11 +214,15 @@ export function useNotepadState(runner) {
         const res = await silentRun(payload, {throwOnError: true})
         if (!res) throw new Error('保存失败，桌面后端未返回结果')
         state.revision = res.revision
+        if (retainedDraft?.data) {
+          retainedDraft.data.revision = res.revision
+        }
         savedVersion = version
         if (version === changeVersion) {
           state.nodes = res.nodes || []
           state.activeId = res.activeId || ''
           state.openTabs = res.openTabs || []
+          retainedDraft = null
         } else {
           const ids = res.idMap || {}
           state.nodes.forEach(n => { n.id = ids[n.id] || n.id; n.parentId = ids[n.parentId] || n.parentId })
@@ -226,7 +230,6 @@ export function useNotepadState(runner) {
           state.openTabs = state.openTabs.map(id => ids[id] || id)
         }
         state.trash = res.trash || []
-        if (version === changeVersion && retainedDraft?.owner === draftOwner) retainedDraft = null
         feedback.saveState = version === changeVersion ? 'saved' : 'dirty'
         return true
       } catch (error) {

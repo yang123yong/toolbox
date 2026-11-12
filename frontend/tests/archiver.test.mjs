@@ -206,3 +206,4 @@ test('archiver extract and compress modal execution flows', async () => {
   assert.equal(compressCalledWith.compressionLevel, 'best')
   assert.equal(arch.compressModal.value.visible, false)
 })
+

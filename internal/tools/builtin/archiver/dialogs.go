@@ -109,3 +109,4 @@ func (t *Tool) selectSaveArchive(ctx context.Context, defaultDir, defaultName, f
 	absSelected, _ := filepath.Abs(selected)
 	return map[string]string{"filePath": absSelected}, nil
 }
+

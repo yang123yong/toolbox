@@ -301,3 +301,4 @@ func calculateRatio(compressed, uncompressed int64) string {
 	}
 	return fmt.Sprintf("%.1f%%", ratio)
 }
+

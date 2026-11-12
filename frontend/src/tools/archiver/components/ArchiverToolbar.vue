@@ -1,4 +1,4 @@
-<!-- ArchiverToolbar.vue: 7-Zip 风格归档管理器操作工具栏 -->
+<!-- ArchiverToolbar.vue: 归档管理器操作工具栏 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 
@@ -122,3 +122,4 @@ const emit = defineEmits([
     </div>
   </div>
 </template>
+

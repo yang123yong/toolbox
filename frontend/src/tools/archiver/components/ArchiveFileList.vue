@@ -1,4 +1,4 @@
-<!-- ArchiveFileList.vue: 7-Zip 风格压缩包文件树形明细列表 -->
+<!-- ArchiveFileList.vue: 压缩包文件树形明细列表 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 import { formatBytes } from '../composables/useArchiver.js'
@@ -51,7 +51,7 @@ function getFileIcon(entry) {
         <div class="empty-icon-wrap">
           <IconBase name="archive" :size="36" />
         </div>
-        <h3 class="empty-title">7-Zip 极速归档管理器</h3>
+        <h3 class="empty-title">极速归档管理器</h3>
         <p class="empty-desc">
           支持免解压快速浏览 ZIP, TAR.GZ, TGZ, TAR.BZ2 结构与校验码，防 Zip-Slip 越权穿透，双击即时预览文件。
         </p>
@@ -155,3 +155,4 @@ function getFileIcon(entry) {
     </div>
   </div>
 </template>
+

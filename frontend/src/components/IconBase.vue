@@ -21,7 +21,7 @@ const ICONS = {
         'M12 22.08V12'
     ],
 
-    // archive: 压缩包/归档管理器/7-Zip
+    // archive: 压缩包/归档管理器
     archive: [
         'M21 8v13H3V8',
         'M1 3h22v5H1z',

@@ -80,3 +80,4 @@ type PreviewResult struct {
 	Truncated bool   `json:"truncated"`
 	Error     string `json:"error,omitempty"`
 }
+

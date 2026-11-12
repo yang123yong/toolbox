@@ -1,4 +1,4 @@
-/* archiver.css: 7-Zip 风格归档与解压工具统一样式规范 */
+/* archiver.css: 归档与解压工具统一样式规范 */
 
 .archiver-layout {
   display: flex;
@@ -921,3 +921,4 @@
 [data-theme='dark'] .preview-text-container {
   background: #0d1117;
 }
+

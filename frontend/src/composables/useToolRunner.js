@@ -3,7 +3,8 @@ import { useToolFeedback, errorMessage, recordToolError, updateConnection } from
 export const FRONTEND_PAYLOAD_LIMIT = 256 * 1024
 const polls = new Set(['status', 'get-status', 'get_status', 'poll', 'logs', 'get-ports'])
 
-export function useToolRunner(toolId) {
+export function useToolRunner(toolInput) {
+    const toolId = typeof toolInput === 'object' && toolInput !== null ? toolInput.id : toolInput
     const state = useToolFeedback(toolId)
     let generation = 0
     let connectionRequest = 0

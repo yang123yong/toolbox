@@ -256,11 +256,15 @@ func (t *Tool) saveData(active string, tabs []string, nodes []Node, revision str
 	if err != nil {
 		return StorageData{}, err
 	}
-	if revision == "" {
-		revision = t.loadedRevision
-	}
-	if !force && (revision == "" || revision != treeRevision(current)) {
-		return StorageData{}, errors.New("笔记已被其他窗口或外部程序修改，本次未覆盖。请先导出当前内容，再重新加载笔记")
+	diskRev := treeRevision(current)
+	if !force {
+		// 校验磁盘文件是否被外部程序或另一进程篡改
+		if t.loadedRevision != "" && diskRev != t.loadedRevision {
+			return StorageData{}, errors.New("笔记已被其他窗口或外部程序修改，本次未覆盖。请先导出当前内容，再重新加载笔记")
+		}
+		if t.loadedRevision == "" && revision != "" && diskRev != revision {
+			return StorageData{}, errors.New("笔记已被其他窗口或外部程序修改，本次未覆盖。请先导出当前内容，再重新加载笔记")
+		}
 	}
 	nodeMap := make(map[string]Node)
 	total := 0
@@ -349,7 +353,7 @@ func (t *Tool) saveData(active string, tabs []string, nodes []Node, revision str
 	}
 	// Recheck external edits after staging; independent toolbox processes hold the OS lock.
 	latest, err := t.scanNodes()
-	if !force && (err != nil || treeRevision(latest) != revision) {
+	if !force && (err != nil || (t.loadedRevision != "" && treeRevision(latest) != t.loadedRevision)) {
 		return StorageData{}, errors.New("保存期间笔记发生变化，本次未覆盖，请重新加载")
 	}
 	recovery, err := os.MkdirTemp(filepath.Dir(t.baseDir), ".notepad-recovery-")

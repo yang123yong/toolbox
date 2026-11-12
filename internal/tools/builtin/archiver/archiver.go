@@ -23,11 +23,11 @@ func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          ToolID,
 		Name:        "压缩与解压",
-		Description: "7-Zip 风格全功能归档管理器：支持 ZIP/TAR/GZ/BZ2 快速免解压检视、层级目录树浏览、防 Zip-Slip 越权解压、多格式批量打包与内容即时预览",
+		Description: "通用归档管理器：支持 ZIP/TAR/GZ/BZ2 快速免解压检视、层级目录树浏览、防 Zip-Slip 越权解压、多格式批量打包与内容即时预览",
 		Category:    tools.CatSystem,
-		Tags:        []string{"7-Zip", "解压", "压缩", "ZIP", "TAR", "GZ", "归档", "文件管理"},
+		Tags:        []string{"解压", "压缩", "ZIP", "TAR", "GZ", "归档", "文件管理"},
 		Keywords: []string{
-			"archiver", "zip", "unzip", "tar", "gz", "bz2", "7zip", "compress", "extract",
+			"archiver", "zip", "unzip", "tar", "gz", "bz2", "compress", "extract",
 			"解压", "压缩", "压缩包", "打包", "归档",
 		},
 		Icon:     "archive",

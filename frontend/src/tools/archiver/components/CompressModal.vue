@@ -1,4 +1,4 @@
-<!-- CompressModal.vue: 7-Zip 风格新建压缩配置弹窗 -->
+<!-- CompressModal.vue: 新建压缩配置弹窗 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 
@@ -157,3 +157,4 @@ const emit = defineEmits([
     </div>
   </Teleport>
 </template>
+

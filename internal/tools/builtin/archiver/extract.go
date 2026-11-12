@@ -240,3 +240,4 @@ func isSelected(cleanPath string, filter map[string]bool) bool {
 	}
 	return false
 }
+

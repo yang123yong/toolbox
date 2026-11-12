@@ -1,4 +1,4 @@
-<!-- ArchiverTool.vue: 7-Zip 风格全功能归档管理器主页面 -->
+<!-- ArchiverTool.vue: 压缩与解压归档管理器主页面 -->
 <script setup>
 import { onMounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
@@ -21,16 +21,16 @@ const props = defineProps({
     default: () => ({
       id: 'archiver',
       name: '压缩与解压',
-      description: '7-Zip 风格全功能归档管理器：支持 ZIP/TAR/GZ/BZ2 快速免解压检视、层级目录树浏览、防 Zip-Slip 越权解压、多格式批量打包与内容即时预览',
+      description: '通用归档管理器：支持 ZIP/TAR/GZ/BZ2 快速免解压检视、层级目录树浏览、防 Zip-Slip 越权解压、多格式批量打包与内容即时预览',
       category: 'system',
-      tags: ['7-Zip', '解压', '压缩', 'ZIP', 'TAR', 'GZ', '归档'],
+      tags: ['解压', '压缩', 'ZIP', 'TAR', 'GZ', '归档'],
     }),
   },
 })
 
 defineEmits(['back', 'open-doc'])
 
-const runner = useToolRunner(props.tool)
+const runner = useToolRunner('archiver')
 
 const {
   archivePath,
@@ -194,3 +194,4 @@ async function handleDrop(e) {
     </div>
   </ToolLayout>
 </template>
+
