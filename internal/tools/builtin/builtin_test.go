@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 29 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 29", len(list))
+	if len(list) != 30 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 30", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))

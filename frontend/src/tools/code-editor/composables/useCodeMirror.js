@@ -1,0 +1,286 @@
+// useCodeMirror.js: CodeMirror 6 编辑器视图实例管理与多语言/主题/动作调度
+import { ref, markRaw } from 'vue'
+import { EditorView, basicSetup } from 'codemirror'
+import { EditorState, Compartment } from '@codemirror/state'
+import { keymap } from '@codemirror/view'
+import { indentWithTab, undo, redo } from '@codemirror/commands'
+import { search, searchKeymap, openSearchPanel } from '@codemirror/search'
+import { oneDark } from '@codemirror/theme-one-dark'
+
+// 常用语言模块
+import { javascript } from '@codemirror/lang-javascript'
+import { python } from '@codemirror/lang-python'
+import { json } from '@codemirror/lang-json'
+import { html } from '@codemirror/lang-html'
+import { css } from '@codemirror/lang-css'
+import { markdown } from '@codemirror/lang-markdown'
+import { sql } from '@codemirror/lang-sql'
+
+export function useCodeMirror(options = {}) {
+  let view = null
+  const isLineWrapping = ref(true)
+  const isReadOnly = ref(false)
+  const currentLanguage = ref('plaintext')
+  const currentTheme = ref('dark')
+
+  // CodeMirror 动态配置隔间 (Compartments)
+  const themeCompartment = new Compartment()
+  const languageCompartment = new Compartment()
+  const wrapCompartment = new Compartment()
+  const readOnlyCompartment = new Compartment()
+
+  // 根据语言名称返回扩展
+  function getLanguageExtension(lang) {
+    switch (lang) {
+      case 'javascript':
+      case 'typescript':
+      case 'js':
+      case 'ts':
+        return javascript()
+      case 'python':
+      case 'py':
+        return python()
+      case 'json':
+        return json()
+      case 'html':
+      case 'vue':
+      case 'xml':
+      case 'svg':
+        return html()
+      case 'css':
+      case 'scss':
+      case 'less':
+        return css()
+      case 'markdown':
+      case 'md':
+        return markdown()
+      case 'sql':
+        return sql()
+      default:
+        return []
+    }
+  }
+
+  // 基础浅色高亮主题定制
+  const lightEditorTheme = EditorView.theme({
+    '&': {
+      backgroundColor: 'var(--bg-primary, #ffffff)',
+      color: 'var(--text, #1e293b)',
+      height: '100%',
+      fontSize: '13px',
+      fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+    },
+    '.cm-content': {
+      caretColor: 'var(--primary, #2563eb)',
+      lineHeight: '1.6',
+      padding: '4px 0',
+    },
+    '.cm-gutters': {
+      backgroundColor: 'var(--bg-secondary, #f8fafc)',
+      color: 'var(--text-muted, #94a3b8)',
+      borderRight: '1px solid var(--border-color, #e2e8f0)',
+      paddingRight: '4px',
+    },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(37, 99, 235, 0.05)',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: 'rgba(37, 99, 235, 0.1)',
+      color: 'var(--text, #1e293b)',
+    },
+    '.cm-selectionBackground, ::selection': {
+      backgroundColor: 'rgba(37, 99, 235, 0.2) !important',
+    },
+    '.cm-cursor': {
+      borderLeftColor: 'var(--primary, #2563eb)',
+    },
+  }, { dark: false })
+
+  const darkEditorTheme = [
+    oneDark,
+    EditorView.theme({
+      '&': {
+        height: '100%',
+        fontSize: '13px',
+        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+      },
+      '.cm-content': {
+        lineHeight: '1.6',
+        padding: '4px 0',
+      },
+      '.cm-gutters': {
+        backgroundColor: '#0d1117',
+        color: '#6e7681',
+        borderRight: '1px solid #30363d',
+      },
+      '.cm-activeLine': {
+        backgroundColor: 'rgba(56, 139, 253, 0.1)',
+      },
+      '.cm-activeLineGutter': {
+        backgroundColor: 'rgba(56, 139, 253, 0.15)',
+        color: '#e6edf3',
+      },
+    }, { dark: true })
+  ]
+
+  // 初始化 CodeMirror
+  function init(containerEl, initialDoc = '', config = {}) {
+    if (!containerEl) return
+    destroy()
+
+    const initialLang = config.language || 'plaintext'
+    const initialReadOnly = Boolean(config.readOnly)
+    const initialTheme = config.isDark ? 'dark' : 'light'
+
+    currentLanguage.value = initialLang
+    isReadOnly.value = initialReadOnly
+    currentTheme.value = initialTheme
+
+    const updateListener = EditorView.updateListener.of((update) => {
+      // 1. 文档修改同步回调
+      if (update.docChanged && options.onDocChange) {
+        options.onDocChange(update.state.doc.toString())
+      }
+      // 2. 光标与选区变化同步回调
+      if ((update.selectionSet || update.docChanged) && options.onCursorChange) {
+        const sel = update.state.selection.main
+        const line = update.state.doc.lineAt(sel.head)
+        const col = sel.head - line.from + 1
+        const selectedLength = Math.abs(sel.to - sel.from)
+        options.onCursorChange({
+          line: line.number,
+          col,
+          selectedLength,
+        })
+      }
+    })
+
+    const startState = EditorState.create({
+      doc: initialDoc,
+      extensions: [
+        basicSetup,
+        search({ top: true }),
+        keymap.of([
+          indentWithTab,
+          ...searchKeymap,
+          { key: 'Mod-s', run: () => { options.onSave && options.onSave(); return true } },
+          { key: 'Mod-o', run: () => { options.onOpen && options.onOpen(); return true } },
+          { key: 'Mod-n', run: () => { options.onNew && options.onNew(); return true } },
+        ]),
+        themeCompartment.of(initialTheme === 'dark' ? darkEditorTheme : lightEditorTheme),
+        languageCompartment.of(getLanguageExtension(initialLang)),
+        wrapCompartment.of(isLineWrapping.value ? EditorView.lineWrapping : []),
+        readOnlyCompartment.of(EditorState.readOnly.of(initialReadOnly)),
+        updateListener,
+      ],
+    })
+
+    view = markRaw(new EditorView({
+      state: startState,
+      parent: containerEl,
+    }))
+  }
+
+  // 销毁实例
+  function destroy() {
+    if (view) {
+      view.destroy()
+      view = null
+    }
+  }
+
+  // 切换文档内容
+  function setDoc(newDoc = '', lang = null) {
+    if (!view) return
+    const currentDoc = view.state.doc.toString()
+    if (currentDoc === newDoc) {
+      if (lang && lang !== currentLanguage.value) {
+        setLanguage(lang)
+      }
+      return
+    }
+
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: newDoc },
+      effects: lang ? [languageCompartment.reconfigure(getLanguageExtension(lang))] : [],
+    })
+    if (lang) {
+      currentLanguage.value = lang
+    }
+  }
+
+  // 动态修改语言语法高亮
+  function setLanguage(lang) {
+    if (!view || currentLanguage.value === lang) return
+    currentLanguage.value = lang
+    view.dispatch({
+      effects: languageCompartment.reconfigure(getLanguageExtension(lang)),
+    })
+  }
+
+  // 动态切换暗黑/浅色主题
+  function setTheme(isDark) {
+    const next = isDark ? 'dark' : 'light'
+    if (!view || currentTheme.value === next) return
+    currentTheme.value = next
+    view.dispatch({
+      effects: themeCompartment.reconfigure(next === 'dark' ? darkEditorTheme : lightEditorTheme),
+    })
+  }
+
+  // 切换自动换行
+  function toggleLineWrap() {
+    if (!view) return
+    isLineWrapping.value = !isLineWrapping.value
+    view.dispatch({
+      effects: wrapCompartment.reconfigure(isLineWrapping.value ? EditorView.lineWrapping : []),
+    })
+  }
+
+  // 切换只读模式
+  function toggleReadOnly() {
+    if (!view) return
+    isReadOnly.value = !isReadOnly.value
+    view.dispatch({
+      effects: readOnlyCompartment.reconfigure(EditorState.readOnly.of(isReadOnly.value)),
+    })
+  }
+
+  // 执行撤销 (Undo)
+  function triggerUndo() {
+    if (view) undo(view)
+  }
+
+  // 执行重做 (Redo)
+  function triggerRedo() {
+    if (view) redo(view)
+  }
+
+  // 触发搜索面板
+  function triggerSearch() {
+    if (view) openSearchPanel(view)
+  }
+
+  // 聚焦编辑器
+  function focus() {
+    if (view) view.focus()
+  }
+
+  return {
+    isLineWrapping,
+    isReadOnly,
+    currentLanguage,
+    currentTheme,
+    init,
+    destroy,
+    setDoc,
+    setLanguage,
+    setTheme,
+    toggleLineWrap,
+    toggleReadOnly,
+    triggerUndo,
+    triggerRedo,
+    triggerSearch,
+    focus,
+  }
+}

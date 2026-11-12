@@ -11,6 +11,7 @@ package builtin
 
 import (
 	"toolbox/internal/tools"
+	"toolbox/internal/tools/builtin/codeeditor"
 	"toolbox/internal/tools/builtin/databaseclient"
 	"toolbox/internal/tools/builtin/hashcalc"
 	"toolbox/internal/tools/builtin/hexconvert"
@@ -53,6 +54,7 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(imagebase64.New())
 	r.Register(w200pwatch.New())
 	r.Register(quicknotepad.New())
+	r.Register(codeeditor.New())
 	r.Register(staticserver.New())
 	r.Register(tcpdebugger.New())
 	r.Register(serialdebugger.New())

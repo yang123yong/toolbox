@@ -1,0 +1,281 @@
+<!-- CodeEditorTool.vue: 代码与文件编辑器 (Notepad++) 主组件 -->
+<script setup>
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import ToolLayout from '@/components/ToolLayout.vue'
+import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useCodeEditor } from './composables/useCodeEditor.js'
+import { useCodeMirror } from './composables/useCodeMirror.js'
+import EditorTabBar from './components/EditorTabBar.vue'
+import EditorToolbar from './components/EditorToolbar.vue'
+import EditorStatusBar from './components/EditorStatusBar.vue'
+import EditorDropZone from './components/EditorDropZone.vue'
+import UnsavedModal from './components/UnsavedModal.vue'
+import './styles/code-editor.css'
+
+const props = defineProps({
+  tool: { type: Object, required: true },
+})
+
+defineEmits(['back', 'open-doc'])
+
+const runner = useToolRunner()
+const editor = useCodeEditor(runner)
+const {
+  tabs,
+  activeTabId,
+  activeTab,
+  isDragging,
+  unsavedModal,
+  newTab,
+  openFileDialog,
+  openFile,
+  openFiles,
+  saveActiveFile,
+  saveActiveFileAs,
+  reloadActiveFile,
+  requestCloseTab,
+  closeOtherTabs,
+  closeTabsToRight,
+  closeAllTabs,
+  handleUnsavedModalChoice,
+  updateTabContent,
+  setTabEncoding,
+  setTabLineEnding,
+  setTabLanguage,
+} = editor
+
+const editorContainerRef = ref(null)
+
+// 检测暗色模式
+function checkIsDark() {
+  return document.documentElement.getAttribute('data-theme') === 'dark'
+}
+
+// 初始化 CodeMirror 组合式逻辑
+const cm = useCodeMirror({
+  onDocChange: (newContent) => {
+    if (activeTabId.value) {
+      updateTabContent(activeTabId.value, newContent)
+    }
+  },
+  onCursorChange: (cursorData) => {
+    if (activeTab.value) {
+      activeTab.value.cursor = cursorData
+    }
+  },
+  onSave: () => {
+    saveActiveFile()
+  },
+  onOpen: () => {
+    openFileDialog()
+  },
+  onNew: () => {
+    newTab()
+  },
+})
+
+// 监听活动标签页切换，同步刷新 CodeMirror 文档
+watch(
+  () => activeTabId.value,
+  (newId) => {
+    const tab = tabs.value.find((t) => t.id === newId)
+    if (tab) {
+      nextTick(() => {
+        cm.setDoc(tab.content || '', tab.language)
+        cm.focus()
+      })
+    }
+  }
+)
+
+// 监听语言属性变化
+watch(
+  () => activeTab.value?.language,
+  (newLang) => {
+    if (newLang) {
+      cm.setLanguage(newLang)
+    }
+  }
+)
+
+// 全局主题监听器
+let themeObserver = null
+
+// 全局快捷键调度
+function handleKeyDown(e) {
+  // 必须按住 Ctrl 或 Meta (Cmd)
+  if (!e.ctrlKey && !e.metaKey) return
+
+  const key = e.key.toLowerCase()
+  if (key === 's') {
+    e.preventDefault()
+    saveActiveFile()
+  } else if (key === 'o') {
+    e.preventDefault()
+    openFileDialog()
+  } else if (key === 'n') {
+    e.preventDefault()
+    newTab()
+  } else if (key === 'w') {
+    e.preventDefault()
+    if (activeTabId.value) {
+      requestCloseTab(activeTabId.value)
+    }
+  }
+}
+
+// 拖拽文件进入窗口
+let dragCounter = 0
+
+function handleDragEnter(e) {
+  e.preventDefault()
+  dragCounter++
+  if (e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.includes('Files')) {
+    isDragging.value = true
+  }
+}
+
+function handleDragOver(e) {
+  e.preventDefault()
+  if (e.dataTransfer) {
+    e.dataTransfer.dropEffect = 'copy'
+  }
+}
+
+function handleDragLeave(e) {
+  e.preventDefault()
+  dragCounter--
+  if (dragCounter <= 0) {
+    isDragging.value = false
+    dragCounter = 0
+  }
+}
+
+async function handleDrop(e) {
+  e.preventDefault()
+  isDragging.value = false
+  dragCounter = 0
+
+  if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return
+
+  const paths = []
+  for (let i = 0; i < e.dataTransfer.files.length; i++) {
+    const f = e.dataTransfer.files[i]
+    // 在 WebView2 环境下，file 对象包含全路径 .path
+    if (f.path) {
+      paths.push(f.path)
+    }
+  }
+
+  if (paths.length > 0) {
+    await openFiles(paths)
+  }
+}
+
+onMounted(() => {
+  // 1. 初始化 CodeMirror 编辑器
+  nextTick(() => {
+    if (editorContainerRef.value) {
+      const initialTab = activeTab.value || {}
+      cm.init(editorContainerRef.value, initialTab.content || '', {
+        language: initialTab.language || 'plaintext',
+        readOnly: initialTab.readOnly || false,
+        isDark: checkIsDark(),
+      })
+    }
+  })
+
+  // 2. 挂载快捷键
+  window.addEventListener('keydown', handleKeyDown)
+
+  // 3. 监听全局 data-theme 主题切换
+  themeObserver = new MutationObserver(() => {
+    cm.setTheme(checkIsDark())
+  })
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyDown)
+  if (themeObserver) {
+    themeObserver.disconnect()
+    themeObserver = null
+  }
+  cm.destroy()
+})
+</script>
+
+<template>
+  <ToolLayout
+    :tool="tool"
+    :status="runner.state.statusText"
+    :status-level="runner.state.status"
+    :elapsed="runner.state.elapsed"
+    @back="$emit('back')"
+    @open-doc="$emit('open-doc', $event)"
+  >
+    <div
+      class="code-editor-layout"
+      @dragenter="handleDragEnter"
+      @dragover="handleDragOver"
+      @dragleave="handleDragLeave"
+      @drop="handleDrop"
+    >
+      <!-- 1. 多标签页管理导航栏 -->
+      <EditorTabBar
+        :tabs="tabs"
+        :active-tab-id="activeTabId"
+        @select-tab="activeTabId = $event"
+        @close-tab="requestCloseTab"
+        @close-other-tabs="closeOtherTabs"
+        @close-tabs-to-right="closeTabsToRight"
+        @close-all-tabs="closeAllTabs"
+        @new-tab="newTab"
+      />
+
+      <!-- 2. 顶部工具栏 -->
+      <EditorToolbar
+        :active-tab="activeTab"
+        :is-line-wrapping="cm.isLineWrapping.value"
+        :is-read-only="cm.isReadOnly.value"
+        @open-file="openFileDialog"
+        @save-file="saveActiveFile"
+        @save-as="saveActiveFileAs"
+        @new-file="newTab"
+        @reload-file="reloadActiveFile"
+        @undo="cm.triggerUndo"
+        @redo="cm.triggerRedo"
+        @search="cm.triggerSearch"
+        @toggle-wrap="cm.toggleLineWrap"
+        @toggle-readonly="cm.toggleReadOnly"
+      />
+
+      <!-- 3. CodeMirror 6 代码编辑主区域 -->
+      <div class="editor-main-wrapper">
+        <div ref="editorContainerRef" class="editor-cm-container"></div>
+      </div>
+
+      <!-- 4. 底部实时状态栏 -->
+      <EditorStatusBar
+        :active-tab="activeTab"
+        :is-read-only="cm.isReadOnly.value"
+        @change-encoding="setTabEncoding(activeTabId, $event)"
+        @change-line-ending="setTabLineEnding(activeTabId, $event)"
+        @change-language="setTabLanguage(activeTabId, $event)"
+      />
+
+      <!-- 5. 拖拽全屏提示蒙层 -->
+      <EditorDropZone :visible="isDragging" />
+
+      <!-- 6. 未保存更改确认弹窗 -->
+      <UnsavedModal
+        :visible="unsavedModal.visible"
+        :tab="unsavedModal.tab"
+        @choice="handleUnsavedModalChoice"
+      />
+    </div>
+  </ToolLayout>
+</template>

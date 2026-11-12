@@ -1,0 +1,155 @@
+package codeeditor
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
+)
+
+func TestCodeEditor_OpenFile_UTF8(t *testing.T) {
+	tool := New()
+	tmpDir := t.TempDir()
+	filePath := filepath.Join(tmpDir, "test.js")
+
+	content := "function hello() {\n  console.log('你好，世界');\n}\n"
+	if err := os.WriteFile(filePath, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	payload, _ := json.Marshal(Payload{Action: ActionOpenFile, FilePath: filePath})
+	res, err := tool.Run(context.Background(), string(payload))
+	if err != nil {
+		t.Fatalf("open file failed: %v", err)
+	}
+
+	result, ok := res.(*OpenFileResult)
+	if !ok {
+		t.Fatalf("invalid result type: %T", res)
+	}
+
+	if result.Content != content {
+		t.Errorf("content mismatch: got %q, want %q", result.Content, content)
+	}
+	if result.Encoding != EncodingUTF8 {
+		t.Errorf("expected encoding %s, got %s", EncodingUTF8, result.Encoding)
+	}
+	if result.LineEnding != LineEndingLF {
+		t.Errorf("expected line ending %s, got %s", LineEndingLF, result.LineEnding)
+	}
+	if result.IsBinary {
+		t.Errorf("expected text file, got isBinary = true")
+	}
+}
+
+func TestCodeEditor_OpenFile_GBK(t *testing.T) {
+	tool := New()
+	tmpDir := t.TempDir()
+	filePath := filepath.Join(tmpDir, "gbk_test.txt")
+
+	rawChinese := "这是GBK中文编码的日志内容\r\n第二行内容\r\n"
+	gbkBytes, err := simplifiedchinese.GB18030.NewEncoder().Bytes([]byte(rawChinese))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filePath, gbkBytes, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	payload, _ := json.Marshal(Payload{Action: ActionOpenFile, FilePath: filePath})
+	res, err := tool.Run(context.Background(), string(payload))
+	if err != nil {
+		t.Fatalf("open file failed: %v", err)
+	}
+
+	result := res.(*OpenFileResult)
+	if result.Encoding != EncodingGBK {
+		t.Errorf("expected GBK encoding, got %s", result.Encoding)
+	}
+	if result.LineEnding != LineEndingCRLF {
+		t.Errorf("expected CRLF line ending, got %s", result.LineEnding)
+	}
+	if !strings.Contains(result.Content, "这是GBK中文编码的日志内容") {
+		t.Errorf("GBK decoding failed, got content: %q", result.Content)
+	}
+}
+
+func TestCodeEditor_SaveFile_GBK_And_CRLF(t *testing.T) {
+	tool := New()
+	tmpDir := t.TempDir()
+	filePath := filepath.Join(tmpDir, "saved_gbk.txt")
+
+	textToSave := "测试GBK保存\n第二行"
+	payload, _ := json.Marshal(Payload{
+		Action:     ActionSaveFile,
+		FilePath:   filePath,
+		Content:    textToSave,
+		Encoding:   EncodingGBK,
+		LineEnding: LineEndingCRLF,
+		Create:     true,
+	})
+
+	res, err := tool.Run(context.Background(), string(payload))
+	if err != nil {
+		t.Fatalf("save file failed: %v", err)
+	}
+
+	saveRes := res.(*SaveFileResult)
+	if saveRes.Encoding != EncodingGBK || saveRes.LineEnding != LineEndingCRLF {
+		t.Errorf("unexpected save result metadata: %+v", saveRes)
+	}
+
+	// 重新读取磁盘真实数据验证
+	diskBytes, err := os.ReadFile(filePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 确认包含 CRLF
+	if !strings.Contains(string(diskBytes), "\r\n") {
+		t.Errorf("saved file does not contain CRLF")
+	}
+
+	// 用 GBK 解码验证文本一致性
+	decoded, _ := simplifiedchinese.GB18030.NewDecoder().Bytes(diskBytes)
+	if !strings.Contains(string(decoded), "测试GBK保存\r\n第二行") {
+		t.Errorf("decoded content mismatch: %q", string(decoded))
+	}
+}
+
+func TestCodeEditor_BinaryDetection(t *testing.T) {
+	tool := New()
+	tmpDir := t.TempDir()
+	binPath := filepath.Join(tmpDir, "binary.bin")
+
+	binData := []byte{0x7F, 0x45, 0x4C, 0x46, 0x00, 0x01, 0x02} // ELF 头部含 0x00
+	if err := os.WriteFile(binPath, binData, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	payload, _ := json.Marshal(Payload{Action: ActionOpenFile, FilePath: binPath})
+	res, err := tool.Run(context.Background(), string(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result := res.(*OpenFileResult)
+	if !result.IsBinary {
+		t.Errorf("expected binary file detection to be true")
+	}
+}
+
+func TestCodeEditor_NonExistentFile(t *testing.T) {
+	tool := New()
+	payload, _ := json.Marshal(Payload{Action: ActionOpenFile, FilePath: "C:\\non_existent_file_12345.txt"})
+	_, err := tool.Run(context.Background(), string(payload))
+	if err == nil {
+		t.Errorf("expected error for non-existent file, got nil")
+	}
+}
+
