@@ -708,34 +708,32 @@
   border-color: #30363d;
 }
 
-/* ==================== 9. 居中查找与替换模态弹窗 ==================== */
-.search-center-backdrop {
-  background: rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(1.5px);
-  z-index: 9999;
-}
-
-.search-modal-card {
-  width: 520px;
-  max-width: 92vw;
+/* ==================== 9. 右上角浮动查找与替换卡片 (无蒙层遮挡) ==================== */
+.editor-search-floating-card {
+  position: absolute;
+  top: 10px;
+  right: 18px;
+  width: 430px;
+  max-width: calc(100% - 36px);
+  z-index: 100;
   background: var(--bg-primary, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
-  border-radius: 10px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border-color, #cbd5e1);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: modalScaleIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: searchSlideIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@keyframes modalScaleIn {
+@keyframes searchSlideIn {
   from {
     opacity: 0;
-    transform: scale(0.95) translateY(-6px);
+    transform: translateY(-8px);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
   }
 }
 
@@ -743,7 +741,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border-color, #e2e8f0);
   background: var(--bg-secondary, #f8fafc);
 }
@@ -751,43 +749,21 @@
 .header-title-group {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.header-icon-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  background: rgba(37, 99, 235, 0.1);
+  gap: 6px;
   color: var(--primary, #2563eb);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.header-texts {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
 }
 
 .modal-main-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text, #1e293b);
 }
 
-.modal-sub-tip {
-  font-size: 11px;
-  color: var(--text-muted, #94a3b8);
-}
-
 .modal-close-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
   border: none;
   background: transparent;
   color: var(--text-muted, #94a3b8);
@@ -804,23 +780,17 @@
 }
 
 .search-modal-body {
-  padding: 16px 18px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   background: var(--bg-primary, #ffffff);
 }
 
 .form-field-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-}
-
-.field-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text, #1e293b);
+  gap: 4px;
 }
 
 .input-with-clear {
@@ -831,13 +801,13 @@
 
 .modal-text-input {
   width: 100%;
-  height: 32px;
-  padding: 0 28px 0 10px;
-  border-radius: 6px;
+  height: 28px;
+  padding: 0 24px 0 8px;
+  border-radius: 5px;
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-primary, #ffffff);
   color: var(--text, #1e293b);
-  font-size: 12.5px;
+  font-size: 12px;
   outline: none;
   box-sizing: border-box;
   font-family: inherit;
@@ -846,14 +816,14 @@
 
 .modal-text-input:focus {
   border-color: var(--primary, #2563eb);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
 }
 
 .clear-input-btn {
   position: absolute;
-  right: 6px;
-  width: 18px;
-  height: 18px;
+  right: 5px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -872,34 +842,34 @@
 .search-options-row {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   padding: 2px 0;
 }
 
 .search-checkbox-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 5px;
+  font-size: 11.5px;
   color: var(--text, #1e293b);
   cursor: pointer;
   user-select: none;
 }
 
 .modal-checkbox {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   cursor: pointer;
   accent-color: var(--primary, #2563eb);
 }
 
 .search-status-bar {
-  padding: 8px 12px;
-  border-radius: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
   background: var(--bg-secondary, #f8fafc);
   border: 1px solid var(--border-color, #e2e8f0);
-  font-size: 11.5px;
-  min-height: 18px;
+  font-size: 11px;
+  min-height: 16px;
   display: flex;
   align-items: center;
 }
@@ -907,7 +877,7 @@
 .status-match-info {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .status-match-info.idle {
@@ -932,10 +902,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px;
+  padding: 8px 12px;
   border-top: 1px solid var(--border-color, #e2e8f0);
   background: var(--bg-secondary, #f8fafc);
-  gap: 10px;
+  gap: 8px;
 }
 
 .footer-btn-group {
@@ -945,10 +915,10 @@
 }
 
 .modal-action-btn {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 6px;
-  font-size: 12px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 5px;
+  font-size: 11.5px;
   font-weight: 500;
   border: 1px solid var(--border-color, #cbd5e1);
   background: var(--bg-primary, #ffffff);
@@ -956,7 +926,7 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   transition: all 0.15s ease;
   white-space: nowrap;
 }
@@ -982,37 +952,21 @@
   background: rgba(239, 68, 68, 0.08);
 }
 
-.modal-action-btn.cancel {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-muted, #64748b);
-}
-
-.modal-action-btn.cancel:hover {
-  background: rgba(0, 0, 0, 0.05);
-  color: var(--text, #1e293b);
-}
-
 .modal-action-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
 /* 深色模式适配 */
-[data-theme='dark'] .search-modal-card {
+[data-theme='dark'] .editor-search-floating-card {
   background: #161b22;
   border-color: #30363d;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
 }
 
 [data-theme='dark'] .search-modal-header {
   background: #0d1117;
   border-color: #30363d;
-}
-
-[data-theme='dark'] .header-icon-badge {
-  background: rgba(56, 139, 253, 0.15);
-  color: #58a6ff;
 }
 
 [data-theme='dark'] .modal-main-title {
@@ -1023,10 +977,6 @@
   background: #161b22;
 }
 
-[data-theme='dark'] .field-label {
-  color: #c9d1d9;
-}
-
 [data-theme='dark'] .modal-text-input {
   background: #0d1117;
   border-color: #30363d;
@@ -1035,7 +985,7 @@
 
 [data-theme='dark'] .modal-text-input:focus {
   border-color: #58a6ff;
-  box-shadow: 0 0 0 3px rgba(56, 139, 253, 0.2);
+  box-shadow: 0 0 0 2px rgba(56, 139, 253, 0.2);
 }
 
 [data-theme='dark'] .search-checkbox-label {
@@ -1075,11 +1025,6 @@
 
 [data-theme='dark'] .modal-action-btn.primary:hover:not(:disabled) {
   background: #388bfd;
-}
-
-[data-theme='dark'] .modal-action-btn.cancel:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #e6edf3;
 }
 
 
