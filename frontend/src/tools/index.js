@@ -35,6 +35,7 @@ export const toolComponents = {
     'ssh-client': defineAsyncComponent(() => import('./ssh-client/SSHClientTool.vue')),
     'websocket-debugger': defineAsyncComponent(() => import('./websocket-debugger/WebSocketDebuggerTool.vue')),
     'code-editor': defineAsyncComponent(() => import('./code-editor/CodeEditorTool.vue')),
+    'archiver': defineAsyncComponent(() => import('./archiver/ArchiverTool.vue')),
 }
 
 // resolveToolComponent 按工具 ID 解析出对应的页面组件；未登记时返回 null。

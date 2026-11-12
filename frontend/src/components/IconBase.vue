@@ -21,6 +21,13 @@ const ICONS = {
         'M12 22.08V12'
     ],
 
+    // archive: 压缩包/归档管理器/7-Zip
+    archive: [
+        'M21 8v13H3V8',
+        'M1 3h22v5H1z',
+        'M10 12h4'
+    ],
+
     // grid: 九宫格/工作台聚合主页/应用菜单矩阵
     grid: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M13 13h7v7h-7z'],
 

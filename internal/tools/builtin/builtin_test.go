@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 30 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 30", len(list))
+	if len(list) != 31 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 31", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -236,5 +236,21 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(sshInfo.Category).Key; got != tools.CatCommunication {
 		t.Fatalf("ssh-client 分类应为 %q，实际 %q", tools.CatCommunication, got)
+	}
+
+	codeEditorInfo, ok := byID["code-editor"]
+	if !ok {
+		t.Fatal("未找到 code-editor 工具")
+	}
+	if got := tools.CategoryOf(codeEditorInfo.Category).Key; got != tools.CatText {
+		t.Fatalf("code-editor 分类应为 %q，实际 %q", tools.CatText, got)
+	}
+
+	archiverInfo, ok := byID["archiver"]
+	if !ok {
+		t.Fatal("未找到 archiver 工具")
+	}
+	if got := tools.CategoryOf(archiverInfo.Category).Key; got != tools.CatSystem {
+		t.Fatalf("archiver 分类应为 %q，实际 %q", tools.CatSystem, got)
 	}
 }
