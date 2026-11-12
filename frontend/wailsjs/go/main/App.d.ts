@@ -34,6 +34,8 @@ export function GetPetPosition():Promise<main.PetWindowRect>;
 
 export function GetScreenWorkArea():Promise<main.PetWindowRect>;
 
+export function GetStartupFile():Promise<string>;
+
 export function GetStartupTool():Promise<string>;
 
 export function Greet(arg1:string):Promise<string>;

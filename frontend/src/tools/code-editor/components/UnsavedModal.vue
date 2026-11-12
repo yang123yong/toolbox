@@ -64,3 +64,4 @@ const emit = defineEmits(['choice'])
     </div>
   </div>
 </template>
+

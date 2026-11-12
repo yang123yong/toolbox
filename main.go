@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/wailsapp/wails/v2"
@@ -16,6 +17,7 @@ var assets embed.FS
 
 func main() {
 	var startupTool string
+	var startupFile string
 	isPetMode := false
 	for _, arg := range os.Args[1:] {
 		if arg == "--pet" || arg == "-pet" {
@@ -29,6 +31,16 @@ func main() {
 				isPetMode = true
 			}
 			break
+		}
+		// 如果参数是一个普通参数且是指向已存在文件的路径（如右键菜单 "%1" 传入），则启动代码编辑器
+		trimmed := strings.Trim(strings.TrimSpace(arg), `"`)
+		if !strings.HasPrefix(trimmed, "-") && trimmed != "" {
+			if info, err := os.Stat(trimmed); err == nil && !info.IsDir() {
+				startupTool = "code-editor"
+				absPath, _ := filepath.Abs(trimmed)
+				startupFile = absPath
+				break
+			}
 		}
 	}
 
@@ -46,7 +58,7 @@ func main() {
 	}
 
 	// Create an instance of the app structure
-	app := NewApp(startupTool)
+	app := NewApp(startupTool, startupFile)
 
 	title := "Toolbox 工具箱"
 	width := 1280

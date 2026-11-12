@@ -58,6 +58,10 @@ export function GetScreenWorkArea() {
   return window['go']['main']['App']['GetScreenWorkArea']();
 }
 
+export function GetStartupFile() {
+  return window['go']['main']['App']['GetStartupFile']();
+}
+
 export function GetStartupTool() {
   return window['go']['main']['App']['GetStartupTool']();
 }

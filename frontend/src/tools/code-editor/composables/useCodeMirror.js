@@ -4,7 +4,7 @@ import { EditorView, basicSetup } from 'codemirror'
 import { EditorState, Compartment } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import { indentWithTab, undo, redo } from '@codemirror/commands'
-import { search, searchKeymap, openSearchPanel } from '@codemirror/search'
+import { search, SearchQuery, setSearchQuery, findNext, findPrevious, replaceNext, replaceAll } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
 
 // 常用语言模块
@@ -94,6 +94,14 @@ export function useCodeMirror(options = {}) {
     '.cm-cursor': {
       borderLeftColor: 'var(--primary, #2563eb)',
     },
+    '.cm-searchMatch': {
+      backgroundColor: 'rgba(245, 158, 11, 0.35)',
+      borderRadius: '2px',
+    },
+    '.cm-searchMatch.cm-searchMatch-selected': {
+      backgroundColor: '#f59e0b',
+      color: '#ffffff',
+    },
   }, { dark: false })
 
   const darkEditorTheme = [
@@ -119,6 +127,14 @@ export function useCodeMirror(options = {}) {
       '.cm-activeLineGutter': {
         backgroundColor: 'rgba(56, 139, 253, 0.15)',
         color: '#e6edf3',
+      },
+      '.cm-searchMatch': {
+        backgroundColor: 'rgba(245, 158, 11, 0.35)',
+        borderRadius: '2px',
+      },
+      '.cm-searchMatch.cm-searchMatch-selected': {
+        backgroundColor: '#f59e0b',
+        color: '#ffffff',
       },
     }, { dark: true })
   ]
@@ -159,13 +175,13 @@ export function useCodeMirror(options = {}) {
       doc: initialDoc,
       extensions: [
         basicSetup,
-        search({ top: true }),
+        search(), // 启用底层查找逻辑，但不调用自带的丑陋表单
         keymap.of([
           indentWithTab,
-          ...searchKeymap,
           { key: 'Mod-s', run: () => { options.onSave && options.onSave(); return true } },
           { key: 'Mod-o', run: () => { options.onOpen && options.onOpen(); return true } },
           { key: 'Mod-n', run: () => { options.onNew && options.onNew(); return true } },
+          { key: 'Mod-f', run: () => { options.onSearch && options.onSearch(); return true } },
         ]),
         themeCompartment.of(initialTheme === 'dark' ? darkEditorTheme : lightEditorTheme),
         languageCompartment.of(getLanguageExtension(initialLang)),
@@ -256,14 +272,96 @@ export function useCodeMirror(options = {}) {
     if (view) redo(view)
   }
 
-  // 触发搜索面板
-  function triggerSearch() {
-    if (view) openSearchPanel(view)
-  }
-
   // 聚焦编辑器
   function focus() {
     if (view) view.focus()
+  }
+
+  // ---------------- 查找与替换定制接口 ----------------
+  let lastQuery = null
+
+  function updateSearch(queryOpts) {
+    if (!view) return { current: 0, total: 0 }
+    if (!queryOpts?.text) {
+      lastQuery = null
+      view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: '' })) })
+      return { current: 0, total: 0 }
+    }
+
+    try {
+      const query = new SearchQuery({
+        search: queryOpts.text,
+        replace: queryOpts.replaceText || '',
+        caseSensitive: Boolean(queryOpts.caseSensitive),
+        regexp: Boolean(queryOpts.regexp),
+        wholeWord: Boolean(queryOpts.wholeWord),
+      })
+      lastQuery = query
+      view.dispatch({ effects: setSearchQuery.of(query) })
+      return calculateSearchStats(query)
+    } catch {
+      return { current: 0, total: 0 }
+    }
+  }
+
+  function calculateSearchStats(query) {
+    if (!view || !query || !query.search) return { current: 0, total: 0 }
+    let total = 0
+    let current = 0
+    const selFrom = view.state.selection.main.from
+
+    try {
+      const cursor = query.getCursor(view.state.doc)
+      let match = cursor.next()
+      while (!match.done) {
+        total++
+        if (match.value.from <= selFrom && selFrom <= match.value.to) {
+          current = total
+        }
+        match = cursor.next()
+      }
+    } catch {}
+
+    return { current: current || (total > 0 ? 1 : 0), total }
+  }
+
+  function findNextMatch() {
+    if (view) {
+      findNext(view)
+      if (lastQuery) return calculateSearchStats(lastQuery)
+    }
+    return { current: 0, total: 0 }
+  }
+
+  function findPrevMatch() {
+    if (view) {
+      findPrevious(view)
+      if (lastQuery) return calculateSearchStats(lastQuery)
+    }
+    return { current: 0, total: 0 }
+  }
+
+  function replaceCurrentMatch() {
+    if (view) {
+      replaceNext(view)
+      if (lastQuery) return calculateSearchStats(lastQuery)
+    }
+    return { current: 0, total: 0 }
+  }
+
+  function replaceAllMatches() {
+    if (view) {
+      replaceAll(view)
+      if (lastQuery) return calculateSearchStats(lastQuery)
+    }
+    return { current: 0, total: 0 }
+  }
+
+  function clearSearch() {
+    lastQuery = null
+    if (view) {
+      view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: '' })) })
+    }
   }
 
   return {
@@ -280,7 +378,12 @@ export function useCodeMirror(options = {}) {
     toggleReadOnly,
     triggerUndo,
     triggerRedo,
-    triggerSearch,
     focus,
+    updateSearch,
+    findNextMatch,
+    findPrevMatch,
+    replaceCurrentMatch,
+    replaceAllMatches,
+    clearSearch,
   }
 }

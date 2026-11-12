@@ -1,4 +1,4 @@
-<!-- EditorToolbar.vue: 编辑器顶部操作工具栏 (打开/保存/另存为/重载/撤销/重做/查找替换/自动换行) -->
+<!-- EditorToolbar.vue: 编辑器顶部操作工具栏 (打开/保存/另存为/重载/撤销/重做/查找替换/自动换行/Windows右键集成) -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 
@@ -6,6 +6,7 @@ defineProps({
   activeTab: { type: Object, default: () => null },
   isLineWrapping: { type: Boolean, default: true },
   isReadOnly: { type: Boolean, default: false },
+  isContextMenuRegistered: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -19,6 +20,7 @@ const emit = defineEmits([
   'search',
   'toggle-wrap',
   'toggle-readonly',
+  'toggle-context-menu',
 ])
 </script>
 
@@ -123,7 +125,7 @@ const emit = defineEmits([
 
     <div class="toolbar-divider"></div>
 
-    <!-- 右侧视图开关组 -->
+    <!-- 右侧视图与系统集成开关组 -->
     <div class="toolbar-group">
       <!-- 自动换行 -->
       <button
@@ -146,6 +148,18 @@ const emit = defineEmits([
       >
         <IconBase :name="isReadOnly ? 'lock' : 'unlock'" :size="12" />
         <span>{{ isReadOnly ? '只读' : '编辑' }}</span>
+      </button>
+
+      <!-- Windows 资源管理器右键打开集成 -->
+      <button
+        class="toolbar-btn toggle-btn context-menu-btn"
+        :class="{ 'is-active': isContextMenuRegistered }"
+        type="button"
+        :title="isContextMenuRegistered ? '已添加到 Windows 资源管理器右键菜单 (点击可取消注册)' : '一键添加到 Windows 资源管理器右键菜单 (免管理员权限)'"
+        @click="emit('toggle-context-menu')"
+      >
+        <IconBase :name="isContextMenuRegistered ? 'check' : 'external'" :size="12" />
+        <span>{{ isContextMenuRegistered ? '已加入右键菜单' : '加入右键菜单' }}</span>
       </button>
     </div>
   </div>

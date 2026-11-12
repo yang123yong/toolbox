@@ -12,10 +12,13 @@ import (
 const ToolID = "code-editor"
 
 const (
-	ActionOpenFile       = "open-file"
-	ActionSaveFile       = "save-file"
-	ActionSelectFile     = "select-file"
-	ActionSelectSavePath = "select-save-path"
+	ActionOpenFile              = "open-file"
+	ActionSaveFile              = "save-file"
+	ActionSelectFile            = "select-file"
+	ActionSelectSavePath        = "select-save-path"
+	ActionCheckContextMenu      = "check-context-menu"
+	ActionRegisterContextMenu   = "register-context-menu"
+	ActionUnregisterContextMenu = "unregister-context-menu"
 )
 
 type Payload struct {
@@ -78,6 +81,23 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	case ActionSelectSavePath:
 		return t.selectSavePath(ctx, p.DefaultDir, p.DefaultName)
+
+	case ActionCheckContextMenu:
+		return map[string]any{"registered": CheckContextMenuRegistered()}, nil
+
+	case ActionRegisterContextMenu:
+		err := RegisterContextMenu()
+		if err != nil {
+			return map[string]any{"success": false, "error": err.Error()}, err
+		}
+		return map[string]any{"success": true, "message": "已成功添加到 Windows 资源管理器右键菜单！"}, nil
+
+	case ActionUnregisterContextMenu:
+		err := UnregisterContextMenu()
+		if err != nil {
+			return map[string]any{"success": false, "error": err.Error()}, err
+		}
+		return map[string]any{"success": true, "message": "已从 Windows 资源管理器右键菜单中移除。"}, nil
 
 	default:
 		return nil, fmt.Errorf("不支持的操作: %q", p.Action)

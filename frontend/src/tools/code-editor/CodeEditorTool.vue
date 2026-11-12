@@ -9,6 +9,7 @@ import EditorTabBar from './components/EditorTabBar.vue'
 import EditorToolbar from './components/EditorToolbar.vue'
 import EditorStatusBar from './components/EditorStatusBar.vue'
 import EditorDropZone from './components/EditorDropZone.vue'
+import EditorSearchModal from './components/EditorSearchModal.vue'
 import UnsavedModal from './components/UnsavedModal.vue'
 import './styles/code-editor.css'
 
@@ -18,7 +19,7 @@ const props = defineProps({
 
 defineEmits(['back', 'open-doc'])
 
-const runner = useToolRunner()
+const runner = useToolRunner('code-editor')
 const editor = useCodeEditor(runner)
 const {
   tabs,
@@ -26,6 +27,7 @@ const {
   activeTab,
   isDragging,
   unsavedModal,
+  isContextMenuRegistered,
   newTab,
   openFileDialog,
   openFile,
@@ -42,9 +44,44 @@ const {
   setTabEncoding,
   setTabLineEnding,
   setTabLanguage,
+  checkContextMenuStatus,
+  toggleContextMenuRegistration,
 } = editor
 
 const editorContainerRef = ref(null)
+
+// 浮动查找替换状态
+const isSearchVisible = ref(false)
+const searchStats = ref({ current: 0, total: 0 })
+
+function handleOpenSearch() {
+  isSearchVisible.value = true
+}
+
+function handleCloseSearch() {
+  isSearchVisible.value = false
+  cm.clearSearch()
+}
+
+function handleUpdateSearchQuery(queryOpts) {
+  searchStats.value = cm.updateSearch(queryOpts)
+}
+
+function handleFindNext() {
+  searchStats.value = cm.findNextMatch()
+}
+
+function handleFindPrev() {
+  searchStats.value = cm.findPrevMatch()
+}
+
+function handleReplace() {
+  searchStats.value = cm.replaceCurrentMatch()
+}
+
+function handleReplaceAll() {
+  searchStats.value = cm.replaceAllMatches()
+}
 
 // 检测暗色模式
 function checkIsDark() {
@@ -71,6 +108,9 @@ const cm = useCodeMirror({
   },
   onNew: () => {
     newTab()
+  },
+  onSearch: () => {
+    handleOpenSearch()
   },
 })
 
@@ -103,6 +143,13 @@ let themeObserver = null
 
 // 全局快捷键调度
 function handleKeyDown(e) {
+  // Esc 优先关闭查找替换面板
+  if (e.key === 'Escape' && isSearchVisible.value) {
+    e.preventDefault()
+    handleCloseSearch()
+    return
+  }
+
   // 必须按住 Ctrl 或 Meta (Cmd)
   if (!e.ctrlKey && !e.metaKey) return
 
@@ -121,6 +168,9 @@ function handleKeyDown(e) {
     if (activeTabId.value) {
       requestCloseTab(activeTabId.value)
     }
+  } else if (key === 'f') {
+    e.preventDefault()
+    handleOpenSearch()
   }
 }
 
@@ -161,7 +211,6 @@ async function handleDrop(e) {
   const paths = []
   for (let i = 0; i < e.dataTransfer.files.length; i++) {
     const f = e.dataTransfer.files[i]
-    // 在 WebView2 环境下，file 对象包含全路径 .path
     if (f.path) {
       paths.push(f.path)
     }
@@ -196,6 +245,18 @@ onMounted(() => {
     attributes: true,
     attributeFilter: ['data-theme'],
   })
+
+  // 4. 检查 Windows 资源管理器右键菜单状态
+  checkContextMenuStatus()
+
+  // 5. 检查启动时是否有通过命令行或系统右键菜单传入的文件路径
+  if (window?.go?.main?.App?.GetStartupFile) {
+    window.go.main.App.GetStartupFile().then((filePath) => {
+      if (filePath) {
+        openFile(filePath)
+      }
+    })
+  }
 })
 
 onUnmounted(() => {
@@ -241,6 +302,7 @@ onUnmounted(() => {
         :active-tab="activeTab"
         :is-line-wrapping="cm.isLineWrapping.value"
         :is-read-only="cm.isReadOnly.value"
+        :is-context-menu-registered="isContextMenuRegistered"
         @open-file="openFileDialog"
         @save-file="saveActiveFile"
         @save-as="saveActiveFileAs"
@@ -248,13 +310,26 @@ onUnmounted(() => {
         @reload-file="reloadActiveFile"
         @undo="cm.triggerUndo"
         @redo="cm.triggerRedo"
-        @search="cm.triggerSearch"
+        @search="handleOpenSearch"
         @toggle-wrap="cm.toggleLineWrap"
         @toggle-readonly="cm.toggleReadOnly"
+        @toggle-context-menu="toggleContextMenuRegistration"
       />
 
       <!-- 3. CodeMirror 6 代码编辑主区域 -->
       <div class="editor-main-wrapper">
+        <!-- 现代化浮动查找与替换面板 -->
+        <EditorSearchModal
+          :visible="isSearchVisible"
+          :stats="searchStats"
+          @close="handleCloseSearch"
+          @find-next="handleFindNext"
+          @find-prev="handleFindPrev"
+          @replace="handleReplace"
+          @replace-all="handleReplaceAll"
+          @update-query="handleUpdateSearchQuery"
+        />
+
         <div ref="editorContainerRef" class="editor-cm-container"></div>
       </div>
 

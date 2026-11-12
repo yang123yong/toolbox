@@ -181,16 +181,15 @@ func (t *Tool) selectFile(ctx context.Context, defaultPath string) (map[string]s
 			DefaultDirectory: defaultDir,
 			Title:            "选择要打开的代码或文本文件",
 			Filters: []wailsRuntime.FileFilter{
-				{DisplayName: "所有文本与代码文件", Pattern: "*.*"},
-				{DisplayName: "编程语言源码 (*.go;*.js;*.ts;*.py;*.java;*.c;*.cpp;*.cs;*.php)", Pattern: "*.go;*.js;*.ts;*.py;*.java;*.c;*.cpp;*.cs;*.php"},
-				{DisplayName: "网页与数据文件 (*.html;*.css;*.json;*.xml;*.yaml;*.yml;*.sql)", Pattern: "*.html;*.css;*.json;*.xml;*.yaml;*.yml;*.sql"},
-				{DisplayName: "文本与文档 (*.txt;*.md;*.log;*.ini;*.conf;*.env;*.sh;*.bat)", Pattern: "*.txt;*.md;*.log;*.ini;*.conf;*.env;*.sh;*.bat"},
+				{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+				{DisplayName: "源代码文件 (*.go;*.js;*.ts;*.py;*.java;*.c;*.cpp)", Pattern: "*.go;*.js;*.ts;*.py;*.java;*.c;*.cpp"},
+				{DisplayName: "文本与数据 (*.txt;*.md;*.json;*.xml;*.yaml;*.sql;*.log;*.ini)", Pattern: "*.txt;*.md;*.json;*.xml;*.yaml;*.sql;*.log;*.ini"},
 			},
 		})
 	}
 
 	if err != nil || selected == "" {
-		return map[string]string{"filePath": defaultPath}, nil
+		return map[string]string{"filePath": ""}, nil
 	}
 
 	absSelected, _ := filepath.Abs(selected)

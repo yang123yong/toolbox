@@ -18,11 +18,12 @@ export function useCodeEditor(runner) {
   const tabs = ref([])
   // 当前激活的标签页 ID
   const activeTabId = ref('')
-  // 新建未命名文件计数器
-  let untitledCounter = 1
 
   // 是否正在拖拽悬停 (全屏遮罩提示)
   const isDragging = ref(false)
+
+  // 是否已注册到 Windows 资源管理器右键菜单
+  const isContextMenuRegistered = ref(false)
 
   // 未保存关闭确认弹窗状态
   const unsavedModal = ref({
@@ -35,6 +36,28 @@ export function useCodeEditor(runner) {
   const activeTab = computed(() => {
     return tabs.value.find((t) => t.id === activeTabId.value) || null
   })
+
+  // 辅助状态提示
+  function setStatus(text, status = 'ok') {
+    if (runner?.state) {
+      runner.state.status = status
+      runner.state.statusText = text
+    }
+  }
+
+  // 查找最小未使用的未命名序号 (未命名-1, 未命名-2...)，杜绝无节制数字累加
+  function getNextUntitledName() {
+    const existingNums = new Set()
+    for (const t of tabs.value) {
+      const m = t.name.match(/^未命名-(\d+)\.txt$/)
+      if (m) existingNums.add(parseInt(m[1], 10))
+    }
+    let n = 1
+    while (existingNums.has(n)) {
+      n++
+    }
+    return `未命名-${n}.txt`
+  }
 
   // 根据文件后缀猜测语言
   function detectLanguageByExt(ext) {
@@ -88,7 +111,7 @@ export function useCodeEditor(runner) {
 
   // 1. 新建空白标签页
   function newTab() {
-    const name = `未命名-${untitledCounter++}.txt`
+    const name = getNextUntitledName()
     const newId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     const tab = {
       id: newId,
@@ -111,13 +134,14 @@ export function useCodeEditor(runner) {
     }
     tabs.value.push(tab)
     activeTabId.value = newId
+    setStatus(`已新建 ${name}`)
     return tab
   }
 
   // 2. 打开系统文件对话框并加载
   async function openFileDialog() {
     try {
-      runner.start('打开文件...')
+      setStatus('请在弹出的系统对话框中选择文件...', 'running')
       const resRaw = await callRunTool(
         'code-editor',
         JSON.stringify({
@@ -128,25 +152,27 @@ export function useCodeEditor(runner) {
       const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
       if (res?.filePath) {
         await openFile(res.filePath)
+      } else {
+        setStatus('已取消选择文件')
       }
-      runner.success('文件已就绪')
     } catch (err) {
-      runner.fail(err.message || '打开文件失败')
+      setStatus(err.message || '打开文件失败', 'error')
     }
   }
 
   // 3. 按绝对路径打开文件
   async function openFile(filePath) {
     if (!filePath) return
-    // 检查是否已经在打开标签中
-    const existing = tabs.value.find((t) => t.filePath && t.filePath.toLowerCase() === filePath.toLowerCase())
+    const cleanP = filePath.replace(/\\/g, '/').toLowerCase()
+    const existing = tabs.value.find((t) => t.filePath && t.filePath.replace(/\\/g, '/').toLowerCase() === cleanP)
     if (existing) {
       activeTabId.value = existing.id
+      setStatus(`已切换至 ${existing.name}`)
       return existing
     }
 
     try {
-      runner.start(`正在读取 ${filePath}...`)
+      setStatus(`正在读取 ${filePath}...`, 'running')
       const resRaw = await callRunTool(
         'code-editor',
         JSON.stringify({
@@ -186,10 +212,10 @@ export function useCodeEditor(runner) {
       }
 
       activeTabId.value = newId
-      runner.success(`已打开 ${res.name}`)
+      setStatus(`已成功打开 ${res.name}`)
       return tab
     } catch (err) {
-      runner.fail(err.message || '打开文件失败')
+      setStatus(err.message || '打开文件失败', 'error')
       throw err
     }
   }
@@ -209,7 +235,7 @@ export function useCodeEditor(runner) {
   // 4. 保存当前文件
   async function saveActiveFile() {
     const tab = activeTab.value
-    if (!tab) return
+    if (!tab) return false
 
     // 如果是新建未保存过文件，触发另存为
     if (tab.isNew || !tab.filePath) {
@@ -217,7 +243,7 @@ export function useCodeEditor(runner) {
     }
 
     try {
-      runner.start(`正在保存 ${tab.name}...`)
+      setStatus(`正在保存 ${tab.name}...`, 'running')
       const resRaw = await callRunTool(
         'code-editor',
         JSON.stringify({
@@ -234,10 +260,10 @@ export function useCodeEditor(runner) {
       tab.isDirty = false
       tab.size = res?.size || tab.content.length
       tab.modTime = res?.modTime || ''
-      runner.success(`已保存 ${tab.name}`)
+      setStatus(`已保存 ${tab.name}`)
       return true
     } catch (err) {
-      runner.fail(err.message || '保存文件失败')
+      setStatus(err.message || '保存文件失败', 'error')
       return false
     }
   }
@@ -248,18 +274,18 @@ export function useCodeEditor(runner) {
     if (!tab) return false
 
     try {
-      runner.start('请选择保存路径...')
-      const selRaw = await RunTool(
+      setStatus('请在弹出的系统对话框中选择保存位置...', 'running')
+      const selRaw = await callRunTool(
         'code-editor',
         JSON.stringify({
           action: 'select-save-path',
-          defaultDir: tab.filePath ? '' : '',
+          defaultDir: '',
           defaultName: tab.name,
         })
       )
       const sel = typeof selRaw === 'string' ? JSON.parse(selRaw) : selRaw
       if (!sel?.filePath) {
-        runner.idle('已取消另存为')
+        setStatus('已取消另存为')
         return false
       }
 
@@ -289,10 +315,10 @@ export function useCodeEditor(runner) {
       tab.modTime = res?.modTime || ''
       tab.language = detectLanguageByExt(ext)
 
-      runner.success(`已成功保存至 ${baseName}`)
+      setStatus(`已成功保存至 ${baseName}`)
       return true
     } catch (err) {
-      runner.fail(err.message || '另存为失败')
+      setStatus(err.message || '另存为失败', 'error')
       return false
     }
   }
@@ -312,7 +338,7 @@ export function useCodeEditor(runner) {
     }
 
     try {
-      runner.start(`正在重新加载 ${tab.name}...`)
+      setStatus(`正在重新加载 ${tab.name}...`, 'running')
       const resRaw = await callRunTool(
         'code-editor',
         JSON.stringify({
@@ -328,9 +354,9 @@ export function useCodeEditor(runner) {
       tab.size = res.size || 0
       tab.modTime = res.modTime || ''
       tab.isDirty = false
-      runner.success(`已重载 ${tab.name}`)
+      setStatus(`已重载 ${tab.name}`)
     } catch (err) {
-      runner.fail(err.message || '重载文件失败')
+      setStatus(err.message || '重载文件失败', 'error')
     }
   }
 
@@ -363,7 +389,7 @@ export function useCodeEditor(runner) {
         const nextIdx = Math.min(idx, tabs.value.length - 1)
         activeTabId.value = tabs.value[nextIdx].id
       } else {
-        // 如果全部关掉了，默认打开一个新的空白页
+        // 如果全部关掉了，重置为一个新的空白页
         newTab()
       }
     }
@@ -467,9 +493,8 @@ export function useCodeEditor(runner) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab || tab.encoding === newEncoding) return
     tab.encoding = newEncoding
-    // 标记未保存
     tab.isDirty = true
-    runner.info(`编码已切换为 ${newEncoding}（保存后将以此编码写入）`)
+    setStatus(`编码已切换为 ${newEncoding}（保存后将以此编码写入磁盘）`)
   }
 
   // 13. 切换当前标签的换行符
@@ -478,7 +503,7 @@ export function useCodeEditor(runner) {
     if (!tab || tab.lineEnding === newLineEnding) return
     tab.lineEnding = newLineEnding
     tab.isDirty = true
-    runner.info(`换行符已切换为 ${newLineEnding}（保存后将生效）`)
+    setStatus(`换行符已切换为 ${newLineEnding}（保存后将生效）`)
   }
 
   // 14. 切换语法语言
@@ -486,6 +511,32 @@ export function useCodeEditor(runner) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab) return
     tab.language = lang
+  }
+
+  // 15. 检查并切换 Windows 资源管理器右键菜单注册
+  async function checkContextMenuStatus() {
+    try {
+      const resRaw = await callRunTool('code-editor', JSON.stringify({ action: 'check-context-menu' }))
+      const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
+      isContextMenuRegistered.value = Boolean(res?.registered)
+    } catch {
+      isContextMenuRegistered.value = false
+    }
+  }
+
+  async function toggleContextMenuRegistration() {
+    try {
+      const action = isContextMenuRegistered.value ? 'unregister-context-menu' : 'register-context-menu'
+      const resRaw = await callRunTool('code-editor', JSON.stringify({ action }))
+      const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
+      await checkContextMenuStatus()
+      const msg = res?.message || '操作成功'
+      setStatus(msg)
+      return msg
+    } catch (err) {
+      setStatus(err.message || '右键菜单操作失败', 'error')
+      throw err
+    }
   }
 
   // 初始化：若无标签则新建一个
@@ -499,6 +550,7 @@ export function useCodeEditor(runner) {
     activeTab,
     isDragging,
     unsavedModal,
+    isContextMenuRegistered,
     newTab,
     openFileDialog,
     openFile,
@@ -517,5 +569,7 @@ export function useCodeEditor(runner) {
     setTabLineEnding,
     setTabLanguage,
     detectLanguageByExt,
+    checkContextMenuStatus,
+    toggleContextMenuRegistration,
   }
 }

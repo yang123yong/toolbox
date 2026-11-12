@@ -110,3 +110,4 @@ test('code editor prompts modal on closing dirty tab and can discard or save', a
   await editor.handleUnsavedModalChoice('discard')
   assert.equal(editor.unsavedModal.value.visible, false)
 })
+

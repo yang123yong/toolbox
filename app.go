@@ -27,11 +27,12 @@ type App struct {
 	ctx         context.Context
 	registry    *tools.Registry
 	startupTool string
+	startupFile string
 	aiService   *ai.Service
 }
 
 // NewApp creates a new App application struct
-func NewApp(startupTool string) *App {
+func NewApp(startupTool, startupFile string) *App {
 	// 初始化工具模块注册中心，并注册全部内置工具模块
 	registry := tools.NewRegistry()
 	builtin.RegisterAll(registry)
@@ -39,6 +40,7 @@ func NewApp(startupTool string) *App {
 	return &App{
 		registry:    registry,
 		startupTool: startupTool,
+		startupFile: startupFile,
 		aiService:   ai.NewService(),
 	}
 }
@@ -52,6 +54,13 @@ func (a *App) startup(ctx context.Context) {
 // GetStartupTool 返回启动时指定的工具ID，若为空字符串则表示默认主窗口
 func (a *App) GetStartupTool() string {
 	return a.startupTool
+}
+
+// GetStartupFile 返回通过命令行或右键菜单传入的待打开文件路径（单次消费）
+func (a *App) GetStartupFile() string {
+	f := a.startupFile
+	a.startupFile = ""
+	return f
 }
 
 // OpenToolInNewWindow 启动自身的一个独立进程，以独立窗口模式打开指定工具。
