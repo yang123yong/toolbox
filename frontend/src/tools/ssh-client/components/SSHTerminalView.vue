@@ -219,7 +219,7 @@ function initTerminal() {
 
   function reportResize(cols, rows) {
     // 防御性过滤：绝不上报过渡畸形尺寸 (如切换页签 display:none 导致计算出的 cols=9)
-    if (cols < 20 || rows < 4) return
+    if (cols < 30 || rows < 4) return
     if (cols === lastReportedCols && rows === lastReportedRows) return
     lastReportedCols = cols
     lastReportedRows = rows
@@ -254,11 +254,12 @@ function initTerminal() {
   }, 60)
 }
 
-// 安全的 fit 自适应：仅当容器可见且具有足够有效宽度时才执行，杜绝在切页签过渡期出现 9 列等畸形尺寸导致终端提示符疯狂换行
+// 安全的 fit 自适应：仅当容器在 DOM 中可见且具有足够有效宽度时才执行，杜绝在切页签过渡期出现畸形尺寸导致终端提示符疯狂换行
 function safeFit() {
   if (!terminalContainerRef.value || !fitAddon) return
   const el = terminalContainerRef.value
-  if (el.clientWidth < 180 || el.clientHeight < 80) return
+  if (!el.offsetParent && el.clientWidth === 0) return
+  if (el.clientWidth < 200 || el.clientHeight < 80) return
   try {
     fitAddon.fit()
     fixXtermScrollbar()
@@ -293,9 +294,7 @@ function fixXtermScrollbar() {
 }
 
 function handleWindowResize() {
-  try {
-    fitAddon?.fit()
-  } catch (e) {}
+  safeFit()
 }
 
 function write(text) {
