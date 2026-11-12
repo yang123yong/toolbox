@@ -2,8 +2,9 @@
 //
 // 采用模块级单例：TopBar、SideBar、ToolLayout 等多个组件调用 usePreferences()
 // 拿到的是同一份响应式数据，任一处修改会立刻同步到其它组件。
-// 存储介质为 localStorage；不可用时静默降级为内存态，不影响功能。
+// 存储不可用时保留内存态，并通过公共反馈提示保存失败。
 import {ref, watch} from 'vue'
+import {writeStorage} from '../utils/storage.js'
 
 const KEY_FAVORITES = 'toolbox.preferences.favorites'
 const KEY_RECENT = 'toolbox.preferences.recent'
@@ -11,6 +12,7 @@ const KEY_COLLAPSED = 'toolbox.nav.collapsed'
 const KEY_THEME = 'toolbox.preferences.theme'
 export const DEFAULT_VISIBLE_TOOLS = ['quick-notepad', 'hj212', 'tcp-debugger', 'sys-info', 'hash-calc', 'text-diff']
 const KEY_VISIBLE_TOOLS = 'toolbox.preferences.visible_tools_v3'
+const KEY_KNOWN_TOOLS = 'toolbox.preferences.known_tools_v1'
 const KEY_COMPACT_HEADER = 'toolbox.preferences.compact_header'
 
 // 最近使用最多保留的条数
@@ -62,7 +64,7 @@ function readVisibleTools() {
 
 function writeList(key, list) {
     try {
-        window.localStorage.setItem(key, JSON.stringify(list))
+        writeStorage('settings', key, JSON.stringify(list))
     } catch (e) {
         // 忽略：隐私模式或存储额度不足时降级为仅内存
     }
@@ -81,7 +83,8 @@ function getInitialCompactHeader() {
 const favorites = ref(readList(KEY_FAVORITES))
 const recent = ref(readList(KEY_RECENT))
 const visibleTools = ref(readVisibleTools())
-const collapsed = ref(window.localStorage.getItem(KEY_COLLAPSED) === '1')
+function readFlag(key) { try { return window.localStorage.getItem(key) === '1' } catch { return false } }
+const collapsed = ref(readFlag(KEY_COLLAPSED))
 const theme = ref(getInitialTheme())
 const compactHeader = ref(getInitialCompactHeader())
 
@@ -93,29 +96,35 @@ watch(recent, (value) => writeList(KEY_RECENT, value), {deep: true})
 watch(visibleTools, (value) => writeList(KEY_VISIBLE_TOOLS, value), {deep: true})
 watch(collapsed, (value) => {
     try {
-        window.localStorage.setItem(KEY_COLLAPSED, value ? '1' : '0')
+        writeStorage('settings', KEY_COLLAPSED, value ? '1' : '0')
     } catch (e) {
         // 同上，忽略
     }
 })
 watch(theme, (value) => {
     try {
-        window.localStorage.setItem(KEY_THEME, value)
+        writeStorage('settings', KEY_THEME, value)
     } catch (e) {}
     applyTheme(value)
 }, {immediate: true})
 watch(compactHeader, (value) => {
     try {
-        window.localStorage.setItem(KEY_COMPACT_HEADER, value ? '1' : '0')
+        writeStorage('settings', KEY_COMPACT_HEADER, value ? '1' : '0')
     } catch (e) {}
 })
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('storage', event => {
+        if (event.key === null || [KEY_THEME, KEY_COMPACT_HEADER, KEY_COLLAPSED, KEY_FAVORITES, KEY_RECENT, KEY_VISIBLE_TOOLS].includes(event.key)) reloadPreferences()
+    })
+}
 
 // 热重载本地偏好数据（备份恢复后触发）
 export function reloadPreferences() {
     favorites.value = readList(KEY_FAVORITES)
     recent.value = readList(KEY_RECENT)
     visibleTools.value = readVisibleTools()
-    collapsed.value = window.localStorage.getItem(KEY_COLLAPSED) === '1'
+    collapsed.value = readFlag(KEY_COLLAPSED)
     theme.value = getInitialTheme()
     compactHeader.value = getInitialCompactHeader()
     applyTheme(theme.value)
@@ -162,13 +171,18 @@ export function usePreferences() {
 
         // 自动识别新工具：若存在于 validIds 但不在 visibleTools 中，自动追加进来
         const currentVisible = new Set(visibleTools.value)
+        const known = readList(KEY_KNOWN_TOOLS)
+        const knownIds = new Set(known)
         validIds.forEach((id) => {
-            if (!currentVisible.has(id)) {
+            // Existing installations have no known list yet. Preserve their
+            // explicit selection on first migration; only later additions show.
+            if (known.length && !knownIds.has(id) && !currentVisible.has(id)) {
                 visibleTools.value.push(id)
             }
         })
         // 清理已从后端移除的无效 ID
         visibleTools.value = visibleTools.value.filter((id) => valid.has(id))
+        writeList(KEY_KNOWN_TOOLS, validIds)
     }
 
     function toggleCollapsed() {

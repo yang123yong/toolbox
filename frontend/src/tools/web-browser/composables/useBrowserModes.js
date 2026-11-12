@@ -1,3 +1,4 @@
+import { writeStorage } from '../../../utils/storage.js'
 // useBrowserModes.js 提供内嵌浏览器的模式控制：深色模式、小屏模式、透明度隐身、沉浸全屏及老板键
 import { onUnmounted, reactive } from 'vue'
 
@@ -53,7 +54,7 @@ export function useBrowserModes({ isStandalone, onSyncDark, onSyncScrollbar, onR
   function toggleForceDark() {
     modeState.forceDark = !modeState.forceDark
     try {
-      localStorage.setItem(STORAGE_KEY_FORCE_DARK, modeState.forceDark ? 'true' : 'false')
+      writeStorage('web-browser', STORAGE_KEY_FORCE_DARK, modeState.forceDark ? 'true' : 'false')
     } catch (e) {}
     if (typeof onSyncDark === 'function') {
       onSyncDark()
@@ -64,7 +65,7 @@ export function useBrowserModes({ isStandalone, onSyncDark, onSyncScrollbar, onR
   function toggleMobileMode() {
     modeState.isMobileMode = !modeState.isMobileMode
     try {
-      localStorage.setItem(STORAGE_KEY_MOBILE_MODE, modeState.isMobileMode ? 'true' : 'false')
+      writeStorage('web-browser', STORAGE_KEY_MOBILE_MODE, modeState.isMobileMode ? 'true' : 'false')
     } catch (e) {}
     if (typeof onRefreshCurrent === 'function') {
       onRefreshCurrent()
@@ -75,7 +76,7 @@ export function useBrowserModes({ isStandalone, onSyncDark, onSyncScrollbar, onR
   function toggleHideScrollbar() {
     modeState.hideScrollbar = !modeState.hideScrollbar
     try {
-      localStorage.setItem(STORAGE_KEY_HIDE_SCROLLBAR, modeState.hideScrollbar ? 'true' : 'false')
+      writeStorage('web-browser', STORAGE_KEY_HIDE_SCROLLBAR, modeState.hideScrollbar ? 'true' : 'false')
     } catch (e) {}
     if (typeof onSyncScrollbar === 'function') {
       onSyncScrollbar()

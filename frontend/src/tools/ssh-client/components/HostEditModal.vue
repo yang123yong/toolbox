@@ -105,7 +105,6 @@ function handleSave() {
     group: form.value.group.trim() || '未分组',
   }
   emit('save', payload)
-  emit('close')
 }
 </script>
 

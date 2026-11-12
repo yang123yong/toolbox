@@ -1,0 +1,93 @@
+/* Shared semantic colors and layout boundaries; individual editors keep their syntax colors. */
+:root {
+  --bg-primary: var(--bg);
+  --bg-secondary: var(--bg-panel);
+  --bg-tertiary: var(--bg-elevated);
+  --text-primary: var(--text);
+  --text-muted: var(--text-dim);
+  --warning: #fbbf24;
+  --focus-ring: var(--accent);
+}
+html[data-theme="light"] { --warning: #92400e; }
+.tool-page { min-width: 0; color: var(--text); }
+.tool-page { color-scheme: dark; }
+html[data-theme="light"] .tool-page { color-scheme: light; }
+.tool-page > .tool-body, .tool-page .section-body { min-width: 0; }
+.tool-page :is(input, textarea, select) { color-scheme: dark; }
+html[data-theme="light"] .tool-page :is(input, textarea, select) { color-scheme: light; }
+.tool-page :is(button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.tool-page button { white-space: nowrap; }
+.tool-page .icon-btn {
+  width: 30px !important; height: 30px !important;
+  min-width: 30px !important; min-height: 30px !important;
+  padding: 0 !important; margin: 0 !important; box-sizing: border-box !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  flex-shrink: 0 !important; background: var(--bg-panel); color: var(--text);
+}
+.tool-page .tool-actions {
+  flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+  white-space: nowrap; color: var(--text);
+}
+.tool-page .tool-actions > *, .tool-page .tool-actions button { flex-shrink: 0; }
+.tool-page .status-bar { min-width: 0; flex-wrap: wrap; gap: 6px 10px; color: var(--text-dim); background: var(--bg-panel); }
+.tool-page .status-bar .status-text { flex: 1 1 120px; min-width: 0; }
+.tool-page .status-bar.has-error .status-text {
+  white-space: normal; overflow-wrap: anywhere; max-height: 6em; overflow-y: auto; color: var(--danger);
+}
+.tool-page .status-bar .status-action { color: var(--text); background: var(--bg-elevated); flex-shrink: 0; }
+.tool-page .status-bar .status-ok { background: var(--success); }
+.tool-page .status-bar .status-error { background: var(--danger); }
+.connection-badge { display: inline-flex; gap: 6px; align-items: center; flex-shrink: 0; color: var(--text-dim); }
+.connection-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.connection-badge[data-state="connected"], .save-feedback[data-state="saved"] { color: var(--success); }
+.connection-badge[data-state="connecting"], .save-feedback[data-state="saving"] { color: var(--accent); }
+.connection-badge[data-state="unknown"], .save-feedback[data-state="dirty"] { color: var(--warning); }
+.connection-badge[data-state="error"], .save-feedback[data-state="error"] { color: var(--danger); }
+.save-feedback { overflow-wrap: anywhere; max-width: 100%; }
+
+@media (max-width: 900px) {
+  .tool-page .hub-header { flex-wrap: wrap; gap: 12px; }
+  .tool-page .hub-title-box { flex: 1 0 100%; min-width: 0; }
+  .tool-page .hub-tools-box { max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  .tool-page .hub-tools-box > * { flex-shrink: 0; white-space: nowrap; }
+  .tool-page .tool-head { flex-wrap: wrap; gap: 8px; }
+  .tool-page .tool-head-text { flex: 1; min-width: 100px; }
+  .tool-page .tool-head-meta { max-width: 100%; overflow-x: auto; flex-shrink: 0; }
+  .tool-page .tool-head-inline-desc, .tool-page .tool-head-meta .chip { display: none; }
+  .tool-page .status-hint, .tool-page .status-spacer { display: none; }
+  .tool-page :is(.db-body, .workspace-body-flex, .ardm-container, .notepad-tree-layout, .ssh-client-layout, .main-body-layout) { min-width: 0; }
+  .tool-page :is(.db-main, .db-workspace, .main-workspace, .workspace-main, .notepad-editor, .ssh-workspace) { min-width: 0; flex: 1; }
+}
+@media (max-width: 640px) {
+  .tool-page :is(.apifox-sidebar, .db-sidebar, .ardm-sidebar, .tree-sidebar) {
+    width: 150px !important; min-width: 120px !important; max-width: 35vw !important;
+  }
+  .tool-page .ssh-host-sidebar:not(.is-collapsed) { max-width: 35vw !important; min-width: 120px !important; }
+  .tool-page :is(.form-grid, .connection-form-grid) { grid-template-columns: minmax(0, 1fr); }
+  .tool-page .status-bar { padding: 6px 8px; font-size: 11px; }
+  .tool-page .tool-head-meta { width: 100%; }
+  .tool-page .section-head { gap: 8px; flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-page *, .tool-page *::before, .tool-page *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Sidebar tools remain reachable when a connection tree is narrow. */
+.tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row) {
+  min-width: 0; overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap;
+  scrollbar-width: thin;
+}
+.tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row) > * {
+  flex-shrink: 0; white-space: nowrap;
+}
+.tool-page :is(.db-modal-card, .ssh-modal, .ssh-modal-card, .ardm-modal, .modal-card) {
+  max-width: calc(100vw - 24px); max-height: calc(100vh - 64px); overflow-y: auto;
+}
+@media (max-width: 640px) {
+  .tool-page .form-row-grid { display: flex; flex-wrap: wrap; }
+  .tool-page .form-row-grid > * { min-width: 100px; flex: 1; }
+  .tool-page :is(.pane-toolbar, .db-tab-bar, .workspace-tabs) button { flex-shrink: 0; white-space: nowrap; }
+}

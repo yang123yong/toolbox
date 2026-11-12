@@ -236,7 +236,6 @@ function handleSave() {
   }
 
   emit('save', { payload, isEditing: isEditing.value })
-  visible.value = false
 }
 
 defineExpose({

@@ -1,5 +1,7 @@
 <!-- SSHHostSidebar.vue: Termius / Xshell 风格专业树状分组主机管理侧边栏 -->
 <script setup>
+import { writeStorage } from '../../../utils/storage.js'
+
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
@@ -43,7 +45,7 @@ const collapsedGroups = ref(loadCollapsed())
 
 function saveCollapsed() {
   try {
-    localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(Array.from(collapsedGroups.value)))
+    writeStorage('ssh-client', COLLAPSED_STORAGE_KEY, JSON.stringify(Array.from(collapsedGroups.value)))
   } catch {}
 }
 

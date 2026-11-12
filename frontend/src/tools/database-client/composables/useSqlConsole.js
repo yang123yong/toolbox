@@ -1,3 +1,4 @@
+import { writeStorage } from '../../../utils/storage.js'
 // 业务逻辑组合式函数：负责 SQL 脚本执行与中断调度、执行历史本地管理、词法单句解析切分与 EXPLAIN 性能诊断
 import { ref, reactive, computed } from 'vue'
 import { formatSqlDateTimeString } from './useTableData.js'
@@ -168,7 +169,7 @@ function loadSqlHistory() {
 
 function saveSqlHistory() {
   try {
-    localStorage.setItem(STORAGE_KEY_SQL_HISTORY, JSON.stringify(globalSqlHistory.value.slice(0, 100)))
+    writeStorage('database-client', STORAGE_KEY_SQL_HISTORY, JSON.stringify(globalSqlHistory.value.slice(0, 100)))
   } catch (e) {}
 }
 

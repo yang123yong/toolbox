@@ -30,6 +30,7 @@ type ConnectOptions struct {
 	Password string `json:"password"`
 	DB       int    `json:"db"`
 	UseTLS   bool   `json:"useTls"`
+	SkipTLSVerify bool `json:"skipTlsVerify"`
 	Timeout  int    `json:"timeout"` // 毫秒
 }
 

@@ -1,7 +1,7 @@
 // 快捷记事本模态弹窗与右键菜单调度业务 Composable
 import { reactive, computed, onMounted, onUnmounted } from 'vue'
 
-export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner, triggerSave }) {
+export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner, triggerSave, flushSave }) {
   const { run } = runner
 
   const modals = reactive({
@@ -58,7 +58,9 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
   })
 
   // ===================== 新建节点 =====================
-  function openCreateModal(type = 'file', parentId = '') {
+  async function openCreateModal(type = 'file', parentId = '') {
+    if (!await flushSave()) return
+    modals.create.draftId = ''
     modals.create.type = type
     modals.create.parentId = parentId
     modals.create.name = type === 'folder' ? '新建目录' : '新建笔记'
@@ -67,6 +69,11 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
   }
 
   async function confirmCreate() {
+    if (modals.create.draftId) {
+      if (await flushSave()) { modals.create.visible = false; modals.create.draftId = '' }
+      else modals.create.error = '保存失败，内容已保留在当前窗口，请重试或导出'
+      return
+    }
     const nameInput = modals.create.name.trim()
     if (!nameInput) {
       modals.create.error = '名称不能为空'
@@ -115,31 +122,15 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
       if (parent) parent.expanded = true
     }
 
-    const candidateNodes = [...state.nodes, newNode]
-    const targetActive = type === 'file' ? newId : state.activeId
-
-    try {
-      const res = await run({
-        action: 'save-all',
-        activeId: targetActive,
-        openTabs: state.openTabs,
-        nodes: candidateNodes,
-      })
-
-      if (res && res.nodes) {
-        state.nodes = res.nodes
-        state.activeId = res.activeId || targetActive
-        if (type === 'file' && !state.openTabs.includes(newId)) {
-          state.openTabs.push(newId)
-        }
-        modals.create.visible = false
-        modals.create.error = ''
-      } else {
-        modals.create.error = '创建失败，磁盘写入未成功'
-      }
-    } catch (err) {
-      modals.create.error = `创建失败: ${err.message || err}`
-    }
+    state.nodes.push(newNode)
+    if (type === 'file') state.activeId = newId
+    modals.create.draftId = newId
+    triggerSave()
+    if (await flushSave()) {
+      modals.create.visible = false
+      modals.create.draftId = ''
+      modals.create.error = ''
+    } else modals.create.error = '保存失败，内容已保留在当前窗口，请重试或导出'
   }
 
   // ===================== 重命名 =====================
@@ -185,29 +176,12 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
       return
     }
 
-    const oldName = node.name
     node.name = finalName
-
-    try {
-      const res = await run({
-        action: 'save-all',
-        activeId: state.activeId,
-        openTabs: state.openTabs,
-        nodes: state.nodes,
-      })
-
-      if (res && res.nodes) {
-        state.nodes = res.nodes
-        modals.rename.visible = false
-        modals.rename.error = ''
-      } else {
-        node.name = oldName
-        modals.rename.error = '重命名保存失败'
-      }
-    } catch (err) {
-      node.name = oldName
-      modals.rename.error = `重命名失败: ${err.message || err}`
-    }
+    triggerSave()
+    if (await flushSave()) {
+      modals.rename.visible = false
+      modals.rename.error = ''
+    } else modals.rename.error = '保存失败，重命名已保留为待保存更改，请重试'
   }
 
   // ===================== 移动目录 =====================
@@ -228,7 +202,8 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
   }
 
   // ===================== 删除确认 =====================
-  function openDeleteModal(nodeId, deleteType = 'soft') {
+  async function openDeleteModal(nodeId, deleteType = 'soft') {
+    if (!await flushSave()) return
     const node = state.nodes.find((n) => n.id === nodeId)
     if (!node) return
 
@@ -240,6 +215,7 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
     modals.delete.deleteType = deleteType
 
     if (deleteType === 'hard') {
+      if (!await flushSave()) return
       if (isFolder && children.length > 0) {
         modals.delete.message = `确定要彻底删除目录「${displayName}」及其 ${children.length} 个子项吗？此操作将从磁盘永久销毁，不可恢复！`
       } else {
@@ -278,7 +254,8 @@ export function useNotepadModals({ state, activeFile, getNodeDisplayName, runner
     if (isFolder) collectChildren(nodeId)
 
     if (deleteType === 'hard') {
-      const res = await run({ action: 'hard-delete', id: nodeId }, `已彻底删除 ${getNodeDisplayName(node)}`)
+      if (!await flushSave()) return
+      const res = await run({ action: 'hard-delete', id: nodeId, revision: state.revision }, `已彻底删除 ${getNodeDisplayName(node)}`)
       if (res && res.nodes) {
         state.nodes = res.nodes
         if (res.trash) state.trash = res.trash

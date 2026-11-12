@@ -91,7 +91,7 @@ const tree = useConnectionTree({
   openTabs
 })
 
-tree.loadConnections()
+await tree.loadConnections()
 assert(tree.connections.value.length > 0, '应该成功加载默认连接')
 const conn = tree.connections.value[0]
 console.log('  ✓ 默认连接加载成功:', conn.name)

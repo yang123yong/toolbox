@@ -109,3 +109,27 @@ export function SetPetPosition(arg1, arg2) {
 export function TestAIConnection(arg1) {
   return window['go']['main']['App']['TestAIConnection'](arg1);
 }
+
+export function SaveSecureProfiles(arg1, arg2) {
+  return window['go']['main']['App']['SaveSecureProfiles'](arg1, arg2);
+}
+
+export function LoadSecureProfiles(arg1) {
+  return window['go']['main']['App']['LoadSecureProfiles'](arg1);
+}
+
+export function GetCompanionBackup() {
+  return window['go']['main']['App']['GetCompanionBackup']();
+}
+
+export function RestoreCompanionBackup(arg1) {
+  return window['go']['main']['App']['RestoreCompanionBackup'](arg1);
+}
+
+export function SaveRestorePoint(arg1) {
+  return window['go']['main']['App']['SaveRestorePoint'](arg1);
+}
+
+export function LoadRestorePoint() {
+  return window['go']['main']['App']['LoadRestorePoint']();
+}

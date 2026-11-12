@@ -1,7 +1,11 @@
+import { readProfiles, saveProfiles } from '../../../utils/secureProfiles.js'
 // 业务逻辑组合式函数：负责连接配置的本地持久化存储(LocalStorage)、实时网络连通探测与库表元数据展开树
-import { ref, reactive, computed } from 'vue'
+import { useToolFeedback } from '../../../composables/toolFeedback.js'
+import { ref, reactive, computed, watch, getCurrentScope, onScopeDispose } from 'vue'
 
 export function useConnectionTree({ silentRun, showToast, openTabs }) {
+let loaded = false
+const feedback = useToolFeedback('database-client')
 const STORAGE_KEY = 'toolbox_database_bookmarks'
 const connections = ref([])
 const activeConnId = ref('')
@@ -12,6 +16,10 @@ const isTestingConn = ref(false)
 
 // 连接运行时状态字典: { [connId]: { isConnected, databases: [], tablesMap: { [db]: [] }, expandedDbs: { [db]: bool }, expanded: true } }
 const connStates = reactive({})
+watch(() => [connectingConnId.value, Object.values(connStates).filter(s => s.isConnected).length], ([connecting, count]) => {
+  feedback.connection = connecting ? 'connecting' : count ? 'connected' : 'disconnected'
+  feedback.connectionText = connecting ? '正在连接…' : count ? count + ' 个连接已建立' : '未连接'
+}, {immediate: true})
 
 function getConnState(connId) {
   if (!connStates[connId]) {
@@ -34,14 +42,15 @@ function getConnState(connId) {
   return connStates[connId]
 }
 
-function loadConnections() {
+async function loadConnections() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = await readProfiles(STORAGE_KEY, null)
+    loaded = true
     if (raw) {
-      connections.value = JSON.parse(raw)
+      connections.value = raw
     }
   } catch (e) {
-    console.error('加载数据库连接配置失败', e)
+    showToast('读取连接配置失败：' + e.message, 'error'); return
   }
   if (!connections.value.length) {
     // 默认提供一个本地 MySQL 和 SQLite 示例
@@ -58,22 +67,22 @@ function loadConnections() {
         timeout: 5000,
       },
     ]
-    saveConnections()
   }
 }
 
-function saveConnections() {
+async function saveConnections() {
+  if (!loaded) throw new Error('连接配置尚未成功读取，请重新打开工具后重试')
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(connections.value))
+    await saveProfiles('database-client', STORAGE_KEY, connections.value)
   } catch (e) {
-    console.error('保存数据库连接配置失败', e)
+    throw e
   }
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('toolbox:data-restored', () => {
-    loadConnections()
-  })
+  const restored = () => loadConnections()
+  window.addEventListener('toolbox:data-restored', restored)
+  if (getCurrentScope()) onScopeDispose(() => window.removeEventListener('toolbox:data-restored', restored))
 }
 
 
@@ -88,7 +97,7 @@ function deleteConn(conn) {
   deleteConnModal.visible = true
 }
 
-function confirmDeleteConn() {
+async function confirmDeleteConn() {
   const conn = deleteConnModal.conn
   if (!conn) {
     deleteConnModal.visible = false
@@ -96,8 +105,9 @@ function confirmDeleteConn() {
   }
   // 断开
   disconnectConn(conn.id)
+  const previous = connections.value
   connections.value = connections.value.filter(c => c.id !== conn.id)
-  saveConnections()
+  try { await saveConnections() } catch { connections.value = previous; return }
   // 关闭属于该连接的所有 Tabs
   openTabs.value = openTabs.value.filter(t => t.connId !== conn.id)
   showToast('已移除连接', 'info')
@@ -127,7 +137,7 @@ async function connectConn(conn) {
         filePath: conn.filePath,
         timeout: conn.timeout,
       },
-    })
+    }, {throwOnError: true})
 
     const isOk = res && (res.ok === true || res.connected === true)
     if (isOk) {
@@ -156,8 +166,8 @@ async function connectConn(conn) {
 async function disconnectConn(connId) {
   const state = getConnState(connId)
   try {
-    await silentRun({ action: 'disconnect', connId })
-  } catch (_) {}
+    await silentRun({ action: 'disconnect', connId }, {throwOnError: true})
+  } catch (error) { showToast('断开失败：' + error.message, 'error'); return }
   state.isConnected = false
   state.databases = []
   state.tablesMap = {}
@@ -181,7 +191,7 @@ function toggleDbExpand(connId, dbName) {
 async function loadDatabases(connId) {
   const state = getConnState(connId)
   try {
-    const res = await silentRun({ action: 'list-databases', connId })
+    const res = await silentRun({ action: 'list-databases', connId }, {throwOnError: true})
     const list = Array.isArray(res) ? res : (res?.databases || [])
     state.databases = list
     // 如果只有一个数据库(如 SQLite 或单一指定的 MySQL)，默认展开并加载 tables
@@ -198,7 +208,7 @@ async function loadDatabases(connId) {
 async function loadTables(connId, dbName) {
   const state = getConnState(connId)
   try {
-    const res = await silentRun({ action: 'list-tables', connId, database: dbName })
+    const res = await silentRun({ action: 'list-tables', connId, database: dbName }, {throwOnError: true})
     const tables = Array.isArray(res) ? res : (res?.tables || [])
     state.tablesMap[dbName] = tables
   } catch (e) {

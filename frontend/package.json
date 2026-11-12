@@ -7,7 +7,11 @@
     "test:pet": "node --test src/pet/animation/petAnimation.test.js src/pet/state/petCareStore.test.js src/pet/state/petNeeds.test.js src/pet/state/petLifeEvents.test.js",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:reliability": "node --test tests/reliability.test.mjs",
+    "test:database": "node test-db-client.mjs",
+    "test": "npm run test:pet && npm run test:reliability && npm run test:database",
+    "check": "npm test && npm run build"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

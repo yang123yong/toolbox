@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"toolbox/internal/userstore"
 )
 
 const maxRecentMessages = 12
@@ -89,28 +91,21 @@ func (s *Service) writeMemoryLocked(memory PetMemory) error {
 		return err
 	}
 	path := filepath.Join(filepath.Dir(s.configPath), "pet_memory.json")
-	file, err := os.CreateTemp(filepath.Dir(path), "pet-memory-*.tmp")
-	if err != nil {
-		return fmt.Errorf("保存宠物记忆失败: %w", err)
-	}
-	temp := file.Name()
-	defer os.Remove(temp)
-	if _, err = file.Write(data); err != nil {
-		file.Close()
-		return err
-	}
-	if err = file.Close(); err != nil {
-		return err
-	}
-	if err = os.Rename(temp, path); err != nil {
-		return fmt.Errorf("保存宠物记忆失败: %w", err)
-	}
-	return nil
+	return userstore.WriteFile(path, data, 0600)
+}
+
+func (s *Service) lockMemoryStore() (func(), error) {
+	dir := filepath.Dir(s.configPath)
+	if err := os.MkdirAll(dir, 0700); err != nil { return nil, err }
+	return userstore.Lock(filepath.Join(dir, ".pet_memory.lock"))
 }
 
 func (s *Service) GetPetMemory() (*PetMemory, error) {
 	s.memoryMu.Lock()
 	defer s.memoryMu.Unlock()
+	unlock, err := s.lockMemoryStore()
+	if err != nil { return nil, err }
+	defer unlock()
 	memory, err := s.readMemoryLocked()
 	return &memory, err
 }
@@ -118,6 +113,9 @@ func (s *Service) GetPetMemory() (*PetMemory, error) {
 func (s *Service) SavePetProfile(profile PetProfile) error {
 	s.memoryMu.Lock()
 	defer s.memoryMu.Unlock()
+	unlock, err := s.lockMemoryStore()
+	if err != nil { return err }
+	defer unlock()
 	memory, err := s.readMemoryLocked()
 	if err != nil {
 		return err
@@ -129,6 +127,9 @@ func (s *Service) SavePetProfile(profile PetProfile) error {
 func (s *Service) ClearPetMemory(forgetProfile bool) error {
 	s.memoryMu.Lock()
 	defer s.memoryMu.Unlock()
+	unlock, err := s.lockMemoryStore()
+	if err != nil { return err }
+	defer unlock()
 	memory, err := s.readMemoryLocked()
 	if err != nil && !forgetProfile {
 		return err
@@ -171,8 +172,11 @@ func (s *Service) ChatWithContext(prompt, imageBase64, contextText string) (*Res
 		return nil, errors.New("一次最多发送 6000 字，请分段聊聊吧")
 	}
 	s.memoryMu.Lock()
+	unlock, err := s.lockMemoryStore()
+	if err != nil { s.memoryMu.Unlock(); return nil, err }
 	memory, err := s.readMemoryLocked()
 	revision := s.memoryRevision
+	unlock()
 	s.memoryMu.Unlock()
 	if err != nil {
 		return nil, err
@@ -189,6 +193,9 @@ func (s *Service) ChatWithContext(prompt, imageBase64, contextText string) (*Res
 	}
 	s.memoryMu.Lock()
 	defer s.memoryMu.Unlock()
+	unlock, err = s.lockMemoryStore()
+	if err != nil { return nil, err }
+	defer unlock()
 	if s.memoryRevision != revision {
 		return nil, errors.New("这段对话已经清空，旧回复已丢弃")
 	}

@@ -58,3 +58,15 @@ export function SetMouseThrough(arg1:boolean):Promise<boolean>;
 export function SetPetPosition(arg1:number,arg2:number):Promise<boolean>;
 
 export function TestAIConnection(arg1:ai.Config):Promise<string>;
+
+export function SaveSecureProfiles(arg1: string, arg2: string): Promise<void>;
+
+export function LoadSecureProfiles(arg1: string): Promise<string>;
+
+export function GetCompanionBackup(): Promise<Record<string, string>>;
+
+export function RestoreCompanionBackup(arg1: Record<string, string>): Promise<void>;
+
+export function SaveRestorePoint(arg1: string): Promise<void>;
+
+export function LoadRestorePoint(): Promise<string>;

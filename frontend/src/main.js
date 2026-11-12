@@ -1,6 +1,7 @@
 import {createApp} from 'vue'
 import App from './App.vue'
 import './style.css'
+import './styles/tool-common.css'
 
 async function bootstrap() {
     try {

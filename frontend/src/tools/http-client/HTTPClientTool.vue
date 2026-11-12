@@ -276,8 +276,8 @@ function handleBack() {
 <template>
   <ToolLayout
     :tool="tool"
-    :status="runner.running ? '请求发送中...' : '就绪'"
-    :status-level="runner.running ? 'running' : 'idle'"
+    :status="runner.statusText"
+    :status-level="runner.status"
     @back="handleBack"
     @open-doc="emit('open-doc', $event)"
   >

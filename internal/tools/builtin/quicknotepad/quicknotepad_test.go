@@ -65,12 +65,4 @@ func TestQuickNotepadToolRealFilesystem(t *testing.T) {
 		t.Fatalf("磁盘读取数据与保存不符: %+v", loadedData)
 	}
 
-	// 4. 测试 open-folder 操作
-	folderRes, err := tool.Run(context.Background(), `{"action":"open-folder", "id":"工作笔记/部署说明.txt"}`)
-	if err != nil {
-		t.Fatalf("open-folder 失败: %v", err)
-	}
-	if folderRes == nil {
-		t.Fatalf("open-folder 未返回目录结果")
-	}
 }

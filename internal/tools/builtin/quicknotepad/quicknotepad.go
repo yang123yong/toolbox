@@ -1,6 +1,6 @@
 // Package quicknotepad 提供「随手记 / 开发者笔记本」工具模块：
 //
-//   - 以当前程序所在路径为根目录，在 data/quicknotepad 文件夹下真实创建所有目录与文件
+//   - 以当前用户的 Toolbox 数据目录保存笔记，自动迁移并保留旧笔记库
 //   - 支持树状文件夹与笔记文件层级管理
 //   - 支持新建文件/新建文件夹/重命名/删除/副本创建/置顶/回收站与右键上下文菜单
 //   - 优先展开当前新建的目标目录，精确记忆并保持所有文件夹的展开/收起与置顶状态
@@ -15,8 +15,10 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
+	"os"
 
 	"toolbox/internal/tools"
+	"toolbox/internal/userstore"
 )
 
 // Tool 实现 tools.Tool 接口。
@@ -28,14 +30,23 @@ type Tool struct {
 	expandedStates map[string]bool
 	pinnedStates   map[string]bool
 	openTabs       []string
+	loadedRevision string
+	legacyDirs     []string
+	initErr        error
 }
 
 // New 创建一个「随手记」工具。
 func New() *Tool {
+	root, err := userstore.Dir()
+	var legacy []string
+	if exe, e := os.Executable(); e == nil { legacy = append(legacy, filepath.Join(filepath.Dir(exe), "data", "quicknotepad")) }
+	if cwd, e := os.Getwd(); e == nil { legacy = append(legacy, filepath.Join(cwd, "data", "quicknotepad"), filepath.Join(cwd, "quicknotepad")) }
 	return &Tool{
-		baseDir:        filepath.Join("data", "quicknotepad"),
-		trashDir:       filepath.Join("data", "quicknotepad_trash"),
-		stateFile:      filepath.Join("data", "quicknotepad_state.json"),
+		baseDir:        filepath.Join(root, "quicknotepad"),
+		trashDir:       filepath.Join(root, "quicknotepad_trash"),
+		stateFile:      filepath.Join(root, "quicknotepad_state.json"),
+		legacyDirs: legacy,
+		initErr: err,
 		expandedStates: make(map[string]bool),
 		pinnedStates:   make(map[string]bool),
 		openTabs:       make([]string, 0),
@@ -60,7 +71,7 @@ func (t *Tool) Info() tools.Info {
 		Stage:    tools.StageStable,
 		Version:  "2.1.0",
 		DocPath:  "",
-		Degraded: "本工具所有笔记与目录均真实创建在程序所在目录下的 data/quicknotepad 文件夹中",
+		Degraded: "笔记保存在当前用户的 Toolbox 数据目录，支持通过打开文件位置查看",
 	}
 }
 
@@ -70,12 +81,20 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		return nil, fmt.Errorf("参数解析失败: %w", err)
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.initErr != nil { return nil, fmt.Errorf("初始化用户数据目录失败: %w", t.initErr) }
+	if err := os.MkdirAll(filepath.Dir(t.baseDir), 0700); err != nil { return nil, err }
+	unlock, err := userstore.Lock(filepath.Join(filepath.Dir(t.baseDir), ".quicknotepad.lock"))
+	if err != nil { return nil, fmt.Errorf("笔记库正在被其他窗口使用，请重试: %w", err) }
+	defer unlock()
+	if err := t.prepareStorage(); err != nil { return nil, err }
 
 	switch p.Action {
 	case ActionLoad:
 		return t.loadData()
 	case ActionSaveAll:
-		return t.saveData(p.ActiveID, p.OpenTabs, p.Nodes)
+		return t.saveData(p.ActiveID, p.OpenTabs, p.Nodes, p.Revision)
 	case ActionOpenFolder:
 		return t.openStorageFolder(p.ID)
 	case ActionRestoreTrash:
@@ -87,7 +106,10 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	case ActionImportFile:
 		return t.importFile(p.ParentID, p.Name, p.Content)
 	case ActionHardDelete:
-		return t.hardDeleteNode(p.ID)
+		current, err := t.scanNodes()
+        if err != nil { return nil, err }
+        if p.Revision == "" || treeRevision(current) != p.Revision { return nil, fmt.Errorf("笔记已变化，本次未删除，请重新加载后重试") }
+        return t.hardDeleteNode(p.ID)
 	default:
 		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
 	}

@@ -6,6 +6,7 @@ import StatusBar from '@/components/StatusBar.vue'
 import {useClipboard} from '@/composables/useClipboard.js'
 import {usePreferences} from '@/composables/usePreferences.js'
 import {useStandaloneLauncher} from '@/composables/useStandaloneLauncher.js'
+import {useToolFeedback, getDiagnostics} from '@/composables/toolFeedback.js'
 
 // 工具页五段式容器：A 标题栏 / B 输入区 / C 操作栏 / D 输出区 / E 状态栏。
 //
@@ -29,11 +30,11 @@ const props = defineProps({
     },
     status: {
         type: String,
-        default: '就绪',
+        default: '',
     },
     statusLevel: {
         type: String,
-        default: 'idle',
+        default: '',
     },
     elapsed: {
         type: Number,
@@ -56,6 +57,18 @@ const props = defineProps({
 const emit = defineEmits(['back', 'run', 'clear', 'open-doc'])
 
 const slots = useSlots()
+const feedback = computed(() => useToolFeedback(props.tool?.id))
+const displayStatus = computed(() => feedback.value.status === 'error' ? feedback.value.statusText : (props.status || feedback.value.statusText))
+const displayLevel = computed(() => feedback.value.status === 'error' ? 'error' : (props.statusLevel || feedback.value.status))
+function exportDiagnostics() {
+    const blob = new Blob([JSON.stringify(getDiagnostics(), null, 2)], {type: 'application/json'})
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'toolbox-diagnostics.json'
+    link.click()
+    URL.revokeObjectURL(url)
+}
 const {favorites, toggleFavorite, theme, toggleTheme, compactHeader, toggleCompactHeader} = usePreferences()
 const {copied, copy} = useClipboard()
 
@@ -83,6 +96,11 @@ const runtimeText = computed(() => {
     const map = {frontend: '前端执行', backend: '后端执行', hybrid: '混合执行'}
     return map[props.tool?.runtime] || ''
 })
+function scrollToolbar(event) {
+    if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return
+    const bar = event.target.closest('.tool-actions, .tool-head-meta, .sidebar-top-bar, .pane-toolbar, .sidebar-actions-row, .conn-actions-wrap, .hub-tools-box')
+    if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft += event.deltaY
+}
 
 // 统一快捷键：Ctrl/Cmd + Shift + C 复制输出
 function onKeydown(event) {
@@ -98,7 +116,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <section class="tool-page" :class="{ 'standalone-mode': isStandalone }">
+  <section class="tool-page" :class="{ 'standalone-mode': isStandalone }" :data-tool-id="tool.id" @wheel.passive="scrollToolbar">
     <!-- A 标题栏（独立窗口模式下隐藏，只保留主体功能） -->
     <header v-if="!hideHeader && !isStandalone" class="tool-head" :class="{ 'is-compact': compactHeader }">
       <button v-if="!isStandalone" class="icon-btn" type="button" title="返回" @click="$emit('back')">
@@ -213,6 +231,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
     </template>
 
     <!-- E 状态栏（独立窗口模式下隐藏） -->
-    <StatusBar v-if="!hideFooter && !isStandalone" :status="status" :level="statusLevel" :elapsed="elapsed"/>
+    <StatusBar v-if="!hideFooter" :status="displayStatus" :level="displayLevel" :elapsed="elapsed || feedback.elapsed"
+      :save-state="feedback.saveState" :save-error="feedback.saveError"
+      :connection="feedback.connection" :connection-text="feedback.connectionText"
+      @export-diagnostics="exportDiagnostics"/>
   </section>
 </template>

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+    "toolbox/internal/userstore"
 )
 
 type Service struct {
@@ -93,7 +94,9 @@ func (s *Service) SaveConfig(cfg *Config) error {
 	if err != nil {
 		return fmt.Errorf("序列化配置失败: %w", err)
 	}
-	return os.WriteFile(s.configPath, data, 0644)
+    if err = userstore.WriteFile(s.configPath, data, 0600); err != nil { return err }
+    s.config = cfg
+    return nil
 }
 
 func (s *Service) TestConnection(cfg *Config) (string, error) {

@@ -13,6 +13,7 @@ const {
   inspectBackupFile,
   decryptBackupData,
   applyRestoreData,
+  restorePreviousPoint,
 } = useDataBackup()
 
 const { showToast } = useToast()
@@ -39,6 +40,7 @@ onMounted(() => {
 // 2. 导出配置状态
 const selectedExportModules = ref(BACKUP_MODULES.map((m) => m.id))
 const enableEncryption = ref(true)
+const includeCredentials = ref(false)
 const exportPassword = ref('')
 const exportPasswordConfirm = ref('')
 const showExportPassword = ref(false)
@@ -79,6 +81,7 @@ async function handleStartExport() {
       selectedModules: selectedExportModules.value,
       password: exportPassword.value,
       enableEncryption: enableEncryption.value,
+      includeCredentials: includeCredentials.value,
     })
     showToast(`备份已导出: ${result.filename}`, 'success')
     // 导出成功后清空密码
@@ -86,7 +89,7 @@ async function handleStartExport() {
     exportPasswordConfirm.value = ''
   } catch (err) {
     exportError.value = `导出备份失败: ${err?.message || err}`
-    showToast('导出备份失败', 'error')
+    showToast(exportError.value, 'error')
   }
 }
 
@@ -128,6 +131,7 @@ function processSelectedFile(file) {
   decryptedPayload.value = null
   importPassword.value = ''
   importError.value = ''
+  if (file.size > 80 * 1024 * 1024) { importError.value = '备份文件超过 80 MiB'; importFile.value = null; return }
 
   const reader = new FileReader()
   reader.onload = (evt) => {
@@ -205,7 +209,7 @@ async function handleExecuteRestore() {
   }
 
   try {
-    applyRestoreData(decryptedPayload.value, {
+    await applyRestoreData(decryptedPayload.value, {
       mode: restoreMode.value,
       selectedModules: inspectedInfo.value?.modules || [],
     })
@@ -224,14 +228,25 @@ async function handleExecuteRestore() {
     importPassword.value = ''
   } catch (err) {
     importError.value = `恢复失败: ${err?.message || err}`
-    showToast('恢复数据失败', 'error')
+    showToast(importError.value, 'error')
   }
+}
+async function handleRestorePoint() {
+  if (!window.confirm('恢复上次导入前的数据？对应模块将被替换。')) return
+  try { await restorePreviousPoint(); refreshSummary(); showToast('已恢复导入前的数据', 'success') }
+  catch (error) { importError.value = error.message; showToast(error.message, 'error') }
 }
 </script>
 
 <template>
   <div class="tab-content-panel custom-scroll">
     <div class="backup-tab-container">
+      <div class="section-card">
+        <p>可迁移连接、设置、笔记及宠物成长记忆。AI 密钥、授权和 SSH 主机信任记录不包含在备份中。宠物存档恢复时整体替换。</p>
+        <label><input v-model="includeCredentials" type="checkbox" :disabled="!enableEncryption" /> 导出时包含连接密码和 SSH 私钥（必须启用加密）</label>
+        <p v-if="!includeCredentials">连接配置默认导出时移除密码和私钥；HTTP 请求与历史仍可能含令牌，建议保持加密。</p>
+        <button class="ghost" type="button" :disabled="isImporting" @click="handleRestorePoint">恢复上次恢复点</button>
+      </div>
       <!-- 1. 当前本地资产概览统计卡片 -->
       <div class="section-card">
         <div class="section-title-wrap">
@@ -452,7 +467,7 @@ async function handleExecuteRestore() {
                 class="security-badge"
                 :class="inspectedInfo.isEncrypted ? 'is-encrypted' : 'is-plain'"
               >
-                {{ inspectedInfo.isEncrypted ? '🔒 AES-256 加密' : '📄 明文备份' }}
+                {{ inspectedInfo.isEncrypted ? 'AES-256 加密' : '明文备份' }}
               </span>
             </div>
 
@@ -506,7 +521,7 @@ async function handleExecuteRestore() {
               <input v-model="restoreMode" type="radio" value="merge" />
               <div class="mode-text-wrap">
                 <span class="mode-title">智能增量合并 (推荐)</span>
-                <span class="mode-desc">保留当前已有连接，自动去重并仅追加备份中新增的项</span>
+                <span class="mode-desc">保留已有连接并追加新项；笔记放入导入目录，宠物存档整体替换</span>
               </div>
             </label>
 
@@ -517,7 +532,7 @@ async function handleExecuteRestore() {
               <input v-model="restoreMode" type="radio" value="overwrite" />
               <div class="mode-text-wrap">
                 <span class="mode-title">全量替换覆盖</span>
-                <span class="mode-desc warning-text">清除本地对应模块数据，完全以备份文件为准</span>
+                <span class="mode-desc warning-text">对应模块以备份为准；未包含凭据的备份将清除原连接密码</span>
               </div>
             </label>
           </div>

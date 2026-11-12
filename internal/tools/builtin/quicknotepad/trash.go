@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"fmt"
+	"toolbox/internal/userstore"
 )
 
 func (t *Tool) getTrashDir() string {
@@ -18,14 +20,15 @@ func (t *Tool) getTrashDir() string {
 }
 
 // scanTrashDir 扫描回收站。
-func (t *Tool) scanTrashDir() []Node {
+func (t *Tool) scanTrashDir() ([]Node, error) {
 	trashNodes := make([]Node, 0)
 	entries, err := os.ReadDir(t.getTrashDir())
 	if err != nil {
-		return trashNodes
+		return nil, err
 	}
 
 	for _, e := range entries {
+		if e.Type()&os.ModeSymlink != 0 { return nil, fmt.Errorf("回收站含不允许的链接: %s", e.Name()) }
 		if strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
@@ -50,49 +53,44 @@ func (t *Tool) scanTrashDir() []Node {
 		})
 	}
 
-	return trashNodes
+	return trashNodes, nil
 }
 
 // restoreFromTrash 还原回收站中的项。
 func (t *Tool) restoreFromTrash(trashID string) (StorageData, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 
-	srcPath := filepath.Join(t.getTrashDir(), trashID)
+	if filepath.Base(trashID) != trashID { return StorageData{}, fmt.Errorf("回收站项目无效") }
+	srcPath, err := userstore.Resolve(t.getTrashDir(), trashID, false)
+	if err != nil { return StorageData{}, err }
 	originalName := trashID
 	if idx := strings.Index(trashID, "_"); idx != -1 {
 		originalName = trashID[idx+1:]
 	}
 
-	targetPath := filepath.Join(t.baseDir, originalName)
-	_ = os.Rename(srcPath, targetPath)
+	if !validName(originalName) { return StorageData{}, fmt.Errorf("还原文件名无效") }
+	targetPath, err := userstore.Resolve(t.baseDir, originalName, false)
+	if err != nil { return StorageData{}, err }
+	if _, err = os.Stat(targetPath); !os.IsNotExist(err) { return StorageData{}, fmt.Errorf("同名笔记已存在，请先重命名或移走后再还原") }
+	if err = os.Rename(srcPath, targetPath); err != nil { return StorageData{}, err }
 
 	return t.scanAndBuildTree(originalName)
 }
 
 // emptyTrash 清空回收站。
 func (t *Tool) emptyTrash() (any, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 
-	_ = os.RemoveAll(t.getTrashDir())
-	_ = os.MkdirAll(t.getTrashDir(), 0755)
+	if err := os.RemoveAll(t.getTrashDir()); err != nil { return nil, err }
+	if err := os.MkdirAll(t.getTrashDir(), 0700); err != nil { return nil, err }
 
 	return map[string]bool{"success": true}, nil
 }
 
 // hardDeleteNode 彻底从磁盘删除节点（不经过回收站）。
 func (t *Tool) hardDeleteNode(nodeID string) (StorageData, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 
-	absBase, err := filepath.Abs(t.baseDir)
-	if err != nil {
-		absBase = t.baseDir
-	}
-
-	targetPath := filepath.Join(absBase, filepath.FromSlash(nodeID))
-	_ = os.RemoveAll(targetPath)
+	targetPath, err := userstore.Resolve(t.baseDir, nodeID, false)
+	if err != nil { return StorageData{}, err }
+	if err = os.RemoveAll(targetPath); err != nil { return StorageData{}, err }
 
 	delete(t.expandedStates, nodeID)
 	delete(t.pinnedStates, nodeID)

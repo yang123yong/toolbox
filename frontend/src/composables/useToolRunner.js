@@ -1,69 +1,70 @@
-// 工具执行的统一封装：调用后端 RunTool，并维护「执行中 / 成功 / 失败 + 耗时」状态。
-//
-// 所有工具页共用同一份状态机，状态栏文案与错误信息因此保持一致。
-import {reactive} from 'vue'
-import {RunTool} from '@wailsjs/go/main/App'
+import { useToolFeedback, errorMessage, recordToolError, updateConnection } from './toolFeedback.js'
 
-// 前端执行体量阈值：超过该字节数时，即使 Runtime=frontend 也应下沉后端（方案 4.3）
 export const FRONTEND_PAYLOAD_LIMIT = 256 * 1024
+const polls = new Set(['status', 'get-status', 'get_status', 'poll', 'logs', 'get-ports'])
 
 export function useToolRunner(toolId) {
-    const state = reactive({
-        running: false,
-        status: 'idle',      // idle | running | ok | error
-        statusText: '就绪',
-        elapsed: 0,
-        result: null,
-        error: '',
-    })
+    const state = useToolFeedback(toolId)
+    let generation = 0
+    let connectionRequest = 0
+    const pending = new Set()
 
     function reset() {
-        state.running = false
-        state.status = 'idle'
-        state.statusText = '就绪'
-        state.elapsed = 0
-        state.result = null
-        state.error = ''
+        generation++
+        connectionRequest++
+        pending.clear()
+        Object.assign(state, {running: false, status: 'idle', statusText: '就绪', elapsed: 0, result: null, error: ''})
     }
 
-    // run 执行一次工具调用：payload 为业务参数对象，okText 为成功时的状态文案
-    async function run(payload = {}, okText = '') {
-        state.running = true
-        state.status = 'running'
-        state.statusText = '执行中…'
-        state.error = ''
-        state.result = null
+    async function execute(payload, request) {
+        if (!globalThis.window?.go?.main?.App?.RunTool) {
+            throw new Error('当前预览未连接桌面后端，请在工具箱应用中操作')
+        }
+        const result = await window.go.main.App.RunTool(toolId, JSON.stringify(payload))
+        if (result?.ok === false || result?.success === false || (result?.error && Object.keys(result).every(key => ['error', 'message'].includes(key)))) throw new Error(result.error || result.message || '操作失败')
+        if (request === connectionRequest) updateConnection(toolId, payload, result)
+        return result
+    }
 
+    async function run(payload = {}, okText = '') {
+        const current = ++generation
+        const request = ++connectionRequest
+        pending.add(current)
+        Object.assign(state, {running: true, status: 'running', statusText: '处理中…', error: '', result: null})
         const startedAt = performance.now()
         try {
-            if (!window?.go?.main?.App?.RunTool) {
-                throw new Error('当前为外部浏览器预览模式，未连接 Wails 桌面后端')
+            const result = await execute(payload, request)
+            if (current === generation) {
+                Object.assign(state, {result, elapsed: Math.round(performance.now() - startedAt), status: 'ok', statusText: okText || '操作完成'})
             }
-            const result = await RunTool(toolId, JSON.stringify(payload))
-            state.result = result
-            state.elapsed = Math.round(performance.now() - startedAt)
-            state.status = 'ok'
-            state.statusText = okText || `完成 · 耗时 ${state.elapsed} ms`
-        } catch (e) {
-            state.elapsed = Math.round(performance.now() - startedAt)
-            state.error = String(e?.message || e)
-            state.status = 'error'
-            state.statusText = state.error
+            return result
+        } catch (error) {
+            const message = errorMessage(error)
+            recordToolError(toolId, payload.action || 'run', error)
+            if (current === generation) Object.assign(state, {result: null, elapsed: Math.round(performance.now() - startedAt), status: 'error', statusText: message, error: message})
+            return null
         } finally {
-            state.running = false
+            pending.delete(current)
+            state.running = pending.size > 0
         }
-
-        return state.result
     }
 
-    // silentRun 静默调用：供定时轮询等后台任务调用，不污染 running/status/statusText
-    async function silentRun(payload = {}) {
+    async function silentRun(payload = {}, { throwOnError = false } = {}) {
+        const request = ++connectionRequest
         try {
-            if (!window?.go?.main?.App?.RunTool) {
-                return null
+            const result = await execute(payload, request)
+            if (request === connectionRequest && !polls.has(payload.action)) Object.assign(state, {status: 'ok', statusText: '操作完成', error: ''})
+            return result
+        } catch (error) {
+            const message = errorMessage(error)
+            recordToolError(toolId, payload.action || 'background', error)
+            if (request !== connectionRequest) { if (throwOnError) throw new Error(message); return null }
+            if (!polls.has(payload.action)) Object.assign(state, {status: 'error', statusText: message, error: message})
+            else if (state.connection === 'connected') {
+                state.connection = 'unknown'
+                state.connectionText = '状态获取失败，请检查连接'
             }
-            return await RunTool(toolId, JSON.stringify(payload))
-        } catch (e) {
+            if (throwOnError) throw new Error(message)
             return null
         }
     }

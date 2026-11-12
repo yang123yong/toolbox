@@ -1,3 +1,4 @@
+import { writeStorage } from '../../../utils/storage.js'
 // useSSHSnippets.js: SSH 常用快捷指令簿状态管理、分组检索、参数占位符提取与本地持久化
 import { computed, ref } from 'vue'
 
@@ -305,7 +306,7 @@ export function useSSHSnippets({ showToast } = {}) {
   // 持久化保存到本地存储
   function saveSnippets() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(snippets.value))
+      writeStorage('ssh-client', STORAGE_KEY, JSON.stringify(snippets.value))
     } catch (e) {
       console.error('保存 SSH 指令簿失败:', e)
     }

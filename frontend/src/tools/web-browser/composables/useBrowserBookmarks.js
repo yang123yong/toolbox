@@ -1,3 +1,4 @@
+import { writeStorage } from '../../../utils/storage.js'
 // useBrowserBookmarks.js 提供内嵌浏览器的书签持久化、增删改查及默认书签重置
 import { reactive } from 'vue'
 
@@ -54,7 +55,7 @@ export function useBrowserBookmarks() {
       category: '我的收藏',
     })
     try {
-      localStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(bookmarkState.bookmarks))
+      writeStorage('web-browser', STORAGE_KEY_BOOKMARKS, JSON.stringify(bookmarkState.bookmarks))
     } catch (e) {}
     bookmarkState.showAddBookmarkModal = false
   }
@@ -62,14 +63,14 @@ export function useBrowserBookmarks() {
   function removeBookmark(index) {
     bookmarkState.bookmarks.splice(index, 1)
     try {
-      localStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(bookmarkState.bookmarks))
+      writeStorage('web-browser', STORAGE_KEY_BOOKMARKS, JSON.stringify(bookmarkState.bookmarks))
     } catch (e) {}
   }
 
   function resetBookmarks() {
     bookmarkState.bookmarks = [...DEFAULT_BOOKMARKS]
     try {
-      localStorage.setItem(STORAGE_KEY_BOOKMARKS, JSON.stringify(bookmarkState.bookmarks))
+      writeStorage('web-browser', STORAGE_KEY_BOOKMARKS, JSON.stringify(bookmarkState.bookmarks))
     } catch (e) {}
   }
 

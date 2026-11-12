@@ -1,3 +1,4 @@
+import { writeStorage } from '../../../utils/storage.js'
 // useBrowserNavigation.js 提供内嵌浏览器的地址栏导航、前进/后退历史栈及搜索引擎处理
 import { nextTick, reactive, ref } from 'vue'
 
@@ -51,7 +52,7 @@ export function useBrowserNavigation() {
     state.loading = true
     pushHistory(url)
     try {
-      localStorage.setItem(STORAGE_KEY_LAST_URL, url)
+      writeStorage('web-browser', STORAGE_KEY_LAST_URL, url)
     } catch (e) {}
 
     if (typeof onAfterNavigate === 'function') {
@@ -69,7 +70,7 @@ export function useBrowserNavigation() {
       state.currentUrl = targetUrl
       state.loading = true
       try {
-        localStorage.setItem(STORAGE_KEY_LAST_URL, targetUrl)
+        writeStorage('web-browser', STORAGE_KEY_LAST_URL, targetUrl)
       } catch (e) {}
 
       if (typeof onAfterBack === 'function') {
@@ -98,7 +99,7 @@ export function useBrowserNavigation() {
       state.currentUrl = targetUrl
       state.loading = true
       try {
-        localStorage.setItem(STORAGE_KEY_LAST_URL, targetUrl)
+        writeStorage('web-browser', STORAGE_KEY_LAST_URL, targetUrl)
       } catch (e) {}
 
       if (typeof onAfterForward === 'function') {

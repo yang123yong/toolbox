@@ -1,5 +1,6 @@
+import { readProfiles, saveProfiles } from '../../../utils/secureProfiles.js'
 // Redis 连接管理与生命周期 Composable：负责多连接存储、连接断开重连、DB 列表与统计、自动刷新调度
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch, getCurrentScope, onScopeDispose } from 'vue'
 
 export function useRedisConnections({
   run,
@@ -14,6 +15,7 @@ export function useRedisConnections({
   refreshKeys,
 }) {
   const BOOKMARKS_STORAGE_KEY = 'toolbox_redis_bookmarks'
+  let loaded = false
   const connections = ref([])
   const activeConnId = ref('')
   const connectionFilter = ref('')
@@ -36,7 +38,7 @@ export function useRedisConnections({
     port: 6379,
     username: '',
     password: '',
-    useTls: false,
+    useTls: false, skipTlsVerify: false,
     timeout: 3000,
     db: 0,
   })
@@ -58,30 +60,31 @@ export function useRedisConnections({
   let autoRefreshTimer = null
 
   // 读取与保存连接列表
-  function loadConnections() {
+  async function loadConnections() {
     try {
-      const raw = localStorage.getItem(BOOKMARKS_STORAGE_KEY)
+      const raw = await readProfiles(BOOKMARKS_STORAGE_KEY, null)
+      loaded = true
       if (raw) {
-        connections.value = JSON.parse(raw)
+        connections.value = raw
       } else {
         connections.value = [
           { id: 'c_local', name: '127.0.0.1@6379', host: '127.0.0.1', port: 6379, username: '', password: '', useTls: false, db: 0 }
         ]
-        saveConnections()
       }
     } catch (e) {
-      connections.value = []
+      showToast('读取连接配置失败：' + e.message, 'error')
     }
   }
 
-  function saveConnections() {
-    localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(connections.value))
+  async function saveConnections() {
+    if (!loaded) throw new Error('连接配置尚未成功读取，请重新打开工具后重试')
+    await saveProfiles('redis-client', BOOKMARKS_STORAGE_KEY, connections.value)
   }
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('toolbox:data-restored', () => {
-      loadConnections()
-    })
+    const restored = () => loadConnections()
+    window.addEventListener('toolbox:data-restored', restored)
+    if (getCurrentScope()) onScopeDispose(() => window.removeEventListener('toolbox:data-restored', restored))
   }
 
   const filteredConnections = computed(() => {
@@ -98,6 +101,12 @@ export function useRedisConnections({
   async function fetchStatus() {
     try {
       const res = await silentRun({ action: 'status' })
+      if (res && !res.connected) {
+        isConnected.value = false
+        serverInfo.value = {}
+        dbList.value = []
+        return
+      }
       if (res && res.connected) {
         isConnected.value = true
         currentDB.value = res.currentDb || 0
@@ -136,7 +145,7 @@ export function useRedisConnections({
           username: c.username || '',
           password: c.password || '',
           db: Number(c.db) || 0,
-          useTls: Boolean(c.useTls),
+          useTls: Boolean(c.useTls), skipTlsVerify: Boolean(c.skipTlsVerify),
           timeout: c.timeout || 3000,
         },
       }, '连接 Redis 成功')
@@ -234,7 +243,7 @@ export function useRedisConnections({
 
   function openCreateConnModal() {
     isEditingConn.value = false
-    Object.assign(connForm, { id: '', name: '', host: '127.0.0.1', port: 6379, username: '', password: '', useTls: false, timeout: 3000, db: 0 })
+    Object.assign(connForm, { id: '', name: '', host: '127.0.0.1', port: 6379, username: '', password: '', useTls: false, skipTlsVerify: false, timeout: 3000, db: 0 })
     rawUriInput.value = ''
     showNewConnModal.value = true
   }
@@ -242,7 +251,7 @@ export function useRedisConnections({
   // 断开连接
   async function handleDisconnect() {
     try {
-      await run({ action: 'disconnect' }, '已断开连接')
+      if (!await run({ action: 'disconnect' }, '已断开连接')) return
       isConnected.value = false
       openTabs.value = []
       activeRightTabId.value = ''
@@ -269,7 +278,7 @@ export function useRedisConnections({
   async function selectDatabase(dbIndex) {
     if (dbIndex === currentDB.value && isConnected.value) return
     try {
-      await run({ action: 'select-db', db: dbIndex }, `已切换至 DB ${dbIndex}`)
+      if (!await run({ action: 'select-db', db: dbIndex }, `已切换至 DB ${dbIndex}`)) return
       currentDB.value = dbIndex
       // 切换 DB 后，关闭之前 DB 的 Key 单例 Tab
       const keyTab = openTabs.value.find(t => t.type === 'key' && t.connId === activeConnId.value)
@@ -295,7 +304,7 @@ export function useRedisConnections({
           username: connForm.username || '',
           password: connForm.password || '',
           db: Number(connForm.db) || 0,
-          useTls: Boolean(connForm.useTls),
+          useTls: Boolean(connForm.useTls), skipTlsVerify: Boolean(connForm.skipTlsVerify),
           timeout: connForm.timeout || 3000,
         },
       })
@@ -313,7 +322,7 @@ export function useRedisConnections({
   }
 
   // 保存连接配置
-  function saveConnectionProfile() {
+  async function saveConnectionProfile() {
     if (!connForm.host.trim()) {
       showToast('主机名不可为空', 'warn')
       return
@@ -327,10 +336,12 @@ export function useRedisConnections({
       username: connForm.username.trim(),
       password: connForm.password,
       useTls: Boolean(connForm.useTls),
+      skipTlsVerify: Boolean(connForm.skipTlsVerify),
       timeout: Number(connForm.timeout) || 3000,
       db: Number(connForm.db) || 0,
     }
 
+    const previous = [...connections.value]
     const idx = connections.value.findIndex(c => c.id === id)
     if (idx >= 0) {
       connections.value[idx] = profile
@@ -338,7 +349,7 @@ export function useRedisConnections({
       connections.value.push(profile)
     }
 
-    saveConnections()
+    try { await saveConnections() } catch { connections.value = previous; return }
     showNewConnModal.value = false
     showToast('连接配置已保存', 'success')
 
@@ -357,9 +368,10 @@ export function useRedisConnections({
       message: `确认删除连接配置「${name}」吗？`,
       confirmText: '删除',
       type: 'danger',
-      onConfirm: () => {
+      onConfirm: async () => {
+        const previous = connections.value
         connections.value = connections.value.filter(item => item.id !== id)
-        saveConnections()
+        try { await saveConnections() } catch { connections.value = previous; return }
         if (activeConnId.value === id) {
           handleDisconnect()
         }

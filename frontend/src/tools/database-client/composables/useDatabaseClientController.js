@@ -3,7 +3,6 @@ import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
-import { RunTool } from '@wailsjs/go/main/App'
 
 import { useConnectionTree } from './useConnectionTree.js'
 import { useWorkspaceTabs } from './useWorkspaceTabs.js'
@@ -21,16 +20,7 @@ export function useDatabaseClientController(props) {
   const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'database-client'))
 
   async function executeToolAction(payload) {
-    let raw
-    if (window?.go?.main?.App?.RunTool) {
-      raw = await RunTool('database-client', JSON.stringify(payload))
-    } else {
-      const r = await silentRun(payload)
-      if (!r) {
-        throw new Error('未连接后端环境或请求失败')
-      }
-      raw = r
-    }
+    const raw = await silentRun(payload, {throwOnError: true})
     let res = raw
     if (typeof raw === 'string') {
       try {
@@ -391,20 +381,25 @@ export function useDatabaseClientController(props) {
     execSqlScriptModalRef.value?.open(conn, database)
   }
 
-  function handleSaveConnection({ payload, isEditing }) {
+  let savingConnection = false
+  async function handleSaveConnection({ payload, isEditing }) {
+    if (savingConnection) return
+    savingConnection = true
+    const previous = [...connections.value]
     if (isEditing) {
       const idx = connections.value.findIndex((c) => c.id === payload.id)
       if (idx !== -1) connections.value[idx] = payload
     } else {
       connections.value.push(payload)
     }
-    saveConnections()
+    try { await saveConnections() } catch { connections.value = previous; return } finally { savingConnection = false }
+    connModalRef.value?.close()
     showToast('连接已保存，正在尝试连接...', 'info')
     connectConn(payload)
   }
 
-  onMounted(() => {
-    loadConnections()
+  onMounted(async () => {
+    await loadConnections()
     loadSqlHistory()
     window.addEventListener('pointerdown', handleGlobalClickForTabs)
     window.addEventListener('pointerdown', handleGlobalPointerDown)

@@ -27,7 +27,7 @@ type Tool struct {
 // New 创建「内嵌网页浏览器」工具实例。
 func New() *Tool {
 	transport := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // 兼容自签名与证书异常站点
+		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
 		Proxy:           http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
 			Timeout:   15 * time.Second,

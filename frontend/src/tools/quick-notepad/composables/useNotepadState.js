@@ -1,10 +1,21 @@
 // 快捷记事本核心树结构、标签页状态流转与本地持久化组合式函数
-import { computed, reactive, watch, onUnmounted } from 'vue'
+import { computed, reactive, watch, onUnmounted, onMounted } from 'vue'
+import { useToolFeedback, errorMessage } from '../../../composables/toolFeedback.js'
 
+// Preserve an unsaved draft while switching tools in this application window.
+let retainedDraft = null
 export function useNotepadState(runner) {
+  const draftOwner = Symbol('notebook-draft')
+  let firstLoad = true
   const { run, silentRun } = runner
+  const feedback = useToolFeedback('quick-notepad')
+  let loaded = false
+  let changeVersion = 0
+  let savedVersion = 0
+  let saving = null
 
   const state = reactive({
+    revision: '',
     loading: false,
     error: '',
     activeId: '',
@@ -125,24 +136,44 @@ export function useNotepadState(runner) {
 
   // 加载数据
   async function loadData() {
+    if (firstLoad && retainedDraft) {
+      firstLoad = false
+      Object.assign(state, JSON.parse(JSON.stringify(retainedDraft.data)))
+      retainedDraft.owner = draftOwner
+      loaded = true
+      changeVersion = 1
+      savedVersion = 0
+      feedback.saveState = 'dirty'
+      feedback.saveError = ''
+      return
+    }
+    firstLoad = false
+    if (changeVersion !== savedVersion && !window.confirm('当前有未保存内容。重新加载前，请先复制或导出需要保留的内容。仍要重新加载吗？')) return
     state.loading = true
     const res = await run({ action: 'load' }, '已读取笔记本')
     state.loading = false
     if (res) {
+      loaded = true
+      state.revision = res.revision || ''
+      changeVersion = savedVersion = 0
+      retainedDraft = null
+      feedback.saveState = 'saved'
+      feedback.saveError = ''
       state.nodes = res.nodes || []
       state.trash = res.trash || []
       state.activeId = res.activeId || ''
-      if (res.openTabs && Array.isArray(res.openTabs) && res.openTabs.length > 0) {
-        state.openTabs = res.openTabs.filter((id) =>
-          state.nodes.some((n) => n.id === id && n.type === 'file')
-        )
-      }
+      state.openTabs = (Array.isArray(res.openTabs) ? res.openTabs : []).filter((id) =>
+        state.nodes.some((n) => n.id === id && n.type === 'file')
+      )
     }
   }
 
   // 防抖自动保存
   let saveTimer = null
   function triggerSave() {
+    if (!loaded) return
+    changeVersion++
+    feedback.saveState = 'dirty'
     clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {
       flushSave()
@@ -154,26 +185,62 @@ export function useNotepadState(runner) {
       clearTimeout(saveTimer)
       saveTimer = null
     }
+    if (!loaded || changeVersion === savedVersion) return Promise.resolve(true)
     if (activeFile.value) {
       activeFile.value.updatedAt = new Date().toLocaleString('zh-CN', { hour12: false })
     }
-    saveData()
+    return saveData()
   }
 
   async function saveData() {
-    const res = await silentRun({
-      action: 'save-all',
-      activeId: state.activeId,
-      openTabs: state.openTabs,
-      nodes: state.nodes,
-    })
-    if (res && res.trash) {
-      state.trash = res.trash
-    }
+    if (saving) { await saving; return feedback.saveState === 'error' ? false : flushSave() }
+    if (!loaded || changeVersion === savedVersion) return true
+    saving = (async () => {
+      const version = changeVersion
+      feedback.saveState = 'saving'
+      feedback.saveError = ''
+      try {
+        const res = await silentRun({action: 'save-all', revision: state.revision, activeId: state.activeId, openTabs: [...state.openTabs], nodes: JSON.parse(JSON.stringify(state.nodes))}, {throwOnError: true})
+        if (!res) throw new Error('保存失败，桌面后端未返回结果')
+        state.revision = res.revision
+        savedVersion = version
+        if (version === changeVersion) {
+          state.nodes = res.nodes || []
+          state.activeId = res.activeId || ''
+          state.openTabs = res.openTabs || []
+        } else {
+          const ids = res.idMap || {}
+          state.nodes.forEach(n => { n.id = ids[n.id] || n.id; n.parentId = ids[n.parentId] || n.parentId })
+          state.activeId = ids[state.activeId] || state.activeId
+          state.openTabs = state.openTabs.map(id => ids[id] || id)
+        }
+        state.trash = res.trash || []
+        if (version === changeVersion && retainedDraft?.owner === draftOwner) retainedDraft = null
+        feedback.saveState = version === changeVersion ? 'saved' : 'dirty'
+        return true
+      } catch (error) {
+        feedback.saveState = 'error'
+        feedback.saveError = errorMessage(error)
+        return false
+      }
+    })()
+    try { return await saving } finally { saving = null }
   }
 
   onUnmounted(() => {
+    if (loaded && changeVersion !== savedVersion) retainedDraft = {owner: draftOwner, data: JSON.parse(JSON.stringify({revision: state.revision, nodes: state.nodes, activeId: state.activeId, openTabs: state.openTabs, trash: state.trash}))}
+    clearTimeout(saveTimer)
     flushSave()
+    window.removeEventListener('beforeunload', beforeUnload)
+    window.removeEventListener('toolbox:data-restored', restored)
+  })
+  function beforeUnload(event) {
+    if (loaded && changeVersion !== savedVersion) { event.preventDefault(); event.returnValue = '' }
+  }
+  const restored = () => loadData()
+  onMounted(() => {
+    window.addEventListener('beforeunload', beforeUnload)
+    window.addEventListener('toolbox:data-restored', restored)
   })
 
   // 展开/收起文件夹
@@ -317,20 +384,24 @@ export function useNotepadState(runner) {
 
   // 回收站操作
   async function restoreTrashItem(trashId) {
+    if (!await flushSave()) return
     const res = await run({ action: 'restore-trash', id: trashId }, '已还原项目')
     if (res && res.nodes) {
+      state.revision = res.revision || state.revision
       state.nodes = res.nodes
       state.trash = res.trash || []
     }
   }
 
   async function emptyTrash() {
-    await run({ action: 'empty-trash' }, '已清空回收站')
-    state.trash = []
+    if (!window.confirm('确定永久清空回收站吗？此操作不可撤销。')) return
+    const res = await run({ action: 'empty-trash' }, '已清空回收站')
+    if (res) state.trash = []
   }
 
   // 打包导出 Zip
   async function exportZipPackage() {
+    if (!await flushSave()) return
     const res = await run({ action: 'export-zip' }, '已生成导出 Zip 压缩包')
     if (res && res.base64) {
       const byteCharacters = atob(res.base64)
@@ -351,6 +422,7 @@ export function useNotepadState(runner) {
 
   // 导入文件
   async function importFile(file) {
+    if (!await flushSave()) return
     return new Promise((resolve) => {
       const reader = new FileReader()
       reader.onload = async (event) => {
@@ -365,11 +437,13 @@ export function useNotepadState(runner) {
           `已导入笔记 ${file.name}`
         )
         if (res && res.nodes) {
+          state.revision = res.revision || state.revision
           state.nodes = res.nodes
           if (res.activeId) state.activeId = res.activeId
         }
         resolve(res)
       }
+      reader.onerror = () => { feedback.saveError = '读取导入文件失败，请重试'; feedback.saveState = 'error'; resolve(null) }
       reader.readAsText(file)
     })
   }

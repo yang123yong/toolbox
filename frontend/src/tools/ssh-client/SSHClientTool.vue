@@ -1,5 +1,7 @@
 <!-- SSHClientTool.vue: SSH 远程终端与 SFTP 文件管理主入口页面 -->
 <script setup>
+import { writeStorage } from '../../utils/storage.js'
+
 import { computed, nextTick, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
@@ -25,6 +27,8 @@ import './styles/ssh-client.css'
 import './styles/monitor.css'
 
 const { showToast } = useToast()
+const props = defineProps({tool: {type: Object, required: true}})
+const emit = defineEmits(['back', 'open-doc'])
 
 // 1. 主机凭据管理
 const {
@@ -174,7 +178,7 @@ const isSidebarCollapsed = ref(localStorage.getItem('toolbox.ssh.sidebar_collaps
 function toggleSidebarCollapse() {
   isSidebarCollapsed.value = !isSidebarCollapsed.value
   try {
-    localStorage.setItem('toolbox.ssh.sidebar_collapsed', String(isSidebarCollapsed.value))
+    writeStorage('ssh-client', 'toolbox.ssh.sidebar_collapsed', String(isSidebarCollapsed.value))
   } catch {}
 }
 
@@ -195,7 +199,7 @@ function startResizeSidebar(e) {
     window.removeEventListener('mousemove', onMouseMove)
     window.removeEventListener('mouseup', onMouseUp)
     try {
-      localStorage.setItem('toolbox.ssh.sidebar_width', String(sidebarWidth.value))
+      writeStorage('ssh-client', 'toolbox.ssh.sidebar_width', String(sidebarWidth.value))
     } catch {}
   }
 
@@ -217,16 +221,21 @@ function openEditHostModal(host) {
   hostModalVisible.value = true
 }
 
-function handleSaveHost(hostData) {
-  const saved = saveHost(hostData)
+let savingHost = false
+async function handleSaveHost(hostData) {
+  if (savingHost) return
+  savingHost = true
+  let saved
+  try { saved = await saveHost(hostData) } catch { return } finally { savingHost = false }
+  hostModalVisible.value = false
   showToast(`主机「${saved.name}」已保存`, 'success')
 }
 
-function handleDeleteHost(id) {
+async function handleDeleteHost(id) {
   const target = hosts.value.find((h) => h.id === id)
   if (!target) return
   if (confirm(`确定要删除主机「${target.name}」吗？`)) {
-    deleteHost(id)
+    try { await deleteHost(id) } catch { return }
     showToast('主机已删除', 'info')
   }
 }
@@ -291,6 +300,9 @@ watch(
 
 <template>
   <ToolLayout
+    :tool="props.tool"
+    @back="emit('back')"
+    @open-doc="emit('open-doc', $event)"
     title="SSH 终端与 SFTP"
     subtitle="远程 Linux 服务器管理利器：全功能交互式终端、多会话并发、SFTP 远程文件浏览、快速上传下载与就地文本编辑"
     doc-path="docs/SSH终端与SFTP工具使用说明.md"

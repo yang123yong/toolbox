@@ -1,5 +1,7 @@
 <!-- WebBrowserTool.vue：内嵌网页浏览器主入口组件，整合导航栏、视口与书签管理 -->
 <script setup>
+import { writeStorage } from '../../utils/storage.js'
+
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
@@ -158,7 +160,7 @@ function handleWindowMessage(e) {
     navState.currentUrl = e.data.url
     pushHistory(e.data.url)
     try {
-      localStorage.setItem(STORAGE_KEY_LAST_URL, e.data.url)
+      writeStorage('web-browser', STORAGE_KEY_LAST_URL, e.data.url)
     } catch (err) {}
   }
 }
@@ -200,7 +202,7 @@ onUnmounted(() => {
   <ToolLayout
     :tool="tool"
     :hide-header="modeState.hideHeaderCard"
-    :hide-footer="isStandalone || modeState.isImmersive"
+    :hide-footer="modeState.isImmersive"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"
   >

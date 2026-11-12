@@ -1,11 +1,19 @@
 // useSSHSessions.js: 管理多会话并发连接、终端输入输出与 Wails 事件绑定
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import {useToolFeedback, errorMessage, recordToolError} from '../../../composables/toolFeedback.js'
 import { RunTool } from '@wailsjs/go/main/App'
 import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
 
 export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnected }) {
   const sessions = ref([])
   const activeSessionId = ref('')
+  const feedback = useToolFeedback('ssh-client')
+  watch(sessions, () => {
+    const connected = sessions.value.filter(s => s.status === 'connected').length
+    const connecting = sessions.value.some(s => s.status === 'connecting')
+    feedback.connection = connecting ? 'connecting' : connected ? 'connected' : 'disconnected'
+    feedback.connectionText = connecting ? '正在连接…' : connected ? `已连接 ${connected} 个会话` : '未连接'
+  }, {deep: true, immediate: true})
 
   const activeSession = computed(() => {
     return sessions.value.find((s) => s.id === activeSessionId.value) || null
@@ -52,6 +60,7 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
         } catch {}
       }
       const realSessionId = data?.sessionId || res?.sessionId
+      if (!realSessionId) throw new Error(data?.error || '服务器未返回有效会话，连接未建立')
 
       // 同步更新真实 session ID 到响应式状态
       const targetSession = sessions.value.find((s) => s.id === tempSessionId)
@@ -82,7 +91,8 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
       })
 
       EventsOn(`ssh:close:${realSessionId}`, () => {
-        newSession.status = 'disconnected'
+        const session = sessions.value.find(s => s.id === realSessionId)
+        if (session) session.status = 'disconnected'
         showToast?.(`主机 ${newSession.title} 连接已断开`, 'warn')
       })
 
@@ -90,8 +100,12 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
       showToast?.(`已成功连接至 ${newSession.title}`, 'success')
       return realSessionId
     } catch (err) {
-      newSession.status = 'disconnected'
-      newSession.errorMessage = err?.message || String(err)
+      const failed = sessions.value.find(s => s.id === tempSessionId) || newSession
+      failed.status = 'disconnected'
+      failed.errorMessage = errorMessage(err)
+      Object.assign(feedback, {status: 'error', statusText: failed.errorMessage, error: failed.errorMessage})
+      recordToolError('ssh-client', 'connect', err)
+      newSession.errorMessage = failed.errorMessage
       showToast?.(`连接失败: ${newSession.errorMessage}`, 'error')
       throw err
     }

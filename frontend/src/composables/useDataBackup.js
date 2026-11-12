@@ -2,6 +2,8 @@
 // 支持 AES-256-GCM 强加密（基于 Web Crypto API 与 PBKDF2 10万次哈希推导）
 import { ref } from 'vue'
 import { reloadPreferences } from './usePreferences.js'
+import { readProfiles, saveProfiles, stripCredentials, SECURE_KEYS } from '../utils/secureProfiles.js'
+import {useToolFeedback} from './toolFeedback.js'
 
 // 本地存储键名定义映射
 export const STORAGE_KEYS = {
@@ -32,12 +34,15 @@ export const STORAGE_KEYS = {
   PREF_FAVORITES: 'toolbox.preferences.favorites',
   PREF_RECENT: 'toolbox.preferences.recent',
   PREF_VISIBLE_TOOLS: 'toolbox.preferences.visible_tools_v3',
+  PREF_KNOWN_TOOLS: 'toolbox.preferences.known_tools_v1',
   PREF_COMPACT_HEADER: 'toolbox.preferences.compact_header',
   NAV_COLLAPSED: 'toolbox.nav.collapsed',
 }
 
 // 模块定义元数据
 export const BACKUP_MODULES = [
+  {id: 'notebook', name: '随手记笔记库', icon: 'edit', desc: '包含笔记正文与目录；合并时放入独立导入目录', keys: []},
+  {id: 'companion', name: '宠物成长与记忆', icon: 'heart', desc: '包含属性、日记和陪伴记忆；恢复时整体替换，不含 AI 密钥', keys: []},
   {
     id: 'ssh',
     name: 'SSH 远程主机与指令簿',
@@ -83,6 +88,7 @@ export const BACKUP_MODULES = [
       STORAGE_KEYS.PREF_FAVORITES,
       STORAGE_KEYS.PREF_RECENT,
       STORAGE_KEYS.PREF_VISIBLE_TOOLS,
+      STORAGE_KEYS.PREF_KNOWN_TOOLS,
       STORAGE_KEYS.PREF_COMPACT_HEADER,
       STORAGE_KEYS.NAV_COLLAPSED,
     ],
@@ -213,16 +219,16 @@ export function useDataBackup() {
 
     try {
       const rawHosts = localStorage.getItem(STORAGE_KEYS.SSH_HOSTS)
-      if (rawHosts) sshHosts = JSON.parse(rawHosts).length || 0
+      if (rawHosts) sshHosts = (JSON.parse(rawHosts).length ?? JSON.parse(rawHosts).count) || 0
 
       const rawSnippets = localStorage.getItem(STORAGE_KEYS.SSH_SNIPPETS)
       if (rawSnippets) sshSnippets = JSON.parse(rawSnippets).length || 0
 
       const rawDb = localStorage.getItem(STORAGE_KEYS.DB_BOOKMARKS)
-      if (rawDb) dbConnections = JSON.parse(rawDb).length || 0
+      if (rawDb) dbConnections = (JSON.parse(rawDb).length ?? JSON.parse(rawDb).count) || 0
 
       const rawRedis = localStorage.getItem(STORAGE_KEYS.REDIS_BOOKMARKS)
-      if (rawRedis) redisConnections = JSON.parse(rawRedis).length || 0
+      if (rawRedis) redisConnections = (JSON.parse(rawRedis).length ?? JSON.parse(rawRedis).count) || 0
 
       const rawHttp = localStorage.getItem(STORAGE_KEYS.HTTP_PROJECTS)
       if (rawHttp) httpProjects = JSON.parse(rawHttp).length || 0
@@ -248,14 +254,14 @@ export function useDataBackup() {
   }
 
   // 收集所选模块的数据
-  function collectModulesData(selectedModuleIds = []) {
+  async function collectModulesData(selectedModuleIds = [], includeCredentials = false) {
     const data = {}
     const modulesSet = new Set(selectedModuleIds)
 
     // 1. SSH
     if (modulesSet.has('ssh')) {
       data.ssh = {
-        hosts: safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_HOSTS), []),
+        hosts: await readProfiles(STORAGE_KEYS.SSH_HOSTS),
         snippets: safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_SNIPPETS), []),
         collapsedGroups: safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_COLLAPSED_GROUPS), []),
       }
@@ -264,7 +270,7 @@ export function useDataBackup() {
     // 2. Database
     if (modulesSet.has('database')) {
       data.database = {
-        bookmarks: safeJsonParse(localStorage.getItem(STORAGE_KEYS.DB_BOOKMARKS), []),
+        bookmarks: await readProfiles(STORAGE_KEYS.DB_BOOKMARKS),
         sqlHistory: safeJsonParse(localStorage.getItem(STORAGE_KEYS.DB_SQL_HISTORY), []),
       }
     }
@@ -272,7 +278,7 @@ export function useDataBackup() {
     // 3. Redis
     if (modulesSet.has('redis')) {
       data.redis = {
-        bookmarks: safeJsonParse(localStorage.getItem(STORAGE_KEYS.REDIS_BOOKMARKS), []),
+        bookmarks: await readProfiles(STORAGE_KEYS.REDIS_BOOKMARKS),
       }
     }
 
@@ -298,24 +304,35 @@ export function useDataBackup() {
         favorites: safeJsonParse(localStorage.getItem(STORAGE_KEYS.PREF_FAVORITES), []),
         recent: safeJsonParse(localStorage.getItem(STORAGE_KEYS.PREF_RECENT), []),
         visibleTools: safeJsonParse(localStorage.getItem(STORAGE_KEYS.PREF_VISIBLE_TOOLS), null),
+        knownTools: safeJsonParse(localStorage.getItem(STORAGE_KEYS.PREF_KNOWN_TOOLS), []),
         compactHeader: localStorage.getItem(STORAGE_KEYS.PREF_COMPACT_HEADER) || '0',
         collapsed: localStorage.getItem(STORAGE_KEYS.NAV_COLLAPSED) || '0',
       }
     }
 
+    if (!includeCredentials) {
+      if (data.ssh) data.ssh.hosts = stripCredentials(data.ssh.hosts)
+      if (data.database) data.database.bookmarks = stripCredentials(data.database.bookmarks)
+      if (data.redis) data.redis.bookmarks = stripCredentials(data.redis.bookmarks)
+    }
+    if (modulesSet.has('notebook') && ['dirty','saving','error'].includes(useToolFeedback('quick-notepad').saveState)) throw new Error('请先保存或导出笔记中的未保存内容，再执行备份或恢复')
+    if (modulesSet.has('notebook')) data.notebook = await desktop().RunTool('quick-notepad', JSON.stringify({action: 'load'}))
+    if (modulesSet.has('companion')) data.companion = await desktop().GetCompanionBackup()
     return data
   }
 
   // 执行导出生成文件
-  async function exportBackup({ selectedModules = [], password = '', enableEncryption = false }) {
+  async function exportBackup({ selectedModules = [], password = '', enableEncryption = false, includeCredentials = false }) {
     isExporting.value = true
     try {
       const assetSummary = getAssetSummary()
-      const rawData = collectModulesData(selectedModules)
+      if (enableEncryption && !password.trim()) throw new Error('启用加密时必须设置备份密码')
+      if (includeCredentials && !enableEncryption) throw new Error('包含连接凭据的备份必须启用加密')
+      const rawData = await collectModulesData(selectedModules, includeCredentials)
 
       const backupPackage = {
         app: 'Toolbox',
-        version: '1.0',
+        version: '1.1',
         exportedAt: new Date().toISOString(),
         modules: selectedModules,
         summary: assetSummary,
@@ -367,11 +384,14 @@ export function useDataBackup() {
       if (!parsed || typeof parsed !== 'object') {
         throw new Error('无效的备份文件结构')
       }
-      if (parsed.app !== 'Toolbox' && !parsed.modules && !parsed.data) {
+      if (parsed.app !== 'Toolbox' || !Array.isArray(parsed.modules) || !['1.0', '1.1'].includes(parsed.version)) {
         throw new Error('未识别到有效的 Toolbox 工具箱备份标识')
       }
 
-      const isEncrypted = Boolean(parsed.encrypted)
+      if (content.length > 80 * 1024 * 1024) throw new Error('备份文件过大')
+      if (parsed.modules.some(id => !BACKUP_MODULES.some(m => m.id === id))) throw new Error('备份包含不支持的模块')
+      if (typeof parsed.encrypted !== 'boolean') throw new Error('备份加密标识无效')
+      const isEncrypted = parsed.encrypted
       return {
         isValid: true,
         version: parsed.version || '1.0',
@@ -392,17 +412,20 @@ export function useDataBackup() {
   // 对加密备份包进行解密并解析出真实数据
   async function decryptBackupData(rawParsed, password = '') {
     if (!rawParsed.encrypted) {
+      validateBackupData(rawParsed.data || {})
       return rawParsed.data || {}
     }
     if (!password) {
       throw new Error('该备份文件已设置密码保护，请输入解密密码')
     }
     const decryptedJson = await decryptWithPassword(rawParsed, password)
-    return JSON.parse(decryptedJson)
+    const data = JSON.parse(decryptedJson)
+    validateBackupData(data)
+    return data
   }
 
   // 将解密后的数据恢复写入本地存储
-  function applyRestoreData(data, { mode = 'merge', selectedModules = [] }) {
+  function stageRestoreData(data, { mode = 'merge', selectedModules = [] }, storage) {
     if (!data || typeof data !== 'object') {
       throw new Error('恢复数据为空或无效')
     }
@@ -413,12 +436,12 @@ export function useDataBackup() {
     // 1. SSH 恢复
     if (set.has('ssh') && data.ssh) {
       if (mode === 'overwrite') {
-        if (data.ssh.hosts) localStorage.setItem(STORAGE_KEYS.SSH_HOSTS, JSON.stringify(data.ssh.hosts))
-        if (data.ssh.snippets) localStorage.setItem(STORAGE_KEYS.SSH_SNIPPETS, JSON.stringify(data.ssh.snippets))
-        if (data.ssh.collapsedGroups) localStorage.setItem(STORAGE_KEYS.SSH_COLLAPSED_GROUPS, JSON.stringify(data.ssh.collapsedGroups))
+        if (data.ssh.hosts) storage.setItem(STORAGE_KEYS.SSH_HOSTS, JSON.stringify(data.ssh.hosts))
+        if (data.ssh.snippets) storage.setItem(STORAGE_KEYS.SSH_SNIPPETS, JSON.stringify(data.ssh.snippets))
+        if (data.ssh.collapsedGroups) storage.setItem(STORAGE_KEYS.SSH_COLLAPSED_GROUPS, JSON.stringify(data.ssh.collapsedGroups))
       } else {
         // 增量合并
-        const currHosts = safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_HOSTS), [])
+        const currHosts = safeJsonParse(storage.getItem(STORAGE_KEYS.SSH_HOSTS), [])
         const incomingHosts = data.ssh.hosts || []
         const hostKeys = new Set(currHosts.map((h) => h.id || `${h.host}:${h.port}@${h.username}`))
         incomingHosts.forEach((h) => {
@@ -428,10 +451,10 @@ export function useDataBackup() {
             hostKeys.add(k)
           }
         })
-        localStorage.setItem(STORAGE_KEYS.SSH_HOSTS, JSON.stringify(currHosts))
+        storage.setItem(STORAGE_KEYS.SSH_HOSTS, JSON.stringify(currHosts))
 
         // 指令簿合并
-        const currSnippets = safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_SNIPPETS), [])
+        const currSnippets = safeJsonParse(storage.getItem(STORAGE_KEYS.SSH_SNIPPETS), [])
         const incomingSnippets = data.ssh.snippets || []
         const snipKeys = new Set(currSnippets.map((s) => s.id || s.command))
         incomingSnippets.forEach((s) => {
@@ -441,17 +464,17 @@ export function useDataBackup() {
             snipKeys.add(k)
           }
         })
-        localStorage.setItem(STORAGE_KEYS.SSH_SNIPPETS, JSON.stringify(currSnippets))
+        storage.setItem(STORAGE_KEYS.SSH_SNIPPETS, JSON.stringify(currSnippets))
       }
     }
 
     // 2. Database 恢复
     if (set.has('database') && data.database) {
       if (mode === 'overwrite') {
-        if (data.database.bookmarks) localStorage.setItem(STORAGE_KEYS.DB_BOOKMARKS, JSON.stringify(data.database.bookmarks))
-        if (data.database.sqlHistory) localStorage.setItem(STORAGE_KEYS.DB_SQL_HISTORY, JSON.stringify(data.database.sqlHistory))
+        if (data.database.bookmarks) storage.setItem(STORAGE_KEYS.DB_BOOKMARKS, JSON.stringify(data.database.bookmarks))
+        if (data.database.sqlHistory) storage.setItem(STORAGE_KEYS.DB_SQL_HISTORY, JSON.stringify(data.database.sqlHistory))
       } else {
-        const currDb = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DB_BOOKMARKS), [])
+        const currDb = safeJsonParse(storage.getItem(STORAGE_KEYS.DB_BOOKMARKS), [])
         const incomingDb = data.database.bookmarks || []
         const dbKeys = new Set(currDb.map((c) => c.id || `${c.type}:${c.host}:${c.port}/${c.database}@${c.user}`))
         incomingDb.forEach((c) => {
@@ -461,10 +484,10 @@ export function useDataBackup() {
             dbKeys.add(k)
           }
         })
-        localStorage.setItem(STORAGE_KEYS.DB_BOOKMARKS, JSON.stringify(currDb))
+        storage.setItem(STORAGE_KEYS.DB_BOOKMARKS, JSON.stringify(currDb))
 
         // SQL 历史合并
-        const currHist = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DB_SQL_HISTORY), [])
+        const currHist = safeJsonParse(storage.getItem(STORAGE_KEYS.DB_SQL_HISTORY), [])
         const incomingHist = data.database.sqlHistory || []
         const histSet = new Set(currHist)
         incomingHist.forEach((h) => {
@@ -473,16 +496,16 @@ export function useDataBackup() {
             histSet.add(h)
           }
         })
-        localStorage.setItem(STORAGE_KEYS.DB_SQL_HISTORY, JSON.stringify(currHist.slice(0, 100)))
+        storage.setItem(STORAGE_KEYS.DB_SQL_HISTORY, JSON.stringify(currHist.slice(0, 100)))
       }
     }
 
     // 3. Redis 恢复
     if (set.has('redis') && data.redis) {
       if (mode === 'overwrite') {
-        if (data.redis.bookmarks) localStorage.setItem(STORAGE_KEYS.REDIS_BOOKMARKS, JSON.stringify(data.redis.bookmarks))
+        if (data.redis.bookmarks) storage.setItem(STORAGE_KEYS.REDIS_BOOKMARKS, JSON.stringify(data.redis.bookmarks))
       } else {
-        const currRedis = safeJsonParse(localStorage.getItem(STORAGE_KEYS.REDIS_BOOKMARKS), [])
+        const currRedis = safeJsonParse(storage.getItem(STORAGE_KEYS.REDIS_BOOKMARKS), [])
         const incomingRedis = data.redis.bookmarks || []
         const redisKeys = new Set(currRedis.map((r) => r.id || `${r.host}:${r.port}/${r.db || 0}`))
         incomingRedis.forEach((r) => {
@@ -492,17 +515,17 @@ export function useDataBackup() {
             redisKeys.add(k)
           }
         })
-        localStorage.setItem(STORAGE_KEYS.REDIS_BOOKMARKS, JSON.stringify(currRedis))
+        storage.setItem(STORAGE_KEYS.REDIS_BOOKMARKS, JSON.stringify(currRedis))
       }
     }
 
     // 4. HTTP Client 恢复
     if (set.has('httpClient') && data.httpClient) {
       if (mode === 'overwrite') {
-        if (data.httpClient.projects) localStorage.setItem(STORAGE_KEYS.HTTP_PROJECTS, JSON.stringify(data.httpClient.projects))
-        if (data.httpClient.history) localStorage.setItem(STORAGE_KEYS.HTTP_HISTORY, JSON.stringify(data.httpClient.history))
+        if (data.httpClient.projects) storage.setItem(STORAGE_KEYS.HTTP_PROJECTS, JSON.stringify(data.httpClient.projects))
+        if (data.httpClient.history) storage.setItem(STORAGE_KEYS.HTTP_HISTORY, JSON.stringify(data.httpClient.history))
       } else {
-        const currProj = safeJsonParse(localStorage.getItem(STORAGE_KEYS.HTTP_PROJECTS), [])
+        const currProj = safeJsonParse(storage.getItem(STORAGE_KEYS.HTTP_PROJECTS), [])
         const incomingProj = data.httpClient.projects || []
         const projKeys = new Set(currProj.map((p) => p.id || p.name))
         incomingProj.forEach((p) => {
@@ -512,16 +535,16 @@ export function useDataBackup() {
             projKeys.add(k)
           }
         })
-        localStorage.setItem(STORAGE_KEYS.HTTP_PROJECTS, JSON.stringify(currProj))
+        storage.setItem(STORAGE_KEYS.HTTP_PROJECTS, JSON.stringify(currProj))
       }
     }
 
     // 5. Browser 恢复
     if (set.has('browser') && data.browser) {
       if (mode === 'overwrite') {
-        if (data.browser.bookmarks) localStorage.setItem(STORAGE_KEYS.BROWSER_BOOKMARKS, JSON.stringify(data.browser.bookmarks))
+        if (data.browser.bookmarks) storage.setItem(STORAGE_KEYS.BROWSER_BOOKMARKS, JSON.stringify(data.browser.bookmarks))
       } else {
-        const currB = safeJsonParse(localStorage.getItem(STORAGE_KEYS.BROWSER_BOOKMARKS), [])
+        const currB = safeJsonParse(storage.getItem(STORAGE_KEYS.BROWSER_BOOKMARKS), [])
         const incomingB = data.browser.bookmarks || []
         const bKeys = new Set(currB.map((b) => b.url))
         incomingB.forEach((b) => {
@@ -530,7 +553,7 @@ export function useDataBackup() {
             bKeys.add(b.url)
           }
         })
-        localStorage.setItem(STORAGE_KEYS.BROWSER_BOOKMARKS, JSON.stringify(currB))
+        storage.setItem(STORAGE_KEYS.BROWSER_BOOKMARKS, JSON.stringify(currB))
       }
     }
 
@@ -538,29 +561,93 @@ export function useDataBackup() {
     if (set.has('preferences') && data.preferences) {
       const p = data.preferences
       if (mode === 'overwrite') {
-        if (p.theme) localStorage.setItem(STORAGE_KEYS.PREF_THEME, p.theme)
-        if (p.favorites) localStorage.setItem(STORAGE_KEYS.PREF_FAVORITES, JSON.stringify(p.favorites))
-        if (p.recent) localStorage.setItem(STORAGE_KEYS.PREF_RECENT, JSON.stringify(p.recent))
-        if (p.visibleTools) localStorage.setItem(STORAGE_KEYS.PREF_VISIBLE_TOOLS, JSON.stringify(p.visibleTools))
-        if (p.compactHeader) localStorage.setItem(STORAGE_KEYS.PREF_COMPACT_HEADER, p.compactHeader)
-        if (p.collapsed) localStorage.setItem(STORAGE_KEYS.NAV_COLLAPSED, p.collapsed)
+        if (p.theme) storage.setItem(STORAGE_KEYS.PREF_THEME, p.theme)
+        if (p.favorites) storage.setItem(STORAGE_KEYS.PREF_FAVORITES, JSON.stringify(p.favorites))
+        if (p.recent) storage.setItem(STORAGE_KEYS.PREF_RECENT, JSON.stringify(p.recent))
+        if (p.knownTools) storage.setItem(STORAGE_KEYS.PREF_KNOWN_TOOLS, JSON.stringify(p.knownTools))
+        if (p.visibleTools) storage.setItem(STORAGE_KEYS.PREF_VISIBLE_TOOLS, JSON.stringify(p.visibleTools))
+        if (p.compactHeader) storage.setItem(STORAGE_KEYS.PREF_COMPACT_HEADER, p.compactHeader)
+        if (p.collapsed) storage.setItem(STORAGE_KEYS.NAV_COLLAPSED, p.collapsed)
       } else {
         if (p.favorites && Array.isArray(p.favorites)) {
-          const currFav = safeJsonParse(localStorage.getItem(STORAGE_KEYS.PREF_FAVORITES), [])
+          const currFav = safeJsonParse(storage.getItem(STORAGE_KEYS.PREF_FAVORITES), [])
           const favSet = new Set(currFav)
           p.favorites.forEach((id) => favSet.add(id))
-          localStorage.setItem(STORAGE_KEYS.PREF_FAVORITES, JSON.stringify(Array.from(favSet)))
+          storage.setItem(STORAGE_KEYS.PREF_FAVORITES, JSON.stringify(Array.from(favSet)))
         }
       }
-      reloadPreferences()
+
     }
 
-    // 向全局触发广播，通知所有正在运行的视图热刷新
-    window.dispatchEvent(
-      new CustomEvent('toolbox:data-restored', {
-        detail: { mode, modules: Array.from(set) },
-      })
-    )
+  }
+
+  async function applyRestoreData(data, {mode = 'merge', selectedModules = [], recovery = false} = {}) {
+    if (isImporting.value) throw new Error('正在恢复数据，请等待当前操作完成')
+    isImporting.value = true
+    try {
+    validateBackupData(data)
+    if (!['merge', 'overwrite'].includes(mode)) throw new Error('恢复模式无效')
+    const selected = selectedModules.length ? selectedModules : Object.keys(data)
+    if (selected.some(id => !BACKUP_MODULES.some(m => m.id === id))) throw new Error('未知备份模块')
+    const before = await collectModulesData(selected, true)
+    if (!recovery) await desktop().SaveRestorePoint(JSON.stringify(before))
+    const values = new Map(Object.values(STORAGE_KEYS).map(key => [key, localStorage.getItem(key)]))
+    const original = new Map(values)
+    for (const [id, key, field] of [['ssh', STORAGE_KEYS.SSH_HOSTS, 'hosts'], ['database', STORAGE_KEYS.DB_BOOKMARKS, 'bookmarks'], ['redis', STORAGE_KEYS.REDIS_BOOKMARKS, 'bookmarks']]) {
+      if (before[id]) values.set(key, JSON.stringify(before[id][field]))
+    }
+    const changed = new Set()
+    const staging = {getItem: key => values.get(key) ?? null, setItem: (key,value) => {values.set(key,String(value)); changed.add(key)}}
+    stageRestoreData(data, {mode, selectedModules: selected}, staging)
+    isImporting.value = true
+    let notesChanged = false, petChanged = false
+    const appliedProfiles = []
+    const committedKeys = []
+    let notebookResult = null
+    try {
+      if (selected.includes('notebook') && data.notebook) {
+        const current = before.notebook
+        let nodes = data.notebook.nodes.map(node => ({...node}))
+        if (mode === 'merge') {
+          const prefix = 'import-' + crypto.randomUUID()
+          const root = {id: prefix, parentId: '', type: 'folder', name: '导入笔记 ' + new Date().toISOString().replace(/[:.]/g, '-')}
+          nodes = [...current.nodes, root, ...nodes.map(node => ({...node, id: prefix + '/' + node.id, parentId: node.parentId ? prefix + '/' + node.parentId : prefix}))]
+        }
+        notebookResult = await desktop().RunTool('quick-notepad', JSON.stringify({action: 'save-all', revision: current.revision, nodes, activeId: '', openTabs: []}))
+        notesChanged = true
+      }
+      if (selected.includes('companion') && data.companion) { await desktop().RestoreCompanionBackup(data.companion); petChanged = true }
+      for (const key of changed) {
+        if (SECURE_KEYS.has(key)) {
+          appliedProfiles.push(key)
+          await saveProfiles('settings', key, JSON.parse(values.get(key)))
+        } else {
+          localStorage.setItem(key, values.get(key))
+          committedKeys.push(key)
+        }
+      }
+    } catch (error) {
+      const failures = []
+      for (const key of committedKeys) {try {original.get(key) === null ? localStorage.removeItem(key) : localStorage.setItem(key, original.get(key))} catch {failures.push('本地设置')} }
+      for (const key of appliedProfiles) {
+        const mapping = key === STORAGE_KEYS.SSH_HOSTS ? ['ssh','hosts'] : key === STORAGE_KEYS.DB_BOOKMARKS ? ['database','bookmarks'] : ['redis','bookmarks']
+        try {await saveProfiles('settings', key, before[mapping[0]][mapping[1]])} catch {failures.push('连接配置')}
+      }
+      if (petChanged) {try {await desktop().RestoreCompanionBackup(before.companion)} catch {failures.push('宠物存档')} }
+      if (notesChanged) {
+        try {await desktop().RunTool('quick-notepad', JSON.stringify({action: 'save-all', revision: notebookResult.revision, nodes: before.notebook.nodes, activeId: before.notebook.activeId, openTabs: before.notebook.openTabs}))} catch {failures.push('笔记库')}
+      }
+      throw new Error(error.message + (failures.length ? '；部分回滚失败，请使用“恢复上次恢复点”：' + failures.join('、') : '；已回滚已应用的数据'))
+    } finally {isImporting.value = false}
+    reloadPreferences()
+    window.dispatchEvent(new CustomEvent('toolbox:data-restored', {detail: {mode, modules: selected}}))
+    return true
+    } finally { isImporting.value = false }
+  }
+
+  async function restorePreviousPoint() {
+    const data = JSON.parse(await desktop().LoadRestorePoint())
+    return applyRestoreData(data, {mode: 'overwrite', selectedModules: Object.keys(data), recovery: true})
   }
 
   return {
@@ -571,6 +658,7 @@ export function useDataBackup() {
     inspectBackupFile,
     decryptBackupData,
     applyRestoreData,
+    restorePreviousPoint,
   }
 }
 
@@ -579,7 +667,38 @@ function safeJsonParse(str, fallback) {
   try {
     return JSON.parse(str)
   } catch (e) {
-    return fallback
+    throw new Error('当前存储含无效 JSON，已停止备份或恢复，请先修复原数据')
   }
 }
 
+
+function desktop() {
+  const api = globalThis.window?.go?.main?.App
+  if (!api) throw new Error('完整备份与恢复需要在桌面工具箱中操作')
+  return api
+}
+
+function validateBackupData(data) {
+  if (!data || Array.isArray(data) || typeof data !== 'object') throw new Error('备份数据结构无效')
+  if (JSON.stringify(data).length > 64*1024*1024) throw new Error('备份数据过大')
+  for (const [id, module] of Object.entries(data)) {
+    if (!BACKUP_MODULES.some(m => m.id === id) || !module || Array.isArray(module) || typeof module !== 'object') throw new Error('备份模块无效：' + id)
+    if (id === 'notebook' && !Array.isArray(module.nodes)) throw new Error('笔记备份缺少节点列表')
+    if (id === 'preferences') {
+      if (module.theme !== undefined && !['light','dark'].includes(module.theme)) throw new Error('主题值无效')
+      for (const field of ['compactHeader','collapsed']) if (module[field] !== undefined && !['0','1'].includes(module[field])) throw new Error('偏好开关无效')
+    }
+    if (id === 'companion') for (const [name, raw] of Object.entries(module)) {
+      if (!['pet_attributes.json','pet_memory.json'].includes(name) || typeof raw !== 'string' || raw.length > 1024*1024) throw new Error('宠物存档无效')
+      const value = JSON.parse(raw)
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('宠物存档结构无效')
+    }
+    for (const [key, value] of Object.entries(module)) {
+      if (['favorites','recent','visibleTools','knownTools','collapsedGroups','openTabs'].includes(key) && Array.isArray(value) && value.some(v => typeof v !== 'string')) throw new Error('备份列表必须包含文本 ID')
+      if (key === 'nodes' && Array.isArray(value) && value.some(n => !n || !['file','folder'].includes(n.type) || typeof n.id !== 'string' || !n.id || typeof n.name !== 'string' || typeof n.parentId !== 'string' || (n.content !== undefined && typeof n.content !== 'string'))) throw new Error('笔记节点无效')
+      if (['__proto__', 'prototype', 'constructor'].includes(key)) throw new Error('备份字段无效')
+      if (['hosts','snippets','collapsedGroups','bookmarks','sqlHistory','projects','history','favorites','recent','visibleTools','knownTools','nodes','openTabs'].includes(key) && value !== null && !Array.isArray(value)) throw new Error('备份列表无效：' + key)
+      if (['hosts','snippets','bookmarks','projects','nodes'].includes(key) && Array.isArray(value) && value.some(item => !item || typeof item !== 'object' || Array.isArray(item))) throw new Error('备份列表包含无效项目')
+    }
+  }
+}

@@ -83,6 +83,7 @@
               <input v-model="connForm.useTls" type="checkbox" />
               <span>启用 TLS / SSL 加密</span>
             </label>
+            <label v-if="connForm.useTls" class="checkbox-label"><input v-model="connForm.skipTlsVerify" type="checkbox" /> 跳过证书验证（仅调试）</label>
           </div>
         </div>
       </div>

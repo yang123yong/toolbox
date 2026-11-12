@@ -1,3 +1,4 @@
+import { writeStorage } from '../../../utils/storage.js'
 import { computed, ref } from 'vue'
 import {
   createDefaultProject,
@@ -108,11 +109,11 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
       saveTimer = null
     }
     try {
-      localStorage.setItem(STORAGE_PROJECTS_KEY, JSON.stringify(projects.value))
-      localStorage.setItem(STORAGE_ACTIVE_PROJ_KEY, activeProjectId.value)
-      localStorage.setItem(STORAGE_VIEW_KEY, currentView.value)
+      writeStorage('http-client', STORAGE_PROJECTS_KEY, JSON.stringify(projects.value))
+      writeStorage('http-client', STORAGE_ACTIVE_PROJ_KEY, activeProjectId.value)
+      writeStorage('http-client', STORAGE_VIEW_KEY, currentView.value)
       if (activeApiId) {
-        localStorage.setItem(STORAGE_ACTIVE_API_KEY, activeApiId)
+        writeStorage('http-client', STORAGE_ACTIVE_API_KEY, activeApiId)
       }
     } catch (err) {
       console.warn('保存 Apifox 数据到本地异常，尝试清理历史记录释放空间:', err)
@@ -122,7 +123,7 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
         }
       })
       try {
-        localStorage.setItem(STORAGE_PROJECTS_KEY, JSON.stringify(projects.value))
+        writeStorage('http-client', STORAGE_PROJECTS_KEY, JSON.stringify(projects.value))
       } catch (e2) {
         console.error('释放后依然超限:', e2)
       }

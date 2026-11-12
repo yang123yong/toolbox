@@ -31,6 +31,8 @@ type Node struct {
 
 // StorageData 描述持久化的本地存储结构。
 type StorageData struct {
+	IDMap map[string]string `json:"idMap,omitempty"`
+	Revision string `json:"revision"`
 	ActiveID string   `json:"activeId"`
 	OpenTabs []string `json:"openTabs,omitempty"`
 	Nodes    []Node   `json:"nodes"`
@@ -47,6 +49,7 @@ type StateData struct {
 
 // Payload 是前端传入的参数。
 type Payload struct {
+	Revision string `json:"revision"`
 	Action   string   `json:"action"`   // 操作名
 	ActiveID string   `json:"activeId"` // 激活的文件 ID
 	OpenTabs []string `json:"openTabs"` // 当前打开的 Tab ID 列表

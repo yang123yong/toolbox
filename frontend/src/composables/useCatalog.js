@@ -145,6 +145,7 @@ const FALLBACK_CATEGORIES = [
 
 // 独立浏览器预览模式下的兜底工具清单
 const FALLBACK_TOOLS = [
+    {id: 'ssh-client', name: 'SSH 远程终端', description: '远程主机连接、终端与 SFTP 文件管理', category: 'communication', icon: 'terminal'},
     {id: 'pet-care', name: '宠物小窝', description: '悠悠的心情、好感与日常照顾', category: 'system', icon: 'paw', keywords: ['宠物', '好感', '心情'], docPath: 'docs/宠物小窝使用说明.md'},
     {id: 'json-formatter', name: 'JSON 格式化', description: 'JSON 缩进美化、压缩与语法校验', category: 'convert', icon: 'braces', docPath: 'docs/JSON格式化使用说明.md'},
     {id: 'hex-convert', name: 'Hex 进制转换', description: '16进制/大小端数值转换、Base64与Hex互转、字符串与Hex编解码及多进制换算', category: 'convert', icon: 'shuffle', docPath: 'docs/Hex进制转换使用说明.md'},

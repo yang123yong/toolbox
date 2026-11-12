@@ -1,3 +1,4 @@
+import { writeStorage } from '../../../utils/storage.js'
 // useSSHMonitor.js: Linux 服务器实时性能监控数据采集与轮询状态管理
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
@@ -37,7 +38,7 @@ export function useSSHMonitor({ showToast }) {
   function toggleDrawer() {
     isDrawerOpen.value = !isDrawerOpen.value
     try {
-      localStorage.setItem('toolbox.ssh.monitor_drawer_open', String(isDrawerOpen.value))
+      writeStorage('ssh-client', 'toolbox.ssh.monitor_drawer_open', String(isDrawerOpen.value))
     } catch {}
   }
 

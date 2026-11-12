@@ -23,6 +23,7 @@ func (t *Tool) handleStatus(ctx context.Context) (any, error) {
 	if connected {
 		infoCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
+		if _, err := t.client.Ping(infoCtx).Result(); err != nil { return nil, fmt.Errorf("Redis 连接状态检查失败: %w", err) }
 		if infoStr, err := t.client.Info(infoCtx).Result(); err == nil {
 			infoMap = parseInfoString(infoStr)
 			dbs = parseKeyspace(infoMap)
@@ -74,7 +75,8 @@ func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, err
 
 	if opts.UseTLS {
 		rOpts.TLSConfig = &tls.Config{
-			InsecureSkipVerify: true,
+			MinVersion: tls.VersionTLS12,
+			InsecureSkipVerify: opts.SkipTLSVerify,
 		}
 	}
 
@@ -137,7 +139,7 @@ func (t *Tool) handleTestConnect(ctx context.Context, opts ConnectOptions) (any,
 		WriteTimeout: timeout,
 	}
 	if opts.UseTLS {
-		rOpts.TLSConfig = &tls.Config{InsecureSkipVerify: true}
+		rOpts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: opts.SkipTLSVerify}
 	}
 
 	testClient := redis.NewClient(rOpts)
@@ -211,7 +213,7 @@ func (t *Tool) handleSelectDB(ctx context.Context, db int) (any, error) {
 		WriteTimeout: 3 * time.Second,
 	}
 	if opts.UseTLS {
-		rOpts.TLSConfig = &tls.Config{InsecureSkipVerify: true}
+		rOpts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: opts.SkipTLSVerify}
 	}
 
 	newClient := redis.NewClient(rOpts)

@@ -9,7 +9,7 @@ const aiConfig = ref({
   enableAutonomousPet: true,
   provider: 'dashscope',
   url: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
-  apiKey: 'sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco',
+  apiKey: '',
   model: 'qwen3.7-plus',
   systemPrompt: companionPrompts.default,
   temperature: 0.7,

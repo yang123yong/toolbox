@@ -139,7 +139,7 @@ function handleTabSelect(t) {
 let ttlTicker = null
 
 onMounted(async () => {
-  connections.loadConnections()
+  await connections.loadConnections()
   await connections.fetchStatus()
   ttlTicker = setInterval(() => {
     if (

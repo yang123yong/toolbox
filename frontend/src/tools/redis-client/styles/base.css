@@ -257,6 +257,7 @@
 
 .conn-title-text {
   flex: 1;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
   color: #303133;
@@ -271,6 +272,17 @@
   display: flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
+}
+.ardm-sidebar { container-type: inline-size; }
+@container (max-width: 260px) {
+  .connection-item-header { flex-wrap: wrap; }
+  .conn-title-text { min-width: 45px; }
+  .conn-actions-wrap {
+    flex-basis: 100%; max-width: 100%; overflow-x: auto;
+    overflow-y: hidden; scrollbar-width: thin;
+  }
+  .conn-actions-wrap > * { flex-shrink: 0; }
 }
 .act-link {
   font-size: 12px;

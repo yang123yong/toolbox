@@ -59,7 +59,7 @@ func (t *Tool) buildSSHClientConfig(p *RequestPayload) (*ssh.ClientConfig, error
 	config := &ssh.ClientConfig{
 		User:            p.Username,
 		Auth:            authMethods,
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(), // 桌面调试工具场景允许动态主机连接
+		HostKeyCallback: t.verifyHostKey,
 		Timeout:         10 * time.Second,
 	}
 

@@ -1,5 +1,7 @@
+import { readProfiles, saveProfiles } from '../../../utils/secureProfiles.js'
+import { useToast } from '../../../composables/useToast.js'
 // useSSHHosts.js: 本地保存与管理 SSH 远程主机凭据
-import { computed, ref, watch } from 'vue'
+import { computed, ref, onScopeDispose, getCurrentScope } from 'vue'
 
 const STORAGE_KEY = 'toolbox.ssh.hosts_v1'
 
@@ -20,44 +22,27 @@ const DEFAULT_HOSTS = [
   },
 ]
 
-function loadHosts() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) {
-        return parsed
-      }
-    }
-  } catch (e) {
-    console.error('加载 SSH 主机配置失败:', e)
-  }
-  return DEFAULT_HOSTS
-}
-
 export function useSSHHosts() {
-  const hosts = ref(loadHosts())
-  const selectedHostId = ref(hosts.value[0]?.id || '')
+  const hosts = ref([])
+  const selectedHostId = ref('')
   const searchQuery = ref('')
-  const selectedGroup = ref('all') // 'all' | 具体分组名
-
-  watch(
-    hosts,
-    (val) => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(val))
-      } catch (e) {
-        console.error('保存 SSH 主机配置失败:', e)
-      }
-    },
-    { deep: true }
-  )
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('toolbox:data-restored', () => {
-      hosts.value = loadHosts()
-    })
+  const selectedGroup = ref('all')
+  let loaded = false
+  async function loadHosts() {
+    try {
+      hosts.value = await readProfiles(STORAGE_KEY, structuredClone(DEFAULT_HOSTS))
+      selectedHostId.value = hosts.value[0]?.id || ''
+      loaded = true
+    } catch (error) { useToast().showToast('读取 SSH 配置失败：' + error.message, 'error') }
   }
+  async function persist(profiles = hosts.value) {
+    if (!loaded) throw new Error('连接配置尚未读取完成，请稍后保存')
+    await saveProfiles('ssh-client', STORAGE_KEY, profiles)
+  }
+  loadHosts()
+  const restored = () => loadHosts()
+  window.addEventListener('toolbox:data-restored', restored)
+  if (getCurrentScope()) onScopeDispose(() => window.removeEventListener('toolbox:data-restored', restored))
 
   // 提取所有唯一分组
   const groups = computed(() => {
@@ -93,17 +78,20 @@ export function useSSHHosts() {
     })
   })
 
-  function saveHost(form) {
+  async function saveHost(form) {
     const now = Date.now()
     if (form.id) {
       const idx = hosts.value.findIndex((h) => h.id === form.id)
       if (idx !== -1) {
-        hosts.value[idx] = {
+        const candidate = [...hosts.value]
+        candidate[idx] = {
           ...hosts.value[idx],
           ...form,
           port: Number(form.port) || 22,
           group: form.group ? form.group.trim() : '未分组',
         }
+        await persist(candidate)
+        hosts.value = candidate
         return hosts.value[idx]
       }
     }
@@ -116,13 +104,17 @@ export function useSSHHosts() {
       createdAt: now,
       lastConnectedAt: null,
     }
-    hosts.value.unshift(newHost)
+    const candidate = [newHost, ...hosts.value]
+    await persist(candidate)
+    hosts.value = candidate
     selectedHostId.value = newHost.id
     return newHost
   }
 
-  function deleteHost(id) {
-    hosts.value = hosts.value.filter((h) => h.id !== id)
+  async function deleteHost(id) {
+    const candidate = hosts.value.filter((h) => h.id !== id)
+    await persist(candidate)
+    hosts.value = candidate
     if (selectedHostId.value === id) {
       selectedHostId.value = hosts.value[0]?.id || ''
     }
@@ -140,12 +132,14 @@ export function useSSHHosts() {
     }
     hosts.value.unshift(duplicated)
     selectedHostId.value = duplicated.id
+    persist().catch(() => {})
   }
 
   function updateLastConnected(id) {
     const target = hosts.value.find((h) => h.id === id)
     if (target) {
       target.lastConnectedAt = Date.now()
+      persist().catch(() => {})
     }
   }
 

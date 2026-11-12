@@ -145,6 +145,9 @@ onMounted(() => {
     @open-doc="emit('open-doc', $event)"
   >
     <template #toolbar>
+      <button type="button" class="ghost" @click="flushSave">保存 / 重试</button>
+      <button type="button" class="ghost" @click="loadData">重新加载</button>
+      <button type="button" class="ghost" @click="exportFile('txt')">导出当前内容</button>
       <NotepadToolbar
         v-model:view-mode="state.viewMode"
         @export-zip="exportZipPackage"

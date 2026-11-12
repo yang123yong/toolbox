@@ -62,7 +62,6 @@ const {
 <template>
   <ToolLayout
     :tool="props.tool"
-    hide-footer
     class="db-client-root"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"

@@ -10,26 +10,24 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"toolbox/internal/userstore"
 )
 
 // exportZip 打包导出随手记为 Zip。
 func (t *Tool) exportZip() (any, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 
 	buf := new(bytes.Buffer)
 	zw := zip.NewWriter(buf)
 
 	err := filepath.WalkDir(t.baseDir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || path == t.baseDir {
+		if err != nil { return err }
+		if path == t.baseDir {
 			return nil
 		}
+		if d.Type()&os.ModeSymlink != 0 { return fmt.Errorf("不能导出链接: %s", d.Name()) }
 		rel, err := filepath.Rel(t.baseDir, path)
 		if err != nil {
-			return nil
-		}
-		if strings.HasPrefix(filepath.Base(path), ".") {
-			return nil
+			return err
 		}
 
 		relSlash := filepath.ToSlash(rel)
@@ -42,7 +40,8 @@ func (t *Tool) exportZip() (any, error) {
 		if err != nil {
 			return err
 		}
-		content, _ := os.ReadFile(path)
+		content, err := os.ReadFile(path)
+		if err != nil { return err }
 		_, err = w.Write(content)
 		return err
 	})
@@ -51,7 +50,7 @@ func (t *Tool) exportZip() (any, error) {
 		return nil, fmt.Errorf("生成压缩包失败: %w", err)
 	}
 
-	_ = zw.Close()
+	if err = zw.Close(); err != nil { return nil, err }
 	b64Str := base64.StdEncoding.EncodeToString(buf.Bytes())
 
 	return map[string]string{
@@ -62,10 +61,9 @@ func (t *Tool) exportZip() (any, error) {
 
 // importFile 导入外部文件。
 func (t *Tool) importFile(parentID string, name string, content string) (StorageData, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 
 	cleanName := sanitizeFilename(name)
+	if !validName(cleanName) { return StorageData{}, fmt.Errorf("导入文件名无效") }
 	if !strings.Contains(cleanName, ".") {
 		cleanName += ".txt"
 	}
@@ -76,26 +74,24 @@ func (t *Tool) importFile(parentID string, name string, content string) (Storage
 	}
 
 	targetRel := filepath.Join(relDir, cleanName)
-	targetAbs := filepath.Join(t.baseDir, targetRel)
-
-	_ = os.MkdirAll(filepath.Dir(targetAbs), 0755)
-	_ = os.WriteFile(targetAbs, []byte(content), 0644)
+	targetAbs, err := userstore.Resolve(t.baseDir, targetRel, false)
+	if err != nil { return StorageData{}, err }
+	if _, err = os.Stat(targetAbs); !os.IsNotExist(err) { return StorageData{}, fmt.Errorf("同名笔记已存在，请先重命名再导入") }
+	if len(content) > 8*1024*1024 { return StorageData{}, fmt.Errorf("单个笔记不能超过 8 MiB") }
+	if err = userstore.WriteFile(targetAbs, []byte(content), 0600); err != nil { return StorageData{}, err }
 
 	return t.scanAndBuildTree(filepath.ToSlash(targetRel))
 }
 
 // openStorageFolder 在 Windows 文件资源管理器中定位并打开存储文件或目录。
 func (t *Tool) openStorageFolder(nodeID string) (any, error) {
-	absBase, err := filepath.Abs(t.baseDir)
-	if err != nil {
-		absBase = t.baseDir
-	}
-	_ = os.MkdirAll(absBase, 0755)
+	absBase, err := userstore.Resolve(t.baseDir, "", true)
+	if err != nil { return nil, err }
 
 	targetPath := absBase
 	if nodeID != "" {
-		rel := filepath.FromSlash(nodeID)
-		candidate := filepath.Join(absBase, rel)
+		candidate, err := userstore.Resolve(absBase, nodeID, false)
+		if err != nil { return nil, err }
 		if _, err := os.Stat(candidate); err == nil {
 			targetPath = candidate
 		}

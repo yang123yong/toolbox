@@ -29,7 +29,7 @@ func DefaultConfig() *Config {
 		EnableAutonomousPet: true,
 		Provider:            "dashscope",
 		URL:                 "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
-		APIKey:              "sk-ws-H.YLHLRLI.YvG2.MEYCIQDU4158qcNOEco",
+		APIKey:              "",
 		Model:               "qwen3.7-plus",
 		SystemPrompt:        companionPrompts.Default,
 		Temperature:         0.7,
