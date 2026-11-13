@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -61,6 +62,16 @@ func NewApp(startupTool, startupFile, startupAction string) *App {
 // so we can call the runtime methods
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	if a.startupTool == "pet" {
+		go func() {
+			for i := 0; i < 15; i++ {
+				time.Sleep(100 * time.Millisecond)
+				if SetPetWindowIcon() {
+					break
+				}
+			}
+		}()
+	}
 }
 
 // GetStartupTool 返回启动时指定的工具ID，若为空字符串则表示默认主窗口

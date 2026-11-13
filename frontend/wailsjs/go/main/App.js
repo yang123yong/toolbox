@@ -198,6 +198,10 @@ export function SetMouseThrough(arg1) {
   return window['go']['main']['App']['SetMouseThrough'](arg1);
 }
 
+export function SetPetIcon() {
+  return window['go']['main']['App']['SetPetIcon']();
+}
+
 export function SetPetLifeEventsEnabled(arg1) {
   return window['go']['main']['App']['SetPetLifeEventsEnabled'](arg1);
 }

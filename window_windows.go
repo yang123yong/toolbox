@@ -3,25 +3,36 @@
 package main
 
 import (
+	_ "embed"
+	"os"
+	"path/filepath"
 	"syscall"
 	"unsafe"
 )
 
+//go:embed build/windows/pet_icon.ico
+var embeddedPetIcon []byte
+
 var (
-	user32                    = syscall.NewLazyDLL("user32.dll")
-	procGetForegroundWin      = user32.NewProc("GetForegroundWindow")
-	procGetWindowLongPtr      = user32.NewProc("GetWindowLongPtrW")
-	procSetWindowLongPtr      = user32.NewProc("SetWindowLongPtrW")
-	procFindWindow            = user32.NewProc("FindWindowW")
-	procGetWindowRect         = user32.NewProc("GetWindowRect")
-	procSetWindowPos          = user32.NewProc("SetWindowPos")
-	procShowWindow            = user32.NewProc("ShowWindow")
-	procSetForegroundWindow   = user32.NewProc("SetForegroundWindow")
-	procIsIconic              = user32.NewProc("IsIconic")
-	procSystemParametersInfo  = user32.NewProc("SystemParametersInfoW")
-	procIsWindowVisible       = user32.NewProc("IsWindowVisible")
-	dwmapi                    = syscall.NewLazyDLL("dwmapi.dll")
-	procDwmSetWindowAttribute = dwmapi.NewProc("DwmSetWindowAttribute")
+	user32                                      = syscall.NewLazyDLL("user32.dll")
+	procGetForegroundWin                        = user32.NewProc("GetForegroundWindow")
+	procGetWindowLongPtr                        = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtr                        = user32.NewProc("SetWindowLongPtrW")
+	procFindWindow                              = user32.NewProc("FindWindowW")
+	procGetWindowRect                           = user32.NewProc("GetWindowRect")
+	procSetWindowPos                            = user32.NewProc("SetWindowPos")
+	procShowWindow                              = user32.NewProc("ShowWindow")
+	procSetForegroundWindow                     = user32.NewProc("SetForegroundWindow")
+	procIsIconic                                = user32.NewProc("IsIconic")
+	procSystemParametersInfo                    = user32.NewProc("SystemParametersInfoW")
+	procIsWindowVisible                         = user32.NewProc("IsWindowVisible")
+	procSendMessage                             = user32.NewProc("SendMessageW")
+	procLoadImage                               = user32.NewProc("LoadImageW")
+	procSetClassLongPtr                         = user32.NewProc("SetClassLongPtrW")
+	shell32                                     = syscall.NewLazyDLL("shell32.dll")
+	procSetCurrentProcessExplicitAppUserModelID = shell32.NewProc("SetCurrentProcessExplicitAppUserModelID")
+	dwmapi                                      = syscall.NewLazyDLL("dwmapi.dll")
+	procDwmSetWindowAttribute                   = dwmapi.NewProc("DwmSetWindowAttribute")
 )
 
 const (
@@ -32,10 +43,19 @@ const (
 	dwmwaCornerPref  = 33
 	dwmwaColorNone   = 0xFFFFFFFE
 	swpNoSize        = 0x0001
+	swpNoMove        = 0x0002
 	swpNoZOrder      = 0x0004
 	swpNoActivate    = 0x0010
+	swpFrameChanged  = 0x0020
 	swRestore        = 9
 	swShow           = 5
+	wmSetIcon        = 0x0080
+	iconSmall        = 0
+	iconBig          = 1
+	imageIcon        = 1
+	lrLoadFromFile   = 0x00000010
+	gclpHIcon        = uintptr(0xFFFFFFF2) // -14
+	gclpHIconSm      = uintptr(0xFFFFFFDE) // -34
 )
 
 type RECT struct {
@@ -184,9 +204,82 @@ func (a *App) SetMouseThrough(enable bool) bool {
 	return SetWindowPassThroughByTitle("Desktop Pet", enable)
 }
 
-// RemovePetBorder 消除桌宠窗口在 Windows 上的外框与拖拽高亮白边
+// SetPetAppIdentity 设置桌宠独立的 AppUserModelID，使 Windows 任务栏将其作为独立实体显示并使用独立图标
+func SetPetAppIdentity() {
+	appID, err := syscall.UTF16PtrFromString("Toolbox.DesktopPet")
+	if err == nil {
+		procSetCurrentProcessExplicitAppUserModelID.Call(uintptr(unsafe.Pointer(appID)))
+	}
+}
+
+// SetPetWindowIcon 为桌宠窗口单独设置萌宠头像图标
+func SetPetWindowIcon() bool {
+	hwnd := findPetHwnd()
+	if hwnd == 0 {
+		return false
+	}
+
+	tempPath := filepath.Join(os.TempDir(), "toolbox_pet_avatar.ico")
+	if fi, err := os.Stat(tempPath); err != nil || fi.Size() != int64(len(embeddedPetIcon)) {
+		_ = os.WriteFile(tempPath, embeddedPetIcon, 0644)
+	}
+
+	pathPtr, err := syscall.UTF16PtrFromString(tempPath)
+	if err != nil {
+		return false
+	}
+
+	// 加载大图标 (任务栏 / 任务切换预览)
+	hIconBig, _, _ := procLoadImage.Call(
+		0,
+		uintptr(unsafe.Pointer(pathPtr)),
+		uintptr(imageIcon),
+		256,
+		256,
+		uintptr(lrLoadFromFile),
+	)
+
+	// 加载小图标 (标题 / 任务栏辅助)
+	hIconSmall, _, _ := procLoadImage.Call(
+		0,
+		uintptr(unsafe.Pointer(pathPtr)),
+		uintptr(imageIcon),
+		32,
+		32,
+		uintptr(lrLoadFromFile),
+	)
+
+	if hIconBig != 0 {
+		procSendMessage.Call(hwnd, uintptr(wmSetIcon), uintptr(iconBig), hIconBig)
+		procSetClassLongPtr.Call(hwnd, gclpHIcon, hIconBig)
+	}
+	if hIconSmall != 0 {
+		procSendMessage.Call(hwnd, uintptr(wmSetIcon), uintptr(iconSmall), hIconSmall)
+		procSetClassLongPtr.Call(hwnd, gclpHIconSm, hIconSmall)
+	}
+
+	procSetWindowPos.Call(
+		hwnd,
+		0,
+		0,
+		0,
+		0,
+		0,
+		swpNoMove|swpNoSize|swpNoZOrder|swpNoActivate|swpFrameChanged,
+	)
+
+	return true
+}
+
+// RemovePetBorder 消除桌宠窗口在 Windows 上的外框与拖拽高亮白边，并注入专属萌宠头像图标
 func (a *App) RemovePetBorder() bool {
+	SetPetWindowIcon()
 	return RemoveWindowBorder("Desktop Pet")
+}
+
+// SetPetIcon 供前端或启动逻辑显式触发设置萌宠任务栏头像
+func (a *App) SetPetIcon() bool {
+	return SetPetWindowIcon()
 }
 
 // ActivateWindowByTitle 激活指定标题的已有窗口（若最小化则恢复，并置于前台），成功返回 true

@@ -106,6 +106,8 @@ export function SelectStorageDir():Promise<string>;
 
 export function SetMouseThrough(arg1:boolean):Promise<boolean>;
 
+export function SetPetIcon():Promise<boolean>;
+
 export function SetPetLifeEventsEnabled(arg1:boolean):Promise<pet.Snapshot>;
 
 export function SetPetPosition(arg1:number,arg2:number):Promise<boolean>;

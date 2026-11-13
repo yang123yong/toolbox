@@ -40,3 +40,13 @@ func ActivateWindowByTitle(title string) bool {
 func (a *App) IsToolboxActive() bool {
 	return false
 }
+
+func SetPetAppIdentity() {}
+
+func SetPetWindowIcon() bool {
+	return false
+}
+
+func (a *App) SetPetIcon() bool {
+	return false
+}

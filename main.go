@@ -110,6 +110,7 @@ func main() {
 	// 单实例校验与跨进程多选文件转发：
 	// 需求2：桌宠单实例，若桌宠已在运行，唤醒已有桌宠并直接退出
 	if isPetMode {
+		SetPetAppIdentity()
 		if ActivateWindowByTitle("Desktop Pet") {
 			return
 		}
