@@ -32,3 +32,7 @@ func Lock(path string) (func(), error) {
 }
 
 func replaceFile(source, target string) error { return os.Rename(source, target) }
+
+func GetDiskFreeSpace(path string) (string, error) {
+	return "充足", nil
+}

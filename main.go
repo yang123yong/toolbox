@@ -10,6 +10,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
+
+	"toolbox/internal/ipc"
 )
 
 //go:embed all:frontend/dist
@@ -103,11 +105,28 @@ func main() {
 		}
 	}
 
-	// 单实例校验：
+	var app *App
+
+	// 单实例校验与跨进程多选文件转发：
 	// 需求2：桌宠单实例，若桌宠已在运行，唤醒已有桌宠并直接退出
 	if isPetMode {
 		if ActivateWindowByTitle("Desktop Pet") {
 			return
+		}
+	} else if startupTool == "archiver" || startupTool == "code-editor" {
+		// 针对压缩与解压 / 代码编辑器，当在资源管理器多选右键时，系统会并发拉起多个进程。
+		// 通过 IPC 将文件转发给已有/首个实例，避免弹出十几个重复窗口。
+		ipcInst, forwarded, err := ipc.TryForwardOrListen(startupTool, startupAction, startupFile, func(p ipc.ForwardPayload) {
+			if app != nil {
+				app.OnIncomingPayload(p)
+			}
+		})
+		if err == nil && forwarded {
+			// 文件已成功转发给已存在的主窗口，当前辅助进程退出
+			return
+		}
+		if ipcInst != nil {
+			defer ipcInst.Close()
 		}
 	} else if startupTool == "" {
 		// 需求3：主工具箱单实例，若主窗口已在运行，激活置顶并不再重复打开
@@ -117,7 +136,7 @@ func main() {
 	}
 
 	// Create an instance of the app structure
-	app := NewApp(startupTool, startupFile, startupAction)
+	app = NewApp(startupTool, startupFile, startupAction)
 
 	title := "Toolbox 工具箱"
 	width := 1280

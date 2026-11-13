@@ -10,3 +10,4 @@ func RegisterContextMenu() error { return nil }
 
 // UnregisterContextMenu 在非 Windows 平台为空实现
 func UnregisterContextMenu() error { return nil }
+

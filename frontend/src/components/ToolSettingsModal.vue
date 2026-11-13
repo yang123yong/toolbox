@@ -9,6 +9,7 @@ import { useToast } from '@/composables/useToast.js'
 
 import SettingsAppearanceTab from './settings/SettingsAppearanceTab.vue'
 import SettingsToolsTab from './settings/SettingsToolsTab.vue'
+import SettingsStorageTab from './settings/SettingsStorageTab.vue'
 import SettingsBackupTab from './settings/SettingsBackupTab.vue'
 import SettingsLicenseTab from './settings/SettingsLicenseTab.vue'
 import SettingsAITab from './settings/SettingsAITab.vue'
@@ -150,6 +151,16 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
         <button
           class="tab-item"
+          :class="{ active: currentTab === 'storage', disabled: !isCanClose }"
+          type="button"
+          @click="switchTab('storage')"
+        >
+          <IconBase name="folder" :size="14" />
+          <span class="tab-title">存储路径</span>
+        </button>
+
+        <button
+          class="tab-item"
           :class="{ active: currentTab === 'backup', disabled: !isCanClose }"
           type="button"
           @click="switchTab('backup')"
@@ -213,7 +224,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         @reset-visible-tools="resetVisibleTools"
       />
 
-      <!-- ================= TAB 3: 数据备份与恢复 ================= -->
+      <!-- ================= TAB 3: 数据存储路径设置 ================= -->
+      <SettingsStorageTab
+        v-show="currentTab === 'storage'"
+      />
+
+      <!-- ================= TAB 4: 数据备份与恢复 ================= -->
       <SettingsBackupTab
         v-show="currentTab === 'backup'"
       />
@@ -234,6 +250,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         <span class="save-hint">
           <template v-if="currentTab === 'tools'"><IconBase name="check" :size="12" /> 勾选后即刻自动保存生效</template>
           <template v-else-if="currentTab === 'appearance'"><IconBase name="check" :size="12" /> 主题模式即刻自动应用并记忆保存</template>
+          <template v-else-if="currentTab === 'storage'"><IconBase name="folder" :size="12" /> 支持自定义数据路径与一键无损完整数据迁移</template>
           <template v-else-if="currentTab === 'backup'"><IconBase name="shield" :size="12" /> 支持 AES-256 强加密打包与一键增量合并/全量覆盖恢复</template>
           <template v-else-if="currentTab === 'ai'"><IconBase name="sparkle" :size="12" /> 开关切换与配置变更即刻自动保存生效</template>
           <template v-else>采用 Ed25519 硬件绑定离线安全验签技术</template>

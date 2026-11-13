@@ -3,11 +3,10 @@ package petcare
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 
 	"toolbox/internal/pet"
 	"toolbox/internal/tools"
+	"toolbox/internal/userstore"
 )
 
 type Tool struct{}
@@ -32,11 +31,11 @@ func (*Tool) Run(_ context.Context, payload string) (any, error) {
 			return nil, err
 		}
 	}
-	dir, err := os.UserConfigDir()
+	dir, err := userstore.Dir()
 	if err != nil {
 		dir = "."
 	}
-	service := pet.NewService(filepath.Join(dir, "Toolbox"))
+	service := pet.NewService(dir)
 	if request.Action == "" {
 		return service.Get()
 	}

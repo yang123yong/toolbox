@@ -250,10 +250,19 @@ onMounted(() => {
   // 4. 检查 Windows 资源管理器右键菜单状态
   checkContextMenuStatus()
 
-  // 5. 检查跨工具调度或启动时传入的文件路径
+  // 5. 检查跨工具调度或启动时传入的文件路径 (支持右键多选批量打开)
   const pending = getAndClearPendingOpenFile()
   if (pending) {
     openFile(pending)
+  } else if (window?.go?.main?.App?.GetStartupParams) {
+    window.go.main.App.GetStartupParams().then((params) => {
+      const files = (params?.files && params.files.length > 0)
+        ? params.files
+        : (params?.file ? [params.file] : [])
+      if (files.length > 0) {
+        openFiles(files)
+      }
+    })
   } else if (window?.go?.main?.App?.GetStartupFile) {
     window.go.main.App.GetStartupFile().then((filePath) => {
       if (filePath) {
@@ -262,8 +271,15 @@ onMounted(() => {
     })
   }
 
-  // 6. 监听跨工具即时打开文件通知
+  // 6. 监听跨工具即时打开文件通知及 IPC 并发转发文件
   window.addEventListener('toolbox:code-editor-open-file', handleExternalOpenFile)
+  if (window.runtime?.EventsOn) {
+    window.runtime.EventsOn('toolbox:incoming-file', (payload) => {
+      if (payload && payload.tool === 'code-editor' && payload.file) {
+        openFile(payload.file)
+      }
+    })
+  }
 })
 
 function handleExternalOpenFile(e) {

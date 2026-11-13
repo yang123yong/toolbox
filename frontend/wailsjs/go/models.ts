@@ -132,6 +132,27 @@ export namespace ai {
 
 }
 
+export namespace ipc {
+	
+	export class ForwardPayload {
+	    tool: string;
+	    action: string;
+	    file: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ForwardPayload(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tool = source["tool"];
+	        this.action = source["action"];
+	        this.file = source["file"];
+	    }
+	}
+
+}
+
 export namespace license {
 	
 	export class LicenseStatus {
@@ -645,6 +666,33 @@ export namespace tools {
 	        this.version = source["version"];
 	        this.docPath = source["docPath"];
 	        this.degraded = source["degraded"];
+	    }
+	}
+
+}
+
+export namespace userstore {
+	
+	export class StorageInfo {
+	    currentDir: string;
+	    defaultDir: string;
+	    isCustom: boolean;
+	    dataSize: string;
+	    fileCount: number;
+	    freeSpace: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StorageInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.currentDir = source["currentDir"];
+	        this.defaultDir = source["defaultDir"];
+	        this.isCustom = source["isCustom"];
+	        this.dataSize = source["dataSize"];
+	        this.fileCount = source["fileCount"];
+	        this.freeSpace = source["freeSpace"];
 	    }
 	}
 

@@ -56,3 +56,39 @@ func TestAtomicWritePreservesOriginalWhenReplacementFails(t *testing.T) {
 		t.Fatalf("failed write damaged existing files: %v", err)
 	}
 }
+
+func TestCustomStorageLifecycle(t *testing.T) {
+	tempCustom := t.TempDir()
+	customPath := filepath.Join(tempCustom, "MyToolboxData")
+
+	if err := SetCustomDir(customPath, false); err != nil {
+		t.Fatalf("SetCustomDir failed: %v", err)
+	}
+
+	dir, err := Dir()
+	if err != nil {
+		t.Fatalf("Dir() failed: %v", err)
+	}
+	if filepath.Clean(dir) != filepath.Clean(customPath) {
+		t.Fatalf("expected custom path %s, got %s", customPath, dir)
+	}
+
+	info, err := GetStorageInfo()
+	if err != nil {
+		t.Fatalf("GetStorageInfo failed: %v", err)
+	}
+	if !info.IsCustom {
+		t.Fatal("expected IsCustom = true")
+	}
+
+	if err := ResetCustomDir(false); err != nil {
+		t.Fatalf("ResetCustomDir failed: %v", err)
+	}
+
+	defDir, _ := DefaultDir()
+	curDir, _ := Dir()
+	if filepath.Clean(curDir) != filepath.Clean(defDir) {
+		t.Fatalf("expected reset to default %s, got %s", defDir, curDir)
+	}
+}
+

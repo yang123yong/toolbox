@@ -57,6 +57,15 @@ func New() *Tool {
 	}
 }
 
+// UpdateStorageDir 动态更新随手记数据存储路径
+func (t *Tool) UpdateStorageDir(root string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.baseDir = filepath.Join(root, "quicknotepad")
+	t.trashDir = filepath.Join(root, "quicknotepad_trash")
+	t.stateFile = filepath.Join(root, "quicknotepad_state.json")
+}
+
 // Info 返回工具元信息。
 func (t *Tool) Info() tools.Info {
 	return tools.Info{

@@ -1,0 +1,335 @@
+/* tab-storage.css: 设置弹窗 - 数据存储路径自定义配置样式 */
+
+.storage-tab-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 30px;
+}
+
+/* 区域标题与副标题 */
+.storage-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.storage-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text, #f8fafc);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.storage-section-desc {
+  font-size: 12.5px;
+  color: var(--text-muted, #94a3b8);
+  line-height: 1.5;
+  margin-top: -6px;
+}
+
+/* 当前路径卡片 */
+.storage-current-card {
+  background: var(--bg-surface, #1e1e28);
+  border: 1px solid var(--border, #2d2d3b);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.storage-path-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.storage-path-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.storage-path-pill.pill-default {
+  background: rgba(148, 163, 184, 0.15);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.storage-path-pill.pill-custom {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.storage-path-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.storage-action-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--border, #2d2d3b);
+  background: var(--bg-primary, #13131a);
+  color: var(--text, #f8fafc);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.storage-action-btn:hover:not(:disabled) {
+  border-color: var(--accent, #3b82f6);
+  color: var(--accent, #3b82f6);
+}
+
+.storage-path-display-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-primary, #13131a);
+  border: 1px solid var(--border, #2d2d3b);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-family: var(--font-mono, monospace);
+  font-size: 12.5px;
+  color: var(--text, #f8fafc);
+  word-break: break-all;
+}
+
+.storage-path-icon {
+  color: var(--accent, #3b82f6);
+  flex-shrink: 0;
+}
+
+/* 统计卡片网格 */
+.storage-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.storage-stat-box {
+  background: var(--bg-primary, #13131a);
+  border: 1px solid var(--border, #2d2d3b);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.storage-stat-label {
+  font-size: 11.5px;
+  color: var(--text-muted, #94a3b8);
+}
+
+.storage-stat-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text, #f8fafc);
+  font-family: var(--font-mono, monospace);
+}
+
+/* 更改路径编辑卡片 */
+.storage-edit-card {
+  background: var(--bg-surface, #1e1e28);
+  border: 1px solid var(--border, #2d2d3b);
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.storage-input-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.storage-input-field {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--bg-primary, #13131a);
+  border: 1px solid var(--border, #2d2d3b);
+  border-radius: 6px;
+  color: var(--text, #f8fafc);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.storage-input-field:focus {
+  border-color: var(--accent, #3b82f6);
+}
+
+.storage-browse-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #2d2d3b);
+  background: var(--bg-primary, #13131a);
+  color: var(--text, #f8fafc);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.storage-browse-btn:hover {
+  border-color: var(--accent, #3b82f6);
+  color: var(--accent, #3b82f6);
+}
+
+.storage-options-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text, #f8fafc);
+  cursor: pointer;
+  user-select: none;
+}
+
+.storage-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent, #3b82f6);
+  cursor: pointer;
+}
+
+.storage-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.storage-btn-primary {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: var(--accent, #3b82f6);
+  color: #ffffff;
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease;
+}
+
+.storage-btn-primary:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.storage-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.storage-btn-secondary {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid var(--border, #2d2d3b);
+  color: var(--text-muted, #94a3b8);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.storage-btn-secondary:hover:not(:disabled) {
+  border-color: var(--text-muted, #94a3b8);
+  color: var(--text, #f8fafc);
+}
+
+/* 提示与指南 */
+.storage-tips-card {
+  background: rgba(59, 130, 246, 0.06);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.storage-tips-icon {
+  color: var(--accent, #3b82f6);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.storage-tips-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted, #94a3b8);
+  line-height: 1.5;
+}
+
+.storage-tips-title {
+  font-weight: 600;
+  color: var(--text, #f8fafc);
+}
+
+/* 浅色主题兼容 */
+[data-theme='light'] .storage-current-card,
+[data-theme='light'] .storage-edit-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+[data-theme='light'] .storage-stat-box,
+[data-theme='light'] .storage-path-display-box,
+[data-theme='light'] .storage-input-field,
+[data-theme='light'] .storage-action-btn,
+[data-theme='light'] .storage-browse-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+[data-theme='light'] .storage-section-title,
+[data-theme='light'] .storage-stat-val,
+[data-theme='light'] .storage-options-row,
+[data-theme='light'] .storage-tips-title {
+  color: #1e293b;
+}
+
+[data-theme='light'] .storage-section-desc,
+[data-theme='light'] .storage-stat-label,
+[data-theme='light'] .storage-tips-content {
+  color: #64748b;
+}
+
+[data-theme='light'] .storage-tips-card {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}

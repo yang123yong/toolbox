@@ -29,11 +29,10 @@ type Service struct {
 }
 
 func NewService() *Service {
-	cfgDir, err := os.UserConfigDir()
+	appDir, err := userstore.Dir()
 	if err != nil {
-		cfgDir = "."
+		appDir = "."
 	}
-	appDir := filepath.Join(cfgDir, "Toolbox")
 	_ = os.MkdirAll(appDir, 0755)
 	cfgPath := filepath.Join(appDir, "ai_config.json")
 
@@ -45,6 +44,14 @@ func NewService() *Service {
 	}
 	s.load()
 	return s
+}
+
+// UpdateStorageDir 动态更新 AI 配置保存路径
+func (s *Service) UpdateStorageDir(root string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.configPath = filepath.Join(root, "ai_config.json")
+	s.load()
 }
 
 func (s *Service) load() {

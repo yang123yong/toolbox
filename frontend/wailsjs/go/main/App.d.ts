@@ -4,7 +4,9 @@ import {ai} from '../models';
 import {pet} from '../models';
 import {license} from '../models';
 import {main} from '../models';
+import {userstore} from '../models';
 import {tools} from '../models';
+import {ipc} from '../models';
 
 export function AskAI(arg1:string,arg2:string):Promise<ai.Response>;
 
@@ -38,9 +40,13 @@ export function GetStartupAction():Promise<string>;
 
 export function GetStartupFile():Promise<string>;
 
-export function GetStartupParams():Promise<Record<string, string>>;
+export function GetStartupFiles():Promise<Array<string>>;
+
+export function GetStartupParams():Promise<Record<string, any>>;
 
 export function GetStartupTool():Promise<string>;
+
+export function GetStorageInfo():Promise<userstore.StorageInfo>;
 
 export function Greet(arg1:string):Promise<string>;
 
@@ -62,7 +68,11 @@ export function LoadSecureProfiles(arg1:string):Promise<string>;
 
 export function MovePetDelta(arg1:number,arg2:number):Promise<boolean>;
 
+export function OnIncomingPayload(arg1:ipc.ForwardPayload):Promise<void>;
+
 export function OpenDocFile(arg1:string):Promise<void>;
+
+export function OpenStorageDir():Promise<void>;
 
 export function OpenToolInNewWindow(arg1:string):Promise<void>;
 
@@ -73,6 +83,8 @@ export function RelaunchAsAdmin():Promise<void>;
 export function RemoveLicense():Promise<license.LicenseStatus>;
 
 export function RemovePetBorder():Promise<boolean>;
+
+export function ResetStorageDir(arg1:boolean):Promise<void>;
 
 export function RespondPetLifeEvent(arg1:string,arg2:string):Promise<pet.Interaction>;
 
@@ -90,11 +102,15 @@ export function SaveSecureProfiles(arg1:string,arg2:string):Promise<void>;
 
 export function SelectImageDialog():Promise<string>;
 
+export function SelectStorageDir():Promise<string>;
+
 export function SetMouseThrough(arg1:boolean):Promise<boolean>;
 
 export function SetPetLifeEventsEnabled(arg1:boolean):Promise<pet.Snapshot>;
 
 export function SetPetPosition(arg1:number,arg2:number):Promise<boolean>;
+
+export function SetStorageDir(arg1:string,arg2:boolean):Promise<void>;
 
 export function TestAIConnection(arg1:ai.Config):Promise<string>;
 

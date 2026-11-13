@@ -74,20 +74,22 @@ onMounted(async () => {
   // 1. 检查 Windows 资源管理器右键菜单注册状态
   checkContextMenuStatus()
 
-  // 2. 检查启动参数（如右键菜单传入的文件或文件夹及对应动作）
+  // 2. 检查启动参数（如右键菜单多选传入的文件或文件夹及对应动作）
   if (window?.go?.main?.App?.GetStartupParams) {
     try {
       const params = await window.go.main.App.GetStartupParams()
-      const filePath = params?.file
+      const files = (params?.files && params.files.length > 0)
+        ? params.files
+        : (params?.file ? [params.file] : [])
       const action = params?.action
-      if (filePath) {
+      if (files.length > 0) {
         if (action === 'compress') {
-          promptCompress([filePath])
+          promptCompress(files)
         } else if (action === 'extract') {
-          await openArchive(filePath)
+          await openArchive(files[0])
           promptExtract({ selectedOnly: false })
         } else {
-          await openArchive(filePath)
+          await openArchive(files[0])
         }
       }
     } catch (err) {
@@ -102,6 +104,27 @@ onMounted(async () => {
     } catch (err) {
       console.warn('获取启动文件失败:', err)
     }
+  }
+
+  // 3. 实时监听并发或后续传入的 IPC 文件
+  if (window.runtime?.EventsOn) {
+    window.runtime.EventsOn('toolbox:incoming-file', (payload) => {
+      if (!payload || payload.tool !== 'archiver') return
+      const file = payload.file
+      if (!file) return
+
+      if (payload.action === 'compress') {
+        if (compressModal.value.visible) {
+          if (!compressModal.value.sourcePaths.includes(file)) {
+            compressModal.value.sourcePaths.push(file)
+          }
+        } else {
+          promptCompress([file])
+        }
+      } else {
+        openArchive(file)
+      }
+    })
   }
 })
 

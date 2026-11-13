@@ -1,0 +1,276 @@
+<!-- SettingsStorageTab.vue: 设置弹窗 - 全局数据存储路径自定义与数据安全迁移选项卡 -->
+<script setup>
+import { onMounted, ref } from 'vue'
+import IconBase from '@/components/IconBase.vue'
+import { useToast } from '@/composables/useToast.js'
+
+const { showToast } = useToast()
+
+const loading = ref(false)
+const saving = ref(false)
+const info = ref({
+  currentDir: '',
+  defaultDir: '',
+  isCustom: false,
+  dataSize: '0 B',
+  fileCount: 0,
+  freeSpace: '未知',
+})
+
+const targetPath = ref('')
+const migrateData = ref(true)
+
+async function loadStorageInfo() {
+  loading.value = true
+  try {
+    if (window?.go?.main?.App?.GetStorageInfo) {
+      const data = await window.go.main.App.GetStorageInfo()
+      if (data) {
+        info.value = data
+        targetPath.value = data.currentDir || ''
+      }
+    }
+  } catch (err) {
+    showToast(`获取存储信息失败: ${err?.message || err}`, 'error')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleBrowse() {
+  try {
+    if (window?.go?.main?.App?.SelectStorageDir) {
+      const selected = await window.go.main.App.SelectStorageDir()
+      if (selected) {
+        targetPath.value = selected
+      }
+    } else {
+      showToast('当前环境不支持文件夹选择', 'warn')
+    }
+  } catch (err) {
+    showToast(`选择目录失败: ${err?.message || err}`, 'error')
+  }
+}
+
+async function handleApply() {
+  const path = targetPath.value.trim()
+  if (!path) {
+    showToast('请输入或选择存储路径', 'warn')
+    return
+  }
+  if (path === info.value.currentDir) {
+    showToast('选择的路径与当前路径相同，无需更改', 'info')
+    return
+  }
+
+  saving.value = true
+  try {
+    if (window?.go?.main?.App?.SetStorageDir) {
+      await window.go.main.App.SetStorageDir(path, migrateData.value)
+      showToast(
+        migrateData.value
+          ? '数据存储路径已更新，原有数据已完整迁移！'
+          : '数据存储路径已更新！',
+        'success'
+      )
+      await loadStorageInfo()
+    }
+  } catch (err) {
+    showToast(`设置存储路径失败: ${err?.message || err}`, 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function handleResetDefault() {
+  if (!info.value.isCustom) return
+
+  saving.value = true
+  try {
+    if (window?.go?.main?.App?.ResetStorageDir) {
+      await window.go.main.App.ResetStorageDir(migrateData.value)
+      showToast(
+        migrateData.value
+          ? '已恢复为默认存储路径，数据已回迁！'
+          : '已恢复为默认存储路径！',
+        'success'
+      )
+      await loadStorageInfo()
+    }
+  } catch (err) {
+    showToast(`恢复默认路径失败: ${err?.message || err}`, 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function handleOpenExplorer() {
+  try {
+    if (window?.go?.main?.App?.OpenStorageDir) {
+      await window.go.main.App.OpenStorageDir()
+    }
+  } catch (err) {
+    showToast(`打开目录失败: ${err?.message || err}`, 'error')
+  }
+}
+
+function handleCopyPath() {
+  if (!info.value.currentDir) return
+  try {
+    navigator.clipboard.writeText(info.value.currentDir)
+    showToast('存储路径已复制到剪贴板', 'success')
+  } catch {
+    showToast('复制路径失败，请手动选取', 'warn')
+  }
+}
+
+onMounted(() => {
+  loadStorageInfo()
+})
+</script>
+
+<template>
+  <div class="storage-tab-container">
+    <!-- 1. 当前存储路径与健康统计 -->
+    <div class="storage-section">
+      <div class="storage-section-title">
+        <IconBase name="folder" :size="15" />
+        <span>当前生效的数据存储路径</span>
+      </div>
+      <p class="storage-section-desc">
+        Toolbox 全部内置工具产生的草稿、笔记、数据库凭据与配置均统一存放于该目录中
+      </p>
+
+      <div class="storage-current-card">
+        <div class="storage-path-header">
+          <span
+            class="storage-path-pill"
+            :class="info.isCustom ? 'pill-custom' : 'pill-default'"
+          >
+            <IconBase :name="info.isCustom ? 'check' : 'server'" :size="12" />
+            <span>{{ info.isCustom ? '自定义路径 (Custom)' : '默认系统路径 (AppData)' }}</span>
+          </span>
+
+          <div class="storage-path-actions">
+            <button
+              class="storage-action-btn"
+              type="button"
+              title="在系统文件资源管理器中打开该文件夹"
+              @click="handleOpenExplorer"
+            >
+              <IconBase name="external" :size="12" />
+              <span>打开文件夹</span>
+            </button>
+            <button
+              class="storage-action-btn"
+              type="button"
+              title="复制路径到剪贴板"
+              @click="handleCopyPath"
+            >
+              <IconBase name="copy" :size="12" />
+              <span>复制路径</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="storage-path-display-box">
+          <IconBase name="folder" :size="16" class="storage-path-icon" />
+          <span>{{ info.currentDir || '正在读取存储路径...' }}</span>
+        </div>
+
+        <!-- 空间统计指标 -->
+        <div class="storage-stat-grid">
+          <div class="storage-stat-box">
+            <span class="storage-stat-label">已存数据大小</span>
+            <span class="storage-stat-val">{{ info.dataSize }}</span>
+          </div>
+          <div class="storage-stat-box">
+            <span class="storage-stat-label">数据文件总数</span>
+            <span class="storage-stat-val">{{ info.fileCount }} 个</span>
+          </div>
+          <div class="storage-stat-box">
+            <span class="storage-stat-label">所在磁盘可用空间</span>
+            <span class="storage-stat-val">{{ info.freeSpace }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 自定义修改存储路径 -->
+    <div class="storage-section">
+      <div class="storage-section-title">
+        <IconBase name="edit" :size="15" />
+        <span>自定义新存储位置</span>
+      </div>
+      <p class="storage-section-desc">
+        可将数据迁移至非系统盘（如 D 盘、E 盘）或便携移动设备，系统将自动保持后续数据同步写入
+      </p>
+
+      <div class="storage-edit-card">
+        <div class="storage-input-row">
+          <input
+            v-model="targetPath"
+            type="text"
+            class="storage-input-field"
+            placeholder="输入或点击右侧按钮选择目标文件夹路径..."
+            :disabled="saving"
+          />
+          <button
+            class="storage-browse-btn"
+            type="button"
+            :disabled="saving"
+            @click="handleBrowse"
+          >
+            <IconBase name="folder-open" :size="13" />
+            <span>浏览文件夹...</span>
+          </button>
+        </div>
+
+        <label class="storage-options-row">
+          <input
+            v-model="migrateData"
+            type="checkbox"
+            class="storage-checkbox"
+            :disabled="saving"
+          />
+          <span>将当前目录下的已有数据完整同步迁移到新路径（保留所有随手记与配置）</span>
+        </label>
+
+        <div class="storage-btn-group">
+          <button
+            class="storage-btn-primary"
+            type="button"
+            :disabled="saving || !targetPath || targetPath === info.currentDir"
+            @click="handleApply"
+          >
+            <IconBase :name="saving ? 'refresh' : 'check'" :size="13" />
+            <span>{{ saving ? '正在迁移并保存...' : '应用并保存新路径' }}</span>
+          </button>
+
+          <button
+            v-if="info.isCustom"
+            class="storage-btn-secondary"
+            type="button"
+            :disabled="saving"
+            @click="handleResetDefault"
+          >
+            <span>恢复默认路径 (AppData)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 安全提示说明 -->
+    <div class="storage-tips-card">
+      <IconBase name="info" :size="16" class="storage-tips-icon" />
+      <div class="storage-tips-content">
+        <span class="storage-tips-title">数据安全性与跨盘保护说明</span>
+        <span>
+          • 随手记 / 笔记本的全部树状文章与草稿均存放于此目录，切换路径支持全自动原子复制。<br />
+          • SSH 远程主机、数据库连接凭据等使用 Windows DPAPI 加密保护，请在更换电脑前使用「数据备份」功能导出。<br />
+          • 禁止选择磁盘根目录（如 C:\）或 Windows 系统敏感文件夹，以保护系统稳定性。
+        </span>
+      </div>
+    </div>
+  </div>
+</template>

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -17,6 +18,7 @@ import (
 	"toolbox/internal/pet"
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin"
+	"toolbox/internal/ipc"
 )
 
 //go:embed all:docs
@@ -29,7 +31,9 @@ type App struct {
 	startupTool   string
 	startupFile   string
 	startupAction string
+	startupFiles  []string
 	aiService     *ai.Service
+	mu            sync.Mutex
 }
 
 // NewApp creates a new App application struct
@@ -38,11 +42,17 @@ func NewApp(startupTool, startupFile, startupAction string) *App {
 	registry := tools.NewRegistry()
 	builtin.RegisterAll(registry)
 
+	var files []string
+	if startupFile != "" {
+		files = append(files, startupFile)
+	}
+
 	return &App{
 		registry:      registry,
 		startupTool:   startupTool,
 		startupFile:   startupFile,
 		startupAction: startupAction,
+		startupFiles:  files,
 		aiService:     ai.NewService(),
 	}
 }
@@ -72,16 +82,62 @@ func (a *App) GetStartupAction() string {
 	return act
 }
 
+// GetStartupFiles 返回多选启动或 IPC 转发的文件列表（单次消费）
+func (a *App) GetStartupFiles() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	res := make([]string, len(a.startupFiles))
+	copy(res, a.startupFiles)
+	a.startupFiles = nil
+	return res
+}
+
 // GetStartupParams 返回完整的启动参数字典并重置，供专用工具初始化消费
-func (a *App) GetStartupParams() map[string]string {
-	params := map[string]string{
+func (a *App) GetStartupParams() map[string]any {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	files := make([]string, len(a.startupFiles))
+	copy(files, a.startupFiles)
+
+	params := map[string]any{
 		"tool":   a.startupTool,
 		"file":   a.startupFile,
 		"action": a.startupAction,
+		"files":  files,
 	}
 	a.startupFile = ""
 	a.startupAction = ""
+	a.startupFiles = nil
 	return params
+}
+
+// OnIncomingPayload 由 IPC 监听协程调用，接收由外部实例转发过来的新文件
+func (a *App) OnIncomingPayload(p ipc.ForwardPayload) {
+	a.mu.Lock()
+	if p.File != "" {
+		a.startupFiles = append(a.startupFiles, p.File)
+	}
+	ctx := a.ctx
+	a.mu.Unlock()
+
+	// 激活置顶对应工具窗口
+	if p.Tool == "archiver" {
+		ActivateWindowByTitle("压缩与解压 - Toolbox")
+	} else if p.Tool == "code-editor" {
+		ActivateWindowByTitle("代码与文件编辑器 - Toolbox")
+	} else {
+		ActivateWindowByTitle("Toolbox 工具箱")
+	}
+
+	// 触发前端实时事件通知
+	if ctx != nil {
+		runtime.EventsEmit(ctx, "toolbox:incoming-file", map[string]any{
+			"tool":   p.Tool,
+			"action": p.Action,
+			"file":   p.File,
+		})
+	}
 }
 
 // OpenToolInNewWindow 启动自身的一个独立进程，以独立窗口模式打开指定工具。

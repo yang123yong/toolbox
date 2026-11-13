@@ -66,12 +66,20 @@ export function GetStartupFile() {
   return window['go']['main']['App']['GetStartupFile']();
 }
 
+export function GetStartupFiles() {
+  return window['go']['main']['App']['GetStartupFiles']();
+}
+
 export function GetStartupParams() {
   return window['go']['main']['App']['GetStartupParams']();
 }
 
 export function GetStartupTool() {
   return window['go']['main']['App']['GetStartupTool']();
+}
+
+export function GetStorageInfo() {
+  return window['go']['main']['App']['GetStorageInfo']();
 }
 
 export function Greet(arg1) {
@@ -114,8 +122,16 @@ export function MovePetDelta(arg1, arg2) {
   return window['go']['main']['App']['MovePetDelta'](arg1, arg2);
 }
 
+export function OnIncomingPayload(arg1) {
+  return window['go']['main']['App']['OnIncomingPayload'](arg1);
+}
+
 export function OpenDocFile(arg1) {
   return window['go']['main']['App']['OpenDocFile'](arg1);
+}
+
+export function OpenStorageDir() {
+  return window['go']['main']['App']['OpenStorageDir']();
 }
 
 export function OpenToolInNewWindow(arg1) {
@@ -136,6 +152,10 @@ export function RemoveLicense() {
 
 export function RemovePetBorder() {
   return window['go']['main']['App']['RemovePetBorder']();
+}
+
+export function ResetStorageDir(arg1) {
+  return window['go']['main']['App']['ResetStorageDir'](arg1);
 }
 
 export function RespondPetLifeEvent(arg1, arg2) {
@@ -170,6 +190,10 @@ export function SelectImageDialog() {
   return window['go']['main']['App']['SelectImageDialog']();
 }
 
+export function SelectStorageDir() {
+  return window['go']['main']['App']['SelectStorageDir']();
+}
+
 export function SetMouseThrough(arg1) {
   return window['go']['main']['App']['SetMouseThrough'](arg1);
 }
@@ -180,6 +204,10 @@ export function SetPetLifeEventsEnabled(arg1) {
 
 export function SetPetPosition(arg1, arg2) {
   return window['go']['main']['App']['SetPetPosition'](arg1, arg2);
+}
+
+export function SetStorageDir(arg1, arg2) {
+  return window['go']['main']['App']['SetStorageDir'](arg1, arg2);
 }
 
 export function TestAIConnection(arg1) {

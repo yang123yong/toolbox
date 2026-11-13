@@ -126,3 +126,4 @@ func deleteRegistryKeyTree(root registry.Key, path string) error {
 	}
 	return registry.DeleteKey(root, path)
 }
+
