@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 /**
  * PetCharacter.vue - 悠悠 桌宠角色渲染与高可靠鼠标交互层
  * 依据手册第三、五、六、八章规范：
@@ -33,6 +33,7 @@ const emit = defineEmits(['poke', 'dblclick', 'contextmenu', 'dragend'])
 const actionCssClass = computed(() => {
   // New frame sequences already contain their own body motion.
   if (props.animationState === ANIMATION_STATES.HAPPY) return 'pet-anim-happy'
+  if (props.animationState === ANIMATION_STATES.IDLE) return 'pet-anim-idle'
   return ''
 })
 

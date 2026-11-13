@@ -58,6 +58,7 @@
   align-items: flex-end;
   justify-content: center;
   pointer-events: auto;
+  transform-origin: bottom center;
 }
 
 /* 角色核心图像渲染层 */
@@ -93,6 +94,11 @@
 }
 
 /* 动作微动动效 (通过外层容器平移，不抖动像素) */
+.pet-anim-idle {
+  animation: pet-idle-float 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform-origin: bottom center;
+}
+
 .pet-anim-happy {
   animation: pet-bounce 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) 1;
 }
@@ -110,6 +116,15 @@
 }
 
 /* 关键帧动画定义 */
+@keyframes pet-idle-float {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.015, 0.985);
+  }
+}
+
 @keyframes pet-bounce {
   0%, 100% {
     transform: translateY(0);
