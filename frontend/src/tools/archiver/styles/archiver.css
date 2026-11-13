@@ -79,6 +79,12 @@
   cursor: not-allowed;
 }
 
+.arch-btn.is-active {
+  background: var(--primary-light, #eff6ff);
+  border-color: var(--primary, #2563eb);
+  color: var(--primary, #2563eb);
+}
+
 .arch-divider {
   width: 1px;
   height: 18px;
@@ -884,6 +890,12 @@
 
 [data-theme='dark'] .arch-btn.primary:hover:not(:disabled) {
   background: #388bfd;
+}
+
+[data-theme='dark'] .arch-btn.is-active {
+  background: rgba(56, 139, 253, 0.2);
+  border-color: #388bfd;
+  color: #58a6ff;
 }
 
 [data-theme='dark'] .arch-search-input {

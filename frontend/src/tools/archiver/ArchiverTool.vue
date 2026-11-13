@@ -63,8 +63,46 @@ const {
   executeCompress,
   openPreview,
   openInEditor,
+  isContextMenuRegistered,
+  checkContextMenuStatus,
+  toggleContextMenuRegistration,
 } = useArchiver({
   runTool: (payload) => runner.run(payload),
+})
+
+onMounted(async () => {
+  // 1. 检查 Windows 资源管理器右键菜单注册状态
+  checkContextMenuStatus()
+
+  // 2. 检查启动参数（如右键菜单传入的文件或文件夹及对应动作）
+  if (window?.go?.main?.App?.GetStartupParams) {
+    try {
+      const params = await window.go.main.App.GetStartupParams()
+      const filePath = params?.file
+      const action = params?.action
+      if (filePath) {
+        if (action === 'compress') {
+          promptCompress([filePath])
+        } else if (action === 'extract') {
+          await openArchive(filePath)
+          promptExtract({ selectedOnly: false })
+        } else {
+          await openArchive(filePath)
+        }
+      }
+    } catch (err) {
+      console.warn('获取 Archiver 启动参数失败:', err)
+    }
+  } else if (window?.go?.main?.App?.GetStartupFile) {
+    try {
+      const filePath = await window.go.main.App.GetStartupFile()
+      if (filePath) {
+        await openArchive(filePath)
+      }
+    } catch (err) {
+      console.warn('获取启动文件失败:', err)
+    }
+  }
 })
 
 // 拖拽归档文件直接打开
@@ -112,12 +150,14 @@ async function handleDrop(e) {
         :selected-count="selectedPaths.size"
         :can-go-up="Boolean(currentDir)"
         :search-keyword="searchKeyword"
+        :is-context-menu-registered="isContextMenuRegistered"
         @open-archive="selectAndOpenArchive"
         @new-compress="promptCompress"
         @extract-all="promptExtract({ selectedOnly: false })"
         @extract-selected="promptExtract({ selectedOnly: true })"
         @go-up="navigateUp"
         @refresh="reloadCurrentArchive"
+        @toggle-context-menu="toggleContextMenuRegistration"
         @update:search-keyword="searchKeyword = $event"
       />
 

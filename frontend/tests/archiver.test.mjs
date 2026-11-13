@@ -268,3 +268,65 @@ test('archiver openInEditor extracts single file to temp and notifies editor', a
   assert.equal(getAndClearPendingOpenFile(), 'C:/Users/temp/mes_boot.sql')
 })
 
+test('archiver context menu registration check and toggle', async () => {
+  let isRegistered = false
+  const calls = []
+
+  const arch = useArchiver({
+    runTool: async (payload) => {
+      calls.push(payload.action)
+      if (payload.action === 'check-context-menu') {
+        return { registered: isRegistered }
+      }
+      if (payload.action === 'register-context-menu') {
+        isRegistered = true
+        return { success: true, message: '已成功添加' }
+      }
+      if (payload.action === 'unregister-context-menu') {
+        isRegistered = false
+        return { success: true, message: '已移除' }
+      }
+      throw new Error(`Unexpected: ${payload.action}`)
+    },
+  })
+
+  // 初始检查
+  await arch.checkContextMenuStatus()
+  assert.equal(arch.isContextMenuRegistered.value, false)
+
+  // 切换为注册
+  await arch.toggleContextMenuRegistration()
+  assert.equal(arch.isContextMenuRegistered.value, true)
+
+  // 再次切换为注销
+  await arch.toggleContextMenuRegistration()
+  assert.equal(arch.isContextMenuRegistered.value, false)
+
+  assert.deepEqual(calls, [
+    'check-context-menu',
+    'register-context-menu',
+    'check-context-menu',
+    'unregister-context-menu',
+    'check-context-menu',
+  ])
+})
+
+test('archiver promptCompress pre-fills sources and calculates archive path', () => {
+  const arch = useArchiver({
+    runTool: async () => {},
+  })
+
+  // 传入单个文件夹
+  arch.promptCompress(['D:/projects/my-app'])
+  assert.equal(arch.compressModal.value.visible, true)
+  assert.deepEqual(arch.compressModal.value.sourcePaths, ['D:/projects/my-app'])
+  assert.equal(arch.compressModal.value.archivePath, 'D:/projects/my-app.zip')
+
+  // 传入单个文件
+  arch.promptCompress('C:/logs/error.log')
+  assert.equal(arch.compressModal.value.visible, true)
+  assert.deepEqual(arch.compressModal.value.sourcePaths, ['C:/logs/error.log'])
+  assert.equal(arch.compressModal.value.archivePath, 'C:/logs/error.zip')
+})
+
+

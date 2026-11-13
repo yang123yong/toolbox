@@ -11,6 +11,7 @@ export function useArchiver({ runTool }) {
   const selectedPaths = ref(new Set())
   const loading = ref(false)
   const statusMessage = ref('请打开一个压缩包或创建新压缩')
+  const isContextMenuRegistered = ref(false)
 
   // 弹窗状态
   const extractModal = ref({
@@ -243,11 +244,23 @@ export function useArchiver({ runTool }) {
   }
 
   // 打开新建压缩弹窗
-  function promptCompress() {
+  function promptCompress(initialSources = []) {
+    const sources = Array.isArray(initialSources)
+      ? [...initialSources]
+      : (initialSources ? [initialSources] : [])
+    let suggestedArchive = ''
+    if (sources.length > 0) {
+      const first = sources[0]
+      const lastSlash = Math.max(first.lastIndexOf('/'), first.lastIndexOf('\\'))
+      const baseName = lastSlash !== -1 ? first.slice(lastSlash + 1) : first
+      const dir = lastSlash !== -1 ? first.slice(0, lastSlash) : ''
+      const cleanName = baseName.replace(/\.[^/.]+$/, '') || baseName
+      suggestedArchive = dir ? `${dir}/${cleanName}.zip` : `${cleanName}.zip`
+    }
     compressModal.value = {
       visible: true,
-      sourcePaths: [],
-      archivePath: '',
+      sourcePaths: sources,
+      archivePath: suggestedArchive,
       format: 'zip',
       compressionLevel: 'default',
       loading: false,
@@ -374,6 +387,30 @@ export function useArchiver({ runTool }) {
     }
   }
 
+  // 检查并切换 Windows 资源管理器右键菜单注册
+  async function checkContextMenuStatus() {
+    try {
+      const res = await runTool({ action: 'check-context-menu' })
+      isContextMenuRegistered.value = Boolean(res?.registered)
+    } catch {
+      isContextMenuRegistered.value = false
+    }
+  }
+
+  async function toggleContextMenuRegistration() {
+    try {
+      const action = isContextMenuRegistered.value ? 'unregister-context-menu' : 'register-context-menu'
+      const res = await runTool({ action })
+      await checkContextMenuStatus()
+      const msg = res?.message || '操作成功'
+      statusMessage.value = msg
+      return msg
+    } catch (err) {
+      statusMessage.value = `右键菜单操作失败: ${err.message || err}`
+      throw err
+    }
+  }
+
   return {
     // 状态
     archivePath,
@@ -383,6 +420,7 @@ export function useArchiver({ runTool }) {
     selectedPaths,
     loading,
     statusMessage,
+    isContextMenuRegistered,
     breadcrumbs,
     currentEntries,
     isAllSelected,
@@ -413,6 +451,8 @@ export function useArchiver({ runTool }) {
     executeCompress,
     openPreview,
     openInEditor,
+    checkContextMenuStatus,
+    toggleContextMenuRegistration,
   }
 }
 

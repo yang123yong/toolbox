@@ -5,7 +5,7 @@ import (
 )
 
 func TestReadDoc(t *testing.T) {
-	app := NewApp("", "")
+	app := NewApp("", "", "")
 	content, err := app.ReadDoc("docs/HJ212报文工具使用说明.md")
 	if err != nil {
 		t.Fatalf("ReadDoc failed: %v", err)

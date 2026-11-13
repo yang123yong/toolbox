@@ -108,6 +108,23 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	case ActionSelectSaveArchive:
 		return t.selectSaveArchive(ctx, p.DefaultDir, p.DefaultName, p.Format)
 
+	case ActionCheckContextMenu:
+		return map[string]any{"registered": CheckContextMenuRegistered()}, nil
+
+	case ActionRegisterContextMenu:
+		err := RegisterContextMenu()
+		if err != nil {
+			return map[string]any{"success": false, "error": err.Error()}, err
+		}
+		return map[string]any{"success": true, "message": "已成功添加到 Windows 资源管理器右键菜单！"}, nil
+
+	case ActionUnregisterContextMenu:
+		err := UnregisterContextMenu()
+		if err != nil {
+			return map[string]any{"success": false, "error": err.Error()}, err
+		}
+		return map[string]any{"success": true, "message": "已从 Windows 资源管理器右键菜单中移除。"}, nil
+
 	default:
 		return nil, fmt.Errorf("未知的操作指令: %s", p.Action)
 	}

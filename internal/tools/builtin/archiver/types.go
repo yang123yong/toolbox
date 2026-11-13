@@ -11,6 +11,9 @@ const (
 	ActionSelectDestDir         = "select-dest-dir"
 	ActionSelectCompressSources = "select-compress-sources"
 	ActionSelectSaveArchive     = "select-save-archive"
+	ActionCheckContextMenu      = "check-context-menu"
+	ActionRegisterContextMenu   = "register-context-menu"
+	ActionUnregisterContextMenu = "unregister-context-menu"
 )
 
 // Payload 前端调用入参载荷

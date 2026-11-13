@@ -18,29 +18,88 @@ var assets embed.FS
 func main() {
 	var startupTool string
 	var startupFile string
+	var startupAction string
 	isPetMode := false
+
+	archiveExts := map[string]bool{
+		".zip": true, ".tar": true, ".gz": true, ".tgz": true, ".bz2": true, ".tbz2": true,
+	}
+
 	for _, arg := range os.Args[1:] {
-		if arg == "--pet" || arg == "-pet" {
+		trimmed := strings.Trim(strings.TrimSpace(arg), `"`)
+		if trimmed == "" {
+			continue
+		}
+		if trimmed == "--pet" || trimmed == "-pet" {
 			isPetMode = true
 			startupTool = "pet"
-			break
+			continue
 		}
-		if strings.HasPrefix(arg, "--tool=") {
-			startupTool = strings.TrimPrefix(arg, "--tool=")
+		if strings.HasPrefix(trimmed, "--tool=") {
+			startupTool = strings.TrimPrefix(trimmed, "--tool=")
 			if startupTool == "pet" {
 				isPetMode = true
 			}
-			break
+			continue
 		}
-		// 如果参数是一个普通参数且是指向已存在文件的路径（如右键菜单 "%1" 传入），则启动代码编辑器
-		trimmed := strings.Trim(strings.TrimSpace(arg), `"`)
-		if !strings.HasPrefix(trimmed, "-") && trimmed != "" {
-			if info, err := os.Stat(trimmed); err == nil && !info.IsDir() {
-				startupTool = "code-editor"
-				absPath, _ := filepath.Abs(trimmed)
+		if strings.HasPrefix(trimmed, "--action=") {
+			startupAction = strings.TrimPrefix(trimmed, "--action=")
+			continue
+		}
+		// 如果参数是一个普通参数且是指向已存在文件或文件夹的路径（如右键菜单 "%1" 传入）
+		if !strings.HasPrefix(trimmed, "-") {
+			if absPath, err := filepath.Abs(trimmed); err == nil {
 				startupFile = absPath
-				break
+			} else {
+				startupFile = trimmed
 			}
+		}
+	}
+
+	// 智能推断与补充 startupTool 和 startupAction
+	if startupFile != "" {
+		lowerExt := strings.ToLower(filepath.Ext(startupFile))
+		isArchive := archiveExts[lowerExt]
+		if info, err := os.Stat(startupFile); err == nil {
+			if info.IsDir() {
+				if startupTool == "" {
+					startupTool = "archiver"
+				}
+				if startupAction == "" {
+					startupAction = "compress"
+				}
+			} else {
+				if startupTool == "" {
+					if isArchive {
+						startupTool = "archiver"
+						if startupAction == "" {
+							startupAction = "open"
+						}
+					} else {
+						startupTool = "code-editor"
+					}
+				}
+			}
+		} else {
+			if startupTool == "" {
+				if isArchive {
+					startupTool = "archiver"
+					if startupAction == "" {
+						startupAction = "open"
+					}
+				} else {
+					startupTool = "code-editor"
+				}
+			}
+		}
+	}
+
+	if startupTool == "archiver" && startupAction == "" && startupFile != "" {
+		lowerExt := strings.ToLower(filepath.Ext(startupFile))
+		if archiveExts[lowerExt] {
+			startupAction = "open"
+		} else {
+			startupAction = "compress"
 		}
 	}
 
@@ -58,7 +117,7 @@ func main() {
 	}
 
 	// Create an instance of the app structure
-	app := NewApp(startupTool, startupFile)
+	app := NewApp(startupTool, startupFile, startupAction)
 
 	title := "Toolbox 工具箱"
 	width := 1280

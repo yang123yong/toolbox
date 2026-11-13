@@ -7,6 +7,7 @@ defineProps({
   selectedCount: { type: Number, default: 0 },
   canGoUp: { type: Boolean, default: false },
   searchKeyword: { type: String, default: '' },
+  isContextMenuRegistered: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -16,6 +17,7 @@ const emit = defineEmits([
   'extract-selected',
   'go-up',
   'refresh',
+  'toggle-context-menu',
   'update:searchKeyword',
 ])
 </script>
@@ -95,6 +97,20 @@ const emit = defineEmits([
         @click="emit('refresh')"
       >
         <IconBase name="refresh" :size="14" />
+      </button>
+
+      <div class="arch-divider"></div>
+
+      <!-- Windows 资源管理器右键压缩/解压菜单集成 -->
+      <button
+        class="arch-btn context-menu-btn"
+        :class="{ 'is-active': isContextMenuRegistered }"
+        type="button"
+        :title="isContextMenuRegistered ? '已添加到 Windows 资源管理器右键菜单 (点击可取消注册)' : '一键添加到 Windows 资源管理器右键菜单 (支持文件/文件夹压缩与压缩包解压，免管理员权限)'"
+        @click="emit('toggle-context-menu')"
+      >
+        <IconBase :name="isContextMenuRegistered ? 'check' : 'external'" :size="13" />
+        <span>{{ isContextMenuRegistered ? '已加入右键菜单' : '加入右键菜单' }}</span>
       </button>
     </div>
 

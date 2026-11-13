@@ -7,3 +7,4 @@ data
 *.syso
 *.txt
 *.exe
+__pycache__/

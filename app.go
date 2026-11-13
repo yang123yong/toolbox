@@ -24,24 +24,26 @@ var embeddedDocs embed.FS
 
 // App struct
 type App struct {
-	ctx         context.Context
-	registry    *tools.Registry
-	startupTool string
-	startupFile string
-	aiService   *ai.Service
+	ctx           context.Context
+	registry      *tools.Registry
+	startupTool   string
+	startupFile   string
+	startupAction string
+	aiService     *ai.Service
 }
 
 // NewApp creates a new App application struct
-func NewApp(startupTool, startupFile string) *App {
+func NewApp(startupTool, startupFile, startupAction string) *App {
 	// 初始化工具模块注册中心，并注册全部内置工具模块
 	registry := tools.NewRegistry()
 	builtin.RegisterAll(registry)
 
 	return &App{
-		registry:    registry,
-		startupTool: startupTool,
-		startupFile: startupFile,
-		aiService:   ai.NewService(),
+		registry:      registry,
+		startupTool:   startupTool,
+		startupFile:   startupFile,
+		startupAction: startupAction,
+		aiService:     ai.NewService(),
 	}
 }
 
@@ -61,6 +63,25 @@ func (a *App) GetStartupFile() string {
 	f := a.startupFile
 	a.startupFile = ""
 	return f
+}
+
+// GetStartupAction 返回通过命令行传入的启动动作（如 compress, extract, open）（单次消费）
+func (a *App) GetStartupAction() string {
+	act := a.startupAction
+	a.startupAction = ""
+	return act
+}
+
+// GetStartupParams 返回完整的启动参数字典并重置，供专用工具初始化消费
+func (a *App) GetStartupParams() map[string]string {
+	params := map[string]string{
+		"tool":   a.startupTool,
+		"file":   a.startupFile,
+		"action": a.startupAction,
+	}
+	a.startupFile = ""
+	a.startupAction = ""
+	return params
 }
 
 // OpenToolInNewWindow 启动自身的一个独立进程，以独立窗口模式打开指定工具。
