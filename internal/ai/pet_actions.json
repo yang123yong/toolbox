@@ -5,7 +5,7 @@
     "mood": "normal",
     "expression": "normal",
     "frameCount": 8,
-    "fps": 3,
+    "fps": 2.5,
     "loop": true,
     "durationMs": 0,
     "priority": 0,

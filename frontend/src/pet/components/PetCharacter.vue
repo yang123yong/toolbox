@@ -33,7 +33,6 @@ const emit = defineEmits(['poke', 'dblclick', 'contextmenu', 'dragend'])
 const actionCssClass = computed(() => {
   // New frame sequences already contain their own body motion.
   if (props.animationState === ANIMATION_STATES.HAPPY) return 'pet-anim-happy'
-  if (props.animationState === ANIMATION_STATES.IDLE) return 'pet-anim-idle'
   return ''
 })
 
