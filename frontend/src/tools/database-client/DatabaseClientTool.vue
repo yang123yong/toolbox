@@ -133,5 +133,3 @@ const {
     </div>
   </ToolLayout>
 </template>
-
-<style src="./database-client.css"></style>

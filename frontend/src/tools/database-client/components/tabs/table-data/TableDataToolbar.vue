@@ -4,6 +4,45 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import TableWhereFilter from './TableWhereFilter.vue'
 
+const props = defineProps({
+  currentTab: { type: Object, required: true },
+  fetchTableData: { type: Function, required: true },
+  addNewDraftRow: { type: Function, required: true },
+  getPendingChangeCount: { type: Function, required: true },
+  submitAllChanges: { type: Function, required: true },
+  discardAllChanges: { type: Function, required: true },
+  copySelectedRowsData: { type: Function, required: true },
+  openDeleteRowsModal: { type: Function, required: true },
+
+  // Filter props
+  getActiveFilterCount: { type: Function, required: true },
+  toggleFilterPopover: { type: Function, required: true },
+  clearFilter: { type: Function, required: true },
+  onRuleColumnChange: { type: Function, required: true },
+  isTimeField: { type: Function, required: true },
+  toggleRuleDateComponent: { type: Function, required: true },
+  toggleRuleDatePrecision: { type: Function, required: true },
+  applyFilterRules: { type: Function, required: true },
+  toggleRuleEnabled: { type: Function, required: true },
+  removeFilterRule: { type: Function, required: true },
+  addFilterRule: { type: Function, required: true },
+  resetFilterRules: { type: Function, required: true },
+
+  // Columns & actions
+  activeColVisibilityTabId: { type: String, default: '' },
+  activeInsertDropdownTabId: { type: String, default: '' },
+  toggleColVisibilityDropdown: { type: Function, required: true },
+  getDisplayedColumns: { type: Function, required: true },
+  showAllColumns: { type: Function, required: true },
+  hideAllOptionalColumns: { type: Function, required: true },
+  toggleColumnVisible: { type: Function, required: true },
+  openQueryForTable: { type: Function, required: true },
+  exportDataAs: { type: Function, required: true },
+  toggleInsertDropdown: { type: Function, required: true },
+  handleCopyInsert: { type: Function, required: true },
+  openTableSchemaTab: { type: Function, required: true },
+})
+
 const colBtnRef = ref(null)
 const colPopoverStyle = ref({})
 const colVisibilityFilterText = ref('')
@@ -135,45 +174,6 @@ onUnmounted(() => {
   window.removeEventListener('click', handleGlobalClick)
   window.removeEventListener('resize', handleWindowReposition)
   window.removeEventListener('scroll', handleWindowReposition, true)
-})
-
-const props = defineProps({
-  currentTab: { type: Object, required: true },
-  fetchTableData: { type: Function, required: true },
-  addNewDraftRow: { type: Function, required: true },
-  getPendingChangeCount: { type: Function, required: true },
-  submitAllChanges: { type: Function, required: true },
-  discardAllChanges: { type: Function, required: true },
-  copySelectedRowsData: { type: Function, required: true },
-  openDeleteRowsModal: { type: Function, required: true },
-
-  // Filter props
-  getActiveFilterCount: { type: Function, required: true },
-  toggleFilterPopover: { type: Function, required: true },
-  clearFilter: { type: Function, required: true },
-  onRuleColumnChange: { type: Function, required: true },
-  isTimeField: { type: Function, required: true },
-  toggleRuleDateComponent: { type: Function, required: true },
-  toggleRuleDatePrecision: { type: Function, required: true },
-  applyFilterRules: { type: Function, required: true },
-  toggleRuleEnabled: { type: Function, required: true },
-  removeFilterRule: { type: Function, required: true },
-  addFilterRule: { type: Function, required: true },
-  resetFilterRules: { type: Function, required: true },
-
-  // Columns & actions
-  activeColVisibilityTabId: { type: String, default: '' },
-  activeInsertDropdownTabId: { type: String, default: '' },
-  toggleColVisibilityDropdown: { type: Function, required: true },
-  getDisplayedColumns: { type: Function, required: true },
-  showAllColumns: { type: Function, required: true },
-  hideAllOptionalColumns: { type: Function, required: true },
-  toggleColumnVisible: { type: Function, required: true },
-  openQueryForTable: { type: Function, required: true },
-  exportDataAs: { type: Function, required: true },
-  toggleInsertDropdown: { type: Function, required: true },
-  handleCopyInsert: { type: Function, required: true },
-  openTableSchemaTab: { type: Function, required: true },
 })
 
 function getColumnComment(col) {
