@@ -3,6 +3,7 @@ import { inject, onMounted, onUnmounted, ref } from 'vue'
 import AppLogo from '@/components/AppLogo.vue'
 import IconBase from '@/components/IconBase.vue'
 import TabBar from '@/components/TabBar.vue'
+import ExitConfirmModal from '@/components/ExitConfirmModal.vue'
 import { usePreferences } from '@/composables/usePreferences.js'
 import { useLicense } from '@/composables/useLicense.js'
 import {
@@ -41,7 +42,7 @@ const emit = defineEmits([
 ])
 
 const isStandalone = inject('isStandalone', ref(false))
-const { theme, toggleTheme } = usePreferences()
+const { theme, toggleTheme, closeAction, setCloseAction } = usePreferences()
 const { licenseStatus } = useLicense()
 const isMaximised = ref(false)
 const showExitModal = ref(false)
@@ -74,6 +75,15 @@ async function handleClose() {
     } catch (e) {}
     return
   }
+  // 若用户设置了记住关闭偏好，直接执行对应行为
+  if (closeAction.value === 'minimize') {
+    handleMinimise()
+    return
+  }
+  if (closeAction.value === 'quit') {
+    confirmQuit()
+    return
+  }
   showExitModal.value = true
 }
 
@@ -94,28 +104,26 @@ async function confirmQuit() {
   } catch (e) {}
 }
 
+function confirmMinimise() {
+  showExitModal.value = false
+  handleMinimise()
+}
+
 function cancelQuit() {
   showExitModal.value = false
 }
 
-function handleKeydown(e) {
-  if (!showExitModal.value) return
-  if (e.key === 'Escape') {
-    cancelQuit()
-  } else if (e.key === 'Enter') {
-    confirmQuit()
-  }
+function handleRememberPreference(action) {
+  setCloseAction(action)
 }
 
 onMounted(() => {
   updateMaximisedState()
   window.addEventListener('resize', updateMaximisedState)
-  window.addEventListener('keydown', handleKeydown)
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', updateMaximisedState)
-  window.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
@@ -304,205 +312,18 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 退出工具箱确认弹窗 (Teleport 挂载到 body) -->
-    <Teleport to="body">
-      <div
-        v-if="showExitModal"
-        class="exit-confirm-backdrop"
-        @click.self="cancelQuit"
-      >
-        <div class="exit-confirm-card" @click.stop>
-          <div class="exit-card-body">
-            <div class="exit-icon-wrap">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                <line x1="12" y1="9" x2="12" y2="13"></line>
-                <line x1="12" y1="17" x2="12.01" y2="17"></line>
-              </svg>
-            </div>
-            <div class="exit-content">
-              <h3 class="exit-title">退出 Toolbox 工具箱</h3>
-              <p class="exit-desc">确定要退出应用程序吗？未保存的内容或后台正在运行的服务可能会中断。</p>
-            </div>
-          </div>
-
-          <div class="exit-card-footer">
-            <button class="exit-modal-btn cancel" type="button" @click="cancelQuit">
-              取消
-            </button>
-            <button class="exit-modal-btn confirm" type="button" @click="confirmQuit">
-              确定退出
-            </button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
+    <!-- 退出工具箱确认弹窗组件 -->
+    <ExitConfirmModal
+      :open="showExitModal"
+      @close="cancelQuit"
+      @confirm-quit="confirmQuit"
+      @confirm-minimize="confirmMinimise"
+      @remember-preference="handleRememberPreference"
+    />
   </header>
 </template>
 
 <style scoped>
-/* 退出确认弹窗 */
-.exit-confirm-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 999999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(4px);
-  animation: exitModalFadeIn 0.15s ease-out;
-}
-
-@keyframes exitModalFadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.exit-confirm-card {
-  position: relative;
-  width: 90%;
-  max-width: 440px;
-  background: var(--bg-card, #1c1c24);
-  border: 1px solid var(--border, #33333d);
-  border-radius: 12px;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  color: var(--text, #e2e8f0);
-  box-sizing: border-box;
-}
-
-:root[data-theme="light"] .exit-confirm-card,
-html[data-theme="light"] .exit-confirm-card {
-  background: #ffffff;
-  border-color: #e2e8f0;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.06);
-}
-
-.exit-card-body {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 24px 22px 18px;
-}
-
-.exit-icon-wrap {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 1px solid rgba(239, 68, 68, 0.25);
-}
-
-.exit-content {
-  flex: 1;
-}
-
-.exit-title {
-  margin: 0 0 6px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text, #f8fafc);
-  line-height: 1.3;
-}
-
-:root[data-theme="light"] .exit-title,
-html[data-theme="light"] .exit-title {
-  color: #0f172a;
-}
-
-.exit-desc {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary, #94a3b8);
-  line-height: 1.5;
-}
-
-:root[data-theme="light"] .exit-desc,
-html[data-theme="light"] .exit-desc {
-  color: #64748b;
-}
-
-.exit-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 14px 22px;
-  background: var(--bg-surface, rgba(0, 0, 0, 0.2));
-  border-top: 1px solid var(--border, #33333d);
-}
-
-:root[data-theme="light"] .exit-card-footer,
-html[data-theme="light"] .exit-card-footer {
-  background: #f8fafc;
-  border-top-color: #e2e8f0;
-}
-
-.exit-modal-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7px 16px;
-  font-size: 13px;
-  font-weight: 500;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  user-select: none;
-}
-
-.exit-modal-btn.cancel {
-  background: var(--bg-card, #262633);
-  color: var(--text, #cbd5e1);
-  border-color: var(--border, #3f3f4e);
-}
-
-:root[data-theme="light"] .exit-modal-btn.cancel,
-html[data-theme="light"] .exit-modal-btn.cancel {
-  background: #ffffff;
-  color: #475569;
-  border-color: #cbd5e1;
-}
-
-.exit-modal-btn.cancel:hover {
-  background: var(--bg-hover, #333344);
-  color: #ffffff;
-}
-
-:root[data-theme="light"] .exit-modal-btn.cancel:hover,
-html[data-theme="light"] .exit-modal-btn.cancel:hover {
-  background: #f1f5f9;
-  color: #1e293b;
-  border-color: #94a3b8;
-}
-
-.exit-modal-btn.confirm {
-  background: #dc2626;
-  color: #ffffff;
-  border-color: #b91c1c;
-  box-shadow: 0 1px 3px rgba(220, 38, 38, 0.3);
-}
-
-.exit-modal-btn.confirm:hover {
-  background: #b91c1c;
-  border-color: #991b1b;
-}
-
 .window-titlebar {
   display: flex;
   align-items: center;

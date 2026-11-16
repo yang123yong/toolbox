@@ -304,3 +304,52 @@ input:checked + .slider {
 input:checked + .slider::before {
   transform: translateX(16px);
 }
+
+/* 关闭行为选项组 */
+.close-action-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.close-action-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #333340);
+  background: var(--bg-card, #1c1c24);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.close-action-card:hover {
+  border-color: #4b5563;
+  background: var(--bg-hover, rgba(255, 255, 255, 0.04));
+}
+
+.close-action-card.selected {
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.close-action-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.close-action-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #f8fafc);
+}
+
+.close-action-desc {
+  font-size: 11.5px;
+  color: var(--text-dim, #94a3b8);
+}
+

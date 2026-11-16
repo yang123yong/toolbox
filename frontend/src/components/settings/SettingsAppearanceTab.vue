@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { CreateDesktopShortcut } from '@wailsjs/go/main/App'
 import { useToast } from '@/composables/useToast.js'
+import { usePreferences } from '@/composables/usePreferences.js'
 
 defineProps({
   theme: {
@@ -19,6 +20,7 @@ defineProps({
 defineEmits(['set-theme', 'toggle-compact-header'])
 
 const { showToast } = useToast()
+const { closeAction, setCloseAction } = usePreferences()
 const isCreating = ref(false)
 
 async function handleManualCreateShortcut() {
@@ -125,6 +127,52 @@ async function handleManualCreateShortcut() {
             @change="$emit('toggle-compact-header')"
           />
           <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 窗口关闭行为 -->
+    <div class="section-card">
+      <div class="section-title-wrap">
+        <h4 class="section-title">窗口关闭行为</h4>
+        <span class="section-subtitle">配置点击主窗口右上角关闭按钮 (✕) 时的默认响应动作</span>
+      </div>
+
+      <div class="close-action-options">
+        <label
+          class="close-action-card"
+          :class="{ selected: closeAction === 'ask' }"
+          @click="setCloseAction('ask')"
+        >
+          <div class="close-action-info">
+            <span class="close-action-name">每次询问 (默认)</span>
+            <span class="close-action-desc">弹出确认对话框，由您选择最小化或直接退出</span>
+          </div>
+          <span class="radio-indicator" :class="{ checked: closeAction === 'ask' }"></span>
+        </label>
+
+        <label
+          class="close-action-card"
+          :class="{ selected: closeAction === 'minimize' }"
+          @click="setCloseAction('minimize')"
+        >
+          <div class="close-action-info">
+            <span class="close-action-name">最小化到任务栏</span>
+            <span class="close-action-desc">隐藏主窗口，保持后台服务 (MQTT、静态站点等) 继续运行</span>
+          </div>
+          <span class="radio-indicator" :class="{ checked: closeAction === 'minimize' }"></span>
+        </label>
+
+        <label
+          class="close-action-card"
+          :class="{ selected: closeAction === 'quit' }"
+          @click="setCloseAction('quit')"
+        >
+          <div class="close-action-info">
+            <span class="close-action-name">彻底退出程序</span>
+            <span class="close-action-desc">直接关闭所有窗口并终止后台网络与调试服务</span>
+          </div>
+          <span class="radio-indicator" :class="{ checked: closeAction === 'quit' }"></span>
         </label>
       </div>
     </div>

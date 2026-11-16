@@ -14,6 +14,7 @@ export const DEFAULT_VISIBLE_TOOLS = ['quick-notepad', 'hj212', 'tcp-debugger', 
 const KEY_VISIBLE_TOOLS = 'toolbox.preferences.visible_tools_v3'
 const KEY_KNOWN_TOOLS = 'toolbox.preferences.known_tools_v1'
 const KEY_COMPACT_HEADER = 'toolbox.preferences.compact_header'
+const KEY_CLOSE_ACTION = 'toolbox.preferences.close_action'
 
 // 最近使用最多保留的条数
 const RECENT_LIMIT = 12
@@ -80,6 +81,16 @@ function getInitialCompactHeader() {
     return true
 }
 
+function getInitialCloseAction() {
+    try {
+        const saved = window.localStorage.getItem(KEY_CLOSE_ACTION)
+        if (saved === 'minimize' || saved === 'quit' || saved === 'ask') {
+            return saved
+        }
+    } catch (e) {}
+    return 'ask'
+}
+
 const favorites = ref(readList(KEY_FAVORITES))
 const recent = ref(readList(KEY_RECENT))
 const visibleTools = ref(readVisibleTools())
@@ -87,6 +98,7 @@ function readFlag(key) { try { return window.localStorage.getItem(key) === '1' }
 const collapsed = ref(readFlag(KEY_COLLAPSED))
 const theme = ref(getInitialTheme())
 const compactHeader = ref(getInitialCompactHeader())
+const closeAction = ref(getInitialCloseAction())
 
 // 模块初始化时立刻挂载主题属性
 applyTheme(theme.value)
@@ -110,6 +122,11 @@ watch(theme, (value) => {
 watch(compactHeader, (value) => {
     try {
         writeStorage('settings', KEY_COMPACT_HEADER, value ? '1' : '0')
+    } catch (e) {}
+})
+watch(closeAction, (value) => {
+    try {
+        writeStorage('settings', KEY_CLOSE_ACTION, value)
     } catch (e) {}
 })
 
@@ -251,6 +268,8 @@ export function usePreferences() {
         compactHeader,
         setCompactHeader: (val) => { compactHeader.value = !!val },
         toggleCompactHeader: () => { compactHeader.value = !compactHeader.value },
+        closeAction,
+        setCloseAction: (val) => { closeAction.value = val },
         toggleCollapsed,
     }
 }
