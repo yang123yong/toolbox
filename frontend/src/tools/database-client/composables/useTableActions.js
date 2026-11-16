@@ -301,7 +301,12 @@ function handleGlobalPointerDown(e) {
   }
 
   // 若点击不在列显示/插入下拉内，关闭下拉
-  const isInsideDropdown = Boolean(e?.target?.closest && (e.target.closest('.insert-dropdown-wrap') || e.target.closest('.col-visibility-wrap') || e.target.closest('.col-visibility-popover')))
+  const isInsideDropdown = Boolean(e?.target?.closest && (
+    e.target.closest('.insert-dropdown-wrap') ||
+    e.target.closest('.insert-dropdown-menu') ||
+    e.target.closest('.col-visibility-wrap') ||
+    e.target.closest('.col-visibility-popover')
+  ))
   if (!isInsideDropdown && closeAllDropdowns) {
     closeAllDropdowns()
   }

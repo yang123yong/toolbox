@@ -6,6 +6,7 @@ import WorkspaceTabBar from './components/WorkspaceTabBar.vue'
 import WorkspaceContent from './components/WorkspaceContent.vue'
 import DatabaseModals from './components/DatabaseModals.vue'
 import { useDatabaseClientController } from './composables/useDatabaseClientController.js'
+import './database-client.css'
 
 const props = defineProps({
   tool: {
