@@ -1,0 +1,210 @@
+/* editor-dark.css: 代码编辑器主体与查找替换面板深色主题适配样式 */
+/* ==================== 8. 暗色模式支持 ==================== */
+[data-theme='dark'] .code-editor-layout {
+  background: #0d1117;
+  color: #e6edf3;
+}
+
+[data-theme='dark'] .editor-tabbar-container {
+  background: #161b22;
+  border-bottom-color: #30363d;
+}
+
+[data-theme='dark'] .editor-tab-item {
+  color: #8b949e;
+}
+
+[data-theme='dark'] .editor-tab-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #e6edf3;
+}
+
+[data-theme='dark'] .editor-tab-item.is-active {
+  background: #0d1117;
+  color: #58a6ff;
+  border-color: #30363d;
+}
+
+[data-theme='dark'] .editor-tab-item.is-active::after {
+  background: #58a6ff;
+}
+
+[data-theme='dark'] .tab-close-btn {
+  color: #6e7681;
+}
+
+[data-theme='dark'] .new-tab-btn {
+  color: #8b949e;
+}
+
+[data-theme='dark'] .new-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e6edf3;
+}
+
+[data-theme='dark'] .editor-toolbar-strip {
+  background: #0d1117;
+  border-bottom-color: #30363d;
+}
+
+[data-theme='dark'] .toolbar-divider {
+  background: #30363d;
+}
+
+[data-theme='dark'] .toolbar-btn {
+  color: #c9d1d9;
+}
+
+[data-theme='dark'] .toolbar-btn:hover {
+  background: #21262d;
+  border-color: #30363d;
+}
+
+[data-theme='dark'] .editor-main-wrapper {
+  background: #0d1117;
+}
+
+[data-theme='dark'] .editor-statusbar-container {
+  background: #161b22;
+  border-top-color: #30363d;
+  color: #8b949e;
+}
+
+[data-theme='dark'] .statusbar-sep {
+  color: #30363d;
+}
+
+[data-theme='dark'] .status-select {
+  color: #c9d1d9;
+}
+
+[data-theme='dark'] .status-select:hover {
+  background: #21262d;
+  border-color: #30363d;
+}
+
+[data-theme='dark'] .status-select:focus {
+  background: #0d1117;
+  border-color: #58a6ff;
+}
+
+[data-theme='dark'] .status-select option {
+  background: #161b22;
+  color: #c9d1d9;
+}
+
+[data-theme='dark'] .editor-context-menu {
+  background: #161b22;
+  border-color: #30363d;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+[data-theme='dark'] .ctx-item {
+  color: #c9d1d9;
+}
+
+[data-theme='dark'] .ctx-item:hover {
+  background: #21262d;
+  color: #58a6ff;
+}
+
+[data-theme='dark'] .ctx-divider {
+  background: #30363d;
+}
+
+[data-theme='dark'] .editor-unsaved-modal {
+  background: #161b22;
+  border-color: #30363d;
+}
+
+[data-theme='dark'] .modal-body-card {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+[data-theme='dark'] .modal-btn.cancel-btn {
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+[data-theme='dark'] .modal-btn.cancel-btn:hover {
+  background: #21262d;
+}
+
+[data-theme='dark'] .drop-card {
+  background: #161b22;
+  border-color: #30363d;
+}
+
+
+/* 深色模式适配 */
+[data-theme='dark'] .editor-search-floating-card {
+  background: #161b22;
+  border-color: #30363d;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme='dark'] .search-modal-header {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+[data-theme='dark'] .modal-main-title {
+  color: #e6edf3;
+}
+
+[data-theme='dark'] .search-modal-body {
+  background: #161b22;
+}
+
+[data-theme='dark'] .modal-text-input {
+  background: #0d1117;
+  border-color: #30363d;
+  color: #e6edf3;
+}
+
+[data-theme='dark'] .modal-text-input:focus {
+  border-color: #58a6ff;
+  box-shadow: 0 0 0 2px rgba(56, 139, 253, 0.2);
+}
+
+[data-theme='dark'] .search-checkbox-label {
+  color: #c9d1d9;
+}
+
+[data-theme='dark'] .search-status-bar {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+[data-theme='dark'] .match-badge-success {
+  color: #3fb950;
+}
+
+[data-theme='dark'] .search-modal-footer {
+  background: #0d1117;
+  border-color: #30363d;
+}
+
+[data-theme='dark'] .modal-action-btn {
+  background: #21262d;
+  border-color: #30363d;
+  color: #c9d1d9;
+}
+
+[data-theme='dark'] .modal-action-btn:hover:not(:disabled) {
+  border-color: #58a6ff;
+  color: #58a6ff;
+}
+
+[data-theme='dark'] .modal-action-btn.primary {
+  background: #1f6feb;
+  border-color: #1f6feb;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .modal-action-btn.primary:hover:not(:disabled) {
+  background: #388bfd;
+}
+
+

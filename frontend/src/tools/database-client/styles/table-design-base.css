@@ -1,0 +1,310 @@
+/* table-design-base.css: 表结构设计器核心布局与字段编辑网格样式 */
+/* ============================================================
+   表结构与索引设计器 (Table Design Pane) 样式系统
+   ============================================================ */
+.table-design-pane {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  width: 100% !important;
+  overflow: hidden !important;
+  background: var(--bg-primary, #ffffff) !important;
+}
+
+.table-design-pane * {
+  box-sizing: border-box;
+}
+
+.design-toolbar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 8px 14px !important;
+  background: var(--bg-secondary, #f8fafc) !important;
+  border-bottom: 1px solid var(--border-color, #e2e8f0) !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  overflow-x: auto !important;
+}
+
+.design-tabs-capsule {
+  display: inline-flex !important;
+  align-items: center !important;
+  background: var(--bg-primary, #ffffff) !important;
+  border: 1px solid var(--border-color, #cbd5e1) !important;
+  border-radius: 6px !important;
+  padding: 2px !important;
+  gap: 2px !important;
+  flex-shrink: 0 !important;
+}
+
+.table-design-pane button.capsule-btn,
+.capsule-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  padding: 4px 12px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  border-radius: 4px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: var(--text-secondary, #64748b) !important;
+  box-shadow: none !important;
+  height: 28px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.table-design-pane button.capsule-btn:hover,
+.capsule-btn:hover {
+  background: var(--bg-hover, #f1f5f9) !important;
+  background-color: var(--bg-hover, #f1f5f9) !important;
+  color: var(--text-primary, #0f172a) !important;
+}
+
+.table-design-pane button.capsule-btn.active,
+.capsule-btn.active {
+  background: #2563eb !important;
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3) !important;
+}
+
+.table-name-input-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+.table-name-input-group .lbl {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary, #475569) !important;
+}
+
+.design-table-input {
+  height: 28px !important;
+  padding: 4px 10px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  border: 1px solid var(--border-color, #cbd5e1) !important;
+  border-radius: 6px !important;
+  background: var(--bg-primary, #ffffff) !important;
+  color: var(--text-primary, #0f172a) !important;
+  outline: none !important;
+  min-width: 180px !important;
+  transition: all 0.15s ease !important;
+}
+
+.design-table-input:focus {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2) !important;
+}
+
+.new-table-badge {
+  background: #10b981 !important;
+  color: #ffffff !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+  letter-spacing: 0.5px !important;
+}
+
+.design-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-left: auto !important;
+  flex-shrink: 0 !important;
+}
+
+.design-body {
+  flex: 1 !important;
+  overflow: auto !important;
+  min-height: 0 !important;
+  background: var(--bg-primary, #ffffff) !important;
+}
+
+.design-grid-wrap {
+  padding: 12px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+}
+
+.design-table {
+  width: 100% !important;
+  min-width: 960px !important;
+  table-layout: fixed !important;
+  border-collapse: collapse !important;
+  font-size: 12px !important;
+  background: var(--bg-primary, #ffffff) !important;
+  border: 1px solid var(--border-color, #cbd5e1) !important;
+  border-radius: 4px !important;
+}
+
+.design-table thead {
+  background: var(--bg-secondary, #f8fafc) !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 2 !important;
+}
+
+.design-table th {
+  padding: 8px 8px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary, #475569) !important;
+  border: 1px solid var(--border-color, #cbd5e1) !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+  user-select: none !important;
+  background: var(--bg-secondary, #f8fafc) !important;
+}
+
+.design-table td {
+  padding: 2px 4px !important;
+  border: 1px solid var(--border-color, #e2e8f0) !important;
+  vertical-align: middle !important;
+  height: 34px !important;
+}
+
+.design-table tbody tr:hover {
+  background: var(--bg-hover, #f8fafc) !important;
+}
+
+.col-seq {
+  color: #94a3b8 !important;
+  text-align: center !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+
+.design-table td.col-actions,
+.col-actions {
+  text-align: center !important;
+  vertical-align: middle !important;
+  white-space: nowrap !important;
+  padding: 2px 4px !important;
+}
+
+.col-actions-wrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  vertical-align: middle !important;
+}
+
+.table-design-pane button.mini-tool-btn,
+.mini-tool-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 22px !important;
+  min-width: 22px !important;
+  max-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 1px !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  border: 1px solid var(--border-color, #cbd5e1) !important;
+  border-radius: 4px !important;
+  background: var(--bg-primary, #ffffff) !important;
+  background-color: var(--bg-primary, #ffffff) !important;
+  color: var(--text-primary, #334155) !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  transition: all 0.15s ease !important;
+}
+
+.table-design-pane button.mini-tool-btn:hover:not(:disabled),
+.mini-tool-btn:hover:not(:disabled) {
+  border-color: #3b82f6 !important;
+  color: #2563eb !important;
+  background: #eff6ff !important;
+  background-color: #eff6ff !important;
+}
+
+.table-design-pane button.mini-tool-btn.danger:hover:not(:disabled),
+.mini-tool-btn.danger:hover:not(:disabled) {
+  border-color: #ef4444 !important;
+  color: #dc2626 !important;
+  background: #fee2e2 !important;
+  background-color: #fee2e2 !important;
+}
+
+.table-design-pane button.mini-tool-btn:disabled,
+.mini-tool-btn:disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+  background: var(--bg-secondary, #f8fafc) !important;
+  background-color: var(--bg-secondary, #f8fafc) !important;
+  border-color: var(--border-color, #e2e8f0) !important;
+  color: #94a3b8 !important;
+}
+
+.design-table .cell-input {
+  width: 100% !important;
+  height: 26px !important;
+  box-sizing: border-box !important;
+  padding: 2px 6px !important;
+  font-size: 12px !important;
+  border: 1px solid transparent !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  color: var(--text-primary, #0f172a) !important;
+  outline: none !important;
+  transition: all 0.15s ease !important;
+}
+
+.design-table .cell-input.uppercase {
+  font-family: var(--font-mono, monospace) !important;
+  font-weight: 600 !important;
+}
+
+.design-table .cell-input:hover {
+  border-color: var(--border-color, #cbd5e1) !important;
+  background: var(--bg-hover, #f8fafc) !important;
+}
+
+.design-table .cell-input:focus {
+  border-color: #3b82f6 !important;
+  background: var(--bg-primary, #ffffff) !important;
+  box-shadow: 0 0 0 1px #3b82f6 !important;
+}
+
+.design-table .cell-select {
+  width: 100% !important;
+  height: 26px !important;
+  padding: 2px 4px !important;
+  font-size: 12px !important;
+  border: 1px solid var(--border-color, #cbd5e1) !important;
+  border-radius: 4px !important;
+  background: var(--bg-primary, #ffffff) !important;
+  color: var(--text-primary, #0f172a) !important;
+  outline: none !important;
+}
+
+.design-table .cell-select:focus {
+  border-color: #3b82f6 !important;
+}
+
+.design-table .cell-check {
+  width: 16px !important;
+  height: 16px !important;
+  cursor: pointer !important;
+  accent-color: #2563eb !important;
+  vertical-align: middle !important;
+  margin: 0 auto !important;
+  display: block !important;
+}
+

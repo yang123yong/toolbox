@@ -1,0 +1,81 @@
+/* pagination.css: 数据库数据表格分页底栏与快捷导航样式 */
+/* 分页底栏 */
+.pane-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--bg-secondary, #f8fafc);
+  border-top: 1px solid var(--border-color, #e2e8f0);
+  font-size: 12px;
+  color: #475569;
+}
+.page-stats {
+  color: #64748b;
+  font-size: 12px;
+}
+.page-stats b {
+  color: #1e293b;
+  font-weight: 600;
+}
+.page-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.page-label {
+  color: #64748b;
+  font-size: 12px;
+}
+.page-select {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.page-select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+.page-indicator {
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 0 4px;
+}
+.page-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155 !important;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+.page-nav-btn:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a !important;
+}
+.page-nav-btn:active:not(:disabled) {
+  background: #e2e8f0;
+}
+.page-nav-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: #f8fafc;
+  color: #94a3b8 !important;
+  border-color: #e2e8f0;
+}
+

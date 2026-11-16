@@ -1,0 +1,124 @@
+/* filter-dark.css: 数据库高级筛选面板暗黑主题适配样式 */
+/* 暗黑模式下的筛选浮层样式适配 */
+html[data-theme="dark"] .where-filter-trigger {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+}
+html[data-theme="dark"] .where-filter-trigger:hover {
+  background: #334155 !important;
+}
+html[data-theme="dark"] .where-filter-trigger.is-active {
+  border-color: #3b82f6 !important;
+}
+html[data-theme="dark"] .where-filter-trigger.is-filtered {
+  background: rgba(59, 130, 246, 0.2) !important;
+  border-color: #3b82f6 !important;
+}
+html[data-theme="dark"] .filter-popover-card {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6) !important;
+}
+html[data-theme="dark"] .popover-title {
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .popover-clear-btn {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .popover-clear-btn:hover {
+  background: #334155 !important;
+  color: #f87171 !important;
+}
+html[data-theme="dark"] .popover-select,
+html[data-theme="dark"] .popover-input.val-input {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .popover-input.val-input:disabled {
+  background: #1e293b !important;
+  color: #64748b !important;
+}
+html[data-theme="dark"] .row-action-icon-btn {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .row-action-icon-btn:hover {
+  background: #334155 !important;
+  border-color: #60a5fa !important;
+  color: #93c5fd !important;
+}
+html[data-theme="dark"] .row-action-icon-btn.is-off {
+  color: #64748b !important;
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+}
+html[data-theme="dark"] .row-action-icon-btn.is-off:hover {
+  color: #93c5fd !important;
+  border-color: #60a5fa !important;
+}
+html[data-theme="dark"] .row-action-icon-btn.del-btn {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.45) !important;
+  color: #f87171 !important;
+}
+html[data-theme="dark"] .row-action-icon-btn.del-btn:hover {
+  background: rgba(239, 68, 68, 0.3) !important;
+  border-color: #ef4444 !important;
+  color: #fca5a5 !important;
+}
+html[data-theme="dark"] .filter-popover-footer {
+  border-top-color: #334155 !important;
+}
+html[data-theme="dark"] .footer-btn.add-btn {
+  color: #e2e8f0 !important;
+}
+html[data-theme="dark"] .footer-btn.add-btn:hover {
+  background: #334155 !important;
+  color: #60a5fa !important;
+}
+html[data-theme="dark"] .footer-btn.reset-btn {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .footer-btn.reset-btn:hover {
+  background: #334155 !important;
+  color: #f1f5f9 !important;
+}
+html[data-theme="dark"] .footer-btn.apply-btn {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] .footer-btn.apply-btn:hover {
+  background: #1d4ed8 !important;
+}
+
+/* 暗黑模式胶囊与日期输入微调 */
+html[data-theme="dark"] .rule-capsule-btn {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] .rule-capsule-btn:hover {
+  border-color: #60a5fa !important;
+  color: #e2e8f0 !important;
+  background: #1e293b !important;
+}
+html[data-theme="dark"] .rule-capsule-btn.is-active {
+  background: rgba(59, 130, 246, 0.18) !important;
+  border-color: #3b82f6 !important;
+  color: #60a5fa !important;
+}
+html[data-theme="dark"] .rule-capsule-btn.precision-btn {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+html[data-theme="dark"] .range-sep {
+  color: #94a3b8 !important;
+}
+html[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  cursor: pointer;
+}
+

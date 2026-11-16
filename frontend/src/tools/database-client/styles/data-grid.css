@@ -1,0 +1,213 @@
+/* data-grid.css: 数据库网格数据表格、草稿行与单元格编辑样式 */
+/* 数据网格 Table */
+.data-grid-wrap {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+}
+.db-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-family: inherit;
+}
+.db-data-table th, .db-data-table td {
+  padding: 6px 10px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  text-align: left;
+  white-space: nowrap;
+}
+.db-data-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--bg-secondary, #f1f5f9);
+  z-index: 10;
+}
+.col-header {
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.col-header:hover {
+  background: var(--bg-hover, #e2e8f0);
+}
+.col-header:hover .col-title {
+  color: #1d4ed8;
+}
+.col-header.sorted {
+  background: rgba(59, 130, 246, 0.08);
+}
+.col-header.sorted:hover {
+  background: rgba(59, 130, 246, 0.15);
+}
+.col-checkbox {
+  width: 32px;
+  text-align: center;
+}
+.pk-badge {
+  font-size: 11px;
+  margin-right: 2px;
+}
+.sort-icon {
+  font-size: 10px;
+  margin-left: 4px;
+  color: #3b82f6;
+}
+
+.db-data-table tbody tr:hover {
+  background: var(--bg-hover, #f8fafc);
+}
+.db-data-table tbody tr.selected {
+  background: rgba(59, 130, 246, 0.12) !important;
+}
+.db-data-table tbody tr.has-dirty-cells {
+  background: rgba(59, 130, 246, 0.04);
+}
+.cell-val {
+  cursor: cell;
+  position: relative;
+  user-select: text;
+}
+.cell-val.is-dirty {
+  background-color: rgba(59, 130, 246, 0.09) !important;
+  box-shadow: inset 0 0 0 1px #3b82f6;
+}
+.dirty-marker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-top: 6px solid #e11d48;
+  border-left: 6px solid transparent;
+  pointer-events: none;
+}
+.inline-cell-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  border: 1.5px solid #3b82f6;
+  border-radius: 4px;
+  background: var(--bg-primary, #ffffff);
+  color: var(--text-primary, #0f172a);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+/* 草稿新增行样式 */
+.draft-new-row {
+  background-color: rgba(34, 197, 94, 0.07) !important;
+}
+.draft-new-row:hover {
+  background-color: rgba(34, 197, 94, 0.12) !important;
+}
+.draft-lead-col {
+  text-align: center;
+}
+.del-draft-btn {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  font-size: 11px;
+  color: #ef4444;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.del-draft-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+.draft-cell-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  border: 1px dashed #86efac;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+  outline: none;
+  transition: all 0.15s ease;
+}
+.draft-cell-input:focus {
+  border: 1.5px solid #16a34a;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+}
+
+.bit-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  border-radius: 4px;
+  user-select: none;
+}
+.bit-badge.bit-zero {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+.bit-badge.bit-one {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+html[data-theme="dark"] .bit-badge.bit-zero {
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+html[data-theme="dark"] .bit-badge.bit-one {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.null-tag {
+  color: #94a3b8;
+  font-style: italic;
+  font-size: 11px;
+}
+.empty-td {
+  text-align: center;
+  padding: 24px;
+  color: #94a3b8;
+}
+.loading-td {
+  text-align: center;
+  padding: 28px;
+  color: #3b82f6;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.loading-content-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.loading-content-wrap .spin-icon {
+  animation: tableSpin 1s linear infinite;
+}
+
+@keyframes tableSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
