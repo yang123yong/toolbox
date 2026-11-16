@@ -2,7 +2,7 @@
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 
-defineProps({
+const props = defineProps({
   currentTab: { type: Object, required: true },
   getDisplayedColumns: { type: Function, required: true },
   tableColWidths: { type: Object, default: () => ({}) },
@@ -21,6 +21,22 @@ defineProps({
   removeDraftRow: { type: Function, required: true },
   addNewDraftRow: { type: Function, required: true },
 })
+
+const DEFAULT_MAX_COL_WIDTH = 320
+
+function getColStyle(col) {
+  const customW = props.tableColWidths[`${props.currentTab.id}_${col}`]
+  if (customW) {
+    return {
+      width: `${customW}px`,
+      minWidth: `${customW}px`,
+      maxWidth: `${customW}px`,
+    }
+  }
+  return {
+    maxWidth: `${DEFAULT_MAX_COL_WIDTH}px`,
+  }
+}
 
 function isBitField(col, tab) {
   if (!col || !tab?.columnTypesMap) return false
@@ -52,7 +68,7 @@ function isBitField(col, tab) {
             :key="col"
             class="col-header resizable-th"
             :class="{ sorted: currentTab.sortCol === col }"
-            :style="tableColWidths[`${currentTab.id}_${col}`] ? { width: tableColWidths[`${currentTab.id}_${col}`] + 'px', minWidth: tableColWidths[`${currentTab.id}_${col}`] + 'px' } : {}"
+            :style="getColStyle(col)"
             @click="handleSort(currentTab, col)"
           >
             <span class="col-title">
@@ -70,6 +86,8 @@ function isBitField(col, tab) {
               @dblclick.stop="resetColWidth(currentTab, col)"
             ></span>
           </th>
+          <!-- 尾部弹性填充列：吸收表格横向剩余空间，防止真实数据列被异常拉伸 -->
+          <th class="col-filler"></th>
         </tr>
       </thead>
       <tbody>
@@ -96,7 +114,7 @@ function isBitField(col, tab) {
             :key="col"
             class="cell-val"
             :class="{ 'is-dirty': isCellDirty(currentTab, rowIdx, col) }"
-            :style="tableColWidths[`${currentTab.id}_${col}`] ? { width: tableColWidths[`${currentTab.id}_${col}`] + 'px', minWidth: tableColWidths[`${currentTab.id}_${col}`] + 'px', maxWidth: tableColWidths[`${currentTab.id}_${col}`] + 'px' } : {}"
+            :style="getColStyle(col)"
             @dblclick.stop="startCellEdit(currentTab, rowIdx, col)"
             @contextmenu.prevent.stop="openRowContextMenu($event, currentTab, rowIdx, col)"
           >
@@ -142,6 +160,8 @@ function isBitField(col, tab) {
               </button>
             </template>
           </td>
+          <!-- 尾部弹性填充单元格 -->
+          <td class="col-filler"></td>
         </tr>
 
         <!-- 列表下方的新增草稿行 (Draft Rows) -->
@@ -164,7 +184,7 @@ function isBitField(col, tab) {
             v-for="col in getDisplayedColumns(currentTab)"
             :key="col"
             class="cell-val draft-cell"
-            :style="tableColWidths[`${currentTab.id}_${col}`] ? { width: tableColWidths[`${currentTab.id}_${col}`] + 'px', minWidth: tableColWidths[`${currentTab.id}_${col}`] + 'px' } : {}"
+            :style="getColStyle(col)"
           >
             <input
               :id="'draft-input-' + dIdx + '-' + col"
@@ -174,10 +194,12 @@ function isBitField(col, tab) {
               @keydown.enter="addNewDraftRow(currentTab)"
             />
           </td>
+          <!-- 尾部弹性填充单元格 -->
+          <td class="col-filler"></td>
         </tr>
 
         <tr v-if="currentTab.loading">
-          <td :colspan="(getDisplayedColumns(currentTab).length || 4) + 1" class="loading-td">
+          <td :colspan="(getDisplayedColumns(currentTab).length || 4) + 2" class="loading-td">
             <span class="loading-content-wrap">
               <IconBase name="refresh" :size="14" class="spin-icon" />
               <span>正在查询数据库并加载行数据...</span>
@@ -185,7 +207,7 @@ function isBitField(col, tab) {
           </td>
         </tr>
         <tr v-else-if="!currentTab.rows.length && (!currentTab.newDraftRows || !currentTab.newDraftRows.length)">
-          <td :colspan="(getDisplayedColumns(currentTab).length || 4) + 1" class="empty-td">
+          <td :colspan="(getDisplayedColumns(currentTab).length || 4) + 2" class="empty-td">
             暂无符合条件的数据行 (可点击上方“新增行”添加)
           </td>
         </tr>

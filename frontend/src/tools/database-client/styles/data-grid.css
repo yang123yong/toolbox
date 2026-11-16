@@ -6,7 +6,8 @@
   position: relative;
 }
 .db-data-table {
-  width: 100%;
+  min-width: 100%;
+  width: max-content;
   border-collapse: collapse;
   font-size: 12px;
   font-family: inherit;
@@ -16,6 +17,7 @@
   border: 1px solid var(--border-color, #e2e8f0);
   text-align: left;
   white-space: nowrap;
+  box-sizing: border-box;
 }
 .db-data-table thead {
   position: sticky;
@@ -27,6 +29,31 @@
   cursor: pointer;
   user-select: none;
   transition: background-color 0.15s ease, color 0.15s ease;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.col-header .col-title {
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.col-filler {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 0 !important;
+  border-top: none !important;
+  border-bottom: none !important;
+  border-right: none !important;
+  border-left: 1px solid transparent !important;
+  pointer-events: none;
 }
 .col-header:hover {
   background: var(--bg-hover, #e2e8f0);
@@ -67,6 +94,21 @@
   cursor: cell;
   position: relative;
   user-select: text;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.cell-text {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cell-val:hover .cell-text {
+  max-width: calc(100% - 22px);
 }
 .cell-val.is-dirty {
   background-color: rgba(59, 130, 246, 0.09) !important;
