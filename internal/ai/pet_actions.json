@@ -80,14 +80,14 @@
     "mood": "sleepy",
     "expression": "sleepy",
     "frameCount": 8,
-    "fps": 6,
+    "fps": 3,
     "loop": true,
     "durationMs": 0,
     "priority": 5,
     "interruptible": true,
     "aiEnabled": true,
     "preload": false,
-    "maxLoops": 5,
+    "maxLoops": 1,
     "enabled": true
   },
   {
