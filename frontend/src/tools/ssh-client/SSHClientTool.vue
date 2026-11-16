@@ -48,8 +48,44 @@ const { sessions, activeSessionId, activeSession, connectHost, sendInput, resize
   updateLastConnected,
 })
 
-// UI 控制器（侧边栏、模态框、指令发送、主机连接与公钥确认）
-const ctrl = useSSHController({ sessions, activeSessionId, activeSession, sendInput, connectHost, selectedHostId, saveHost, deleteHost, hosts, showToast, terminalRefs })
+// UI 控制器（解构到顶层，确保 Vue 模板自动解包 ref）
+const {
+  setTerminalRef,
+  sidebarWidth,
+  isResizing,
+  isSidebarCollapsed,
+  toggleSidebarCollapse,
+  startResizeSidebar,
+  hostModalVisible,
+  editingHost,
+  openAddHostModal,
+  openEditHostModal,
+  handleSaveHost,
+  deleteHostTarget,
+  handleDeleteHost,
+  confirmDeleteHost,
+  handleConnect,
+  handlePasteCommand,
+  handleRunCommand,
+  handleClearTerminal,
+  handleSelectTab,
+  handleSelectHost,
+  hostKeyConfirmRequest,
+  handleConfirmHostKey,
+} = useSSHController({
+  sessions,
+  activeSessionId,
+  activeSession,
+  sendInput,
+  connectHost,
+  selectedHostId,
+  saveHost,
+  deleteHost,
+  hosts,
+  showToast,
+  terminalRefs,
+})
+
 const sftp = useSFTP({ showToast })
 const { snippets, groups: snippetGroups, addSnippet, updateSnippet, deleteSnippet, resetSnippets, exportSnippetsJson, importSnippetsJson } = useSSHSnippets({ showToast })
 
@@ -84,9 +120,9 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
     <div class="ssh-client-layout">
       <!-- 1. 左侧主机侧边栏 -->
       <SSHHostSidebar
-        :class="{ 'is-collapsed': ctrl.isSidebarCollapsed, 'is-resizing': ctrl.isResizing }"
-        :style="ctrl.isSidebarCollapsed ? { width: '0px', minWidth: '0px', maxWidth: '0px' } : { width: `${ctrl.sidebarWidth}px`, minWidth: `${ctrl.sidebarWidth}px`, maxWidth: `${ctrl.sidebarWidth}px` }"
-        :is-collapsed="ctrl.isSidebarCollapsed"
+        :class="{ 'is-collapsed': isSidebarCollapsed, 'is-resizing': isResizing }"
+        :style="isSidebarCollapsed ? { width: '0px', minWidth: '0px', maxWidth: '0px' } : { width: `${sidebarWidth}px`, minWidth: `${sidebarWidth}px`, maxWidth: `${sidebarWidth}px` }"
+        :is-collapsed="isSidebarCollapsed"
         :hosts="filteredHosts"
         :groups="groups"
         :selected-group="selectedGroup"
@@ -96,32 +132,32 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
         :connected-host-ids="connectedHostIds"
         @update:selected-group="selectedGroup = $event"
         @update:search-query="searchQuery = $event"
-        @select-host="ctrl.handleSelectHost"
-        @connect="ctrl.handleConnect"
-        @edit="ctrl.openEditHostModal"
-        @delete="ctrl.handleDeleteHost"
+        @select-host="handleSelectHost"
+        @connect="handleConnect"
+        @edit="openEditHostModal"
+        @delete="handleDeleteHost"
         @duplicate="duplicateHost"
-        @add-new="ctrl.openAddHostModal"
-        @toggle-collapse="ctrl.toggleSidebarCollapse"
+        @add-new="openAddHostModal"
+        @toggle-collapse="toggleSidebarCollapse"
       />
 
       <!-- 可拖拽分割条 -->
       <div
-        v-if="!ctrl.isSidebarCollapsed"
+        v-if="!isSidebarCollapsed"
         class="sidebar-drag-handle"
         title="按住左右拖拽调整侧边栏宽度，双击恢复默认"
-        @mousedown="ctrl.startResizeSidebar"
-        @dblclick="ctrl.sidebarWidth = 280"
+        @mousedown="startResizeSidebar"
+        @dblclick="sidebarWidth = 280"
       ></div>
 
       <!-- 2. 右侧主工作区 -->
       <div class="ssh-main-area">
         <button
-          v-if="ctrl.isSidebarCollapsed"
+          v-if="isSidebarCollapsed"
           class="sidebar-edge-unfold-btn"
           type="button"
           title="点击展开主机列表"
-          @click="ctrl.toggleSidebarCollapse"
+          @click="toggleSidebarCollapse"
         >
           <IconBase name="chevron" :size="12" />
         </button>
@@ -132,13 +168,13 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
           :sessions="sessions"
           :active-session-id="activeSessionId"
           :active-session="activeSession"
-          :is-sidebar-collapsed="ctrl.isSidebarCollapsed"
+          :is-sidebar-collapsed="isSidebarCollapsed"
           :is-snippet-open="isSnippetDrawerOpen"
           :is-monitor-open="monitor.isDrawerOpen.value"
           :is-recording="sessionLogger.getSessionRecord(activeSessionId)?.isRecording"
           :recording-duration="sessionLogger.formatDuration(sessionLogger.getSessionRecord(activeSessionId)?.durationSeconds || 0)"
-          @toggle-sidebar="ctrl.toggleSidebarCollapse"
-          @select-tab="ctrl.handleSelectTab"
+          @toggle-sidebar="toggleSidebarCollapse"
+          @select-tab="handleSelectTab"
           @close-tab="closeTab"
           @toggle-sftp="toggleSftp"
           @toggle-snippets="toggleSnippetDrawer"
@@ -146,14 +182,14 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
           @open-log-modal="isLogModalOpen = true"
           @reconnect="reconnectSession"
           @disconnect="disconnectSession"
-          @clear-terminal="ctrl.handleClearTerminal"
+          @clear-terminal="handleClearTerminal"
         />
 
         <!-- 无会话时的占位界面 -->
         <div v-if="sessions.length === 0" class="empty-session-placeholder">
-          <div v-if="ctrl.isSidebarCollapsed" class="empty-sidebar-collapsed-banner">
+          <div v-if="isSidebarCollapsed" class="empty-sidebar-collapsed-banner">
             <span>主机列表当前已向左折叠收起</span>
-            <button class="empty-unfold-btn" type="button" @click="ctrl.toggleSidebarCollapse">
+            <button class="empty-unfold-btn" type="button" @click="toggleSidebarCollapse">
               <IconBase name="chevron" :size="11" />
               <span>展开主机列表</span>
             </button>
@@ -161,7 +197,7 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
           <div class="empty-placeholder-icon"><IconBase name="terminal" :size="32" /></div>
           <h3 class="empty-placeholder-title">尚未连接任何 SSH 会话</h3>
           <p class="empty-placeholder-desc">从左侧主机列表双击选择主机发起连接，或点击下方按钮添加并连接新的远程 Linux 服务器。</p>
-          <button class="empty-connect-btn" type="button" @click="ctrl.openAddHostModal">
+          <button class="empty-connect-btn" type="button" @click="openAddHostModal">
             <IconBase name="plus" :size="14" />
             <span>添加远程主机</span>
           </button>
@@ -179,13 +215,13 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
             :snippet-groups="snippetGroups"
             :is-snippet-drawer-open="isSnippetDrawerOpen"
             :monitor="monitor"
-            @set-terminal-ref="ctrl.setTerminalRef(s.id, $event)"
+            @set-terminal-ref="setTerminalRef(s.id, $event)"
             @send-input="sendInput(s.id, $event)"
             @resize-terminal="resizeTerminal(s.id, $event.cols, $event.rows)"
             @close-sftp="s.sftpOpen = false"
             @close-snippets="isSnippetDrawerOpen = false"
-            @paste-command="ctrl.handlePasteCommand"
-            @run-command="ctrl.handleRunCommand"
+            @paste-command="handlePasteCommand"
+            @run-command="handleRunCommand"
             @open-param-modal="handleOpenParamModal"
             @add-snippet="addSnippet"
             @edit-snippet="updateSnippet"
@@ -201,12 +237,12 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
     </div>
 
     <!-- 弹窗组件群 -->
-    <SSHSnippetParamModal :visible="paramModalVisible" :snippet="paramModalSnippet" @close="paramModalVisible = false" @paste="ctrl.handlePasteCommand" @run="ctrl.handleRunCommand" />
+    <SSHSnippetParamModal :visible="paramModalVisible" :snippet="paramModalSnippet" @close="paramModalVisible = false" @paste="handlePasteCommand" @run="handleRunCommand" />
     <SSHSessionLogModal :visible="isLogModalOpen" :session="activeSession" :logger="sessionLogger" @close="isLogModalOpen = false" />
-    <HostEditModal :visible="ctrl.hostModalVisible" :host="ctrl.editingHost" :existing-groups="groups" @close="ctrl.hostModalVisible = false" @save="ctrl.handleSaveHost" />
+    <HostEditModal :visible="hostModalVisible" :host="editingHost" :existing-groups="groups" @close="hostModalVisible = false" @save="handleSaveHost" />
     <SFTPFileEditorModal :modal="sftp.editorModal" @close="sftp.editorModal.visible = false" @save="sftp.saveFileEditor" />
     <SSHSystemInfoModal :visible="monitor.isSysInfoModalOpen.value" :monitor-data="monitor.monitorData.value" @close="monitor.isSysInfoModalOpen.value = false" />
-    <SSHDeleteConfirmModal :target="ctrl.deleteHostTarget" @cancel="ctrl.deleteHostTarget = null" @confirm="ctrl.confirmDeleteHost" />
-    <SSHHostKeyModal :visible="!!ctrl.hostKeyConfirmRequest" :request="ctrl.hostKeyConfirmRequest" @confirm="ctrl.handleConfirmHostKey" @close="ctrl.handleConfirmHostKey(false)" />
+    <SSHDeleteConfirmModal :target="deleteHostTarget" @cancel="deleteHostTarget = null" @confirm="confirmDeleteHost" />
+    <SSHHostKeyModal :visible="!!hostKeyConfirmRequest" :request="hostKeyConfirmRequest" @confirm="handleConfirmHostKey" @close="handleConfirmHostKey(false)" />
   </ToolLayout>
 </template>
