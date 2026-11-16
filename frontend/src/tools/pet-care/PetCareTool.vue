@@ -46,8 +46,9 @@ const pendingLifeEvent = computed(() => {
 const interactionCount = computed(() => Object.values(attributes.value?.growth?.counts || {}).reduce((total, count) => total + count, 0))
 const daysTogether = computed(() => Math.max(1, Math.floor((clock.value - (attributes.value?.createdAt || clock.value)) / 86400000) + 1))
 const portrait = computed(() => {
+  if (attributes.value?.resting) return 'sleepy'
   const mood = attributes.value?.mood
-  return ['sleepy', 'happy', 'normal'].includes(mood) ? mood : attributes.value?.resting ? 'sleepy' : 'normal'
+  return ['normal', 'happy', 'shy', 'sleepy', 'surprised', 'working'].includes(mood) ? mood : 'normal'
 })
 function disabled(action) {
   return !attributes.value || isActing.value || secondsUntil(attributes.value.cooldowns?.[action]) > 0 ||
