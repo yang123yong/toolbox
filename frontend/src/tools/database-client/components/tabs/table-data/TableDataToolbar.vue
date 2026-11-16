@@ -1,10 +1,30 @@
 <!-- 数据表工具栏总装组件：汇聚刷新、增删改查动作、WHERE筛选器、自定义显示列、数据导出与快捷复制 -->
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import TableWhereFilter from './TableWhereFilter.vue'
 
 const colVisibilityFilterText = ref('')
+const isColVisibilityOpen = ref(false)
+
+function handleToggleColVisibility() {
+  isColVisibilityOpen.value = !isColVisibilityOpen.value
+  props.toggleColVisibilityDropdown?.(props.currentTab)
+}
+
+function handleGlobalClick(e) {
+  if (isColVisibilityOpen.value && !e.target.closest('.col-visibility-wrap')) {
+    isColVisibilityOpen.value = false
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('click', handleGlobalClick)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('click', handleGlobalClick)
+})
 
 const props = defineProps({
   currentTab: { type: Object, required: true },
@@ -164,16 +184,17 @@ function handleToolbarWheel(e) {
       <div class="col-visibility-wrap">
         <button
           class="tb-btn"
+          :class="{ active: isColVisibilityOpen || activeColVisibilityTabId === currentTab.id }"
           :title="`设置列显示状态 (当前显示 ${getDisplayedColumns(currentTab).length}/${currentTab.columns.length} 列)`"
           type="button"
-          @click.stop="toggleColVisibilityDropdown(currentTab)"
+          @click.stop="handleToggleColVisibility"
         >
           <IconBase name="eye" :size="13" />
           <span>显示列 ({{ getDisplayedColumns(currentTab).length }}/{{ currentTab.columns.length }})</span>
           <span class="dropdown-caret">▾</span>
         </button>
         <div
-          v-if="activeColVisibilityTabId === currentTab.id"
+          v-if="isColVisibilityOpen || activeColVisibilityTabId === currentTab.id"
           class="col-visibility-popover"
           @click.stop
         >
