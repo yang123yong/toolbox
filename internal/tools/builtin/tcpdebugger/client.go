@@ -36,6 +36,8 @@ func (t *Tool) connectClient(host string, port int) (OverallStatus, error) {
 	t.mu.Lock()
 	t.clientConn = conn
 	t.clientConnected = true
+	t.clientHost = host
+	t.clientPort = port
 	t.clientTargetAddr = addr
 	t.clientLocalAddr = conn.LocalAddr().String()
 	t.addLogLocked("sys", addr, "client", "text", fmt.Sprintf("已成功建立 TCP 连接 -> %s (本地: %s)", addr, t.clientLocalAddr), nil)

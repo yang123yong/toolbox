@@ -48,6 +48,11 @@ func (t *Tool) startServer(host string, port int) (OverallStatus, error) {
 
 	t.serverListener = listener
 	t.serverRunning = true
+	t.serverHost = host
+	t.serverPort = port
+	if tcpAddr, ok := listener.Addr().(*net.TCPAddr); ok && tcpAddr.Port > 0 {
+		t.serverPort = tcpAddr.Port
+	}
 	t.serverAddr = listener.Addr().String()
 	t.serverClients = make(map[string]*internalClient)
 

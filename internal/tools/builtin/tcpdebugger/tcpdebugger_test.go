@@ -32,6 +32,12 @@ func TestTCPDebuggerTool(t *testing.T) {
 	if !status.Server.Running {
 		t.Fatalf("服务端启动失败")
 	}
+	if status.Server.Port != port {
+		t.Fatalf("服务端 Port 状态不匹配: 期望 %d, 实际 %d", port, status.Server.Port)
+	}
+	if status.Server.Host != "127.0.0.1" {
+		t.Fatalf("服务端 Host 状态不匹配: 期望 127.0.0.1, 实际 %s", status.Server.Host)
+	}
 
 	defer func() {
 		_, _ = tool.Run(context.Background(), `{"action":"server-stop"}`)
@@ -47,6 +53,12 @@ func TestTCPDebuggerTool(t *testing.T) {
 	status = res.(OverallStatus)
 	if !status.Client.Connected {
 		t.Fatalf("客户端未能成功连接")
+	}
+	if status.Client.Port != port {
+		t.Fatalf("客户端 Port 状态不匹配: 期望 %d, 实际 %d", port, status.Client.Port)
+	}
+	if status.Client.Host != "127.0.0.1" {
+		t.Fatalf("客户端 Host 状态不匹配: 期望 127.0.0.1, 实际 %s", status.Client.Host)
 	}
 
 	time.Sleep(100 * time.Millisecond)

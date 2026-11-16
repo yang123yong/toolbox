@@ -46,6 +46,8 @@ type ClientInfo struct {
 // ClientStatus 客户端状态
 type ClientStatus struct {
 	Connected  bool   `json:"connected"`
+	Host       string `json:"host"`
+	Port       int    `json:"port"`
 	TargetAddr string `json:"targetAddr"`
 	LocalAddr  string `json:"localAddr"`
 	RxBytes    int64  `json:"rxBytes"`
@@ -55,6 +57,8 @@ type ClientStatus struct {
 // ServerStatus 服务端状态
 type ServerStatus struct {
 	Running   bool         `json:"running"`
+	Host      string       `json:"host"`
+	Port      int          `json:"port"`
 	LocalAddr string       `json:"localAddr"`
 	Clients   []ClientInfo `json:"clients"`
 	RxBytes   int64        `json:"rxBytes"`

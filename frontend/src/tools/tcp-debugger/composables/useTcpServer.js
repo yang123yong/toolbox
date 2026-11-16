@@ -1,10 +1,32 @@
 // useTcpServer.js: TCP 服务端响应式状态、服务启停监听、多客户端会话推送与连接剔除
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
+
+const STORAGE_KEY_SERVER_HOST = 'toolbox_tcp_server_host'
+const STORAGE_KEY_SERVER_PORT = 'toolbox_tcp_server_port'
+
+function getInitialServerPort() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_SERVER_PORT)
+    if (saved) {
+      const p = parseInt(saved, 10)
+      if (p > 0 && p <= 65535) return p
+    }
+  } catch (e) {}
+  return 9000
+}
+
+function getInitialServerHost() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_SERVER_HOST)
+    if (saved) return saved
+  } catch (e) {}
+  return '0.0.0.0'
+}
 
 export function useTcpServer({ run, runner, applyStatus, triggerQuickSync }) {
   const server = reactive({
-    host: '0.0.0.0',
-    port: 9000,
+    host: getInitialServerHost(),
+    port: getInitialServerPort(),
     running: false,
     localAddr: '',
     clients: [],
@@ -15,6 +37,29 @@ export function useTcpServer({ run, runner, applyStatus, triggerQuickSync }) {
     sendText: 'Welcome to TCP Server!',
     appendCrlf: true,
   })
+
+  watch(
+    () => server.port,
+    (val) => {
+      const p = Number(val)
+      if (p > 0 && p <= 65535) {
+        try {
+          localStorage.setItem(STORAGE_KEY_SERVER_PORT, String(p))
+        } catch (e) {}
+      }
+    }
+  )
+
+  watch(
+    () => server.host,
+    (val) => {
+      if (val) {
+        try {
+          localStorage.setItem(STORAGE_KEY_SERVER_HOST, String(val))
+        } catch (e) {}
+      }
+    }
+  )
 
   const serverError = ref('')
   const actionType = ref('')

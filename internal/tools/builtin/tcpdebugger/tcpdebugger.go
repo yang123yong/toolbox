@@ -20,6 +20,8 @@ type Tool struct {
 	// 客户端相关
 	clientConn       net.Conn
 	clientConnected  bool
+	clientHost       string
+	clientPort       int
 	clientTargetAddr string
 	clientLocalAddr  string
 	clientRxBytes    int64
@@ -28,6 +30,8 @@ type Tool struct {
 	// 服务端相关
 	serverListener net.Listener
 	serverRunning  bool
+	serverHost     string
+	serverPort     int
 	serverAddr     string
 	serverClients  map[string]*internalClient
 	serverRxBytes  int64
@@ -42,6 +46,10 @@ type Tool struct {
 // New 创建 TCP 调试工具实例
 func New() *Tool {
 	return &Tool{
+		clientHost:    "127.0.0.1",
+		clientPort:    8080,
+		serverHost:    "0.0.0.0",
+		serverPort:    9000,
 		serverClients: make(map[string]*internalClient),
 		logs:          make([]LogMsg, 0),
 		maxLogs:       300,
@@ -134,6 +142,8 @@ func (t *Tool) getOverallStatus() OverallStatus {
 func (t *Tool) getOverallStatusLocked() OverallStatus {
 	clientStat := ClientStatus{
 		Connected:  t.clientConnected,
+		Host:       t.clientHost,
+		Port:       t.clientPort,
 		TargetAddr: t.clientTargetAddr,
 		LocalAddr:  t.clientLocalAddr,
 		RxBytes:    t.clientRxBytes,
@@ -153,6 +163,8 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 
 	serverStat := ServerStatus{
 		Running:   t.serverRunning,
+		Host:      t.serverHost,
+		Port:      t.serverPort,
 		LocalAddr: t.serverAddr,
 		Clients:   clientInfos,
 		RxBytes:   t.serverRxBytes,

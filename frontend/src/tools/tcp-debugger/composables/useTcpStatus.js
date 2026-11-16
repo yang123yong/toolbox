@@ -16,10 +16,42 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
       client.localAddr = res.client.localAddr
       client.rxBytes = res.client.rxBytes
       client.txBytes = res.client.txBytes
+      if (res.client.connected) {
+        if (res.client.port && Number(res.client.port) > 0) {
+          client.port = Number(res.client.port)
+        } else if (res.client.targetAddr) {
+          const lastColon = res.client.targetAddr.lastIndexOf(':')
+          if (lastColon !== -1) {
+            const parsed = parseInt(res.client.targetAddr.slice(lastColon + 1), 10)
+            if (!isNaN(parsed) && parsed > 0) {
+              client.port = parsed
+            }
+          }
+        }
+        if (res.client.host) {
+          client.host = res.client.host
+        }
+      }
     }
     if (res.server) {
       server.running = res.server.running
       server.localAddr = res.server.localAddr
+      if (res.server.running) {
+        if (res.server.port && Number(res.server.port) > 0) {
+          server.port = Number(res.server.port)
+        } else if (res.server.localAddr) {
+          const lastColon = res.server.localAddr.lastIndexOf(':')
+          if (lastColon !== -1) {
+            const parsed = parseInt(res.server.localAddr.slice(lastColon + 1), 10)
+            if (!isNaN(parsed) && parsed > 0) {
+              server.port = parsed
+            }
+          }
+        }
+        if (res.server.host) {
+          server.host = res.server.host
+        }
+      }
       const newClients = res.server.clients || []
       if (newClients.length !== server.clients.length || JSON.stringify(newClients) !== JSON.stringify(server.clients)) {
         server.clients = newClients

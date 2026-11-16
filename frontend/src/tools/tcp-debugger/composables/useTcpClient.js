@@ -1,10 +1,32 @@
 // useTcpClient.js: TCP 客户端响应式状态、连接/断开网络操作、数据发送与定时循环发送器
-import { reactive, ref, onUnmounted } from 'vue'
+import { reactive, ref, watch, onUnmounted } from 'vue'
+
+const STORAGE_KEY_CLIENT_HOST = 'toolbox_tcp_client_host'
+const STORAGE_KEY_CLIENT_PORT = 'toolbox_tcp_client_port'
+
+function getInitialClientPort() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_CLIENT_PORT)
+    if (saved) {
+      const p = parseInt(saved, 10)
+      if (p > 0 && p <= 65535) return p
+    }
+  } catch (e) {}
+  return 8080
+}
+
+function getInitialClientHost() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_CLIENT_HOST)
+    if (saved) return saved
+  } catch (e) {}
+  return '127.0.0.1'
+}
 
 export function useTcpClient({ run, runner, applyStatus, triggerQuickSync }) {
   const client = reactive({
-    host: '127.0.0.1',
-    port: 9000,
+    host: getInitialClientHost(),
+    port: getInitialClientPort(),
     connected: false,
     targetAddr: '',
     localAddr: '',
@@ -16,6 +38,29 @@ export function useTcpClient({ run, runner, applyStatus, triggerQuickSync }) {
     autoSend: false,
     autoSendInterval: 1000,
   })
+
+  watch(
+    () => client.port,
+    (val) => {
+      const p = Number(val)
+      if (p > 0 && p <= 65535) {
+        try {
+          localStorage.setItem(STORAGE_KEY_CLIENT_PORT, String(p))
+        } catch (e) {}
+      }
+    }
+  )
+
+  watch(
+    () => client.host,
+    (val) => {
+      if (val) {
+        try {
+          localStorage.setItem(STORAGE_KEY_CLIENT_HOST, String(val))
+        } catch (e) {}
+      }
+    }
+  )
 
   const clientError = ref('')
   const actionType = ref('')
