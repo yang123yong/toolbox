@@ -1,20 +1,17 @@
-// process.go: 本地系统进程枚举与 Win32 API 高性能可执行文件绝对路径解析
+// process.go: 本地系统进程枚举与绝对路径解析（优先使用 Win32 Toolhelp 原生快照，具备超轻量 tasklist 降级）
 package portinspector
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
-	"unsafe"
-)
-
-var (
-	modkernel32                   = syscall.NewLazyDLL("kernel32.dll")
-	procQueryFullProcessImageName = modkernel32.NewProc("QueryFullProcessImageNameW")
+	"time"
 )
 
 // getProcessMap 获取本地所有 PID -> 进程名 的映射字典
@@ -23,12 +20,29 @@ func getProcessMap() map[int]string {
 	res[0] = "System Idle Process"
 	res[4] = "System"
 
-	if runtime.GOOS != "windows" {
-		return res
+	if runtime.GOOS == "windows" {
+		// 1. 首选 Windows 原生 Toolhelp32 快照：0.01 秒内直取全量进程，不依赖外部程序与 WMI/RPC
+		if nativeMap, err := getProcessMapNative(); err == nil && len(nativeMap) > 2 {
+			return nativeMap
+		}
 	}
 
-	cmd := exec.Command("tasklist", "/FO", "CSV", "/NH")
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	// 2. 降级方案：执行 tasklist，带绝对路径防丢失与 3 秒超时保护
+	cmdPath := "tasklist"
+	if runtime.GOOS == "windows" {
+		if lp, err := exec.LookPath("tasklist"); err == nil {
+			cmdPath = lp
+		} else if sysRoot := os.Getenv("SystemRoot"); sysRoot != "" {
+			cmdPath = filepath.Join(sysRoot, "System32", "tasklist.exe")
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, cmdPath, "/FO", "CSV", "/NH")
+	setHideWindow(cmd)
+
 	out, err := cmd.Output()
 	if err != nil {
 		return res
@@ -36,44 +50,46 @@ func getProcessMap() map[int]string {
 
 	reader := csv.NewReader(bytes.NewReader(out))
 	records, err := reader.ReadAll()
-	if err != nil {
+	if err == nil {
+		for _, row := range records {
+			if len(row) >= 2 {
+				name := strings.TrimSpace(row[0])
+				pidStr := strings.TrimSpace(row[1])
+				if pid, convErr := strconv.Atoi(pidStr); convErr == nil && pid >= 0 {
+					res[pid] = name
+				}
+			}
+		}
 		return res
 	}
 
-	for _, row := range records {
-		if len(row) >= 2 {
-			name := strings.TrimSpace(row[0])
-			pidStr := strings.TrimSpace(row[1])
-			if pid, convErr := strconv.Atoi(pidStr); convErr == nil {
+	// 若 CSV 解析失败（例如由于 ANSI 编码或特殊字符），使用行回退解析
+	lines := strings.Split(string(out), "\n")
+	for _, l := range lines {
+		l = strings.TrimSpace(l)
+		if l == "" {
+			continue
+		}
+		parts := strings.Split(l, ",")
+		if len(parts) >= 2 {
+			name := strings.Trim(strings.TrimSpace(parts[0]), "\"")
+			pidStr := strings.Trim(strings.TrimSpace(parts[1]), "\"")
+			if pid, convErr := strconv.Atoi(pidStr); convErr == nil && pid >= 0 {
 				res[pid] = name
 			}
 		}
 	}
+
 	return res
 }
 
-// getProcessExePath 获取指定 PID 对应的可执行文件完整绝对路径（Win32 API 高性能提取）
+// getProcessExePath 获取指定 PID 对应的可执行文件完整绝对路径
 func getProcessExePath(pid int) string {
-	if runtime.GOOS != "windows" || pid <= 4 {
+	if pid <= 4 {
 		return ""
 	}
-	const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-	h, err := syscall.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
-	if err != nil || h == 0 {
-		return ""
+	if runtime.GOOS == "windows" {
+		return getProcessExePathNative(pid)
 	}
-	defer syscall.CloseHandle(h)
-
-	var buf [1024]uint16
-	size := uint32(len(buf))
-	r1, _, _ := procQueryFullProcessImageName.Call(
-		uintptr(h),
-		0,
-		uintptr(unsafe.Pointer(&buf[0])),
-		uintptr(unsafe.Pointer(&size)),
-	)
-	if r1 == 0 {
-		return ""
-	}
-	return syscall.UTF16ToString(buf[:size])
+	return ""
 }

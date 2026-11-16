@@ -2,5 +2,6 @@
 @import './base.css';
 @import './toolbar.css';
 @import './table.css';
+@import './pagination.css';
 @import './modal.css';
 @import './theme.css';

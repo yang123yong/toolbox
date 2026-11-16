@@ -27,8 +27,15 @@ const {
   sortField,
   sortOrder,
   portItems,
+  paginatedPortItems,
+  page,
+  pageSize,
+  totalPages,
+  executionMs,
   stats,
   handleSort,
+  handlePageChange,
+  handlePageSizeChange,
   fetchPorts,
   exportCSV,
 } = usePortInspectorState()
@@ -69,10 +76,17 @@ const {
       <!-- 端口表格展示区 -->
       <PortTable
         :loading="loading"
-        :port-items="portItems"
+        :port-items="paginatedPortItems"
+        :total-rows="portItems.length"
+        :page="page"
+        :page-size="pageSize"
+        :total-pages="totalPages"
+        :execution-ms="executionMs"
         :sort-field="sortField"
         :sort-order="sortOrder"
         @sort="handleSort"
+        @page-change="handlePageChange"
+        @page-size-change="handlePageSizeChange"
         @open-web="openWeb"
         @open-location="openLocation"
         @copy-info="copyInfo"

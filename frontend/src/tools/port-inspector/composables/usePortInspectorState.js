@@ -8,6 +8,7 @@ export function usePortInspectorState() {
 
   const loading = ref(false)
   const rawPortItems = ref([])
+  const executionMs = ref(0)
 
   // 过滤筛选状态
   const keyword = ref('')
@@ -16,6 +17,15 @@ export function usePortInspectorState() {
   const autoRefresh = ref(false)
   let timer = null
   let isMounted = false
+
+  // 分页状态与安全渲染控制（防止海量连接卡死浏览器）
+  const page = ref(1)
+  const pageSize = ref(50) // 20 | 50 | 100 | 200 | 0 (全部)
+
+  // 监听过滤与排序变动重置分页
+  watch([keyword, protocolFilter, stateFilter], () => {
+    page.value = 1
+  })
 
   // 统计信息：基于当前筛选匹配结果实时统计
   const stats = computed(() => {
@@ -43,6 +53,7 @@ export function usePortInspectorState() {
       sortField.value = field
       sortOrder.value = 'asc'
     }
+    page.value = 1
   }
 
   // 响应式即时过滤与排序：0ms 延迟过滤并根据用户指定列排序
@@ -102,6 +113,29 @@ export function usePortInspectorState() {
     })
   })
 
+  // 分页计算与当前页切片
+  const totalPages = computed(() => {
+    if (pageSize.value <= 0) return 1
+    return Math.max(1, Math.ceil(portItems.value.length / pageSize.value))
+  })
+
+  const paginatedPortItems = computed(() => {
+    if (pageSize.value <= 0) return portItems.value
+    const start = (page.value - 1) * pageSize.value
+    return portItems.value.slice(start, start + pageSize.value)
+  })
+
+  function handlePageChange(newPage) {
+    if (newPage < 1) newPage = 1
+    if (newPage > totalPages.value) newPage = totalPages.value
+    page.value = newPage
+  }
+
+  function handlePageSizeChange(newSize) {
+    pageSize.value = Number(newSize)
+    page.value = 1
+  }
+
   // 获取端口列表（支持静默轮询与带动画的手动刷新）
   async function fetchPorts(isSilent = false) {
     if (!isMounted) return
@@ -122,9 +156,10 @@ export function usePortInspectorState() {
       if (res && Array.isArray(res.items)) {
         rawPortItems.value = res.items
       }
+      executionMs.value = Date.now() - startTime
       if (!isSilent) {
-        // 双重反馈规范：主动刷新成功时显示明确提示
-        showToast(`端口数据已刷新，共检索到 ${rawPortItems.value.length} 条记录`, 'success')
+        // 双重反馈规范：主动刷新成功时显示明确提示并附带响应耗时
+        showToast(`端口数据已刷新，共检索到 ${rawPortItems.value.length} 条记录 (${executionMs.value}ms)`, 'success')
       }
     } catch (err) {
       if (!isMounted) return
@@ -211,8 +246,15 @@ export function usePortInspectorState() {
     sortField,
     sortOrder,
     portItems,
+    paginatedPortItems,
+    page,
+    pageSize,
+    totalPages,
+    executionMs,
     stats,
     handleSort,
+    handlePageChange,
+    handlePageSizeChange,
     fetchPorts,
     exportCSV,
   }

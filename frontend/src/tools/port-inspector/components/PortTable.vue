@@ -11,6 +11,26 @@ defineProps({
     type: Array,
     default: () => [],
   },
+  totalRows: {
+    type: Number,
+    default: 0,
+  },
+  page: {
+    type: Number,
+    default: 1,
+  },
+  pageSize: {
+    type: Number,
+    default: 50,
+  },
+  totalPages: {
+    type: Number,
+    default: 1,
+  },
+  executionMs: {
+    type: Number,
+    default: 0,
+  },
   sortField: {
     type: String,
     default: 'localPort',
@@ -21,7 +41,7 @@ defineProps({
   },
 })
 
-defineEmits(['sort', 'open-web', 'open-location', 'copy-info', 'kill'])
+defineEmits(['sort', 'page-change', 'page-size-change', 'open-web', 'open-location', 'copy-info', 'kill'])
 
 function isWebPort(port) {
   const common = [80, 443, 3000, 5000, 5173, 8000, 8080, 8081, 8888, 9000, 9527]
@@ -269,6 +289,47 @@ function isWebPort(port) {
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- 分页底栏：针对大批量端口连接（如 Windows Server）提供轻量级快速分页与耗时感知 -->
+    <div v-if="totalRows > 0" class="pane-pagination">
+      <div class="page-stats">
+        总记录数: <b>{{ totalRows }}</b>
+        <span v-if="executionMs > 0"> | 耗时: <b>{{ executionMs }} ms</b></span>
+      </div>
+
+      <div class="page-controls">
+        <span class="page-label">每页:</span>
+        <select
+          :value="pageSize"
+          class="page-select"
+          @change="$emit('page-size-change', $event.target.value)"
+        >
+          <option :value="20">20 条</option>
+          <option :value="50">50 条</option>
+          <option :value="100">100 条</option>
+          <option :value="200">200 条</option>
+          <option :value="0">全部</option>
+        </select>
+
+        <button
+          class="page-nav-btn"
+          :disabled="page <= 1"
+          type="button"
+          @click="$emit('page-change', page - 1)"
+        >
+          ‹ 上一页
+        </button>
+        <span class="page-indicator">第 {{ page }} / {{ totalPages }} 页</span>
+        <button
+          class="page-nav-btn"
+          :disabled="page >= totalPages"
+          type="button"
+          @click="$emit('page-change', page + 1)"
+        >
+          下一页 ›
+        </button>
+      </div>
     </div>
   </section>
 </template>

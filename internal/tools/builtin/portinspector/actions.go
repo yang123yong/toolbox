@@ -23,8 +23,14 @@ func killProcess(pid int) (*KillResult, error) {
 	}
 
 	if runtime.GOOS == "windows" {
-		cmd := exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(pid))
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		cmdPath := "taskkill"
+		if lp, err := exec.LookPath("taskkill"); err == nil {
+			cmdPath = lp
+		} else if sysRoot := os.Getenv("SystemRoot"); sysRoot != "" {
+			cmdPath = filepath.Join(sysRoot, "System32", "taskkill.exe")
+		}
+		cmd := exec.Command(cmdPath, "/F", "/T", "/PID", strconv.Itoa(pid))
+		setHideWindow(cmd)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return &KillResult{

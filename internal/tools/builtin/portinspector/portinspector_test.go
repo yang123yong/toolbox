@@ -87,6 +87,48 @@ func TestSystemPIDKillProtection(t *testing.T) {
 	}
 }
 
+func TestParseNetstatOutputWindowsServer(t *testing.T) {
+	mockServerOutput := `
+  活动连接
+
+  协议  本地地址          外部地址        状态           分流状态        PID
+  TCP    0.0.0.0:80             0.0.0.0:0              LISTENING       InHost          1001
+  TCP    [::]:443               [::]:0                 LISTENING       InHost          1002
+  TCP    192.168.1.10:8080      10.0.0.1:54321         ESTABLISHED     Offload         2002
+  UDP    0.0.0.0:123            *:*                                    InHost          3003
+  UDP    [::]:5353              *:*                                                    4004
+`
+	procMap := map[int]string{
+		1001: "w3wp.exe",
+		1002: "nginx.exe",
+		2002: "sqlservr.exe",
+		3003: "w32time.dll",
+		4004: "dns.exe",
+	}
+
+	items := parseNetstatOutput(mockServerOutput, procMap)
+	if len(items) != 5 {
+		t.Fatalf("expected 5 items from Windows Server output, got %d", len(items))
+	}
+
+	// Verify PID parsed correctly from the last column even with Offload column present
+	if items[0].PID != 1001 || items[0].LocalPort != 80 || items[0].ProcessName != "w3wp.exe" {
+		t.Errorf("item 0 mismatch: %+v", items[0])
+	}
+	if items[1].PID != 1002 || items[1].LocalPort != 443 || items[1].ProcessName != "nginx.exe" {
+		t.Errorf("item 1 mismatch: %+v", items[1])
+	}
+	if items[2].PID != 2002 || items[2].LocalPort != 8080 || items[2].State != "ESTABLISHED" {
+		t.Errorf("item 2 mismatch: %+v", items[2])
+	}
+	if items[3].Protocol != "UDP" || items[3].PID != 3003 || items[3].LocalPort != 123 {
+		t.Errorf("item 3 mismatch: %+v", items[3])
+	}
+	if items[4].Protocol != "UDP" || items[4].PID != 4004 || items[4].LocalPort != 5353 {
+		t.Errorf("item 4 mismatch: %+v", items[4])
+	}
+}
+
 func TestToolRunListPorts(t *testing.T) {
 	tool := New()
 	ctx := context.Background()

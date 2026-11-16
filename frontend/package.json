@@ -13,7 +13,8 @@
     "test:editor": "node --test tests/codeeditor.test.mjs",
     "test:archiver": "node --test tests/archiver.test.mjs",
     "test:http": "node --test tests/httpclient.test.mjs",
-    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http",
+    "test:port": "node --test tests/portinspector.test.mjs",
+    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port",
     "check": "npm test && npm run build"
   },
   "dependencies": {

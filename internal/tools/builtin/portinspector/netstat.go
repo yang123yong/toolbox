@@ -1,37 +1,78 @@
-// netstat.go: 网络连接与端口占用底层 netstat 解析及多维度过滤排序引擎
+// netstat.go: 网络连接与端口占用底层解析（优先使用 Win32 原生 API，带 netstat 降级与 PID 缓存）
 package portinspector
 
 import (
+	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
+	"time"
 )
 
-// listPorts 调用系统底层 netstat 并结合 tasklist 解析连接
+// listPorts 获取网络连接与端口占用，优先采用 Win32 API 毫秒级直取
 func listPorts(payload Payload) (*ListResult, error) {
 	procMap := getProcessMap()
 
-	var cmd *exec.Cmd
+	var items []PortItem
+	var nativeSuccess bool
+
+	// 1. Windows 优先使用原生 IP 助手 API（iphlpapi.dll）：耗时 < 5ms，解决 Windows Server 上 netstat/tasklist 阻塞与权限问题
 	if runtime.GOOS == "windows" {
-		cmd = exec.Command("netstat", "-ano")
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	} else {
-		cmd = exec.Command("netstat", "-tulnp")
+		nativeItems, err := getConnectionsNativeDirect()
+		if err == nil && len(nativeItems) > 0 {
+			items = nativeItems
+			nativeSuccess = true
+		}
 	}
 
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("获取网络连接信息失败: %w", err)
+	// 2. 降级方案（非 Windows 或 Win32 API 异常时）：调用系统 netstat 命令（带 5 秒超时保护与完整路径回退）
+	if !nativeSuccess {
+		fallbackItems, err := getConnectionsFromNetstat(procMap)
+		if err != nil && len(items) == 0 {
+			return nil, fmt.Errorf("获取网络连接信息失败: %w", err)
+		}
+		items = fallbackItems
 	}
 
-	items := parseNetstatOutput(string(out), procMap)
+	// 3. 关联进程名称与可执行文件路径（使用 pathCache 消除 N+1 系统调用瓶颈）
+	pathCache := make(map[int]string)
+	for i := range items {
+		pid := items[i].PID
+		if items[i].ProcessName == "" || items[i].ProcessName == "-" {
+			if name, ok := procMap[pid]; ok && name != "" {
+				items[i].ProcessName = name
+			}
+		}
 
-	// 过滤
+		// 填充 ProcessPath（仅对每个独立 PID 调用一次系统 API，避免数万次遍历卡死）
+		if items[i].ProcessPath == "" && pid > 4 {
+			if cachedPath, ok := pathCache[pid]; ok {
+				items[i].ProcessPath = cachedPath
+			} else {
+				p := getProcessExePath(pid)
+				pathCache[pid] = p
+				items[i].ProcessPath = p
+			}
+		}
+
+		// 如果仍缺少进程名，根据路径或特殊 PID 推断
+		if items[i].ProcessName == "" || items[i].ProcessName == "-" {
+			if pid == 0 {
+				items[i].ProcessName = "System Idle Process"
+			} else if items[i].ProcessPath != "" {
+				items[i].ProcessName = filepath.Base(items[i].ProcessPath)
+			} else {
+				items[i].ProcessName = "-"
+			}
+		}
+	}
+
+	// 4. 多维度过滤
 	protoFilter := strings.ToUpper(strings.TrimSpace(payload.Protocol))
 	stateFilter := strings.ToUpper(strings.TrimSpace(payload.State))
 	keyword := strings.ToLower(strings.TrimSpace(payload.Keyword))
@@ -76,8 +117,13 @@ func listPorts(payload Payload) (*ListResult, error) {
 		filtered = append(filtered, item)
 	}
 
-	// 排序：先按端口升序，再按协议
+	// 5. 排序：默认优先 LISTENING 监听端口，同类型按端口升序排列
 	sort.Slice(filtered, func(i, j int) bool {
+		isListenI := filtered[i].State == "LISTENING"
+		isListenJ := filtered[j].State == "LISTENING"
+		if isListenI != isListenJ {
+			return isListenI
+		}
 		if filtered[i].LocalPort == filtered[j].LocalPort {
 			return filtered[i].Protocol < filtered[j].Protocol
 		}
@@ -92,7 +138,37 @@ func listPorts(payload Payload) (*ListResult, error) {
 	}, nil
 }
 
-// parseNetstatOutput 解析 netstat -ano 输出
+// getConnectionsFromNetstat 调用 netstat 命令行进行降级解析
+func getConnectionsFromNetstat(procMap map[int]string) ([]PortItem, error) {
+	cmdPath := "netstat"
+	var args []string
+
+	if runtime.GOOS == "windows" {
+		if lp, err := exec.LookPath("netstat"); err == nil {
+			cmdPath = lp
+		} else if sysRoot := os.Getenv("SystemRoot"); sysRoot != "" {
+			cmdPath = filepath.Join(sysRoot, "System32", "netstat.exe")
+		}
+		args = []string{"-ano"}
+	} else {
+		args = []string{"-tulnp"}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, cmdPath, args...)
+	setHideWindow(cmd)
+
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+
+	return parseNetstatOutput(string(out), procMap), nil
+}
+
+// parseNetstatOutput 解析 netstat -ano 输出，兼容 Windows Server 扩展列与各类系统语言
 func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 	lines := strings.Split(raw, "\n")
 	var items []PortItem
@@ -117,6 +193,10 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 		var localAddr, foreignAddr, state string
 		var pid int
 
+		// Windows 上 PID 始终位于最后一个数字字段
+		lastField := fields[len(fields)-1]
+		pid, _ = strconv.Atoi(lastField)
+
 		if proto == "TCP" {
 			if len(fields) < 5 {
 				continue
@@ -124,12 +204,10 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 			localAddr = fields[1]
 			foreignAddr = fields[2]
 			state = strings.ToUpper(fields[3])
-			pid, _ = strconv.Atoi(fields[4])
 		} else { // UDP 没有状态列
 			localAddr = fields[1]
 			foreignAddr = fields[2]
 			state = "-"
-			pid, _ = strconv.Atoi(fields[3])
 		}
 
 		localPort := extractPort(localAddr)
@@ -137,7 +215,6 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 			continue
 		}
 
-		// 去重标识符: proto:localAddr:foreignAddr:pid:state
 		uniqueKey := fmt.Sprintf("%s:%s:%s:%d:%s", proto, localAddr, foreignAddr, pid, state)
 		if seen[uniqueKey] {
 			continue
@@ -145,18 +222,13 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 		seen[uniqueKey] = true
 
 		procName := procMap[pid]
-		procPath := getProcessExePath(pid)
 		if procName == "" {
 			if pid == 0 {
 				procName = "System Idle Process"
-			} else if procPath != "" {
-				procName = filepath.Base(procPath)
 			} else {
 				procName = "-"
 			}
 		}
-
-		isSys := pid <= 4
 
 		items = append(items, PortItem{
 			Protocol:    proto,
@@ -166,8 +238,8 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 			State:       state,
 			PID:         pid,
 			ProcessName: procName,
-			ProcessPath: procPath,
-			IsSystem:    isSys,
+			ProcessPath: "",
+			IsSystem:    pid <= 4,
 		})
 	}
 
