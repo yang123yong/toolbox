@@ -1,6 +1,6 @@
 # HTTP 接口调试使用说明
 
-HTTP 接口调试工具是一款专为 API 开发、后端联调与 Webhook 验证设计的接口测试利器（功能媲美 Postman / Apifox）。支持完整 HTTP 请求方法、项目与多环境变量隔离、Headers/Params 键值配置、JSON/Form 多格式请求体与高亮语法解析，并支持一键生成及导出 cURL 命令行。
+HTTP 接口调试工具是一款专为 API 开发、后端联调与 Webhook 验证设计的专业接口测试利器。支持完整 HTTP 请求方法、项目与多环境变量隔离、Headers/Params 键值配置、JSON/Form 多格式请求体与高亮语法解析，并支持一键生成及导出 cURL 命令行。
 
 ---
 

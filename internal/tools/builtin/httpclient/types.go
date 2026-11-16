@@ -2,6 +2,8 @@ package httpclient
 
 // RequestPayload 描述从前端传入的 HTTP 请求参数。
 type RequestPayload struct {
+	Action             string         `json:"action,omitempty"`
+	RequestID          string         `json:"requestId,omitempty"`
 	Method             string         `json:"method"`
 	URL                string         `json:"url"`
 	QueryParams        []KeyValuePair `json:"queryParams"`

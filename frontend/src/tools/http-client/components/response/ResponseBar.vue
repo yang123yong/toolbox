@@ -7,6 +7,10 @@ defineProps({
     type: Object,
     default: null,
   },
+  runner: {
+    type: Object,
+    default: null,
+  },
   copySuccessMsg: {
     type: String,
     default: '',
@@ -41,6 +45,10 @@ const emit = defineEmits(['copy-text', 'download-response-body'])
           <span>{{ formatBytes(responseResult.bodyBytes) }}</span>
         </span>
       </template>
+      <span v-else-if="runner?.running" class="resp-running-text">
+        <IconBase name="refresh" :size="12" class="spin-icon" />
+        <span>正在请求中...</span>
+      </span>
       <span v-else class="resp-idle-text">未发送请求</span>
     </div>
 

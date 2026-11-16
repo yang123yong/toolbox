@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestHTTPClientTool_Info(t *testing.T) {
@@ -95,7 +96,7 @@ func TestHTTPClientTool_Run_POST_JSON(t *testing.T) {
 		Method:      "POST",
 		URL:         ts.URL,
 		BodyType:    "json",
-		RawBody:     `{"name":"apifox-test"}`,
+		RawBody:     `{"name":"http-test"}`,
 		AuthType:    "bearer",
 		BearerToken: "secret_token_123",
 	}
@@ -111,5 +112,62 @@ func TestHTTPClientTool_Run_POST_JSON(t *testing.T) {
 	}
 	if !res.Success || res.StatusCode != 201 {
 		t.Errorf("expected status 201, got %d (err: %s)", res.StatusCode, res.ErrorMessage)
+	}
+}
+
+func TestHTTPClientTool_Cancel(t *testing.T) {
+	blockCh := make(chan struct{})
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-blockCh
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer ts.Close()
+	defer close(blockCh)
+
+	tool := New()
+	reqID := "test_cancel_123"
+	payload := RequestPayload{
+		RequestID: reqID,
+		Method:    "GET",
+		URL:       ts.URL,
+	}
+	bytes, _ := json.Marshal(payload)
+
+	doneCh := make(chan *ResponseResult, 1)
+	errCh := make(chan error, 1)
+	go func() {
+		resAny, err := tool.Run(context.Background(), string(bytes))
+		if err != nil {
+			errCh <- err
+			return
+		}
+		doneCh <- resAny.(*ResponseResult)
+	}()
+
+	// 稍微等待请求发起并注册 CancelFunc
+	time.Sleep(50 * time.Millisecond)
+
+	// 发起取消
+	cancelPayload := RequestPayload{
+		Action:    "cancel",
+		RequestID: reqID,
+	}
+	cancelBytes, _ := json.Marshal(cancelPayload)
+	_, err := tool.Run(context.Background(), string(cancelBytes))
+	if err != nil {
+		t.Fatalf("unexpected cancel error: %v", err)
+	}
+
+	select {
+	case res := <-doneCh:
+		if res.Success {
+			t.Errorf("expected request to be canceled, got success")
+		}
+		if res.ErrorMessage != "请求已被用户取消" {
+			t.Errorf("expected '请求已被用户取消', got %q", res.ErrorMessage)
+		}
+	case err := <-errCh:
+		t.Fatalf("unexpected error: %v", err)
 	}
 }

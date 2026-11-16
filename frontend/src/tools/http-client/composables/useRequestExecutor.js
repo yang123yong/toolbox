@@ -5,6 +5,7 @@ export function useRequestExecutor({
   activeProject,
   runner,
   run,
+  reset,
   buildEffectiveRequestData,
   saveToStorage,
   showToast,
@@ -15,6 +16,7 @@ export function useRequestExecutor({
   const responseTab = ref('body') // 'body' | 'headers' | 'cookies' | 'timeline'
   const responseBodyView = ref('pretty') // 'pretty' | 'raw' | 'preview'
   const copySuccessMsg = ref('')
+  let activeRequestId = ''
 
   // 当前项目的请求历史记录 (按项目严格隔离)
   const currentProjectHistory = computed(() => {
@@ -60,7 +62,11 @@ export function useRequestExecutor({
       return
     }
 
+    const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)
+    activeRequestId = reqId
+
     const payload = {
+      requestId: reqId,
       method: currentReq.method,
       url: targetUrl,
       queryParams: eff.queryParams,
@@ -82,6 +88,10 @@ export function useRequestExecutor({
     }
 
     const res = await run(payload)
+    if (activeRequestId !== reqId) {
+      return
+    }
+    activeRequestId = ''
     if (res) {
       responseResult.value = res
 
@@ -112,6 +122,40 @@ export function useRequestExecutor({
         saveToStorage()
       }
     }
+  }
+
+  async function cancelRequest() {
+    if (!runner.running) return
+    const cancelId = activeRequestId
+    activeRequestId = ''
+
+    if (typeof reset === 'function') {
+      reset()
+    } else {
+      runner.running = false
+      runner.status = 'idle'
+      runner.statusText = '已取消'
+    }
+
+    try {
+      if (globalThis.window?.go?.main?.App?.RunTool) {
+        await window.go.main.App.RunTool('http-client', JSON.stringify({
+          action: 'cancel',
+          requestId: cancelId,
+        }))
+      }
+    } catch (err) {
+      console.warn('通知后端取消请求失败:', err)
+    }
+
+    responseResult.value = {
+      success: false,
+      errorMessage: '请求已由用户手动取消',
+      statusCode: 0,
+      statusText: 'Canceled',
+      timing: { totalDurationMs: 0 },
+    }
+    showToast('已取消请求', 'info')
   }
 
   function loadHistoryItem(item) {
@@ -177,6 +221,7 @@ export function useRequestExecutor({
     prettyFormattedBody,
     isImageResponse,
     sendRequest,
+    cancelRequest,
     loadHistoryItem,
     clearHistory,
     copyText,

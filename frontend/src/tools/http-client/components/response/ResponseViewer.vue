@@ -12,6 +12,14 @@ defineProps({
     type: Object,
     default: null,
   },
+  runner: {
+    type: Object,
+    default: null,
+  },
+  targetUrl: {
+    type: String,
+    default: '',
+  },
   responseTab: {
     type: String,
     required: true,
@@ -47,6 +55,7 @@ const emit = defineEmits([
   'update:responseBodyView',
   'copy-text',
   'download-response-body',
+  'cancel-request',
 ])
 </script>
 
@@ -54,6 +63,7 @@ const emit = defineEmits([
   <section class="response-container">
     <ResponseBar
       :response-result="responseResult"
+      :runner="runner"
       :copy-success-msg="copySuccessMsg"
       :get-status-badge-class="getStatusBadgeClass"
       :format-bytes="formatBytes"
@@ -95,7 +105,21 @@ const emit = defineEmits([
 
     <!-- 响应内容展示 -->
     <div class="response-body-wrapper">
-      <div v-if="!responseResult" class="response-empty-placeholder">
+      <!-- 发送中状态 -->
+      <div v-if="runner?.running" class="response-loading-placeholder">
+        <div class="loading-spinner-wrap">
+          <IconBase name="refresh" :size="32" class="spin-icon" />
+        </div>
+        <p class="loading-title">正在等待服务器响应...</p>
+        <p v-if="targetUrl" class="loading-subtitle font-mono">{{ targetUrl }}</p>
+        <button class="cancel-request-btn" type="button" title="点击或按 Esc 取消" @click="emit('cancel-request')">
+          <IconBase name="close" :size="12" />
+          <span>取消请求</span>
+        </button>
+      </div>
+
+      <!-- 未发送初始占位 -->
+      <div v-else-if="!responseResult" class="response-empty-placeholder">
         <div class="empty-icon-wrap">
           <IconBase name="send" :size="32" />
         </div>

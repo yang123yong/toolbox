@@ -12,7 +12,8 @@
     "test:database": "node test-db-client.mjs",
     "test:editor": "node --test tests/codeeditor.test.mjs",
     "test:archiver": "node --test tests/archiver.test.mjs",
-    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver",
+    "test:http": "node --test tests/httpclient.test.mjs",
+    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http",
     "check": "npm test && npm run build"
   },
   "dependencies": {

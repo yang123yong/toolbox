@@ -96,7 +96,7 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
         loadFirstApiNode()
       }
     } catch (err) {
-      console.error('加载本地 Apifox 数据失败:', err)
+      console.error('加载本地 HTTP 调试数据失败:', err)
       projects.value = [createDefaultProject()]
       activeProjectId.value = projects.value[0].id
       if (loadFirstApiNode) loadFirstApiNode()
@@ -116,7 +116,7 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
         writeStorage('http-client', STORAGE_ACTIVE_API_KEY, activeApiId)
       }
     } catch (err) {
-      console.warn('保存 Apifox 数据到本地异常，尝试清理历史记录释放空间:', err)
+      console.warn('保存 HTTP 调试数据到本地异常，尝试清理历史记录释放空间:', err)
       projects.value.forEach(p => {
         if (Array.isArray(p.history) && p.history.length > 10) {
           p.history = p.history.slice(0, 10)
@@ -213,7 +213,7 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${target.name}_apifox_${Date.now()}.json`
+    a.download = `${target.name}_http_${Date.now()}.json`
     a.click()
     URL.revokeObjectURL(url)
   }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -112,7 +113,7 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 	}
 
 	if req.Header.Get("User-Agent") == "" {
-		req.Header.Set("User-Agent", "Toolbox-HTTP-Client/1.0 (Apifox-Style)")
+		req.Header.Set("User-Agent", "Toolbox-HTTP-Client/1.0")
 	}
 
 	// 处理 Auth
@@ -207,9 +208,13 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 	resp, err := client.Do(req)
 	if err != nil {
 		timing.TotalDurationMs = time.Since(startOverall).Milliseconds()
+		errMsg := fmt.Sprintf("请求失败: %v", err)
+		if ctx.Err() == context.Canceled || errors.Is(err, context.Canceled) {
+			errMsg = "请求已被用户取消"
+		}
 		return &ResponseResult{
 			Success:      false,
-			ErrorMessage: fmt.Sprintf("请求失败: %v", err),
+			ErrorMessage: errMsg,
 			Timing:       timing,
 			ResolvedURL:  finalURL,
 		}, nil
@@ -221,9 +226,13 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 	const maxBodySize = 20 * 1024 * 1024
 	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxBodySize))
 	if err != nil {
+		errMsg := fmt.Sprintf("读取响应内容失败: %v", err)
+		if ctx.Err() == context.Canceled || errors.Is(err, context.Canceled) {
+			errMsg = "请求已被用户取消"
+		}
 		return &ResponseResult{
 			Success:      false,
-			ErrorMessage: fmt.Sprintf("读取响应内容失败: %v", err),
+			ErrorMessage: errMsg,
 			ResolvedURL:  finalURL,
 		}, nil
 	}

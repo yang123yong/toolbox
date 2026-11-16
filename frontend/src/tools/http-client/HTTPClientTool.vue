@@ -38,7 +38,7 @@ const emit = defineEmits(['back', 'open-doc'])
 const { copy } = useClipboard()
 const { showToast } = useToast()
 const { theme } = usePreferences()
-const { state: runner, run } = useToolRunner('http-client')
+const { state: runner, run, reset } = useToolRunner('http-client')
 
 // 确认弹窗统一状态
 const confirmModal = reactive({
@@ -202,6 +202,7 @@ const executorStore = useRequestExecutor({
   activeProject,
   runner,
   run,
+  reset,
   buildEffectiveRequestData,
   saveToStorage,
   showToast,
@@ -217,6 +218,7 @@ const {
   prettyFormattedBody,
   isImageResponse,
   sendRequest,
+  cancelRequest,
   loadHistoryItem,
   clearHistory,
   copyText,
@@ -249,6 +251,9 @@ function handleGlobalKeydown(e) {
   } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault()
     sendRequest()
+  } else if (e.key === 'Escape' && runner.running) {
+    e.preventDefault()
+    cancelRequest()
   }
 }
 
@@ -367,6 +372,7 @@ function handleBack() {
               @open-save-as-modal="openSaveAsModal"
               @open-curl-modal="openCurlModal"
               @send-request="sendRequest"
+              @cancel-request="cancelRequest"
               @open-env-modal="showEnvModal = true"
             />
 
@@ -393,11 +399,14 @@ function handleBack() {
               v-model:response-tab="responseTab"
               v-model:response-body-view="responseBodyView"
               :response-result="responseResult"
+              :runner="runner"
+              :target-url="resolvedFullURL || currentReq.url"
               :copy-success-msg="copySuccessMsg"
               :pretty-formatted-body="prettyFormattedBody"
               :is-image-response="isImageResponse"
               :get-status-badge-class="getStatusBadgeClass"
               :format-bytes="formatBytes"
+              @cancel-request="cancelRequest"
               @copy-text="copyText"
               @download-response-body="downloadResponseBody"
             />

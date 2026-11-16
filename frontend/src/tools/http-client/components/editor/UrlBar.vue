@@ -31,6 +31,7 @@ const emit = defineEmits([
   'open-save-as-modal',
   'open-curl-modal',
   'send-request',
+  'cancel-request',
   'open-env-modal',
 ])
 </script>
@@ -95,18 +96,27 @@ const emit = defineEmits([
         />
       </div>
 
-      <!-- 发送按钮 (Send Button) -->
+      <!-- 发送/取消按钮 (Send / Cancel Button) -->
       <button
+        v-if="runner.running"
+        class="send-btn cancel-btn"
+        title="取消当前请求 (Esc)"
+        type="button"
+        @click="emit('cancel-request')"
+      >
+        <span class="send-loading-state">
+          <IconBase name="close" :size="13" />
+          <span>取消</span>
+        </span>
+      </button>
+      <button
+        v-else
         class="send-btn"
-        :disabled="runner.running"
         title="发送请求 (Enter / Ctrl+Enter)"
+        type="button"
         @click="emit('send-request')"
       >
-        <span v-if="runner.running" class="send-loading-state">
-          <IconBase name="refresh" :size="14" class="send-spinner-svg" />
-          <span>发送中...</span>
-        </span>
-        <span v-else class="send-normal-state">
+        <span class="send-normal-state">
           <IconBase name="send" :size="13" />
           <span>发送</span>
         </span>

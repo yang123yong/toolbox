@@ -113,7 +113,7 @@ export function createDefaultProject() {
               { key: 'Content-Type', value: 'application/json', enabled: true, desc: '' },
             ],
             bodyType: 'json',
-            rawBody: JSON.stringify({ name: 'Toolbox Apifox', version: '1.0.0', author: 'Go + Vue' }, null, 2),
+            rawBody: JSON.stringify({ name: 'Toolbox HTTP Client', version: '1.0.0', author: 'Go + Vue' }, null, 2),
             formData: [],
             urlEncodedData: [],
             authType: 'bearer',

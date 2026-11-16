@@ -324,6 +324,15 @@
   border-color: #cbd5e1;
 }
 
+.apifox-container.theme-light .loading-spinner-wrap {
+  background: #e0f2fe;
+  border-color: #bae6fd;
+}
+
+.apifox-container.theme-light .loading-title {
+  color: #334155;
+}
+
 .apifox-container.theme-light .empty-icon-svg {
   color: #0284c7;
 }
