@@ -221,7 +221,7 @@ test('notepad modals open and handle actions safely with or without flushSave', 
 
 test('hidden tools survive initialization while truly new tools appear', async () => {
   storage.clear()
-  storage.set('toolbox.preferences.visible_tools_v3', JSON.stringify(['a']))
+  storage.set('toolbox.preferences.visible_tools_v4', JSON.stringify(['a']))
   const {usePreferences} = await import('../src/composables/usePreferences.js')
   const preferences = usePreferences()
   preferences.prune(['a','b']); await nextTick()

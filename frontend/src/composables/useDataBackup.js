@@ -33,7 +33,7 @@ export const STORAGE_KEYS = {
   PREF_THEME: 'toolbox.preferences.theme',
   PREF_FAVORITES: 'toolbox.preferences.favorites',
   PREF_RECENT: 'toolbox.preferences.recent',
-  PREF_VISIBLE_TOOLS: 'toolbox.preferences.visible_tools_v3',
+  PREF_VISIBLE_TOOLS: 'toolbox.preferences.visible_tools_v4',
   PREF_KNOWN_TOOLS: 'toolbox.preferences.known_tools_v1',
   PREF_COMPACT_HEADER: 'toolbox.preferences.compact_header',
   NAV_COLLAPSED: 'toolbox.nav.collapsed',
