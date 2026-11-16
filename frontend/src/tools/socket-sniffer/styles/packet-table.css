@@ -1,0 +1,130 @@
+/* packet-table.css: 网络抓包数据包列表表格与协议色标样式 */
+/* 2. 上半部分：抓包数据表格 */
+.iptool-upper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 120px;
+  max-height: calc(50% - 15px);
+  border-bottom: 1px solid #333f52;
+  overflow: hidden;
+}
+
+.iptool-container .table-tools{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  background: #1f2735;
+  border-bottom: 1px solid #2d3748;
+}
+
+.iptool-container .quick-search{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iptool-container .search-input{
+  background: #141a24;
+  border: 1px solid #333f52;
+  border-radius: 4px;
+  padding: 3px 8px;
+  color: #e2e8f0;
+  font-size: 12px;
+  width: 260px;
+}
+
+.iptool-container .autoscroll-toggle{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.iptool-container .packet-table-wrapper{
+  flex: 1;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.iptool-container .packet-table{
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.iptool-container .packet-table th{
+  position: sticky;
+  top: 0;
+  background: #252d3d;
+  color: #94a3b8;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-bottom: 1px solid #3b485e;
+  border-right: 1px solid #2d3748;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.iptool-container .packet-row{
+  border-bottom: 1px solid #283244;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.iptool-container .packet-row:hover{
+  background: #2a3547;
+}
+
+.iptool-container .packet-row.active{
+  background: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+
+.iptool-container .packet-row.active td{
+  color: #ffffff !important;
+}
+
+.iptool-container .packet-table td{
+  padding: 4px 8px;
+  white-space: nowrap;
+  border-right: 1px solid #283244;
+}
+
+/* 协议标签色系 */
+.proto-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.iptool-container .proto-tag.tcp{
+  background: rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
+}
+
+.iptool-container .proto-tag.udp{
+  background: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+}
+
+.iptool-container .proto-tag.icmp{
+  background: rgba(245, 158, 11, 0.25);
+  color: #fcd34d;
+}
+
+.iptool-container .empty-tip{
+  padding: 40px;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+}
+

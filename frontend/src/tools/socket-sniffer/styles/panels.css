@@ -1,0 +1,259 @@
+/* panels.css: 网络抓包详情双栏联动面板样式 */
+@import './hexdump.css';
+
+/* 3. 中间导航/概要条 */
+.iptool-middle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 12px;
+  background: var(--bg-header, #252d3d);
+  border-top: 1px solid var(--border, #333f52);
+  border-bottom: 1px solid var(--border, #333f52);
+  color: var(--text, #e2e8f0);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.iptool-container .middle-nav{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.iptool-container .nav-btn{
+  padding: 2px 8px;
+  background: var(--bg-card, #1a202c);
+  border: 1px solid var(--border, #3b485e);
+  color: var(--text, #cbd5e1);
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.iptool-container .nav-btn:hover{
+  background: #2d3748;
+}
+
+.iptool-container .middle-sep{
+  color: #475569;
+  margin: 0 4px;
+}
+
+.iptool-container .middle-summary{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: #93c5fd;
+}
+
+.iptool-container .middle-summary:hover .summary-text{
+  text-decoration: underline;
+}
+
+.iptool-container .copy-tip{
+  color: #4ade80;
+  font-size: 11px;
+}
+
+.iptool-container .middle-views{
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.iptool-container .view-checkbox{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+/* 4. 下半部分：双栏联动详情 */
+.iptool-lower {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.iptool-container .protocol-tree-panel{
+  flex: 1;
+  min-width: 320px;
+  min-height: 0;
+  border-right: 1px solid #333f52;
+  display: flex;
+  flex-direction: column;
+  background: #1a202c;
+  overflow: hidden;
+}
+
+.iptool-container .hexdump-panel{
+  flex: 1.2;
+  min-width: 380px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #161b22;
+  overflow: hidden;
+}
+
+.iptool-container .hexdump-section{
+  flex: 1.2;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid #2d3748;
+  overflow: hidden;
+}
+
+.iptool-container .payload-section{
+  flex: 1;
+  min-height: 0;
+  max-height: 220px;
+  display: flex;
+  flex-direction: column;
+  background: #181f2a;
+  overflow: hidden;
+}
+
+.iptool-container .panel-header{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  background: #202736;
+  border-bottom: 1px solid #2d3748;
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.iptool-container .payload-header{
+  background: #1f2736;
+}
+
+.iptool-container .payload-header-left{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iptool-container .payload-badge{
+  background: #0369a1;
+  color: #e0f2fe;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.iptool-container .payload-header-right{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iptool-container .payload-format-tabs{
+  display: flex;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.iptool-container .format-btn{
+  padding: 2px 8px;
+  background: #1e293b;
+  border: none;
+  color: #94a3b8;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.1s;
+}
+
+.iptool-container .format-btn:hover{
+  color: #e2e8f0;
+}
+
+.iptool-container .format-btn.active{
+  background: #0284c7;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.iptool-container .copy-data-btn{
+  padding: 2px 10px;
+  background: #16a34a;
+  border: 1px solid #22c55e;
+  color: #ffffff;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.iptool-container .copy-data-btn:hover:not(:disabled){
+  background: #15803d;
+}
+
+.iptool-container .copy-data-btn:disabled{
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.iptool-container .copy-success-icon{
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.iptool-container .payload-content{
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 6px;
+  background: #141a24;
+  overflow: hidden;
+}
+
+.iptool-container .payload-textarea{
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  color: #e2e8f0;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.iptool-container .payload-textarea::placeholder{
+  color: #475569;
+}
+
+.iptool-container .header-highlight-info{
+  color: #38bdf8;
+  font-size: 11px;
+}
+
+.iptool-container .tree-content, .iptool-container .hexdump-content{
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 10px;
+}
+
+.iptool-container .tree-empty, .iptool-container .hexdump-empty{
+  padding: 30px;
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+}
+

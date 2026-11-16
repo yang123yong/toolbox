@@ -1,0 +1,195 @@
+/* toolbar.css: 网络抓包工具顶部操作栏与控制按钮样式 */
+/* 1. 顶部操作栏 */
+.iptool-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: #252d3d;
+  border-bottom: 1px solid #333f52;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.iptool-container .toolbar-left, .iptool-container .toolbar-right{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.iptool-container .action-btn{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid #3b485e;
+  border-radius: 4px;
+  background: #2a3447;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.iptool-container .action-btn:hover:not(:disabled){
+  background: #344259;
+  border-color: #4a5c78;
+}
+
+.iptool-container .action-btn:disabled{
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.iptool-container .start-btn{
+  background: #1e4620;
+  border-color: #2e7d32;
+  color: #a5d6a7;
+}
+
+.iptool-container .start-btn:hover:not(:disabled){
+  background: #27592a;
+  border-color: #388e3c;
+}
+
+.iptool-container .stop-btn{
+  background: #4a1e1e;
+  border-color: #c62828;
+  color: #ef9a9a;
+}
+
+.iptool-container .stop-btn:hover:not(:disabled){
+  background: #5c2424;
+}
+
+.iptool-container .clear-btn {
+  position: relative;
+  right: auto;
+}
+
+.iptool-container .filter-btn{
+  position: relative;
+}
+
+.iptool-container .active-badge{
+  background: #2563eb;
+  color: #fff;
+  border-radius: 10px;
+  font-size: 11px;
+  padding: 1px 6px;
+  font-weight: bold;
+}
+
+.iptool-container .divider{
+  width: 1px;
+  height: 20px;
+  background: #3b485e;
+  margin: 0 4px;
+}
+
+.iptool-container .nic-selector{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.iptool-container .nic-select{
+  padding: 4px 8px;
+  background: #1a202c;
+  color: #e2e8f0;
+  border: 1px solid #3b485e;
+  border-radius: 4px;
+  font-size: 12px;
+  max-width: 220px;
+}
+
+.iptool-container .mock-btn{
+  padding: 4px 10px;
+  background: #2d3748;
+  border: 1px dashed #4a5568;
+  color: #90cdf4;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.iptool-container .mock-btn:hover{
+  background: #374151;
+  border-color: #60a5fa;
+}
+
+.iptool-container .admin-notice{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(234, 179, 8, 0.15);
+  border: 1px solid rgba(234, 179, 8, 0.3);
+  color: #fde047;
+}
+
+.iptool-container .admin-notice.clickable{
+  cursor: pointer;
+  background: rgba(2, 132, 199, 0.2);
+  border-color: rgba(2, 132, 199, 0.5);
+  color: #38bdf8;
+  transition: all 0.15s;
+}
+
+.iptool-container .admin-notice.clickable:hover{
+  background: rgba(2, 132, 199, 0.35);
+  transform: translateY(-1px);
+}
+
+.iptool-container .admin-active{
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.3);
+  color: #86efac;
+}
+
+/* 错误横幅 */
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #451a1a;
+  color: #fca5a5;
+  padding: 6px 14px;
+  font-size: 12px;
+  border-bottom: 1px solid #7f1d1d;
+}
+
+.iptool-container .admin-elevate-btn{
+  background: #0284c7;
+  border: 1px solid #0ea5e9;
+  color: #ffffff;
+  border-radius: 3px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.iptool-container .admin-elevate-btn:hover{
+  background: #0369a1;
+}
+
+.iptool-container .ghost-link{
+  background: none;
+  border: 1px solid #f87171;
+  color: #fecaca;
+  border-radius: 3px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+

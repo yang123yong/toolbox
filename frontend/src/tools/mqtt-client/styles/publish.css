@@ -1,0 +1,153 @@
+/* publish.css: MQTT 客户端消息发布面板与负载编辑器样式 */
+/* 消息发布面板 */
+.publish-panel-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mqtt-tool-container .publish-header{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mqtt-tool-container .pub-topic-group{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.mqtt-tool-container .pub-label{
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.mqtt-tool-container .pub-topic-input{
+  flex: 1;
+  font-size: 12px;
+}
+
+.mqtt-tool-container .pub-options-group{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mqtt-tool-container .pub-option-item{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mqtt-tool-container .opt-label{
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.mqtt-tool-container .select-sm{
+  font-size: 11px;
+  padding: 3px 6px;
+}
+
+.mqtt-tool-container .retain-opt{
+  font-size: 11px;
+}
+
+.mqtt-tool-container .pub-format-group{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mqtt-tool-container .publish-editor-area{
+  width: 100%;
+}
+
+.mqtt-tool-container .payload-textarea{
+  width: 100%;
+  font-size: 12px;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 70px;
+}
+
+.mqtt-tool-container .publish-footer{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.mqtt-tool-container .auto-pub-config{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mqtt-tool-container .auto-pub-status{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.mqtt-tool-container .pulse-indicator{
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+  animation: pulse 1s infinite alternate;
+}
+
+@keyframes pulse {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+
+.mqtt-tool-container .auto-pub-inputs{
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mqtt-tool-container .field-xs{
+  width: 60px;
+  font-size: 11px;
+  padding: 2px 4px;
+  text-align: center;
+}
+
+.mqtt-tool-container .publish-action-group{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.mqtt-tool-container .shortcut-tip{
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.mqtt-tool-container .btn-publish{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  font-weight: 600;
+}
+

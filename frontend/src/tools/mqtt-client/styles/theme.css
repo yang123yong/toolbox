@@ -1,0 +1,124 @@
+/* theme.css: MQTT 客户端现代浅色主题保障适配样式 */
+/* ==========================================================================
+   浅色主题保障体系 (html[data-theme="light"])
+   ========================================================================== */
+html[data-theme="light"] .mqtt-tool-container .top-card,
+html[data-theme="light"] .mqtt-tool-container .sidebar-subs-card,
+html[data-theme="light"] .mqtt-tool-container .flow-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme="light"] .mqtt-tool-container .broker-input-group,
+html[data-theme="light"] .mqtt-tool-container .client-id-group,
+html[data-theme="light"] .mqtt-tool-container .input-with-unit,
+html[data-theme="light"] .mqtt-tool-container .filter-topic-input,
+html[data-theme="light"] .mqtt-tool-container .search-input-wrap .field-sm,
+html[data-theme="light"] .mqtt-tool-container .publish-topic-input,
+html[data-theme="light"] .mqtt-tool-container .payload-textarea,
+html[data-theme="light"] .modal-backdrop .field-input {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.15);
+  color: #0f172a;
+}
+
+html[data-theme="light"] .mqtt-tool-container .client-id-input {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .mqtt-tool-container .btn-random-id {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #0f172a;
+}
+html[data-theme="light"] .mqtt-tool-container .btn-random-id:hover:not(:disabled) {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+html[data-theme="light"] .mqtt-tool-container .btn-random-id:disabled {
+  opacity: 0.35;
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+html[data-theme="light"] .mqtt-tool-container .msg-bubble-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+html[data-theme="light"] .mqtt-tool-container .msg-bubble-card.sys {
+  background: rgba(245, 158, 11, 0.06);
+  border-color: rgba(245, 158, 11, 0.25);
+  border-left-color: #d97706;
+}
+html[data-theme="light"] .mqtt-tool-container .msg-bubble-card.rx {
+  border-left-color: #16a34a;
+}
+html[data-theme="light"] .mqtt-tool-container .msg-bubble-card.tx {
+  border-left-color: #2563eb;
+}
+
+html[data-theme="light"] .mqtt-tool-container .btn-msg-action {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.15);
+  color: #0f172a;
+  font-weight: 500;
+}
+html[data-theme="light"] .mqtt-tool-container .btn-msg-action:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .mqtt-tool-container .format-mini-group {
+  border-color: rgba(15, 23, 42, 0.15);
+  background: #f8fafc;
+}
+html[data-theme="light"] .mqtt-tool-container .format-mini-group button {
+  color: #475569;
+}
+html[data-theme="light"] .mqtt-tool-container .format-mini-group button:hover {
+  color: #0f172a;
+}
+html[data-theme="light"] .mqtt-tool-container .format-mini-group button.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .mqtt-tool-container .payload-content {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+
+html[data-theme="light"] .modal-backdrop .modal-card {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.15);
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.15);
+}
+html[data-theme="light"] .modal-backdrop .modal-header,
+html[data-theme="light"] .modal-backdrop .modal-footer {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+html[data-theme="light"] .modal-backdrop .modal-footer {
+  background: #f8fafc;
+}
+html[data-theme="light"] .modal-backdrop .qos-radio-label {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.15);
+  color: #334155;
+}
+html[data-theme="light"] .modal-backdrop .qos-radio-label.active {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
+html[data-theme="light"] .modal-backdrop .color-pick-circle {
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+html[data-theme="light"] .modal-backdrop .color-pick-circle.selected {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb, 0 2px 6px rgba(15, 23, 42, 0.15) !important;
+}

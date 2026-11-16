@@ -1,0 +1,67 @@
+/* base.css: 网络抓包工具基础容器与状态栏样式 */
+/* 容器全屏弹性布局 */
+.iptool-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  background: #1e2430;
+  color: #e2e8f0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* 等宽字体类 */
+.font-mono {
+  font-family: "JetBrains Mono", "Consolas", "Courier New", monospace;
+}
+
+
+/* 5. 底部状态栏 */
+.iptool-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  background: #252d3d;
+  border-top: 1px solid #333f52;
+  font-size: 11px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.iptool-container .status-left, .iptool-container .status-right{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.iptool-container .status-indicator{
+  color: #64748b;
+  font-size: 14px;
+}
+
+.iptool-container .status-indicator.active{
+  color: #22c55e;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 0.5; }
+  50% { opacity: 1; }
+  100% { opacity: 0.5; }
+}
+
+.iptool-container .status-nic-tag{
+  background: #1e293b;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: #38bdf8;
+}
+
+.iptool-container .stat-item b{
+  color: #e2e8f0;
+}
+

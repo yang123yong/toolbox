@@ -1,0 +1,148 @@
+/* modals.css: MQTT 客户端主题订阅与参数配置弹窗样式 */
+/* 模态框 (Modal) */
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(2px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-backdrop .modal-card{
+  width: 440px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalIn 0.2s ease-out;
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.modal-backdrop .modal-header{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-backdrop .modal-header h3{
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.modal-backdrop .modal-close-btn{
+  background: transparent;
+  border: none;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--text-dim);
+}
+.modal-backdrop .modal-close-btn:hover{ color: var(--text-main); }
+
+.modal-backdrop .modal-body{
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mqtt-tool-container .form-item{
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mqtt-tool-container .form-hint{
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.mqtt-tool-container .form-hint code{
+  background: var(--bg-main);
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+.modal-backdrop .qos-selector-row{
+  display: flex;
+  gap: 8px;
+}
+
+.modal-backdrop .qos-radio-label{
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.modal-backdrop .qos-radio-label.active{
+  border-color: var(--accent);
+  background: var(--bg-hover);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.modal-backdrop .color-palette-row{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.modal-backdrop .color-pick-circle{
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  outline: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+}
+.modal-backdrop .color-pick-circle:hover{
+  transform: scale(1.18);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.modal-backdrop .color-pick-circle.selected{
+  transform: scale(1.15);
+  box-shadow: 0 0 0 2px var(--bg-panel, #1e222b), 0 0 0 4px var(--accent, #58a6ff), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.modal-backdrop .color-check-icon{
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+  pointer-events: none;
+}
+
+.modal-backdrop .modal-footer{
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-main);
+}
+

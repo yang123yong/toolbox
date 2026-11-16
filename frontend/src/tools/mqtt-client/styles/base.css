@@ -1,0 +1,132 @@
+/* base.css: MQTT 客户端基础容器布局、分栏框架与通用控件样式 */
+/* MQTT 客户端独立样式表：命名空间隔离于 .mqtt-tool-container，包含深浅双主题色盘与高对比度适配 */
+.mqtt-tool-container,
+.modal-backdrop {
+  --text-main: var(--text, #eaf0f7);
+  --bg-main: var(--bg-input, var(--bg, #16202e));
+}
+
+html[data-theme="light"] .mqtt-tool-container,
+html[data-theme="light"] .modal-backdrop {
+  --text-main: #090d16;
+  --bg-main: #f8fafc;
+}
+
+.mqtt-tool-container{
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+
+/* 主体分栏布局 */
+.main-body-layout {
+  display: flex;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+
+/* 基础通用控件样式 (命名空间约束) */
+.mqtt-tool-container .field-input, .mqtt-tool-container .field-select, .mqtt-tool-container .field-textarea,
+.modal-backdrop .field-input, .modal-backdrop .field-select, .modal-backdrop .field-textarea {
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: var(--text-main);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.mqtt-tool-container .field-input:focus, .mqtt-tool-container .field-select:focus, .mqtt-tool-container .field-textarea:focus,
+.modal-backdrop .field-input:focus, .modal-backdrop .field-select:focus, .modal-backdrop .field-textarea:focus {
+  border-color: var(--accent);
+}
+
+.mqtt-tool-container .btn-primary{
+  background: var(--accent);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition: opacity 0.15s ease;
+}
+.mqtt-tool-container .btn-primary:hover:not(:disabled){ opacity: 0.9; }
+.mqtt-tool-container .btn-primary:disabled{ opacity: 0.5; cursor: not-allowed; }
+
+.mqtt-tool-container .btn-secondary{
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.15s ease;
+}
+.mqtt-tool-container .btn-secondary:hover:not(:disabled){
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mqtt-tool-container .btn-danger{
+  background: #f85149;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+.mqtt-tool-container .btn-danger:hover{ opacity: 0.9; }
+
+.mqtt-tool-container .btn-subtle{
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: 4px;
+  padding: 2px 6px;
+  cursor: pointer;
+  font-size: 11px;
+}
+.mqtt-tool-container .btn-subtle:hover{
+  color: var(--text-main);
+  border-color: var(--text-dim);
+}
+
+.mqtt-tool-container .btn-sm{
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.mqtt-tool-container .loading-spinner{
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  border-top-color: #ffffff;
+  animation: spin 0.8s linear infinite;
+  margin-right: 4px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+/* 双重反馈：旋转动效 */
+.spin-rotate {
+  animation: mqtt-spin 0.65s linear infinite !important;
+}
+
+@keyframes mqtt-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+

@@ -1,0 +1,181 @@
+/* hexdump.css: 十六进制 Hex Dump 交互表格与协议树样式 */
+/* 协议树样式 (经典 Win32 树视图风骨) */
+.tree-item {
+  margin-bottom: 3px;
+}
+
+.iptool-container .tree-node-header{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #cbd5e1;
+  transition: background 0.1s, color 0.1s;
+}
+
+.iptool-container .tree-node-header:hover{
+  background: #2d3748;
+  color: #60a5fa;
+}
+
+.iptool-container .tree-node-header.selected, 
+.iptool-container .child-header.selected, 
+.iptool-container .tree-subchild-header.selected{
+  background: #1e3a8a !important;
+  color: #93c5fd !important;
+  font-weight: 600;
+}
+
+.iptool-container .tree-expander{
+  font-family: monospace;
+  color: #94a3b8;
+  font-weight: bold;
+  font-size: 11px;
+  user-select: none;
+}
+
+.iptool-container .tree-node-label{
+  font-weight: 500;
+}
+
+.iptool-container .tree-children{
+  padding-left: 18px;
+  border-left: 1px dashed #334155;
+  margin-left: 8px;
+}
+
+.iptool-container .tree-child-item{
+  margin: 2px 0;
+}
+
+.iptool-container .child-header{
+  font-size: 12px;
+}
+
+.iptool-container .tree-dot{
+  color: #64748b;
+  font-weight: bold;
+}
+
+.iptool-container .tree-child-label{
+  color: #cbd5e1;
+}
+
+.iptool-container .tree-subchildren{
+  padding-left: 16px;
+  border-left: 1px dashed #334155;
+  margin-left: 6px;
+}
+
+.iptool-container .tree-subchild-header{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  font-size: 11px;
+  color: #94a3b8;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background 0.1s, color 0.1s;
+}
+
+.iptool-container .tree-subchild-header:hover{
+  background: #252e40;
+  color: #38bdf8;
+}
+
+/* Hex Dump 交互表格 */
+.hexdump-table {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.iptool-container .dump-row{
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 1px 0;
+}
+
+.iptool-container .dump-offset{
+  color: #64748b;
+  width: 48px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.iptool-container .dump-hex-col{
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 14px;
+}
+
+.iptool-container .hex-byte{
+  display: inline-block;
+  width: 20px;
+  text-align: center;
+  color: #cbd5e1;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background 0.08s, color 0.08s;
+}
+
+.iptool-container .hex-byte:hover:not(.empty){
+  background: #334155;
+  color: #ffffff;
+}
+
+.iptool-container .hex-gap{
+  width: 8px;
+}
+
+.iptool-container .dump-ascii-col{
+  display: flex;
+  align-items: center;
+}
+
+.iptool-container .ascii-fence{
+  color: #475569;
+  user-select: none;
+}
+
+.iptool-container .ascii-char{
+  display: inline-block;
+  width: 8.5px;
+  text-align: center;
+  color: #94a3b8;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background 0.08s, color 0.08s;
+}
+
+.iptool-container .ascii-char:hover:not(.empty){
+  background: #334155;
+  color: #ffffff;
+}
+
+/* 核心联动高亮样式：醒目蓝色背景与白色文本 */
+.hex-byte.highlighted {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  box-shadow: 0 0 3px rgba(2, 132, 199, 0.6);
+}
+
+.iptool-container .ascii-char.highlighted{
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.iptool-container .hex-byte.empty, .iptool-container .ascii-char.empty{
+  visibility: hidden;
+  pointer-events: none;
+}
+
