@@ -29,20 +29,26 @@
   cursor: pointer;
   user-select: none;
   transition: background-color 0.15s ease, color 0.15s ease;
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 60px;
+  padding: 6px 14px 6px 10px;
   box-sizing: border-box;
+  white-space: nowrap;
 }
 .col-header .col-title {
   display: inline-flex;
   align-items: center;
-  max-width: calc(100% - 16px);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
+  gap: 4px;
+}
+.col-header.has-custom-width {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.col-header.has-custom-width .col-title {
+  max-width: calc(100% - 14px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .col-filler {
   width: auto !important;
@@ -73,12 +79,18 @@
 }
 .pk-badge {
   font-size: 11px;
-  margin-right: 2px;
+  margin-right: 3px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
 }
 .sort-icon {
   font-size: 10px;
-  margin-left: 4px;
+  margin-left: 3px;
   color: #3b82f6;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
 }
 
 .db-data-table tbody tr:hover {
@@ -94,7 +106,7 @@
   cursor: cell;
   position: relative;
   user-select: text;
-  max-width: 320px;
+  max-width: 360px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -22,7 +22,7 @@ const props = defineProps({
   addNewDraftRow: { type: Function, required: true },
 })
 
-const DEFAULT_MAX_COL_WIDTH = 320
+const DEFAULT_MAX_COL_WIDTH = 360
 
 function getColStyle(col) {
   const customW = props.tableColWidths[`${props.currentTab.id}_${col}`]
@@ -34,6 +34,7 @@ function getColStyle(col) {
     }
   }
   return {
+    minWidth: '60px',
     maxWidth: `${DEFAULT_MAX_COL_WIDTH}px`,
   }
 }
@@ -67,8 +68,12 @@ function isBitField(col, tab) {
             v-for="col in getDisplayedColumns(currentTab)"
             :key="col"
             class="col-header resizable-th"
-            :class="{ sorted: currentTab.sortCol === col }"
+            :class="{
+              sorted: currentTab.sortCol === col,
+              'has-custom-width': !!tableColWidths[`${currentTab.id}_${col}`],
+            }"
             :style="getColStyle(col)"
+            :title="currentTab.columnComments?.[col] ? `${col} (${currentTab.columnComments[col]})` : col"
             @click="handleSort(currentTab, col)"
           >
             <span class="col-title">
