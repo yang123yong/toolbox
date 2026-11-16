@@ -1,4 +1,4 @@
-<!-- CodeEditorTool.vue: 代码与文件编辑器 (Notepad++) 主组件 -->
+<!-- CodeEditorTool.vue: 代码与文件编辑器主组件 -->
 <script setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
@@ -153,6 +153,9 @@ function handleKeyDown(e) {
 
   // 必须按住 Ctrl 或 Meta (Cmd)
   if (!e.ctrlKey && !e.metaKey) return
+
+  // 如果事件已经被 CodeMirror 内部 keymap 处理过 (e.defaultPrevented)，避免重复触发
+  if (e.defaultPrevented) return
 
   const key = e.key.toLowerCase()
   if (key === 's') {

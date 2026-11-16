@@ -111,3 +111,41 @@ test('code editor prompts modal on closing dirty tab and can discard or save', a
   assert.equal(editor.unsavedModal.value.visible, false)
 })
 
+test('saving new blank document triggers save-as once and blocks concurrent duplicate popups', async () => {
+  let selectSavePathCount = 0
+  let saveFileCount = 0
+
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'select-save-path') {
+      selectSavePathCount++
+      return { filePath: 'C:/docs/custom-name.js' }
+    }
+    if (payload.action === 'save-file') {
+      saveFileCount++
+      return { path: payload.filePath, size: payload.content.length, modTime: '2026-11-12 14:00:00' }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const tab = editor.activeTab.value
+  assert.equal(tab.isNew, true)
+  editor.updateTabContent(tab.id, 'const a = 1;')
+
+  // 模拟并发调用 saveActiveFile（如 Ctrl+S 被 CodeMirror 与 window 双重捕获）
+  const [res1, res2] = await Promise.all([
+    editor.saveActiveFile(),
+    editor.saveActiveFile(),
+  ])
+
+  assert.equal(res1, true)
+  assert.equal(res2, false) // 并发调用被 isSaving 守卫拦截
+  assert.equal(selectSavePathCount, 1) // 另存为弹窗仅弹出一次
+  assert.equal(saveFileCount, 1)
+  assert.equal(tab.isNew, false)
+  assert.equal(tab.name, 'custom-name.js')
+  assert.equal(tab.filePath, 'C:/docs/custom-name.js')
+  assert.equal(tab.language, 'javascript')
+  assert.equal(tab.isDirty, false)
+})
+

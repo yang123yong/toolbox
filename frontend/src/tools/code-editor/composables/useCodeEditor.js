@@ -233,7 +233,10 @@ export function useCodeEditor(runner) {
   }
 
   // 4. 保存当前文件
+  let isSaving = false
+
   async function saveActiveFile() {
+    if (isSaving) return false
     const tab = activeTab.value
     if (!tab) return false
 
@@ -242,6 +245,7 @@ export function useCodeEditor(runner) {
       return await saveActiveFileAs()
     }
 
+    isSaving = true
     try {
       setStatus(`正在保存 ${tab.name}...`, 'running')
       const resRaw = await callRunTool(
@@ -265,14 +269,18 @@ export function useCodeEditor(runner) {
     } catch (err) {
       setStatus(err.message || '保存文件失败', 'error')
       return false
+    } finally {
+      isSaving = false
     }
   }
 
   // 5. 另存为
   async function saveActiveFileAs() {
+    if (isSaving) return false
     const tab = activeTab.value
     if (!tab) return false
 
+    isSaving = true
     try {
       setStatus('请在弹出的系统对话框中选择保存位置...', 'running')
       const selRaw = await callRunTool(
@@ -320,6 +328,8 @@ export function useCodeEditor(runner) {
     } catch (err) {
       setStatus(err.message || '另存为失败', 'error')
       return false
+    } finally {
+      isSaving = false
     }
   }
 

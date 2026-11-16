@@ -44,11 +44,11 @@ func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          ToolID,
 		Name:        "代码与文件编辑器",
-		Description: "通用轻量级多标签代码与文本编辑器（对标 Notepad++）：支持打开编辑本机任意文件、GBK/UTF-8 智能编码转换、换行符转换、语法高亮与正则查找替换",
+		Description: "通用轻量级多标签代码与文本编辑器：支持打开编辑本机任意文件、GBK/UTF-8 智能编码转换、换行符转换、语法高亮与正则查找替换",
 		Category:    tools.CatText,
-		Tags:        []string{"Notepad++", "编辑器", "代码", "文本", "打开文件", "GBK", "语法高亮", "查找替换", "开发辅助"},
+		Tags:        []string{"编辑器", "代码", "文本", "打开文件", "GBK", "语法高亮", "查找替换", "开发辅助"},
 		Keywords: []string{
-			"editor", "code", "notepad", "text", "gbk", "utf8", "crlf", "lf", "syntax",
+			"editor", "code", "text", "gbk", "utf8", "crlf", "lf", "syntax",
 			"代码编辑器", "记事本", "打开文件", "文本编辑", "语法高亮", "编码转换",
 		},
 		Icon:     "code",
