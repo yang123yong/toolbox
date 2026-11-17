@@ -3,7 +3,7 @@
   <div
     class="conn-node-wrap"
     :class="{
-      'is-expanded': getConnState(conn.id).expanded,
+      'is-expanded': isConnExpanded ? isConnExpanded(conn.id) : getConnState(conn.id).expanded,
       'is-active': activeConnId === conn.id,
     }"
   >
@@ -17,7 +17,7 @@
       }"
       @click="toggleConnExpand(conn)"
     >
-      <span class="expand-arrow" :class="{ open: getConnState(conn.id).expanded }">
+      <span class="expand-arrow" :class="{ open: isConnExpanded ? isConnExpanded(conn.id) : getConnState(conn.id).expanded }">
         <IconBase name="chevron" :size="10" />
       </span>
 
@@ -26,7 +26,13 @@
         <IconBase v-else name="database" :size="14" />
       </span>
 
-      <span class="conn-name" :title="conn.name">{{ conn.name }}</span>
+      <span
+        v-if="connectionFilter"
+        class="conn-name"
+        :title="conn.name"
+        v-html="highlightMatch(conn.name, connectionFilter)"
+      ></span>
+      <span v-else class="conn-name" :title="conn.name">{{ conn.name }}</span>
 
       <span
         class="status-dot"
@@ -96,15 +102,17 @@
 
     <!-- 连接子节点（展开数据库与表） -->
     <div
-      v-if="getConnState(conn.id).expanded && getConnState(conn.id).isConnected"
+      v-if="(isConnExpanded ? isConnExpanded(conn.id) : getConnState(conn.id).expanded) && getConnState(conn.id).isConnected"
       class="conn-children"
     >
       <SidebarDatabaseItem
-        v-for="dbName in getConnState(conn.id).databases"
+        v-for="dbName in (getFilteredDatabases ? getFilteredDatabases(conn.id) : getConnState(conn.id).databases)"
         :key="dbName"
         :conn="conn"
         :db-name="dbName"
+        :connection-filter="connectionFilter"
         :conn-state="getConnState(conn.id)"
+        :filtered-tables="getFilteredTables ? getFilteredTables(conn.id, dbName) : null"
         :is-db-expanded="isDbExpanded"
         :is-db-active="isDbActive"
         :is-table-active="isTableActive"
@@ -125,12 +133,17 @@
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 import SidebarDatabaseItem from './SidebarDatabaseItem.vue'
+import { highlightMatch } from '@/utils/fuzzyMatch.js'
 
 defineProps({
   conn: { type: Object, required: true },
+  connectionFilter: { type: String, default: '' },
   activeConnId: { type: String, default: '' },
   connectingConnId: { type: String, default: '' },
   getConnState: { type: Function, required: true },
+  isConnExpanded: { type: Function, default: () => false },
+  getFilteredDatabases: { type: Function, default: () => [] },
+  getFilteredTables: { type: Function, default: () => [] },
   isDbExpanded: { type: Function, required: true },
   isDbActive: { type: Function, required: true },
   isTableActive: { type: Function, required: true },

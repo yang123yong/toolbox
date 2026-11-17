@@ -27,7 +27,13 @@
       <span class="db-icon">
         <IconBase name="database" :size="14" class="db-svg-icon" />
       </span>
-      <span class="db-title">{{ dbName }}</span>
+      <span
+        v-if="connectionFilter"
+        class="db-title"
+        :title="dbName"
+        v-html="highlightMatch(dbName, connectionFilter)"
+      ></span>
+      <span v-else class="db-title" :title="dbName">{{ dbName }}</span>
       <button
         class="tiny-icon-btn"
         title="在此库新建查询"
@@ -47,11 +53,11 @@
 
     <!-- 数据表列表 (展开时展示) -->
     <div
-      v-if="isDbExpanded(conn.id, dbName) && connState?.tablesMap?.[dbName]"
+      v-if="isDbExpanded(conn.id, dbName)"
       class="tables-list"
     >
       <div
-        v-for="table in connState.tablesMap[dbName]"
+        v-for="table in displayTables"
         :key="table.name"
         class="table-item"
         :class="{ active: isTableActive(conn.id, dbName, table.name) }"
@@ -62,7 +68,21 @@
           <IconBase v-if="table.type === 'view'" name="eye" :size="13" class="view-svg-icon" />
           <IconBase v-else name="table" :size="13" class="table-svg-icon" />
         </span>
-        <span class="tbl-name" :title="table.name">{{ table.name }}</span>
+        <span
+          v-if="connectionFilter"
+          class="tbl-name"
+          :title="table.comment ? `${table.name} (${table.comment})` : table.name"
+          v-html="highlightMatch(table.name, connectionFilter)"
+        ></span>
+        <span v-else class="tbl-name" :title="table.comment ? `${table.name} (${table.comment})` : table.name">
+          {{ table.name }}
+        </span>
+        <span
+          v-if="table.comment"
+          class="tbl-comment"
+          :title="table.comment"
+          v-html="connectionFilter ? highlightMatch(table.comment, connectionFilter) : escapeHtml(table.comment)"
+        ></span>
         <span v-if="isTableActive(conn.id, dbName, table.name)" class="active-table-badge" title="当前激活查看的表">当前</span>
         <span v-else-if="table.rows > 0" class="tbl-badge">{{ table.rows }}行</span>
 
@@ -93,21 +113,25 @@
       </div>
 
       <div
-        v-if="!connState.tablesMap[dbName]?.length"
+        v-if="!displayTables.length"
         class="empty-hint"
       >
-        (暂无数据表)
+        {{ connectionFilter ? '(无匹配的数据表)' : '(暂无数据表)' }}
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { highlightMatch, escapeHtml } from '@/utils/fuzzyMatch.js'
 
-defineProps({
+const props = defineProps({
   conn: { type: Object, required: true },
   dbName: { type: String, required: true },
+  connectionFilter: { type: String, default: '' },
+  filteredTables: { type: Array, default: null },
   connState: { type: Object, default: () => ({}) },
   isDbExpanded: { type: Function, required: true },
   isDbActive: { type: Function, required: true },
@@ -122,5 +146,10 @@ defineProps({
   openTableContextMenu: { type: Function, default: () => {} },
   openTableSchemaTab: { type: Function, default: () => {} },
   openTableDesignTab: { type: Function, default: () => {} },
+})
+
+const displayTables = computed(() => {
+  if (props.filteredTables) return props.filteredTables
+  return props.connState?.tablesMap?.[props.dbName] || []
 })
 </script>

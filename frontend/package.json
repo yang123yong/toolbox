@@ -15,7 +15,8 @@
     "test:http": "node --test tests/httpclient.test.mjs",
     "test:port": "node --test tests/portinspector.test.mjs",
     "test:tcp": "node --test tests/tcpdebugger.test.mjs",
-    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp",
+    "test:fuzzy": "node --test tests/fuzzyMatch.test.mjs",
+    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp && npm run test:fuzzy",
     "check": "npm test && npm run build"
   },
   "dependencies": {

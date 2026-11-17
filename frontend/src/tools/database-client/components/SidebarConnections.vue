@@ -23,6 +23,14 @@
         placeholder="搜索连接 / 库名 / 表名..."
         @input="$emit('update:connectionFilter', $event.target.value)"
       />
+      <button
+        v-if="connectionFilter"
+        class="search-clear-btn"
+        title="清空搜索"
+        @click="$emit('update:connectionFilter', '')"
+      >
+        <IconBase name="close" :size="11" />
+      </button>
     </div>
 
     <!-- 连接与库表树列表 -->
@@ -31,9 +39,13 @@
         v-for="conn in filteredConnections"
         :key="conn.id"
         :conn="conn"
+        :connection-filter="connectionFilter"
         :active-conn-id="activeConnId"
         :connecting-conn-id="connectingConnId"
         :get-conn-state="getConnState"
+        :is-conn-expanded="isConnExpanded"
+        :get-filtered-databases="getFilteredDatabases"
+        :get-filtered-tables="getFilteredTables"
         :is-db-expanded="isDbExpanded"
         :is-db-active="isDbActive"
         :is-table-active="isTableActive"
@@ -54,7 +66,7 @@
       />
 
       <div v-if="!filteredConnections.length" class="empty-tree">
-        未找到匹配的数据库连接
+        {{ connectionFilter ? `未找到与 "${connectionFilter}" 匹配的连接、库或表` : '未找到匹配的数据库连接' }}
       </div>
     </div>
   </div>
@@ -71,6 +83,9 @@ defineProps({
   connectingConnId: { type: String, default: '' },
   getConnState: { type: Function, required: true },
   isDbExpanded: { type: Function, required: true },
+  isConnExpanded: { type: Function, default: () => false },
+  getFilteredDatabases: { type: Function, default: () => [] },
+  getFilteredTables: { type: Function, default: () => [] },
   isDbActive: { type: Function, required: true },
   isTableActive: { type: Function, required: true },
 

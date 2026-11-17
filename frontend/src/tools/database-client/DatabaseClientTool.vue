@@ -28,6 +28,9 @@ const {
   connectingConnId,
   getConnState,
   isDbExpanded,
+  isConnExpanded,
+  getFilteredDatabases,
+  getFilteredTables,
   isDbActive,
   isTableActive,
   openAddConnModal,
@@ -77,6 +80,9 @@ const {
           :connectingConnId="connectingConnId"
           :getConnState="getConnState"
           :isDbExpanded="isDbExpanded"
+          :isConnExpanded="isConnExpanded"
+          :getFilteredDatabases="getFilteredDatabases"
+          :getFilteredTables="getFilteredTables"
           :isDbActive="isDbActive"
           :isTableActive="isTableActive"
           :openAddConnModal="openAddConnModal"

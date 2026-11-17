@@ -2,6 +2,7 @@ import { readProfiles, saveProfiles } from '../../../utils/secureProfiles.js'
 // 业务逻辑组合式函数：负责连接配置的本地持久化存储(LocalStorage)、实时网络连通探测与库表元数据展开树
 import { useToolFeedback } from '../../../composables/toolFeedback.js'
 import { ref, reactive, computed, watch, getCurrentScope, onScopeDispose } from 'vue'
+import { fuzzyMatch } from '../../../utils/fuzzyMatch.js'
 
 export function useConnectionTree({ silentRun, showToast, openTabs }) {
 let loaded = false
@@ -175,10 +176,6 @@ async function disconnectConn(connId) {
   showToast('已断开连接', 'info')
 }
 
-function isDbExpanded(connId, dbName) {
-  return Boolean(getConnState(connId).expandedDbs?.[dbName])
-}
-
 function toggleDbExpand(connId, dbName) {
   const state = getConnState(connId)
   if (!state.expandedDbs) state.expandedDbs = {}
@@ -190,29 +187,39 @@ function toggleDbExpand(connId, dbName) {
 
 async function loadDatabases(connId) {
   const state = getConnState(connId)
+  const conn = getConnectionById(connId)
   try {
-    const res = await silentRun({ action: 'list-databases', connId }, {throwOnError: true})
+    const res = await silentRun({ action: 'list-databases', connId }, { throwOnError: true })
     const list = Array.isArray(res) ? res : (res?.databases || [])
     state.databases = list
-    // 如果只有一个数据库(如 SQLite 或单一指定的 MySQL)，默认展开并加载 tables
-    if (list.length === 1) {
+    // 若配置了特定 database 或只有一个数据库(如 SQLite)，默认展开并预加载 tables
+    const targetDb = conn?.database && list.includes(conn.database)
+      ? conn.database
+      : (list.length === 1 ? list[0] : null)
+    if (targetDb) {
       if (!state.expandedDbs) state.expandedDbs = {}
-      state.expandedDbs[list[0]] = true
-      await loadTables(connId, list[0])
+      state.expandedDbs[targetDb] = true
+      await loadTables(connId, targetDb)
     }
   } catch (e) {
     console.error('加载数据库列表失败', e)
   }
 }
 
+const loadingTablesKeys = new Set()
 async function loadTables(connId, dbName) {
+  const key = `${connId}:${dbName}`
+  if (loadingTablesKeys.has(key)) return
   const state = getConnState(connId)
+  loadingTablesKeys.add(key)
   try {
-    const res = await silentRun({ action: 'list-tables', connId, database: dbName }, {throwOnError: true})
+    const res = await silentRun({ action: 'list-tables', connId, database: dbName }, { throwOnError: true })
     const tables = Array.isArray(res) ? res : (res?.tables || [])
     state.tablesMap[dbName] = tables
   } catch (e) {
     console.error('加载表失败', e)
+  } finally {
+    loadingTablesKeys.delete(key)
   }
 }
 
@@ -231,19 +238,141 @@ function toggleConnExpand(conn) {
   state.expanded = !state.expanded
 }
 
-// 过滤后的连接树
-const filteredConnections = computed(() => {
-  const q = connectionFilter.value.trim().toLowerCase()
-  if (!q) return connections.value
-  return connections.value.filter(c => {
-    if (c.name.toLowerCase().includes(q)) return true
-    if (c.type.toLowerCase().includes(q)) return true
-    if (c.host && c.host.toLowerCase().includes(q)) return true
-    if (c.database && c.database.toLowerCase().includes(q)) return true
-    if (c.filePath && c.filePath.toLowerCase().includes(q)) return true
-    return false
-  })
+// 搜索时异步预拉取尚未拉取表元数据的数据库，确保跨库搜索表名即时生效
+let searchPreloadTimer = null
+watch(connectionFilter, (val) => {
+  const q = val.trim()
+  if (!q) return
+  if (searchPreloadTimer) clearTimeout(searchPreloadTimer)
+  searchPreloadTimer = setTimeout(() => {
+    for (const conn of connections.value) {
+      const state = connStates[conn.id]
+      if (state && state.isConnected && Array.isArray(state.databases)) {
+        for (const dbName of state.databases) {
+          if (!state.tablesMap?.[dbName]) {
+            loadTables(conn.id, dbName)
+          }
+        }
+      }
+    }
+  }, 120)
 })
+
+// 判定连接本身是否匹配
+function connSelfMatches(conn, q) {
+  if (!q) return true
+  if (fuzzyMatch(q, conn.name)) return true
+  if (fuzzyMatch(q, conn.type)) return true
+  if (conn.host && fuzzyMatch(q, conn.host)) return true
+  if (conn.database && fuzzyMatch(q, conn.database)) return true
+  if (conn.filePath && fuzzyMatch(q, conn.filePath)) return true
+  return false
+}
+
+// 判定数据库本身是否匹配
+function dbSelfMatches(dbName, q) {
+  if (!q) return true
+  return fuzzyMatch(q, dbName)
+}
+
+// 判定数据表本身是否匹配 (支持表名与表注释)
+function tableSelfMatches(table, q) {
+  if (!q) return true
+  if (fuzzyMatch(q, table.name)) return true
+  if (table.comment && fuzzyMatch(q, table.comment)) return true
+  return false
+}
+
+// 判定数据库及其子表是否匹配
+function dbMatches(connId, dbName, q) {
+  if (!q) return true
+  if (dbSelfMatches(dbName, q)) return true
+  const tables = getConnState(connId).tablesMap?.[dbName] || []
+  return tables.some(t => tableSelfMatches(t, q))
+}
+
+// 判定连接及其子库、子表是否匹配
+function connMatches(conn, q) {
+  if (!q) return true
+  if (connSelfMatches(conn, q)) return true
+  const state = getConnState(conn.id)
+  if (state.isConnected && state.databases?.length) {
+    return state.databases.some(dbName => dbMatches(conn.id, dbName, q))
+  }
+  return false
+}
+
+// 过滤后的连接树 (只要连接名、子库名或子表名命中任一，即可保留该连接)
+const filteredConnections = computed(() => {
+  const q = connectionFilter.value.trim()
+  if (!q) return connections.value
+  return connections.value.filter(c => connMatches(c, q))
+})
+
+// 过滤后的数据库列表 (在搜索时自动筛选命中该词的库，或包含命中表的库)
+function getFilteredDatabases(connId) {
+  const state = getConnState(connId)
+  const dbs = state.databases || []
+  const q = connectionFilter.value.trim()
+  if (!q) return dbs
+  const conn = getConnectionById(connId)
+  const hasSpecificMatch = dbs.some(db => dbMatches(connId, db, q))
+  if (hasSpecificMatch) {
+    return dbs.filter(db => dbMatches(connId, db, q))
+  }
+  if (conn && connSelfMatches(conn, q)) {
+    return dbs
+  }
+  return dbs.filter(db => dbMatches(connId, db, q))
+}
+
+// 过滤后的数据表列表 (在搜索时筛选表名或表注释命中的表)
+function getFilteredTables(connId, dbName) {
+  const state = getConnState(connId)
+  const tables = state.tablesMap?.[dbName] || []
+  const q = connectionFilter.value.trim()
+  if (!q) return tables
+  const matchedTables = tables.filter(t => tableSelfMatches(t, q))
+  if (matchedTables.length > 0) {
+    return matchedTables
+  }
+  if (dbSelfMatches(dbName, q)) {
+    return tables
+  }
+  const conn = getConnectionById(connId)
+  if (conn && connSelfMatches(conn, q)) {
+    return tables
+  }
+  return matchedTables
+}
+
+// 判定数据库是否展开：在搜索模式下，如果该库包含命中表，则智能自动展开
+function isDbExpanded(connId, dbName) {
+  const q = connectionFilter.value.trim()
+  if (q) {
+    const state = getConnState(connId)
+    const tables = state.tablesMap?.[dbName] || []
+    if (tables.some(t => tableSelfMatches(t, q))) {
+      return true
+    }
+  }
+  return Boolean(getConnState(connId).expandedDbs?.[dbName])
+}
+
+// 判定连接是否展开：在搜索模式下，如果该连接包含命中库或命中表，则智能自动展开
+function isConnExpanded(connId) {
+  const q = connectionFilter.value.trim()
+  if (q) {
+    const state = getConnState(connId)
+    if (state.isConnected) {
+      const dbs = state.databases || []
+      if (dbs.some(db => dbMatches(connId, db, q))) {
+        return true
+      }
+    }
+  }
+  return Boolean(getConnState(connId).expanded)
+}
 
 function getConnectionById(connId) {
   return connections.value.find(c => c.id === connId) || null
@@ -267,6 +396,9 @@ function getConnectionById(connId) {
     connectConn,
     disconnectConn,
     isDbExpanded,
+    isConnExpanded,
+    getFilteredDatabases,
+    getFilteredTables,
     toggleDbExpand,
     loadDatabases,
     loadTables,

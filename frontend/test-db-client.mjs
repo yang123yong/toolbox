@@ -107,10 +107,28 @@ await tree.loadTables(conn.id, 'db_test_1')
 assert.equal(state.tablesMap['db_test_1'].length, 2, '应加载出 2 张表')
 console.log('  ✓ 成功加载表列表:', state.tablesMap['db_test_1'].map(t => t.name))
 
+// 验证连接/库名/表名模糊匹配搜索能力
 tree.connectionFilter.value = 'users'
-assert.equal(tree.filteredConnections.value.length, 0, '过滤无匹配时应为空')
+assert.equal(tree.filteredConnections.value.length, 1, '搜索表名 users 应命中所属连接')
+assert.deepEqual(tree.getFilteredDatabases(conn.id), ['db_test_1'], '应精准筛选包含 users 表的数据库')
+assert.equal(tree.getFilteredTables(conn.id, 'db_test_1').length, 1, '应精准筛选匹配的 users 表')
+assert.equal(tree.getFilteredTables(conn.id, 'db_test_1')[0].name, 'users')
+assert.equal(tree.isDbExpanded(conn.id, 'db_test_1'), true, '包含命中文档/表时应自动展开库节点')
+assert.equal(tree.isConnExpanded(conn.id), true, '包含命中表时应自动展开连接节点')
+
+// 验证子序列缩写模糊匹配 (如 usr 匹配 users, ord 匹配 orders)
+tree.connectionFilter.value = 'usr'
+assert.equal(tree.getFilteredTables(conn.id, 'db_test_1').length, 1, '子序列 usr 应模糊匹配 users 表')
+tree.connectionFilter.value = 'ord'
+assert.equal(tree.getFilteredTables(conn.id, 'db_test_1').length, 1, '子序列 ord 应模糊匹配 orders 表')
+
+// 验证搜索连接本身
 tree.connectionFilter.value = 'mysql'
-assert.equal(tree.filteredConnections.value.length, 1, '过滤匹配应包含 MySQL 连接')
+assert.equal(tree.filteredConnections.value.length, 1, '搜索连接名 mysql 应命中连接')
+
+// 验证无匹配场景
+tree.connectionFilter.value = 'nonexistent_tbl_xyz'
+assert.equal(tree.filteredConnections.value.length, 0, '搜索不存在的连接/库/表名时应为空')
 tree.connectionFilter.value = ''
 
 // -------------------------------------------------------------
