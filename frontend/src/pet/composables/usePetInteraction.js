@@ -8,8 +8,7 @@
  * - 桌面坐标持久化记忆
  */
 
-import { ref, onMounted, onUnmounted } from 'vue'
-import { Quit } from '@wailsjs/runtime/runtime'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 
 // 待机与互动台词库
 export const IDLE_QUOTES = [
@@ -18,6 +17,15 @@ export const IDLE_QUOTES = [
   '晒晒太阳，等主人来摸摸头~',
   '悠悠的小心愿：多陪主人一会儿！',
   '悠悠会一直在桌面上乖乖陪着主人哦~',
+]
+
+// 睡眠与打盹台词库
+export const SLEEP_QUOTES = [
+  '唔... 好困呀，悠悠先眯一会儿啦~ zZ',
+  '呼啊~ 眼睛快睁不开了，进入休眠充电模式~ 💤',
+  '悠悠先打个小盹，有事戳戳我就会醒哦~ ✨',
+  '困困的... 轻轻道声晚安，主人也别太累啦~ 🌙',
+  '电量偏低... 悠悠开启打盹模式啦 (。-ω-)zzz',
 ]
 
 export const POKE_QUOTES = [
@@ -57,6 +65,37 @@ export function getGreetingQuote() {
   } else {
     return '夜深了，悠悠有点困啦，轻轻陪你道声晚安~'
   }
+}
+
+/**
+ * 根据个性返回进入睡眠/打盹时的萌趣台词
+ */
+export function getSleepQuote(personality) {
+  if (personality === 'affectionate') {
+    const list = [
+      '悠悠先靠在主人身边睡一会儿，有事叫我哦~ 💤',
+      '困困的... 陪在主人身边睡得最安心啦~ 🌙',
+      '唔... 好困呀，悠悠先眯一会儿啦~ zZ',
+    ]
+    return list[Math.floor(Math.random() * list.length)]
+  }
+  if (personality === 'playful') {
+    const list = [
+      '呼啊~ 玩累了充电中！等悠悠睡醒再战~ ⚡',
+      '眼睛打架啦！悠悠先滚去睡个觉觉~ zZ',
+      '呼啊~ 眼睛快睁不开了，进入休眠充电模式~ 💤',
+    ]
+    return list[Math.floor(Math.random() * list.length)]
+  }
+  if (personality === 'gentle') {
+    const list = [
+      '悠悠先去休息一下啦，主人也要照顾好自己哦~ 🍵',
+      '安安静静地睡一小觉，轻轻晚安~ 🌙',
+      '困困的... 轻轻道声晚安，主人也别太累啦~ 🌙',
+    ]
+    return list[Math.floor(Math.random() * list.length)]
+  }
+  return SLEEP_QUOTES[Math.floor(Math.random() * SLEEP_QUOTES.length)]
 }
 
 export function usePetInteraction(petState) {
@@ -117,6 +156,29 @@ export function usePetInteraction(petState) {
   function triggerGreeting() {
     petState.playAction('wave', undefined, { priority: 20 })
     showSpeech(getGreetingQuote(), 3600)
+  }
+
+  let readyTimer = null
+  let isReadyForSleepBubble = false
+
+  /**
+   * 触发进入睡眠时的台词气泡
+   */
+  function triggerSleep(customQuote) {
+    if (isSpeechVisible.value && speechText.value) return
+    const quote = customQuote || getSleepQuote(petState?.personality?.value)
+    showSpeech(quote, 3600)
+  }
+
+  // 监听角色进入睡眠动作，自动弹出萌趣睡眠气泡
+  if (petState?.currentAnimation) {
+    watch(petState.currentAnimation, (newAnim, oldAnim) => {
+      if (newAnim === 'sleep' && oldAnim && oldAnim !== 'sleep') {
+        if (isReadyForSleepBubble) {
+          triggerSleep()
+        }
+      }
+    })
   }
 
   /**
@@ -326,13 +388,24 @@ export function usePetInteraction(petState) {
    */
   function closePet() {
     try {
-      Quit()
+      if (typeof window !== 'undefined' && window?.runtime?.Quit) {
+        window.runtime.Quit()
+      } else if (typeof window !== 'undefined') {
+        window.close()
+      }
     } catch (err) {
-      window.close()
+      window?.close?.()
     }
   }
 
+  onMounted(() => {
+    readyTimer = setTimeout(() => {
+      isReadyForSleepBubble = true
+    }, 1500)
+  })
+
   onUnmounted(() => {
+    if (readyTimer) clearTimeout(readyTimer)
     if (speechTimer) clearTimeout(speechTimer)
     if (hoverTimer) clearTimeout(hoverTimer)
     if (sedentaryTimer) clearInterval(sedentaryTimer)
@@ -349,6 +422,7 @@ export function usePetInteraction(petState) {
     hideSpeech,
     triggerRandomQuote,
     triggerGreeting,
+    triggerSleep,
     startSedentaryTracker,
     startToolboxWatcher,
     onDragEnd,

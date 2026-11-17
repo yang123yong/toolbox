@@ -6,6 +6,7 @@ import { PetActionScheduler } from './PetActionScheduler.js'
 import { ANIMATION_CONFIGS, getActionConfig } from '../config/petConfig.js'
 import { createRenderer, ref } from 'vue'
 import { usePetAIBehavior } from '../composables/usePetAIBehavior.js'
+import { getSleepQuote, SLEEP_QUOTES, usePetInteraction } from '../composables/usePetInteraction.js'
 
 let now, callbacks, nextId, managers
 const originalPerformance = globalThis.performance
@@ -318,5 +319,71 @@ test('AI requests carry actual context and respect cooldown even after a failed 
     ctx.app.unmount()
     globalThis.window = originalWindow
     Date.now = originalNow
+  }
+})
+
+test('sleep quotes are defined for personalities and trigger bubble when entering sleep', async () => {
+  for (const personality of ['playful', 'affectionate', 'gentle', 'discovering', undefined]) {
+    const quote = getSleepQuote(personality)
+    assert.equal(typeof quote, 'string')
+    assert.ok(quote.length > 0)
+  }
+
+  const renderer = createRenderer({
+    createElement: () => ({}),
+    patchProp: () => {},
+    insert: () => {},
+    remove: () => {},
+    createText: () => ({}),
+    createComment: () => ({}),
+    setText: () => {},
+    setElementText: () => {},
+    parentNode: () => null,
+    nextSibling: () => null,
+  })
+
+  const state = {
+    currentAnimation: ref('idle'),
+    actionRevision: ref(0),
+    isToolboxWorking: ref(false),
+    personality: ref('gentle'),
+    playAction: () => true,
+    resetAutoSleepTimer: () => {},
+  }
+
+  let interaction
+  const app = renderer.createApp({
+    setup() {
+      interaction = usePetInteraction(state)
+      return () => null
+    },
+  })
+  app.mount({})
+
+  try {
+    // Before ready timer finishes, transitions shouldn't trigger sleep bubble yet
+    assert.equal(interaction.isSpeechVisible.value, false)
+    state.currentAnimation.value = 'sleep'
+    await flush()
+    assert.equal(interaction.isSpeechVisible.value, false)
+
+    // Advance time past the 1.5s ready timer
+    state.currentAnimation.value = 'idle'
+    await flush()
+    await new Promise((resolve) => setTimeout(resolve, 1600))
+
+    // Transitioning into sleep should now pop up the bubble
+    state.currentAnimation.value = 'sleep'
+    await flush()
+    assert.equal(interaction.isSpeechVisible.value, true)
+    assert.ok(interaction.speechText.value.length > 0)
+
+    // Manual trigger with custom quote
+    interaction.hideSpeech()
+    interaction.triggerSleep('自定义晚安台词')
+    assert.equal(interaction.isSpeechVisible.value, true)
+    assert.equal(interaction.speechText.value, '自定义晚安台词')
+  } finally {
+    app.unmount()
   }
 })
