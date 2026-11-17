@@ -348,12 +348,16 @@ html[data-theme="dark"] .cell-detail-hover-btn:hover {
 html[data-theme="dark"] .tabs-list::-webkit-scrollbar-thumb,
 html[data-theme="dark"] .pane-toolbar::-webkit-scrollbar-thumb,
 html[data-theme="dark"] .console-toolbar::-webkit-scrollbar-thumb {
-  background: #334155 !important;
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+html[data-theme="dark"] .pane-toolbar:hover::-webkit-scrollbar-thumb,
+html[data-theme="dark"] .console-toolbar:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.35) !important;
 }
 html[data-theme="dark"] .tabs-list::-webkit-scrollbar-thumb:hover,
 html[data-theme="dark"] .pane-toolbar::-webkit-scrollbar-thumb:hover,
 html[data-theme="dark"] .console-toolbar::-webkit-scrollbar-thumb:hover {
-  background: #475569 !important;
+  background: rgba(96, 165, 250, 0.8) !important;
 }
 
 html[data-theme="dark"] .tab-scroll-arrow {

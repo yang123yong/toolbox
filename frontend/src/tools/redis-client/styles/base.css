@@ -280,7 +280,13 @@
   .conn-title-text { min-width: 45px; }
   .conn-actions-wrap {
     flex-basis: 100%; max-width: 100%; overflow-x: auto;
-    overflow-y: hidden; scrollbar-width: thin;
+    overflow-y: hidden;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .conn-actions-wrap {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
   }
   .conn-actions-wrap > * { flex-shrink: 0; }
 }

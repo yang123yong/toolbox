@@ -17,7 +17,12 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 8px;
   overflow-x: auto;
-  scrollbar-width: thin;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .hex-tabs-header {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 
 .hex-tab-btn {

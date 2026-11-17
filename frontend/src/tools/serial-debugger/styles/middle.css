@@ -12,7 +12,12 @@
   overflow-y: hidden;
   white-space: nowrap;
   flex-shrink: 0;
-  scrollbar-width: thin;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .sscom-layout-container .sscom-middle-bar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 
 .sscom-layout-container .bar-left-actions {

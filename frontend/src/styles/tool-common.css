@@ -51,7 +51,7 @@ html[data-theme="light"] .tool-page :is(input, textarea, select) { color-scheme:
 @media (max-width: 900px) {
   .tool-page .hub-header { flex-wrap: wrap; gap: 12px; }
   .tool-page .hub-title-box { flex: 1 0 100%; min-width: 0; }
-  .tool-page .hub-tools-box { max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  .tool-page .hub-tools-box { max-width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; }
   .tool-page .hub-tools-box > * { flex-shrink: 0; white-space: nowrap; }
   .tool-page .tool-head { flex-wrap: wrap; gap: 8px; }
   .tool-page .tool-head-text { flex: 1; min-width: 100px; }
@@ -78,10 +78,41 @@ html[data-theme="light"] .tool-page :is(input, textarea, select) { color-scheme:
 /* Sidebar tools remain reachable when a connection tree is narrow. */
 .tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row) {
   min-width: 0; overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap;
-  scrollbar-width: thin;
 }
 .tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row) > * {
   flex-shrink: 0; white-space: nowrap;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .tool-page .hub-tools-box,
+  .tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb, rgba(148, 163, 184, 0.35)) transparent;
+  }
+}
+
+.tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row)::-webkit-scrollbar {
+  height: 4px;
+  width: 4px;
+}
+.tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row)::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row)::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+.tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row)::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb, rgba(148, 163, 184, 0.35));
+  border-radius: 999px;
+  transition: background-color 0.2s ease;
+}
+.tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row):hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb-hover, rgba(100, 116, 139, 0.55));
+}
+.tool-page :is(.sidebar-top-bar, .pane-toolbar, .sidebar-actions-row)::-webkit-scrollbar-thumb:hover {
+  background: var(--accent, #3b82f6);
 }
 .tool-page :is(.db-modal-card, .ssh-modal, .ssh-modal-card, .ardm-modal, .modal-card) {
   max-width: calc(100vw - 24px); max-height: calc(100vh - 64px); overflow-y: auto;
