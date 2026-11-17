@@ -116,11 +116,15 @@ assert.equal(tree.getFilteredTables(conn.id, 'db_test_1')[0].name, 'users')
 assert.equal(tree.isDbExpanded(conn.id, 'db_test_1'), true, '包含命中文档/表时应自动展开库节点')
 assert.equal(tree.isConnExpanded(conn.id), true, '包含命中表时应自动展开连接节点')
 
-// 验证子序列缩写模糊匹配 (如 usr 匹配 users, ord 匹配 orders)
-tree.connectionFilter.value = 'usr'
-assert.equal(tree.getFilteredTables(conn.id, 'db_test_1').length, 1, '子序列 usr 应模糊匹配 users 表')
+// 验证连续包含子串匹配 (如 user 匹配 users, ord 匹配 orders)
+tree.connectionFilter.value = 'user'
+assert.equal(tree.getFilteredTables(conn.id, 'db_test_1').length, 1, '包含子串 user 应匹配 users 表')
 tree.connectionFilter.value = 'ord'
-assert.equal(tree.getFilteredTables(conn.id, 'db_test_1').length, 1, '子序列 ord 应模糊匹配 orders 表')
+assert.equal(tree.getFilteredTables(conn.id, 'db_test_1').length, 1, '包含子串 ord 应匹配 orders 表')
+
+// 验证不再进行非连续字符子序列匹配 (如 usr 不应匹配 users, ruo 绝不误匹配 role_function)
+tree.connectionFilter.value = 'usr'
+assert.equal(tree.getFilteredTables(conn.id, 'db_test_1').length, 0, '非连续子序列 usr 不应匹配 users 表')
 
 // 验证搜索连接本身
 tree.connectionFilter.value = 'mysql'

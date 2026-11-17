@@ -26,13 +26,7 @@
         <IconBase v-else name="database" :size="14" />
       </span>
 
-      <span
-        v-if="connectionFilter"
-        class="conn-name"
-        :title="conn.name"
-        v-html="highlightMatch(conn.name, connectionFilter)"
-      ></span>
-      <span v-else class="conn-name" :title="conn.name">{{ conn.name }}</span>
+      <span class="conn-name" :title="conn.name">{{ conn.name }}</span>
 
       <span
         class="status-dot"
@@ -133,7 +127,6 @@
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 import SidebarDatabaseItem from './SidebarDatabaseItem.vue'
-import { highlightMatch } from '@/utils/fuzzyMatch.js'
 
 defineProps({
   conn: { type: Object, required: true },

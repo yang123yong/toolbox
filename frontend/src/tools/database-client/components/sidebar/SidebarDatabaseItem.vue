@@ -27,13 +27,7 @@
       <span class="db-icon">
         <IconBase name="database" :size="14" class="db-svg-icon" />
       </span>
-      <span
-        v-if="connectionFilter"
-        class="db-title"
-        :title="dbName"
-        v-html="highlightMatch(dbName, connectionFilter)"
-      ></span>
-      <span v-else class="db-title" :title="dbName">{{ dbName }}</span>
+      <span class="db-title" :title="dbName">{{ dbName }}</span>
       <button
         class="tiny-icon-btn"
         title="在此库新建查询"
@@ -68,21 +62,9 @@
           <IconBase v-if="table.type === 'view'" name="eye" :size="13" class="view-svg-icon" />
           <IconBase v-else name="table" :size="13" class="table-svg-icon" />
         </span>
-        <span
-          v-if="connectionFilter"
-          class="tbl-name"
-          :title="table.comment ? `${table.name} (${table.comment})` : table.name"
-          v-html="highlightMatch(table.name, connectionFilter)"
-        ></span>
-        <span v-else class="tbl-name" :title="table.comment ? `${table.name} (${table.comment})` : table.name">
+        <span class="tbl-name" :title="table.comment ? `${table.name} (${table.comment})` : table.name">
           {{ table.name }}
         </span>
-        <span
-          v-if="table.comment"
-          class="tbl-comment"
-          :title="table.comment"
-          v-html="connectionFilter ? highlightMatch(table.comment, connectionFilter) : escapeHtml(table.comment)"
-        ></span>
         <span v-if="isTableActive(conn.id, dbName, table.name)" class="active-table-badge" title="当前激活查看的表">当前</span>
         <span v-else-if="table.rows > 0" class="tbl-badge">{{ table.rows }}行</span>
 
@@ -125,7 +107,6 @@
 <script setup>
 import { computed } from 'vue'
 import IconBase from '@/components/IconBase.vue'
-import { highlightMatch, escapeHtml } from '@/utils/fuzzyMatch.js'
 
 const props = defineProps({
   conn: { type: Object, required: true },
