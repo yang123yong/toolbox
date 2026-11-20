@@ -46,6 +46,7 @@ defineProps({
   sqlHistoryKeyword: { type: String, default: '' },
   filteredSqlHistory: { type: Array, required: true },
   copyTableNameFromMenu: { type: Function, required: true },
+  refreshDatabaseFromTableMenu: { type: Function, default: () => {} },
   openDesignTabFromMenu: { type: Function, required: true },
   openRenameModalFromMenu: { type: Function, required: true },
   openCopyModalFromMenu: { type: Function, required: true },
@@ -145,6 +146,7 @@ defineExpose({
       :sql-history-keyword="sqlHistoryKeyword"
       :filtered-sql-history="filteredSqlHistory"
       :copy-table-name-from-menu="copyTableNameFromMenu"
+      :refresh-database-from-table-menu="refreshDatabaseFromTableMenu"
       :open-design-tab-from-menu="openDesignTabFromMenu"
       :open-rename-modal-from-menu="openRenameModalFromMenu"
       :open-copy-modal-from-menu="openCopyModalFromMenu"

@@ -11,6 +11,7 @@ defineProps({
 
 const emit = defineEmits([
   'copy-table-name',
+  'refresh-database',
   'open-design-tab',
   'open-rename-modal',
   'open-copy-modal',
@@ -43,6 +44,13 @@ const emit = defineEmits([
           <IconBase name="copy" :size="13" />
         </span>
         <span class="menu-text">复制表名</span>
+      </button>
+
+      <button class="context-menu-item" title="刷新数据库下的表列表" type="button" @click="emit('refresh-database')">
+        <span class="menu-icon">
+          <IconBase name="refresh" :size="13" />
+        </span>
+        <span class="menu-text">刷新</span>
       </button>
 
       <button

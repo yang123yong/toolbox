@@ -39,6 +39,10 @@ defineProps({
     type: Function,
     required: true,
   },
+  refreshDatabaseFromTableMenu: {
+    type: Function,
+    default: () => {},
+  },
   openDesignTabFromMenu: {
     type: Function,
     required: true,
@@ -185,6 +189,7 @@ const emit = defineEmits([
     <TableContextMenu
       :context-menu="contextMenu"
       @copy-table-name="copyTableNameFromMenu"
+      @refresh-database="refreshDatabaseFromTableMenu"
       @open-design-tab="openDesignTabFromMenu"
       @open-rename-modal="openRenameModalFromMenu"
       @open-copy-modal="openCopyModalFromMenu"

@@ -398,6 +398,8 @@ console.log('  ✓ SQL 控制台查询结果 CSV / JSON 导出正常')
 console.log('\n📌 [测试模块 5]: useTableActions (右键菜单交互、重命名/复制/清空/删除表与快捷键)')
 const { useTableActions } = await import('./src/tools/database-client/composables/useTableActions.js')
 
+let tableActionsLoadTablesArgs = null
+
 const tableActions = useTableActions({
   silentRun: async (p) => ({ ok: true, deletedCount: 1 }),
   closeAllDropdowns: sqlConsole.closeAllDropdowns,
@@ -420,7 +422,7 @@ const tableActions = useTableActions({
   cellDetailModalRef: ref({ open() {} }),
   getCellDisplayVal: tableData.getCellDisplayVal,
   loadDatabases: async () => {},
-  loadTables: async () => {},
+  loadTables: async (connId, dbName) => { tableActionsLoadTablesArgs = { connId, dbName } },
   fetchTableData: tableData.fetchTableData,
   finishCellEdit: tableData.finishCellEdit,
   copySelectedRowsData: tableData.copySelectedRowsData,
@@ -440,6 +442,13 @@ tableActions.openTableContextMenu({ clientX: 100, clientY: 100, preventDefault()
 assert.equal(tableActions.contextMenu.visible, true, '表右键菜单应处于打开状态')
 assert.equal(tableActions.contextMenu.table, 'users', '右键选中的表应为 users')
 console.log('  ✓ 表右键菜单正常打开')
+
+// 5.1.1 表右键菜单刷新所属数据库
+tableActionsLoadTablesArgs = null
+tableActions.refreshDatabaseFromTableMenu()
+assert.equal(tableActions.contextMenu.visible, false, '触发刷新后表右键菜单应自动关闭')
+assert.deepEqual(tableActionsLoadTablesArgs, { connId: conn.id, dbName: 'db_test_1' }, '表右键菜单的刷新应正确刷新其所属数据库')
+console.log('  ✓ 表右键菜单刷新数据库正常工作')
 
 // 5.2 数据行右键菜单与单行 INSERT / UPDATE 复制
 tableActions.handleRowContextMenu({ clientX: 200, clientY: 200, preventDefault() {}, stopPropagation() {} }, sampleTab, 0, 'username')

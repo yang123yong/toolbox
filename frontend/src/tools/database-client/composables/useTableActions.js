@@ -97,7 +97,7 @@ function openTableContextMenu(e, conn, dbName, tableName) {
   const clientX = e?.clientX ?? (window.innerWidth / 2)
   const clientY = e?.clientY ?? (window.innerHeight / 2)
   const menuWidth = 180
-  const menuHeight = 200
+  const menuHeight = 260
   const x = Math.min(clientX, window.innerWidth - menuWidth - 10)
   const y = Math.min(clientY, window.innerHeight - menuHeight - 10)
 
@@ -319,6 +319,20 @@ function copyTableNameFromMenu() {
   if (!table) return
   copy(table)
   showToast(`已复制表名「${table}」到剪贴板`, 'success')
+}
+
+// 刷新当前表所在的数据库
+function refreshDatabaseFromTableMenu() {
+  const { conn, database } = contextMenu
+  closeContextMenu()
+  if (!conn || !database) return
+  const connId = typeof conn === 'object' ? conn?.id : conn
+  if (typeof loadTables === 'function') {
+    loadTables(connId, database)
+  } else if (typeof refreshDatabaseTables === 'function') {
+    refreshDatabaseTables(connId, database)
+  }
+  showToast(`已刷新数据库「${database}」`, 'info')
 }
 
 // 打开设计表结构 Tab
@@ -937,6 +951,7 @@ function setCellBitValFromMenu(val) {
     onCharsetChange,
     openTableContextMenu,
     copyTableNameFromMenu,
+    refreshDatabaseFromTableMenu,
     openDesignTabFromMenu,
     openRenameModalFromMenu,
     submitRenameTable,
