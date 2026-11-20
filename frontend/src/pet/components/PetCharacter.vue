@@ -6,8 +6,8 @@
  * - 512×640 统一宽高比与足底基线锁定 (Y=634)
  * - 毫秒级位移/时长计算，完美分流：单击(戳戳)、双击(开工具箱)、右键(开菜单)、长按拖拽(移动窗口)
  */
-import { ref, computed } from 'vue'
-import { ANIMATION_STATES, MOOD_STATES } from '../config/petConfig.js'
+import { ref, computed, watch, onMounted } from 'vue'
+import { ANIMATION_STATES, MOOD_STATES, CANVAS_SPEC } from '../config/petConfig.js'
 
 const props = defineProps({
   frameSrc: {
@@ -44,7 +44,47 @@ const moodCssClass = computed(() => {
   return 'is-normal'
 })
 
+// Canvas 渲染与显存物理级主动清空 (彻底消除旧帧残影)
+const canvasRef = ref(null)
+const CANVAS_WIDTH = CANVAS_SPEC?.width || 256
+const CANVAS_HEIGHT = CANVAS_SPEC?.height || 256
+let ctx = null
+const imageCache = new Map()
+
+function renderFrame(src) {
+  if (!src || !canvasRef.value) return
+  if (!ctx) ctx = canvasRef.value.getContext('2d', { alpha: true })
+  if (!ctx) return
+
+  let cached = imageCache.get(src)
+  if (!cached) {
+    const img = new Image()
+    img.onload = () => {
+      imageCache.set(src, img)
+      if (props.frameSrc === src) {
+        ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+        ctx.drawImage(img, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+      }
+    }
+    img.src = src
+    return
+  }
+
+  // 关键：在绘制新一帧前，显式把整张 256×256 物理显存全部清零为完全透明！
+  ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+  ctx.drawImage(cached, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+}
+
+watch(() => props.frameSrc, (newSrc) => {
+  renderFrame(newSrc)
+})
+
+onMounted(() => {
+  renderFrame(props.frameSrc)
+})
+
 // 鼠标交互与平滑无边框拖拽识别
+const isWindows = typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
 let startX = 0
 let startY = 0
 let lastX = 0
@@ -58,6 +98,13 @@ function onWindowMouseMove(e) {
   const totalDist = Math.hypot(e.screenX - startX, e.screenY - startY)
   if (totalDist > 3) {
     isDragging = true
+    if (!isWindows) {
+      // Linux/macOS: 使用原生 Wails/GTK gtk_window_begin_move_drag 拖拽
+      if (window?.WailsInvoke) {
+        window.WailsInvoke('drag')
+      }
+      return
+    }
     const dx = e.screenX - lastX
     const dy = e.screenY - lastY
     lastX = e.screenX
@@ -128,8 +175,10 @@ function handleContextMenu(e) {
 <template>
   <div
     class="pet-stage"
-    :style="{ transform: `scale(${scaleRatio})` }"
-    style="--wails-draggable: no-drag;"
+    :style="[
+      { transform: `scale(${scaleRatio})` },
+      !isWindows ? { '--wails-draggable': 'drag' } : { '--wails-draggable': 'no-drag' }
+    ]"
     @mousedown="handleMouseDown"
     @contextmenu.prevent.stop="handleContextMenu"
   >
@@ -137,13 +186,13 @@ function handleContextMenu(e) {
       class="pet-character-wrapper"
       :class="[actionCssClass, moodCssClass]"
     >
-      <!-- 高性能 GPU 加速帧渲染层，足底严格对齐 -->
-      <img
-        :src="frameSrc"
-        alt="元气助手娘"
-        class="pet-character-img"
-        draggable="false"
-      />
+      <!-- 显式双缓冲主动擦除 Canvas 渲染层，足底严格对齐 -->
+      <canvas
+        ref="canvasRef"
+        :width="CANVAS_WIDTH"
+        :height="CANVAS_HEIGHT"
+        class="pet-character-canvas"
+      ></canvas>
     </div>
   </div>
 </template>

@@ -391,13 +391,15 @@ export function useSSHSnippets({ showToast } = {}) {
 
   // 更新指令
   function updateSnippet(id, patch) {
+    if (!patch) return false
     const idx = snippets.value.findIndex((s) => s.id === id)
     if (idx === -1) return false
-    snippets.value[idx] = {
+    const updated = {
       ...snippets.value[idx],
       ...patch,
       updatedAt: Date.now(),
     }
+    snippets.value.splice(idx, 1, updated)
     saveSnippets()
     showToast?.('指令已保存修改', 'success')
     return true

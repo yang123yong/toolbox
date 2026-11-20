@@ -42,6 +42,8 @@ const isPetMode = ref(parsedInitial.toolId === 'pet' || (urlParams && urlParams.
 if (isPetMode.value && typeof document !== 'undefined') {
     document.documentElement.classList.add('pet-mode')
     document.body.classList.add('pet-mode')
+    document.documentElement.style.backgroundColor = 'rgba(0, 0, 0, 0.001)'
+    document.body.style.backgroundColor = 'rgba(0, 0, 0, 0.001)'
 }
 const subMode = ref(parsedInitial.subMode)
 provide('subMode', subMode)
@@ -154,6 +156,8 @@ onMounted(async () => {
             isPetMode.value = true
             document.documentElement.classList.add('pet-mode')
             document.body.classList.add('pet-mode')
+            document.documentElement.style.backgroundColor = 'rgba(0, 0, 0, 0.001)'
+            document.body.style.backgroundColor = 'rgba(0, 0, 0, 0.001)'
             startupChecked.value = true
             return
         }

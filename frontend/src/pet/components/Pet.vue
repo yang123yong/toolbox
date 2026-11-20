@@ -7,7 +7,7 @@
  * - 智能昼夜问候 + 45分钟久坐喝水健康关怀
  * - 单击戳戳萌趣互动、双击呼出工具箱、悬停右上角退出
  */
-import { onMounted, onUnmounted, ref, computed, watch } from 'vue'
+import { onMounted, onUnmounted, ref, computed, watch, nextTick } from 'vue'
 import { WindowSetSize } from '@wailsjs/runtime/runtime'
 import '@/pet/styles/pet.css'
 import { ANIMATION_STATES, getActionConfig } from '../config/petConfig.js'
@@ -171,7 +171,28 @@ function handleAIError() {
   interaction.showSpeech('唔...连接出错了，检查下设置中心吧', 3500)
 }
 
+function handleDragEnd() {
+  interaction.onDragEnd()
+  if (typeof window !== 'undefined' && window?.go?.main?.App?.ForceRedrawPetWindow) {
+    window.go.main.App.ForceRedrawPetWindow()
+  }
+}
+
+watch(isSpeechVisible, () => {
+  nextTick(() => {
+    if (typeof window !== 'undefined' && window?.go?.main?.App?.ForceRedrawPetWindow) {
+      window.go.main.App.ForceRedrawPetWindow()
+    }
+  })
+})
+
 onMounted(async () => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.add('pet-mode')
+    document.body.classList.add('pet-mode')
+    document.documentElement.style.backgroundColor = 'rgba(0, 0, 0, 0.001)'
+    document.body.style.backgroundColor = 'rgba(0, 0, 0, 0.001)'
+  }
   try {
     WindowSetSize(BASE_WIDTH, BASE_HEIGHT)
   } catch (err) {}
@@ -180,6 +201,18 @@ onMounted(async () => {
       window.go.main.App.RemovePetBorder()
     }
   } catch (err) {}
+
+  // Linux 透明窗口：在 DOM 就绪后多轮触发 GTK 底板清空，
+  // 防止工具箱按钮启动时父进程 WebKit 共享显存导致首帧残影。
+  // 100ms / 300ms / 800ms 三个时间点覆盖 GTK 窗口初始化的不同阶段。
+  if (typeof window !== 'undefined' && window?.go?.main?.App?.ForceRedrawPetWindow) {
+    const redrawSchedule = [100, 300, 800]
+    redrawSchedule.forEach(delay => {
+      setTimeout(() => {
+        try { window.go.main.App.ForceRedrawPetWindow() } catch (_) {}
+      }, delay)
+    })
+  }
 
   // 0. 加载 AI 启用状态并建立轮询与焦点同步
   try {
@@ -271,7 +304,7 @@ onUnmounted(() => {
         :scale-ratio="scaleRatio"
         @poke="handlePetPoke"
         @dblclick="handleDoubleClick"
-        @dragend="interaction.onDragEnd"
+        @dragend="handleDragEnd"
       />
     </div>
   </div>
@@ -349,7 +382,7 @@ html[data-theme="dark"] .pet-hover-close-btn:hover {
   padding: 0 7px;
   border-radius: 10px;
   border: 1px solid rgba(0, 150, 136, 0.45);
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   color: #009688;
   font-size: 11px;
   font-weight: 600;
@@ -357,12 +390,12 @@ html[data-theme="dark"] .pet-hover-close-btn:hover {
   align-items: center;
   gap: 3px;
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.85;
   transform: scale(0.92);
   transition: all 0.2s ease;
   z-index: 500;
   outline: none;
-  box-shadow: 0 2px 6px rgba(0, 150, 136, 0.15);
+  box-shadow: none !important;
 }
 
 .pet-root:hover .pet-ai-pill-btn,
@@ -376,11 +409,11 @@ html[data-theme="dark"] .pet-hover-close-btn:hover {
   background: #009688;
   color: #ffffff;
   border-color: #009688;
-  box-shadow: 0 2px 10px rgba(0, 150, 136, 0.4);
+  box-shadow: none !important;
 }
 
 html[data-theme="dark"] .pet-ai-pill-btn {
-  background: rgba(30, 41, 59, 0.92);
+  background: #1e293b;
   color: #38bdf8;
   border-color: rgba(56, 189, 248, 0.45);
 }
@@ -390,7 +423,7 @@ html[data-theme="dark"] .pet-ai-pill-btn.active {
   background: #0284c7;
   color: #ffffff;
   border-color: #38bdf8;
-  box-shadow: 0 2px 12px rgba(56, 189, 248, 0.4);
+  box-shadow: none !important;
 }
 
 .pet-character-container {

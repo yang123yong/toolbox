@@ -6,18 +6,12 @@ import (
 	"os"
 	"runtime"
 	"strings"
-
-	"golang.org/x/sys/windows/registry"
 )
 
 // GetMachineID 获取当前机器的唯一硬件特征标识码
 // 格式如：TBX-A1B2-C3D4-E5F6-7890
 func GetMachineID() string {
-	var rawId string
-
-	if runtime.GOOS == "windows" {
-		rawId = getWindowsMachineGuid()
-	}
+	rawId := getPlatformMachineGuid()
 
 	// 结合主机名与系统信息兜底
 	if rawId == "" {
@@ -34,18 +28,4 @@ func GetMachineID() string {
 		return fmt.Sprintf("TBX-%s-%s-%s-%s", hexStr[0:4], hexStr[4:8], hexStr[8:12], hexStr[12:16])
 	}
 	return "TBX-DEFAULT-DEVICE"
-}
-
-func getWindowsMachineGuid() string {
-	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Cryptography`, registry.QUERY_VALUE)
-	if err != nil {
-		return ""
-	}
-	defer k.Close()
-
-	val, _, err := k.GetStringValue("MachineGuid")
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(val)
 }

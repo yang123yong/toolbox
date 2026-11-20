@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	stdRuntime "runtime"
 	"strings"
 	"sync"
 	"time"
@@ -15,11 +16,11 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"toolbox/internal/ai"
+	"toolbox/internal/ipc"
 	"toolbox/internal/license"
 	"toolbox/internal/pet"
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin"
-	"toolbox/internal/ipc"
 )
 
 //go:embed all:docs
@@ -185,6 +186,14 @@ func (a *App) OpenToolInNewWindow(id string) error {
 		cmd = exec.Command(exe)
 	} else if id == "pet" {
 		cmd = exec.Command(exe, "--pet")
+		if stdRuntime.GOOS != "windows" {
+			// 彻底禁用 DMABuf，避免子进程与当前主进程 WebKit GPU 进程共享显存状态导致的透明残影叠加。
+			// DISABLE 优先于 FORCE_SHM：前者直接回退到软渲染，后者仅切换 SHM 模式（仍使用 GPU 路径）。
+			cmd.Env = append(os.Environ(),
+				"WEBKIT_DISABLE_DMABUF_RENDERER=1",
+				"WEBKIT_DMABUF_RENDERER_FORCE_SHM=1",
+			)
+		}
 	} else {
 		cmd = exec.Command(exe, "--tool="+id)
 	}
@@ -298,9 +307,11 @@ func (a *App) AskPetAI(prompt, imageBase64, petContext string) (*ai.Response, er
 	return a.aiService.ChatWithContext(prompt, imageBase64, petContext)
 }
 
-func (a *App) GetPetMemory() (*ai.PetMemory, error) { return a.aiService.GetPetMemory() }
+func (a *App) GetPetMemory() (*ai.PetMemory, error)       { return a.aiService.GetPetMemory() }
 func (a *App) SavePetProfile(profile ai.PetProfile) error { return a.aiService.SavePetProfile(profile) }
-func (a *App) ClearPetMemory(forgetProfile bool) error { return a.aiService.ClearPetMemory(forgetProfile) }
+func (a *App) ClearPetMemory(forgetProfile bool) error {
+	return a.aiService.ClearPetMemory(forgetProfile)
+}
 
 // GetPetAttributes reads the shared pet save used by every window.
 func (a *App) GetPetAttributes() (*pet.Snapshot, error) {

@@ -30,6 +30,10 @@ export function DecidePetBehavior(arg1, arg2) {
   return window['go']['main']['App']['DecidePetBehavior'](arg1, arg2);
 }
 
+export function ForceRedrawPetWindow() {
+  return window['go']['main']['App']['ForceRedrawPetWindow']();
+}
+
 export function GetAIConfig() {
   return window['go']['main']['App']['GetAIConfig']();
 }

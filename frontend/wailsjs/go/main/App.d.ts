@@ -22,6 +22,8 @@ export function CreateDesktopShortcut():Promise<void>;
 
 export function DecidePetBehavior(arg1:string,arg2:string):Promise<ai.PetBehaviorIntent>;
 
+export function ForceRedrawPetWindow():Promise<boolean>;
+
 export function GetAIConfig():Promise<ai.Config>;
 
 export function GetCompanionBackup():Promise<Record<string, string>>;

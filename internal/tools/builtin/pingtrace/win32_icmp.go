@@ -1,10 +1,11 @@
+//go:build windows
+
 // Package pingtrace 封装 Win32 iphlpapi.dll 动态系统调用，实现免管理员权限的原生 ICMP Ping 与逐跳探测
 package pingtrace
 
 import (
 	"fmt"
 	"net"
-	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -235,25 +236,4 @@ func winTraceHop(host string, hop byte, timeoutMs int, packetSize int) (HopResul
 		Status:   fmt.Sprintf("STATUS_%d", reply.Status),
 		IsFinal:  replyIP == ipv4.String(),
 	}, nil
-}
-
-// fastLookupHostname 快速反查主机名，超时 300ms，失败直接返回空字符串
-func fastLookupHostname(ip string) string {
-	ch := make(chan string, 1)
-	go func() {
-		names, err := net.LookupAddr(ip)
-		if err == nil && len(names) > 0 {
-			clean := strings.TrimSuffix(names[0], ".")
-			ch <- clean
-			return
-		}
-		ch <- ""
-	}()
-
-	select {
-	case name := <-ch:
-		return name
-	case <-time.After(300 * time.Millisecond):
-		return ""
-	}
 }

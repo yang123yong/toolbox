@@ -65,7 +65,7 @@ const emit = defineEmits([
       @run-command="emit('run-command', $event)"
       @open-param-modal="emit('open-param-modal', $event)"
       @add-snippet="emit('add-snippet', $event)"
-      @edit-snippet="emit('edit-snippet', $event)"
+      @edit-snippet="(id, patch) => emit('edit-snippet', id, patch)"
       @delete-snippet="emit('delete-snippet', $event)"
       @reset-snippets="emit('reset-snippets')"
       @export-snippets="emit('export-snippets')"

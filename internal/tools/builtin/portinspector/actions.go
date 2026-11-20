@@ -10,7 +10,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 // killProcess 终止指定 PID 进程，带有系统核心进程防误杀保护
@@ -110,7 +109,7 @@ func openBrowser(targetURL string) (any, error) {
 
 	if runtime.GOOS == "windows" {
 		cmd := exec.Command("cmd", "/c", "start", "", targetURL)
-		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		setHideWindow(cmd)
 		if err := cmd.Start(); err != nil {
 			return nil, fmt.Errorf("打开外部浏览器失败: %w", err)
 		}

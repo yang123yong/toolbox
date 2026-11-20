@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
 	"toolbox/internal/ipc"
@@ -16,6 +19,23 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+func init() {
+	if runtime.GOOS != "windows" {
+		for _, arg := range os.Args {
+			trimmed := strings.Trim(strings.TrimSpace(arg), `"`)
+			if trimmed == "--pet" || trimmed == "-pet" || trimmed == "--tool=pet" {
+				// 彻底禁用 DMABuf 渲染器，避免透明窗口的 GPU 共享显存残影叠加问题。
+				// DISABLE 比 FORCE_SHM 更彻底：直接回退到软件渲染路径，
+				// 不受父进程 WebKit GPU 进程共享状态的影响。
+				os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+				// 保留 SHM 兼容标志，部分旧版 WebKit 只认此变量
+				os.Setenv("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
+				break
+			}
+		}
+	}
+}
 
 func main() {
 	var startupTool string
@@ -147,6 +167,7 @@ func main() {
 	alwaysOnTop := false
 	bgColour := &options.RGBA{R: 27, G: 38, B: 54, A: 255}
 	webviewTransparent := false
+	linuxGpuPolicy := linux.WebviewGpuPolicyOnDemand
 
 	if isPetMode {
 		startupTool = "pet"
@@ -158,6 +179,12 @@ func main() {
 		alwaysOnTop = true
 		bgColour = &options.RGBA{R: 0, G: 0, B: 0, A: 0}
 		webviewTransparent = true
+		linuxGpuPolicy = linux.WebviewGpuPolicyAlways
+		if runtime.GOOS != "windows" {
+			// 彻底禁用 DMABuf，避免与父进程 WebKit GPU 进程共享状态时的透明残影
+			os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+			os.Setenv("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
+		}
 	} else if startupTool != "" {
 		baseToolID := startupTool
 		subMode := ""
@@ -213,7 +240,17 @@ func main() {
 			Assets: assets,
 		},
 		BackgroundColour: bgColour,
-		OnStartup:        app.startup,
+		OnStartup: func(ctx context.Context) {
+			app.startup(ctx)
+			if isPetMode {
+				setupLinuxPetTransparency()
+			}
+		},
+		OnDomReady: func(ctx context.Context) {
+			if isPetMode {
+				setupLinuxPetTransparency()
+			}
+		},
 		Bind: []interface{}{
 			app,
 		},
@@ -222,6 +259,11 @@ func main() {
 			WindowIsTranslucent:               isPetMode,
 			DisableFramelessWindowDecorations: isPetMode,
 			BackdropType:                      windows.None,
+		},
+		Linux: &linux.Options{
+			WindowIsTranslucent: isPetMode,
+			WebviewGpuPolicy:    linuxGpuPolicy,
+			ProgramName:         "toolbox",
 		},
 	})
 

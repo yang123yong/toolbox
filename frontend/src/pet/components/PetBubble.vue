@@ -1,10 +1,6 @@
 <script setup>
 /**
  * PetBubble.vue - 悠悠 桌宠萌趣对话气泡
- * 依据手册第八章 8.2 与设计规范：
- * - 位于角色头顶正上方，带有科技白卡片与向下指示三角
- * - 左侧呈现当前情绪专属 128×128 原生透明表情头像（7款表情联动）
- * - 自动定时淡出，支持单击立即关闭
  */
 const props = defineProps({
   choices: { type: Array, default: () => [] },
@@ -44,7 +40,7 @@ const emit = defineEmits(['close', 'choose'])
         />
       </div>
       <div class="bubble-content">
-        <span class="bubble-text">{{ text }}</span>
+        <span :key="text" class="bubble-text">{{ text }}</span>
         <div v-if="choices.length" class="bubble-choices" role="group" aria-label="回应生活小事件">
           <button v-for="choice in choices" :key="choice.id" :disabled="busy" @click.stop="emit('choose', choice.id)">{{ choice.label }}</button>
           <button class="bubble-later" @click.stop="emit('close')">稍后再看</button>
@@ -65,24 +61,26 @@ const emit = defineEmits(['close', 'choose'])
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.98);
+  background: #ffffff;
   border: 1.5px solid #009688;
   border-radius: 14px;
   padding: 7px 11px;
   width: 172px;
   max-width: 180px;
-  box-shadow: 0 4px 16px rgba(0, 150, 136, 0.25), 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: none !important;
   z-index: 100;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   pointer-events: auto;
+  contain: paint;
+  isolation: isolate;
 }
 
 html[data-theme="dark"] .pet-speech-bubble {
-  background: rgba(15, 23, 42, 0.96);
+  background: #0f172a;
   border-color: #38bdf8;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 14px rgba(56, 189, 248, 0.3);
+  box-shadow: none !important;
 }
 
 .bubble-avatar-wrapper {
@@ -91,7 +89,7 @@ html[data-theme="dark"] .pet-speech-bubble {
   height: 34px;
   border-radius: 50%;
   overflow: hidden;
-  background: rgba(0, 150, 136, 0.1);
+  background: #f0fdfa;
   border: 1px solid rgba(0, 150, 136, 0.35);
   display: flex;
   align-items: center;
@@ -99,7 +97,7 @@ html[data-theme="dark"] .pet-speech-bubble {
 }
 
 html[data-theme="dark"] .bubble-avatar-wrapper {
-  background: rgba(56, 189, 248, 0.15);
+  background: #0f2735;
   border-color: rgba(56, 189, 248, 0.4);
 }
 
@@ -157,15 +155,14 @@ html[data-theme="dark"] .bubble-arrow {
   border-top-color: #38bdf8;
 }
 
-/* 动效过渡 */
+/* 动效过渡：瞬时呈现，不使用渐变或位移，彻底杜绝半透明中间帧残影堆叠 */
 .bubble-pop-enter-active,
 .bubble-pop-leave-active {
-  transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: none !important;
 }
 
 .bubble-pop-enter-from,
 .bubble-pop-leave-to {
   opacity: 0;
-  transform: translateX(-50%) translateY(6px) scale(0.92);
 }
 </style>

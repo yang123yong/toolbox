@@ -1,9 +1,5 @@
 /**
- * pet.css - 悠悠 桌面宠物核心样式规范
- * 依据手册第二、五、六、七、八章规范：
- * - 纯透明视口、零白色底框、零浏览器默认 title 提示框
- * - GPU 硬件加速 (translate3d, backface-visibility)
- * - 统一足底基线锚定系统，保证气泡在头部上方完全展开，不裁切、不重叠
+ * pet.css - 悠悠 桌面宠物核心样式
  */
 
 :root {
@@ -39,7 +35,6 @@
   cursor: grab;
   transform-origin: bottom center;
   transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
-  will-change: transform;
   outline: none !important;
   border: none !important;
   -webkit-tap-highlight-color: transparent;
@@ -59,10 +54,13 @@
   justify-content: center;
   pointer-events: auto;
   transform-origin: bottom center;
+  contain: paint;
+  isolation: isolate;
 }
 
-/* 角色核心图像渲染层 */
-.pet-character-img {
+/* 角色核心图像/Canvas 渲染层 */
+.pet-character-img,
+.pet-character-canvas {
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -70,27 +68,8 @@
   pointer-events: none;
   image-rendering: -webkit-optimize-contrast;
   transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  will-change: transform, opacity;
-  filter: drop-shadow(0 4px 14px rgba(0, 229, 255, 0.25));
-  transition: filter 0.3s ease;
-}
-
-/* 状态专属滤镜微光效果 */
-.pet-character-wrapper.is-working .pet-character-img {
-  filter: drop-shadow(0 4px 16px rgba(0, 200, 255, 0.4));
-}
-
-.pet-character-wrapper.is-happy .pet-character-img {
-  filter: drop-shadow(0 4px 18px rgba(255, 105, 180, 0.4));
-}
-
-.pet-character-wrapper.is-sleeping .pet-character-img {
-  filter: drop-shadow(0 2px 12px rgba(123, 104, 238, 0.3));
-}
-
-.pet-character-wrapper.is-alert .pet-character-img {
-  filter: drop-shadow(0 4px 18px rgba(255, 165, 0, 0.5));
+  will-change: transform;
+  contain: paint;
 }
 
 /* 动作微动动效 (通过外层容器平移，不抖动像素) */
@@ -117,34 +96,45 @@
 
 /* 关键帧动画定义 */
 @keyframes pet-idle-float {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0) scale(1, 1);
   }
+
   50% {
     transform: translateY(-4px) scale(1.015, 0.985);
   }
 }
 
 @keyframes pet-bounce {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0);
   }
+
   30% {
     transform: translateY(-16px) scale(1.02);
   }
+
   50% {
     transform: translateY(-4px) scale(0.99);
   }
+
   75% {
     transform: translateY(-8px) scale(1.01);
   }
 }
 
 @keyframes pet-sleep-breath {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0) scaleY(1);
     opacity: 0.92;
   }
+
   50% {
     transform: translateY(2px) scaleY(0.98);
     opacity: 1;
@@ -152,27 +142,36 @@
 }
 
 @keyframes pet-shake {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translate(0, 0);
   }
+
   15% {
     transform: translate(-3px, -2px) rotate(-1deg);
   }
+
   35% {
     transform: translate(3px, 1px) rotate(1.2deg);
   }
+
   55% {
     transform: translate(-2px, 0) rotate(-0.8deg);
   }
+
   75% {
     transform: translate(2px, -1px) rotate(0.6deg);
   }
 }
 
 @keyframes pet-work-pulse {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(-3px);
   }

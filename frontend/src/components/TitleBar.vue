@@ -1,5 +1,5 @@
 <script setup>
-import { inject, onMounted, onUnmounted, ref } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
 import AppLogo from '@/components/AppLogo.vue'
 import IconBase from '@/components/IconBase.vue'
 import TabBar from '@/components/TabBar.vue'
@@ -42,10 +42,15 @@ const emit = defineEmits([
 ])
 
 const isStandalone = inject('isStandalone', ref(false))
-const { theme, toggleTheme, closeAction, setCloseAction } = usePreferences()
+const { theme, toggleTheme, closeAction, setCloseAction, isToolVisible } = usePreferences()
 const { licenseStatus } = useLicense()
 const isMaximised = ref(false)
 const showExitModal = ref(false)
+
+// 桌宠快捷入口与宠物小屋/小窝工具的可见性联动绑定
+const isPetCareVisible = computed(() => {
+  return typeof isToolVisible === 'function' ? isToolVisible('pet-care') : true
+})
 
 async function updateMaximisedState() {
   try {
@@ -229,9 +234,9 @@ onUnmounted(() => {
         </span>
       </button>
 
-      <!-- 桌面宠物快捷开启胶囊 -->
+      <!-- 桌面宠物快捷开启胶囊 (与宠物小屋/小窝工具显示与隐藏绑定) -->
       <button
-        v-if="!isStandalone"
+        v-if="!isStandalone && isPetCareVisible"
         class="pet-launch-pill"
         type="button"
         title="开启 悠悠 桌面元气助手娘"

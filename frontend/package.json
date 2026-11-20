@@ -16,7 +16,9 @@
     "test:port": "node --test tests/portinspector.test.mjs",
     "test:tcp": "node --test tests/tcpdebugger.test.mjs",
     "test:fuzzy": "node --test tests/fuzzyMatch.test.mjs",
-    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp && npm run test:fuzzy",
+    "test:ssh": "node --test tests/sshSnippets.test.mjs",
+    "test:titlebar": "node --test tests/titleBarPetBinding.test.mjs",
+    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp && npm run test:fuzzy && npm run test:ssh && npm run test:titlebar",
     "check": "npm test && npm run build"
   },
   "dependencies": {

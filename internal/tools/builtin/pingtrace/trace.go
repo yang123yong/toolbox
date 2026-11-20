@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // handleTraceHop 处理单跳路由诊断
@@ -109,4 +110,25 @@ func execTracerouteFallback(host string, maxHops int, timeoutMs int) (TraceFullR
 		}
 	}
 	return res, nil
+}
+
+// fastLookupHostname 快速反查主机名，超时 300ms，失败直接返回空字符串
+func fastLookupHostname(ip string) string {
+	ch := make(chan string, 1)
+	go func() {
+		names, err := net.LookupAddr(ip)
+		if err == nil && len(names) > 0 {
+			clean := strings.TrimSuffix(names[0], ".")
+			ch <- clean
+			return
+		}
+		ch <- ""
+	}()
+
+	select {
+	case name := <-ch:
+		return name
+	case <-time.After(300 * time.Millisecond):
+		return ""
+	}
 }
