@@ -1,4 +1,4 @@
-﻿/**
+/**
  * usePetInteraction.js - 悠悠 桌宠鼠标与交互状态机
  * 包含：
  * - 智能昼夜问候系统 (根据当前时间自动问候)
@@ -190,8 +190,8 @@ export function usePetInteraction(petState) {
     sedentaryTimer = setInterval(() => {
       if (petState.currentAnimation.value !== 'sleep') {
         isSedentaryAlert = true
-        petState.playSequence(['stretch', 'drink'], { priority: 20 })
-        showSpeech('悠悠已经陪你 45 分钟啦，站起来活动活动筋骨，喝口温水润润嗓子吧~🍵', 5000)
+        petState.playAction('stretch', undefined, { priority: 20 })
+        showSpeech('悠悠已经陪你 45 分钟啦，站起来活动活动筋骨，润润嗓子吧~🍵', 5000)
       }
     }, INTERVAL_MS)
   }
@@ -201,7 +201,7 @@ export function usePetInteraction(petState) {
    */
   function startToolboxWatcher() {
     if (toolboxWatcherTimer) clearInterval(toolboxWatcherTimer)
-    toolboxWatcherTimer = setInterval(async () => {
+    const checkToolbox = async () => {
       try {
         if (window?.go?.main?.App?.IsToolboxActive) {
           const isActive = await window.go.main.App.IsToolboxActive()
@@ -224,7 +224,9 @@ export function usePetInteraction(petState) {
           }
         }
       } catch (err) {}
-    }, 800)
+    }
+    checkToolbox()
+    toolboxWatcherTimer = setInterval(checkToolbox, 800)
   }
 
   /**
@@ -234,7 +236,7 @@ export function usePetInteraction(petState) {
     petState.resetAutoSleepTimer()
     if (isSedentaryAlert) {
       isSedentaryAlert = false
-      petState.playAction('nod', undefined, { force: true, priority: 50 })
+      petState.playAction('happy', undefined, { force: true, priority: 50 })
       showSpeech('收到摸摸头啦，悠悠很开心~', 2800)
       return
     }

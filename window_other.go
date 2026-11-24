@@ -3,8 +3,17 @@
 package main
 
 import (
+	"os/exec"
+	"syscall"
+
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+func detachPetProcess(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		Setsid: true,
+	}
+}
 
 type PetWindowRect struct {
 	X      int `json:"x"`

@@ -82,7 +82,7 @@ test('disabled new poses use existing frames without requesting missing files', 
 test('queues advance once and recover to the live base state', async () => {
   const m = manager()
   const scheduler = new PetActionScheduler(m)
-  assert.equal(scheduler.playSequence([{ action: 'stretch', durationMs: 500 }, { action: 'drink', durationMs: 600 }]), true)
+  assert.equal(scheduler.playSequence([{ action: 'stretch', durationMs: 500 }, { action: 'wave', durationMs: 600 }]), true)
   await flush()
   scheduler.setWorking(true)
   await tick(500)
@@ -96,7 +96,7 @@ test('queues advance once and recover to the live base state', async () => {
 test('user actions interrupt queues while autonomous lower priorities cannot', async () => {
   const m = manager()
   const scheduler = new PetActionScheduler(m)
-  scheduler.playSequence(['stretch', 'drink'], { priority: 20 }); await flush()
+  scheduler.playSequence(['stretch', 'wave'], { priority: 20 }); await flush()
   assert.equal(scheduler.play('shy', 500, { priority: 15 }), false)
   assert.equal(scheduler.play('surprised', 500, { force: true, priority: 50 }), true)
   assert.equal(scheduler.queue.length, 0)

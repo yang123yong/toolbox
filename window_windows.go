@@ -5,6 +5,7 @@ package main
 import (
 	_ "embed"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"syscall"
 	"unsafe"
@@ -324,4 +325,8 @@ func (a *App) IsToolboxActive() bool {
 		return false
 	}
 	return true
+}
+
+func detachPetProcess(cmd *exec.Cmd) {
+	// Windows 平台无需/不支持 Unix Setsid 会话隔离
 }

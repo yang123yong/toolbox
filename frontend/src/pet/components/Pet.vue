@@ -130,6 +130,8 @@ async function closeAIChat() {
 }
 
 let aiPollTimer = null
+let greetingTimer = null
+let toolboxWatcherStartTimer = null
 
 watch(isAIEnabled, (enabled) => {
   if (!enabled && isAIChatOpen.value) {
@@ -190,8 +192,8 @@ onMounted(async () => {
   if (typeof document !== 'undefined') {
     document.documentElement.classList.add('pet-mode')
     document.body.classList.add('pet-mode')
-    document.documentElement.style.backgroundColor = 'rgba(0, 0, 0, 0.001)'
-    document.body.style.backgroundColor = 'rgba(0, 0, 0, 0.001)'
+    document.documentElement.style.backgroundColor = 'transparent'
+    document.body.style.backgroundColor = 'transparent'
   }
   try {
     WindowSetSize(BASE_WIDTH, BASE_HEIGHT)
@@ -226,19 +228,29 @@ onMounted(async () => {
   // 1. 恢复上次记忆的桌面坐标
   await petState.loadAndApplyPosition()
 
-  // 2. 启动智能昼夜问候
-  setTimeout(() => {
+  // 2. 启动智能昼夜问候 (唤起后立即向主人打招呼)
+  greetingTimer = setTimeout(() => {
     if (!petState.isResting.value) interaction.triggerGreeting()
-  }, 1000)
+  }, 150)
 
   // 3. 启动 45 分钟久坐喝水健康关怀追踪
   interaction.startSedentaryTracker()
 
-  // 4. 启动工具箱状态监听 (打开进入工作，隐藏/退出退出工作)
-  interaction.startToolboxWatcher()
+  // 4. 启动工具箱状态监听 (在开场问候结束后接入工作监听，避免启动时打招呼与工作动作竞争交叉)
+  toolboxWatcherStartTimer = setTimeout(() => {
+    interaction.startToolboxWatcher()
+  }, 2200)
 })
 
 onUnmounted(() => {
+  if (greetingTimer) {
+    clearTimeout(greetingTimer)
+    greetingTimer = null
+  }
+  if (toolboxWatcherStartTimer) {
+    clearTimeout(toolboxWatcherStartTimer)
+    toolboxWatcherStartTimer = null
+  }
   if (aiPollTimer) {
     clearInterval(aiPollTimer)
     aiPollTimer = null

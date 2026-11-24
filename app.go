@@ -152,6 +152,21 @@ func (a *App) OnIncomingPayload(p ipc.ForwardPayload) {
 	}
 }
 
+func filterEnv(environ []string, dropKeys ...string) []string {
+	drop := make(map[string]struct{}, len(dropKeys))
+	for _, k := range dropKeys {
+		drop[k] = struct{}{}
+	}
+	out := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		k, _, _ := strings.Cut(kv, "=")
+		if _, skip := drop[k]; !skip {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
 // OpenToolInNewWindow 启动自身的一个独立进程，以独立窗口模式打开指定工具。
 // 若 id 为空或 "home"，则打开常规主窗口；其他则通过 --tool=id 打开。
 func (a *App) OpenToolInNewWindow(id string) error {
@@ -187,12 +202,20 @@ func (a *App) OpenToolInNewWindow(id string) error {
 	} else if id == "pet" {
 		cmd = exec.Command(exe, "--pet")
 		if stdRuntime.GOOS != "windows" {
-			// 彻底禁用 DMABuf，避免子进程与当前主进程 WebKit GPU 进程共享显存状态导致的透明残影叠加。
-			// DISABLE 优先于 FORCE_SHM：前者直接回退到软渲染，后者仅切换 SHM 模式（仍使用 GPU 路径）。
-			cmd.Env = append(os.Environ(),
-				"WEBKIT_DISABLE_DMABUF_RENDERER=1",
-				"WEBKIT_DMABUF_RENDERER_FORCE_SHM=1",
+			// 1. 过滤掉可能冲突的旧环境变量，注入纯净的软渲染与 X11 环境变量
+			cleanEnv := filterEnv(os.Environ(),
+				"WEBKIT_DISABLE_COMPOSITING_MODE",
+				"WEBKIT_DISABLE_DMABUF_RENDERER",
+				"WEBKIT_DMABUF_RENDERER_FORCE_SHM",
+				"GDK_BACKEND",
 			)
+			cmd.Env = append(cleanEnv,
+				"WEBKIT_DISABLE_COMPOSITING_MODE=1",
+				"WEBKIT_DISABLE_DMABUF_RENDERER=1",
+				"GDK_BACKEND=x11",
+			)
+			// 2. 脱离父进程组/会话，使其运行上下文与终端直接启动完全一致
+			detachPetProcess(cmd)
 		}
 	} else {
 		cmd = exec.Command(exe, "--tool="+id)

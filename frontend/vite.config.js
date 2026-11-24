@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => ({
         legalComments: 'none',
     },
     build: {
+        emptyOutDir: true,
         target: 'es2021',
         minify: 'esbuild',
         cssMinify: true,
