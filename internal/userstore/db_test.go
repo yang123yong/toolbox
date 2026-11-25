@@ -16,7 +16,7 @@ func withTempDataDir(t *testing.T) string {
 	return dir
 }
 
-func TestKVStoreAndMigrationIdempotency(t *testing.T) {
+func TestKVStoreCRUDAndBatch(t *testing.T) {
 	dir := withTempDataDir(t)
 
 	if err := SetKV("toolbox.preferences.theme", "dark"); err != nil {
@@ -27,37 +27,26 @@ func TestKVStoreAndMigrationIdempotency(t *testing.T) {
 		t.Fatalf("GetKV mismatch: val=%q ok=%v err=%v", val, ok, err)
 	}
 
-	applied, err := MigrateKVOnce("localstorage_v1", map[string]string{
-		"toolbox.preferences.theme":      "light", // must NOT overwrite existing value
+	if err := SetKVBatch(map[string]string{
+		"toolbox.preferences.theme":     "light",
 		"toolbox.preferences.favorites": `["database-client"]`,
-	})
-	if err != nil {
-		t.Fatalf("MigrateKVOnce failed: %v", err)
-	}
-	if !applied {
-		t.Fatal("expected first migration to report applied=true")
-	}
-
-	// Second run must be a no-op
-	applied2, err := MigrateKVOnce("localstorage_v1", map[string]string{
-		"toolbox.preferences.new_key": "should_not_insert",
-	})
-	if err != nil || applied2 {
-		t.Fatalf("expected second migration to be no-op, got applied=%v err=%v", applied2, err)
+	}); err != nil {
+		t.Fatalf("SetKVBatch failed: %v", err)
 	}
 
 	all, err := GetAllKV()
 	if err != nil {
 		t.Fatalf("GetAllKV failed: %v", err)
 	}
-	if all["toolbox.preferences.theme"] != "dark" {
-		t.Fatalf("existing KV was overwritten by migration: got %q", all["toolbox.preferences.theme"])
+	if all["toolbox.preferences.theme"] != "light" || all["toolbox.preferences.favorites"] != `["database-client"]` {
+		t.Fatalf("unexpected KV map: %v", all)
 	}
-	if all["toolbox.preferences.favorites"] != `["database-client"]` {
-		t.Fatalf("migrated key missing: %v", all)
+
+	if err := DeleteKV("toolbox.preferences.favorites"); err != nil {
+		t.Fatalf("DeleteKV failed: %v", err)
 	}
-	if _, exists := all["toolbox.preferences.new_key"]; exists {
-		t.Fatal("second migration call should not have inserted items")
+	if _, ok, err := GetKV("toolbox.preferences.favorites"); err != nil || ok {
+		t.Fatalf("expected deleted key to be absent, got ok=%v err=%v", ok, err)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, dbFileName)); err != nil {

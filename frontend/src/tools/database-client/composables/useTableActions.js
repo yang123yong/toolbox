@@ -111,7 +111,7 @@ function openTableContextMenu(e, conn, dbName, tableName) {
   const clientX = e?.clientX ?? (window.innerWidth / 2)
   const clientY = e?.clientY ?? (window.innerHeight / 2)
   const menuWidth = 180
-  const menuHeight = 260
+  const menuHeight = 300
   const x = Math.min(clientX, window.innerWidth - menuWidth - 10)
   const y = Math.min(clientY, window.innerHeight - menuHeight - 10)
 
@@ -368,6 +368,18 @@ function refreshDatabaseFromTableMenu() {
     refreshDatabaseTables(connId, database)
   }
   showToast(`已刷新数据库「${database}」`, 'info')
+}
+
+// 折叠当前表所属的数据库节点
+function collapseDatabaseFromTableMenu() {
+  const { conn, database } = contextMenu
+  closeContextMenu()
+  if (!conn || !database || typeof getConnState !== 'function') return
+  const connId = typeof conn === 'object' ? conn?.id : conn
+  const state = getConnState(connId)
+  if (!state) return
+  if (!state.expandedDbs) state.expandedDbs = {}
+  state.expandedDbs[database] = false
 }
 
 // 打开设计表结构 Tab
@@ -811,6 +823,7 @@ const dbContextMenu = reactive({
   y: 0,
   conn: null,
   database: '',
+  isExpanded: false,
 })
 
 function openDbContextMenu(e, conn, dbName) {
@@ -825,14 +838,18 @@ function openDbContextMenu(e, conn, dbName) {
   const clientX = e?.clientX ?? (window.innerWidth / 2)
   const clientY = e?.clientY ?? (window.innerHeight / 2)
   const menuWidth = 190
-  const menuHeight = 220
+  const menuHeight = 290
   const x = Math.min(clientX, window.innerWidth - menuWidth - 10)
   const y = Math.min(clientY, window.innerHeight - menuHeight - 10)
+
+  const connId = typeof conn === 'object' ? conn?.id : conn
+  const state = typeof getConnState === 'function' ? getConnState(connId) : null
 
   dbContextMenu.x = Math.max(10, x)
   dbContextMenu.y = Math.max(10, y)
   dbContextMenu.conn = conn
   dbContextMenu.database = dbName
+  dbContextMenu.isExpanded = Boolean(state?.expandedDbs?.[dbName])
   dbContextMenu.visible = true
 }
 
@@ -856,6 +873,33 @@ function refreshDatabaseFromMenu() {
   if (!conn || !database) return
   loadTables(conn.id, database)
   showToast(`已刷新数据库「${database}」`, 'info')
+}
+
+// 折叠 / 展开当前数据库节点
+function toggleDatabaseExpandFromMenu() {
+  const { conn, database } = dbContextMenu
+  closeDbContextMenu()
+  if (!conn || !database || typeof getConnState !== 'function') return
+  const connId = typeof conn === 'object' ? conn?.id : conn
+  const state = getConnState(connId)
+  if (!state) return
+  if (!state.expandedDbs) state.expandedDbs = {}
+  const next = !state.expandedDbs[database]
+  state.expandedDbs[database] = next
+  if (next && !state.tablesMap?.[database] && typeof loadTables === 'function') {
+    loadTables(connId, database)
+  }
+}
+
+// 收起该连接下全部已展开的数据库节点
+function collapseAllDatabasesFromMenu() {
+  const { conn } = dbContextMenu
+  closeDbContextMenu()
+  if (!conn || typeof getConnState !== 'function') return
+  const connId = typeof conn === 'object' ? conn?.id : conn
+  const state = getConnState(connId)
+  if (!state) return
+  state.expandedDbs = {}
 }
 
 // 新建数据库弹窗状态
@@ -1141,6 +1185,7 @@ async function pasteToCellRangeFromMenu() {
     openTableContextMenu,
     copyTableNameFromMenu,
     refreshDatabaseFromTableMenu,
+    collapseDatabaseFromTableMenu,
     openDesignTabFromMenu,
     openRenameModalFromMenu,
     submitRenameTable,
@@ -1168,6 +1213,8 @@ async function pasteToCellRangeFromMenu() {
     closeDbContextMenu,
     copyDatabaseNameFromMenu,
     refreshDatabaseFromMenu,
+    toggleDatabaseExpandFromMenu,
+    collapseAllDatabasesFromMenu,
     openCreateDbModal,
     submitCreateDb,
     openDropDbModalFromMenu,

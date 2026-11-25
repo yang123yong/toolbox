@@ -499,12 +499,29 @@ assert.equal(tableActions.contextMenu.visible, true, '表右键菜单应处于�
 assert.equal(tableActions.contextMenu.table, 'users', '右键选中的表应为 users')
 console.log('  ✓ 表右键菜单正常打开')
 
-// 5.1.1 表右键菜单刷新所属数据库
+// 5.1.1 表右键菜单刷新所属数据库 & 折叠当前数据库
 tableActionsLoadTablesArgs = null
 tableActions.refreshDatabaseFromTableMenu()
 assert.equal(tableActions.contextMenu.visible, false, '触发刷新后表右键菜单应自动关闭')
 assert.deepEqual(tableActionsLoadTablesArgs, { connId: conn.id, dbName: 'db_test_1' }, '表右键菜单的刷新应正确刷新其所属数据库')
 console.log('  ✓ 表右键菜单刷新数据库正常工作')
+
+state.expandedDbs = { db_test_1: true, db_test_2: true }
+tableActions.openTableContextMenu({ clientX: 100, clientY: 100, preventDefault() {}, stopPropagation() {} }, conn, 'db_test_1', 'users')
+tableActions.collapseDatabaseFromTableMenu()
+assert.equal(tableActions.contextMenu.visible, false, '触发折叠后表右键菜单应自动关闭')
+assert.equal(state.expandedDbs.db_test_1, false, '表右键菜单应能直接折叠所属数据库')
+assert.equal(state.expandedDbs.db_test_2, true, '不应误折叠其他数据库')
+
+tableActions.openDbContextMenu({ clientX: 100, clientY: 100, preventDefault() {}, stopPropagation() {} }, conn, 'db_test_2')
+assert.equal(tableActions.dbContextMenu.isExpanded, true, '库右键菜单应正确反映数据库展开状态')
+tableActions.toggleDatabaseExpandFromMenu()
+assert.equal(state.expandedDbs.db_test_2, false, '库右键菜单应能切换折叠状态')
+tableActions.toggleDatabaseExpandFromMenu()
+assert.equal(state.expandedDbs.db_test_2, true, '库右键菜单应能再次展开数据库')
+tableActions.collapseAllDatabasesFromMenu()
+assert.deepEqual(state.expandedDbs, {}, '收起全部数据库应清空所有展开状态')
+console.log('  ✓ 表/库右键菜单折叠与全部收起正常工作')
 
 // 5.2 数据行右键菜单与单行 INSERT / UPDATE 复制
 tableActions.handleRowContextMenu({ clientX: 200, clientY: 200, preventDefault() {}, stopPropagation() {} }, sampleTab, 0, 'username')

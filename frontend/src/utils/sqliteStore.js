@@ -1,8 +1,6 @@
-// sqliteStore.js: Frontend <-> toolbox.db (SQLite) bootstrap, one-time migration & async write mirror
+// sqliteStore.js: Frontend <-> toolbox.db (SQLite) bootstrap, snapshot hydration & async write mirror
 
-const MIGRATION_KEY = 'localstorage_v1'
-const SQL_HISTORY_MODULE = 'sql_history'
-const LEGACY_SQL_HISTORY_KEY = 'toolbox_db_sql_history'
+const SQL_HISTORY_KEY = 'toolbox_db_sql_history'
 
 export const SQLITE_SKIP_KEYS = new Set([
   'toolbox.ssh.hosts_v1',
@@ -22,28 +20,14 @@ function getAppApi() {
   return globalThis.window?.go?.main?.App || null
 }
 
-function isMigratableLocalKey(key) {
-  if (!key || SQLITE_SKIP_KEYS.has(key) || key === LEGACY_SQL_HISTORY_KEY) return false
+function isToolboxCacheKey(key) {
+  if (!key || SQLITE_SKIP_KEYS.has(key) || key === SQL_HISTORY_KEY) return false
   return key.startsWith('toolbox') || key.startsWith('tb_apifox_') || key.startsWith('yhy_pet_')
 }
 
 export function isSQLiteBackendAvailable() {
   const api = getAppApi()
   return Boolean(api && typeof api.GetConfigSnapshot === 'function' && typeof api.SetConfigItem === 'function')
-}
-
-function collectLegacyKV(ls) {
-  const items = {}
-  if (!ls) return items
-  for (let i = 0; i < ls.length; i++) {
-    const key = ls.key(i)
-    if (!isMigratableLocalKey(key)) continue
-    const val = ls.getItem(key)
-    if (typeof val === 'string') {
-      items[key] = val
-    }
-  }
-  return items
 }
 
 export function buildHistoryRows(module, items, { limit = 200, timestampField = 'timestamp', stripDbId = false } = {}) {
@@ -79,33 +63,9 @@ export function parseHistoryPage(page, { attachDbId = false } = {}) {
     .filter(Boolean)
 }
 
-async function migrateLegacySqlHistoryIfNeeded(api, ls) {
-  if (!ls || typeof api?.GetToolHistory !== 'function' || typeof api?.ReplaceToolHistory !== 'function') {
-    return
-  }
-  try {
-    const raw = ls.getItem(LEGACY_SQL_HISTORY_KEY)
-    if (!raw) return
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed) || parsed.length === 0) return
-
-    const existing = await api.GetToolHistory(SQL_HISTORY_MODULE, '', 1, 0)
-    if ((existing?.total || 0) > 0) return
-
-    const rows = buildHistoryRows(SQL_HISTORY_MODULE, parsed, { limit: 500, timestampField: 'timestamp' })
-    if (rows.length > 0) {
-      await api.ReplaceToolHistory(SQL_HISTORY_MODULE, rows)
-    }
-  } catch (err) {
-    console.warn('迁移 legacy SQL 历史到 SQLite 失败:', err)
-  }
-}
-
 /**
  * Bootstraps localStorage <-> toolbox.db synchronization once on startup.
- * 1. Migrates existing localStorage keys into kv_store once (idempotent via meta_migrations).
- * 2. Migrates legacy SQL history into history_records if empty.
- * 3. Hydrates localStorage mirror from SQLite snapshot so synchronous tool readers stay up to date.
+ * Hydrates localStorage mirror from SQLite snapshot so synchronous tool readers stay up to date.
  */
 export async function bootstrapSQLiteStore({ force = false, clearMissing = false } = {}) {
   if (bootstrapPromise && !force) {
@@ -116,21 +76,12 @@ export async function bootstrapSQLiteStore({ force = false, clearMissing = false
     const api = getAppApi()
     const ls = getLocalStorage()
     if (!api || typeof api.GetConfigSnapshot !== 'function') {
-      return { available: false, migrated: false, keysCount: 0 }
+      return { available: false, keysCount: 0 }
     }
 
-    let migrated = false
     try {
       if (force) {
         lastKnownKV.clear()
-      }
-      if (typeof api.MigrateLocalConfigBatch === 'function' && !force) {
-        const legacyItems = collectLegacyKV(ls)
-        migrated = Boolean(await api.MigrateLocalConfigBatch(MIGRATION_KEY, legacyItems))
-      }
-
-      if (!force) {
-        await migrateLegacySqlHistoryIfNeeded(api, ls)
       }
 
       const snapshot = await api.GetConfigSnapshot()
@@ -139,7 +90,7 @@ export async function bootstrapSQLiteStore({ force = false, clearMissing = false
           const toRemove = []
           for (let i = 0; i < ls.length; i++) {
             const k = ls.key(i)
-            if (isMigratableLocalKey(k) && !(k in snapshot)) {
+            if (isToolboxCacheKey(k) && !(k in snapshot)) {
               toRemove.push(k)
             }
           }
@@ -160,13 +111,13 @@ export async function bootstrapSQLiteStore({ force = false, clearMissing = false
             // Ignore renderer quota errors; SQLite holds authoritative copy
           }
         }
-        return { available: true, migrated, keysCount: count }
+        return { available: true, keysCount: count }
       }
     } catch (err) {
       console.warn('初始化 SQLite 配置中心失败，降级使用 localStorage:', err)
     }
 
-    return { available: false, migrated: false, keysCount: 0 }
+    return { available: false, keysCount: 0 }
   })()
 
   return bootstrapPromise

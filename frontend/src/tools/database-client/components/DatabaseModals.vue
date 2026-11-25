@@ -47,6 +47,7 @@ defineProps({
   filteredSqlHistory: { type: Array, required: true },
   copyTableNameFromMenu: { type: Function, required: true },
   refreshDatabaseFromTableMenu: { type: Function, default: () => {} },
+  collapseDatabaseFromTableMenu: { type: Function, default: () => {} },
   openDesignTabFromMenu: { type: Function, required: true },
   openRenameModalFromMenu: { type: Function, required: true },
   openCopyModalFromMenu: { type: Function, required: true },
@@ -71,6 +72,8 @@ defineProps({
   removeSqlHistoryItem: { type: Function, required: true },
   copyDatabaseNameFromMenu: { type: Function, required: true },
   refreshDatabaseFromMenu: { type: Function, required: true },
+  toggleDatabaseExpandFromMenu: { type: Function, default: () => {} },
+  collapseAllDatabasesFromMenu: { type: Function, default: () => {} },
   closeDbContextMenu: { type: Function, required: true },
   openSqlConsoleTab: { type: Function, required: true },
   openExecSqlScriptModal: { type: Function, required: true },
@@ -151,6 +154,7 @@ defineExpose({
       :filtered-sql-history="filteredSqlHistory"
       :copy-table-name-from-menu="copyTableNameFromMenu"
       :refresh-database-from-table-menu="refreshDatabaseFromTableMenu"
+      :collapse-database-from-table-menu="collapseDatabaseFromTableMenu"
       :open-design-tab-from-menu="openDesignTabFromMenu"
       :open-rename-modal-from-menu="openRenameModalFromMenu"
       :open-copy-modal-from-menu="openCopyModalFromMenu"
@@ -177,6 +181,8 @@ defineExpose({
       :show-toast="showToast"
       :copy-database-name-from-menu="copyDatabaseNameFromMenu"
       :refresh-database-from-menu="refreshDatabaseFromMenu"
+      :toggle-database-expand-from-menu="toggleDatabaseExpandFromMenu"
+      :collapse-all-databases-from-menu="collapseAllDatabasesFromMenu"
       :close-db-context-menu="closeDbContextMenu"
       :open-sql-console-tab="openSqlConsoleTab"
       :open-exec-sql-script-modal="openExecSqlScriptModal"

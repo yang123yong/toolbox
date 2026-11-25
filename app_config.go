@@ -39,11 +39,6 @@ func (a *App) DeleteConfigItem(key string) error {
 	return userstore.DeleteKV(key)
 }
 
-// MigrateLocalConfigBatch performs a one-time idempotent migration from legacy localStorage entries.
-func (a *App) MigrateLocalConfigBatch(migrationName string, items map[string]string) (bool, error) {
-	return userstore.MigrateKVOnce(migrationName, items)
-}
-
 // AppendToolHistory appends a history entry for a tool module and enforces maxItems retention.
 func (a *App) AppendToolHistory(module, itemID, payload string, maxItems int) (int64, error) {
 	return userstore.AppendHistory(module, itemID, payload, 0, maxItems)

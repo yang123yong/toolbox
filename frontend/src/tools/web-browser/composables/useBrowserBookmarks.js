@@ -17,8 +17,7 @@ export function useBrowserBookmarks() {
       if (raw) {
         const parsed = JSON.parse(raw)
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const filtered = parsed.filter(b => !b.url?.includes('tophub.today') && !b.url?.includes('biquge') && !b.name?.includes('笔趣阁'))
-          if (filtered.length > 0) return filtered
+          return parsed
         }
       }
     } catch (e) {

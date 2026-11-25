@@ -39,29 +39,3 @@ func TestSaveAndLoadEncryptsAPIKeyOnDisk(t *testing.T) {
 		t.Fatalf("expected decrypted API key %q, got %q", secretKey, got.APIKey)
 	}
 }
-
-func TestLegacyPlaintextAIKeyAutoUpgrades(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("TOOLBOX_DATA_DIR", dir)
-
-	cfgPath := filepath.Join(dir, "ai_config.json")
-	legacyKey := "sk-legacy-plaintext-key-98765"
-	legacyJSON := `{"enabled":true,"provider":"openai","url":"https://example.com","apiKey":"` + legacyKey + `","model":"gpt-4o"}`
-	if err := os.WriteFile(cfgPath, []byte(legacyJSON), 0600); err != nil {
-		t.Fatalf("WriteFile failed: %v", err)
-	}
-
-	svc := &Service{configPath: cfgPath}
-	got := svc.GetConfig()
-	if got.APIKey != legacyKey {
-		t.Fatalf("expected legacy API key %q, got %q", legacyKey, got.APIKey)
-	}
-
-	upgradedBytes, err := os.ReadFile(cfgPath)
-	if err != nil {
-		t.Fatalf("ReadFile after upgrade failed: %v", err)
-	}
-	if strings.Contains(string(upgradedBytes), legacyKey) {
-		t.Fatalf("expected legacy plaintext API key to be scrubbed after auto-upgrade")
-	}
-}

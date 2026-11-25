@@ -272,13 +272,10 @@ export function useDataBackup() {
 
     // 1. SSH
     if (modulesSet.has('ssh')) {
-      const rawCollapsedGroups =
-        localStorage.getItem(STORAGE_KEYS.SSH_COLLAPSED_GROUPS) ||
-        localStorage.getItem('toolbox.ssh.collapsed_groups')
       data.ssh = {
         hosts: await readProfiles(STORAGE_KEYS.SSH_HOSTS),
         snippets: safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_SNIPPETS), []),
-        collapsedGroups: safeJsonParse(rawCollapsedGroups, []),
+        collapsedGroups: safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_COLLAPSED_GROUPS), []),
       }
     }
 

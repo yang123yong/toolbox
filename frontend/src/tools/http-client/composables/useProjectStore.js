@@ -1,12 +1,11 @@
 import { writeStorage } from '../../../utils/storage.js'
-import { buildHistoryRows, deleteKVFromSQLite, parseHistoryPage, readKVFromSQLite } from '../../../utils/sqliteStore.js'
+import { buildHistoryRows, parseHistoryPage, readKVFromSQLite } from '../../../utils/sqliteStore.js'
 import { computed, ref } from 'vue'
 import {
   createDefaultProject,
   PROJECT_GRADIENTS,
   STORAGE_ACTIVE_API_KEY,
   STORAGE_ACTIVE_PROJ_KEY,
-  STORAGE_HISTORY_KEY,
   STORAGE_PROJECTS_KEY,
   STORAGE_VIEW_KEY,
 } from '../constants.js'
@@ -34,26 +33,15 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
   async function hydrateProjectsHistoryFromSQLite(projList) {
     const api = httpHistoryApi()
     if (!api || !Array.isArray(projList) || projList.length === 0) return
-    let migratedInline = false
     await Promise.all(
       projList.map(async (p) => {
         if (!p?.id) return
         try {
-          const mod = 'http_history:' + p.id
-          const page = await api.GetToolHistory(mod, '', 200, 0)
-          const parsedRows = parseHistoryPage(page)
-          if (parsedRows.length > 0) {
-            p.history = parsedRows
-          } else if (Array.isArray(p.history) && p.history.length > 0) {
-            await api.ReplaceToolHistory(mod, toHistoryRows(p.id, p.history))
-            migratedInline = true
-          }
+          const page = await api.GetToolHistory('http_history:' + p.id, '', 200, 0)
+          p.history = parseHistoryPage(page)
         } catch {}
       }),
     )
-    if (migratedInline) {
-      saveToStorage()
-    }
   }
 
   const activeProject = computed(() => {
@@ -98,28 +86,6 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
       const rawView = localStorage.getItem(STORAGE_VIEW_KEY)
       if (rawView === 'workspace' || rawView === 'hub') {
         currentView.value = rawView
-      }
-
-      // 兼容迁移旧版全局混合的 history 记录至对应项目
-      const rawHistory = localStorage.getItem(STORAGE_HISTORY_KEY)
-      if (rawHistory) {
-        try {
-          const legacyHistory = JSON.parse(rawHistory)
-          if (Array.isArray(legacyHistory) && legacyHistory.length > 0) {
-            legacyHistory.forEach(item => {
-              const targetProj = projects.value.find(p => p.id === item.projectId) ||
-                                 projects.value.find(p => p.id === activeProjectId.value) ||
-                                 projects.value[0]
-              if (targetProj && !targetProj.history.some(h => h.id === item.id)) {
-                targetProj.history.push(item)
-              }
-            })
-          }
-          localStorage.removeItem(STORAGE_HISTORY_KEY)
-          deleteKVFromSQLite(STORAGE_HISTORY_KEY)
-        } catch (e) {
-          console.warn('迁移旧历史记录异常:', e)
-        }
       }
 
       const lastApiId = localStorage.getItem(STORAGE_ACTIVE_API_KEY)

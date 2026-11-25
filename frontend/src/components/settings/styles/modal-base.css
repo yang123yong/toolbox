@@ -40,8 +40,9 @@
   box-shadow: 0 0 0 1px #ef4444, 0 20px 50px rgba(239, 68, 68, 0.25);
 }
 
-.modal-header {
+.settings-modal-card .modal-header {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   padding: 16px 24px;
@@ -51,13 +52,16 @@
   box-sizing: border-box;
 }
 
-.modal-title-wrap {
+.settings-modal-card .modal-title-wrap {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  text-align: left;
 }
 
-.modal-icon-badge {
+.settings-modal-card .modal-icon-badge {
   width: 36px;
   height: 36px;
   border-radius: 9px;
@@ -225,6 +229,7 @@
 /* 统一面板容器 */
 .tab-content-panel {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 20px 24px;
@@ -290,4 +295,7 @@
 .custom-scroll::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: 3px;
+}
+html[data-theme="light"] .settings-modal-card .custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
 }

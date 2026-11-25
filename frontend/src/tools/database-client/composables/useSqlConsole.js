@@ -174,26 +174,18 @@ function loadSqlHistoryFromLocal() {
 }
 
 async function loadSqlHistory() {
+  const api = appHistoryApi()
+  if (api?.GetToolHistory) {
+    try {
+      const page = await api.GetToolHistory(SQL_HISTORY_MODULE, '', SQL_HISTORY_LIMIT, 0)
+      globalSqlHistory.value = parseHistoryPage(page, { attachDbId: true })
+      return
+    } catch (e) {
+      console.warn('读取 SQLite SQL 历史失败，使用本地缓存:', e)
+    }
+  }
   const localList = loadSqlHistoryFromLocal()
   globalSqlHistory.value = Array.isArray(localList) ? localList : []
-
-  const api = appHistoryApi()
-  if (!api?.GetToolHistory) return
-  try {
-    const page = await api.GetToolHistory(SQL_HISTORY_MODULE, '', SQL_HISTORY_LIMIT, 0)
-    const parsedRows = parseHistoryPage(page, { attachDbId: true })
-    if (parsedRows.length > 0) {
-      globalSqlHistory.value = parsedRows
-    } else if (globalSqlHistory.value.length > 0 && api.ReplaceToolHistory) {
-      const migrationRows = buildHistoryRows(SQL_HISTORY_MODULE, globalSqlHistory.value, {
-        limit: SQL_HISTORY_LIMIT,
-        timestampField: 'timestamp',
-      })
-      await api.ReplaceToolHistory(SQL_HISTORY_MODULE, migrationRows)
-    }
-  } catch (e) {
-    console.warn('读取 SQLite SQL 历史失败，使用本地缓存:', e)
-  }
 }
 
 function saveSqlHistoryLocalCache() {

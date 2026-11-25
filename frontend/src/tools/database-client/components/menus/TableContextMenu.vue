@@ -12,6 +12,7 @@ defineProps({
 const emit = defineEmits([
   'copy-table-name',
   'refresh-database',
+  'collapse-database',
   'open-design-tab',
   'open-rename-modal',
   'open-copy-modal',
@@ -51,6 +52,13 @@ const emit = defineEmits([
           <IconBase name="refresh" :size="13" />
         </span>
         <span class="menu-text">刷新</span>
+      </button>
+
+      <button class="context-menu-item" title="收起当前所属数据库下的表列表" type="button" @click="emit('collapse-database')">
+        <span class="menu-icon">
+          <IconBase name="chevron-up" :size="13" />
+        </span>
+        <span class="menu-text">折叠当前数据库</span>
       </button>
 
       <button

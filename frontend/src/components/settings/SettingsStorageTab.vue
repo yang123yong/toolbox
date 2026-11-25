@@ -172,8 +172,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="storage-tab-container">
-    <!-- 1. 当前存储路径与健康统计 -->
+  <div class="tab-content-panel custom-scroll">
+    <div class="storage-tab-container">
+      <!-- 1. 当前存储路径与健康统计 -->
     <div class="storage-section">
       <div class="storage-section-title">
         <IconBase name="folder" :size="15" />
@@ -333,6 +334,7 @@ onMounted(() => {
           • 禁止选择磁盘根目录（如 C:\ 或 /）或系统敏感目录，以保护系统稳定性。
         </span>
       </div>
+    </div>
     </div>
   </div>
 </template>

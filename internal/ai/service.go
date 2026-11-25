@@ -16,7 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
-    "toolbox/internal/userstore"
+	"toolbox/internal/userstore"
 )
 
 type Service struct {
@@ -26,7 +26,7 @@ type Service struct {
 	memoryRevision uint64
 	config         *Config
 	configPath     string
-	httpClient *http.Client
+	httpClient     *http.Client
 }
 
 func NewService() *Service {
@@ -107,8 +107,7 @@ func (s *Service) load() {
 		}
 		return
 	}
-	apiKey := raw.APIKey
-	needsUpgrade := false
+	var apiKey string
 	if raw.EncryptedAPIKey != "" {
 		cipherBytes, decErr := base64.StdEncoding.DecodeString(raw.EncryptedAPIKey)
 		if decErr == nil {
@@ -116,8 +115,6 @@ func (s *Service) load() {
 				apiKey = string(plainBytes)
 			}
 		}
-	} else if strings.TrimSpace(raw.APIKey) != "" {
-		needsUpgrade = true
 	}
 
 	c := Config{
@@ -132,14 +129,6 @@ func (s *Service) load() {
 		Temperature:         raw.Temperature,
 	}
 	s.config = &c
-
-	if needsUpgrade {
-		if upgraded, encErr := toPersistedConfig(&c); encErr == nil {
-			if encoded, mErr := json.MarshalIndent(upgraded, "", "  "); mErr == nil {
-				_ = userstore.WriteFile(s.configPath, encoded, 0600)
-			}
-		}
-	}
 }
 
 func (s *Service) GetConfig() *Config {

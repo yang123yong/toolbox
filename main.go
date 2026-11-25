@@ -211,13 +211,7 @@ func main() {
 			}
 		}
 
-		if startupTool == "web-browser" {
-			// 内嵌网页浏览器专属小窗口：默认手机精致比例，并允许极窄/小尺寸自由拖动缩放
-			width = 460
-			height = 780
-			minWidth = 240
-			minHeight = 160
-		} else if baseToolID == "tcp-debugger" && subMode != "" {
+		if baseToolID == "tcp-debugger" && subMode != "" {
 			// 单独客户端/服务端窗口：优雅比例，适合左右分屏联动调试
 			width = 1060
 			height = 740

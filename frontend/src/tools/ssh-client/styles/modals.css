@@ -330,7 +330,7 @@
   flex-shrink: 0;
 }
 
-.modal-title-wrap {
+.hostkey-confirm-modal .modal-title-wrap {
   display: flex;
   flex-direction: column;
   gap: 2px;

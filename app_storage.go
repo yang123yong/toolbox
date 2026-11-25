@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"path/filepath"
 	stdRuntime "runtime"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -27,14 +26,6 @@ func secureProfileName(key string) (string, error) {
 	return name, nil
 }
 
-func legacySecureProfilePath(name string) (string, error) {
-	dir, err := userstore.Dir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "credentials", name+".protected"), nil
-}
-
 func (a *App) SaveSecureProfiles(key, profiles string) error {
 	if len(profiles) > 8*1024*1024 {
 		return errors.New("连接配置过大")
@@ -51,14 +42,7 @@ func (a *App) SaveSecureProfiles(key, profiles string) error {
 	if err != nil {
 		return err
 	}
-	if err := userstore.SaveSecureProfile(name, ciphertext); err != nil {
-		return err
-	}
-	// Clean up legacy per-file credential blob once safely persisted in toolbox.db.
-	if legacyPath, pErr := legacySecureProfilePath(name); pErr == nil {
-		_ = os.Remove(legacyPath)
-	}
-	return nil
+	return userstore.SaveSecureProfile(name, ciphertext)
 }
 
 func (a *App) LoadSecureProfiles(key string) (string, error) {
@@ -66,30 +50,12 @@ func (a *App) LoadSecureProfiles(key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if ciphertext, ok, err := userstore.LoadSecureProfile(name); err != nil {
-		return "", err
-	} else if ok {
-		if len(ciphertext) > 9*1024*1024 {
-			return "", errors.New("连接配置文件过大")
-		}
-		plain, err := userstore.Unprotect(ciphertext)
-		if err != nil {
-			return "", errors.New("读取系统保护的连接配置失败，请使用加密备份迁移")
-		}
-		return string(plain), nil
-	}
-
-	// Fallback: auto-migrate legacy credentials/<name>.protected into toolbox.db secure_profiles.
-	path, err := legacySecureProfilePath(name)
+	ciphertext, ok, err := userstore.LoadSecureProfile(name)
 	if err != nil {
 		return "", err
 	}
-	ciphertext, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
+	if !ok {
 		return "[]", nil
-	}
-	if err != nil {
-		return "", err
 	}
 	if len(ciphertext) > 9*1024*1024 {
 		return "", errors.New("连接配置文件过大")
@@ -97,9 +63,6 @@ func (a *App) LoadSecureProfiles(key string) (string, error) {
 	plain, err := userstore.Unprotect(ciphertext)
 	if err != nil {
 		return "", errors.New("读取系统保护的连接配置失败，请使用加密备份迁移")
-	}
-	if err := userstore.SaveSecureProfile(name, ciphertext); err == nil {
-		_ = os.Remove(path)
 	}
 	return string(plain), nil
 }

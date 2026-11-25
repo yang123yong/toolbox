@@ -158,10 +158,6 @@ export function LoadSecureProfiles(arg1) {
   return window['go']['main']['App']['LoadSecureProfiles'](arg1);
 }
 
-export function MigrateLocalConfigBatch(arg1, arg2) {
-  return window['go']['main']['App']['MigrateLocalConfigBatch'](arg1, arg2);
-}
-
 export function MovePetDelta(arg1, arg2) {
   return window['go']['main']['App']['MovePetDelta'](arg1, arg2);
 }

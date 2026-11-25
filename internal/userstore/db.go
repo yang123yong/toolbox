@@ -118,11 +118,6 @@ CREATE TABLE IF NOT EXISTS history_records (
 CREATE INDEX IF NOT EXISTS idx_history_module_created
 	ON history_records(module, created_at DESC, id DESC);
 
-CREATE TABLE IF NOT EXISTS meta_migrations (
-	name TEXT PRIMARY KEY,
-	applied_at INTEGER NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS secure_profiles (
 	profile_type TEXT PRIMARY KEY,
 	ciphertext BLOB NOT NULL,
@@ -269,78 +264,6 @@ func SetKVBatch(items map[string]string) error {
 		}
 	}
 	return tx.Commit()
-}
-
-// MigrateKVOnce imports initial legacy KV entries idempotently using migrationName.
-// Existing keys in kv_store are preserved (INSERT OR IGNORE). Returns true if applied.
-func MigrateKVOnce(migrationName string, items map[string]string) (bool, error) {
-	if strings.TrimSpace(migrationName) == "" {
-		return false, errors.New("migrationName cannot be empty")
-	}
-	db, err := ensureDB()
-	if err != nil {
-		return false, err
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback()
-
-	var existing int
-	err = tx.QueryRow("SELECT 1 FROM meta_migrations WHERE name = ?", migrationName).Scan(&existing)
-	if err == nil {
-		return false, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return false, err
-	}
-
-	now := time.Now().UnixMilli()
-	if len(items) > 0 {
-		stmt, err := tx.Prepare("INSERT OR IGNORE INTO kv_store (key, value, updated_at) VALUES (?, ?, ?)")
-		if err != nil {
-			return false, err
-		}
-		defer stmt.Close()
-
-		for k, v := range items {
-			if strings.TrimSpace(k) == "" {
-				continue
-			}
-			if _, err := stmt.Exec(k, v, now); err != nil {
-				return false, err
-			}
-		}
-	}
-
-	if _, err := tx.Exec("INSERT INTO meta_migrations (name, applied_at) VALUES (?, ?)", migrationName, now); err != nil {
-		return false, err
-	}
-	if err := tx.Commit(); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-// HasMigration reports whether a named migration marker has already been applied.
-func HasMigration(migrationName string) (bool, error) {
-	if strings.TrimSpace(migrationName) == "" {
-		return false, errors.New("migrationName cannot be empty")
-	}
-	db, err := ensureDB()
-	if err != nil {
-		return false, err
-	}
-	var existing int
-	err = db.QueryRow("SELECT 1 FROM meta_migrations WHERE name = ?", migrationName).Scan(&existing)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 // AppendHistory inserts a history entry for module and optionally caps total rows per module.

@@ -86,8 +86,6 @@ export function LoadRestorePoint():Promise<string>;
 
 export function LoadSecureProfiles(arg1:string):Promise<string>;
 
-export function MigrateLocalConfigBatch(arg1:string,arg2:Record<string, string>):Promise<boolean>;
-
 export function MovePetDelta(arg1:number,arg2:number):Promise<boolean>;
 
 export function OnIncomingPayload(arg1:ipc.ForwardPayload):Promise<void>;

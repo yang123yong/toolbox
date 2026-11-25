@@ -63,11 +63,11 @@ func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          ToolID,
 		Name:        "内嵌网页浏览器",
-		Description: "内置多功能网页浏览器：支持任意网页内嵌穿透浏览、手机小窗摸鱼模式、防嵌套限制解除、老板键伪装与常用热搜导航",
+		Description: "内置轻量级网页浏览器：支持网页代理穿透浏览、常用搜索引擎、桌面/移动视图切换、深色模式与书签管理",
 		Category:    tools.CatNetwork,
-		Tags:        []string{"网页", "浏览器", "内嵌浏览器", "摸鱼", "WebView", "小窗浏览", "网页代理", "iframe"},
+		Tags:        []string{"网页", "浏览器", "内嵌浏览器", "WebView", "网页代理", "书签"},
 		Keywords: []string{
-			"web", "browser", "iframe", "网页", "浏览器", "摸鱼", "看网页", "刷网页", "内嵌", "代理", "热搜", "小窗",
+			"web", "browser", "iframe", "网页", "浏览器", "内嵌", "代理", "书签",
 		},
 		Icon:     "globe",
 		Order:    8,

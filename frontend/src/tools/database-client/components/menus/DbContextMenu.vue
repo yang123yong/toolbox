@@ -12,6 +12,8 @@ defineProps({
 const emit = defineEmits([
   'copy-database-name',
   'refresh-database',
+  'toggle-database-expand',
+  'collapse-all-databases',
   'open-sql-console',
   'open-exec-sql-script',
   'open-export-database-sql',
@@ -50,6 +52,25 @@ const emit = defineEmits([
           <IconBase name="refresh" :size="13" />
         </span>
         <span class="menu-text">刷新数据库</span>
+      </button>
+
+      <button
+        class="context-menu-item"
+        :title="dbContextMenu.isExpanded ? '收起此数据库下的表列表' : '展开此数据库下的表列表'"
+        type="button"
+        @click="emit('toggle-database-expand')"
+      >
+        <span class="menu-icon">
+          <IconBase :name="dbContextMenu.isExpanded ? 'chevron-up' : 'chevron-down'" :size="13" />
+        </span>
+        <span class="menu-text">{{ dbContextMenu.isExpanded ? '折叠此数据库' : '展开此数据库' }}</span>
+      </button>
+
+      <button class="context-menu-item" title="收起当前连接下全部已展开的数据库" type="button" @click="emit('collapse-all-databases')">
+        <span class="menu-icon">
+          <IconBase name="chevron-up" :size="13" />
+        </span>
+        <span class="menu-text">收起全部数据库</span>
       </button>
 
       <button class="context-menu-item" title="在此库下新建 SQL 查询" type="button" @click="emit('open-sql-console')">

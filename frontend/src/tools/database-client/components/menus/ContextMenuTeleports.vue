@@ -43,6 +43,10 @@ defineProps({
     type: Function,
     default: () => {},
   },
+  collapseDatabaseFromTableMenu: {
+    type: Function,
+    default: () => {},
+  },
   openDesignTabFromMenu: {
     type: Function,
     required: true,
@@ -147,6 +151,14 @@ defineProps({
     type: Function,
     required: true,
   },
+  toggleDatabaseExpandFromMenu: {
+    type: Function,
+    default: () => {},
+  },
+  collapseAllDatabasesFromMenu: {
+    type: Function,
+    default: () => {},
+  },
   closeDbContextMenu: {
     type: Function,
     required: true,
@@ -206,6 +218,7 @@ const emit = defineEmits([
       :context-menu="contextMenu"
       @copy-table-name="copyTableNameFromMenu"
       @refresh-database="refreshDatabaseFromTableMenu"
+      @collapse-database="collapseDatabaseFromTableMenu"
       @open-design-tab="openDesignTabFromMenu"
       @open-rename-modal="openRenameModalFromMenu"
       @open-copy-modal="openCopyModalFromMenu"
@@ -237,6 +250,8 @@ const emit = defineEmits([
       :db-context-menu="dbContextMenu"
       @copy-database-name="copyDatabaseNameFromMenu"
       @refresh-database="refreshDatabaseFromMenu"
+      @toggle-database-expand="toggleDatabaseExpandFromMenu"
+      @collapse-all-databases="collapseAllDatabasesFromMenu"
       @open-sql-console="() => { closeDbContextMenu(); openSqlConsoleTab(dbContextMenu.conn, dbContextMenu.database); }"
       @open-exec-sql-script="() => { closeDbContextMenu(); openExecSqlScriptModal(dbContextMenu.conn, dbContextMenu.database); }"
       @open-export-database-sql="() => { closeDbContextMenu(); openExportDatabaseSqlModal(dbContextMenu.conn, dbContextMenu.database); }"

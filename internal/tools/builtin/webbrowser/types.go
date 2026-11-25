@@ -18,7 +18,7 @@ const (
 	UAMobile  = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
 )
 
-// DarkThemeCSS 原生注入的 One Dark 精准深色模式样式（#21252b 浑然一体无色差，GPU 硬件加速，保留网页版式）
+// DarkThemeCSS 注入的网页深色模式基础样式
 const DarkThemeCSS = `
 html, body {
   background-color: #21252b !important;
@@ -30,9 +30,7 @@ p, span, li, dt, dd, blockquote, label {
 div, section, article, main, nav, header, footer, aside, ul, ol, table, tr, td, th {
   border-color: #2c313a !important;
 }
-/* 针对常见小说正文、主内容容器与卡片精准暗色渲染 */
-.content, .main, .container, .box, .card, .article, .chapter, .list, .panel, .wrapper, 
-.read-content, #content, #chaptercontent, #read-content, .novelcontent, .txtcontent, #htmlContent {
+.content, .main, .container, .box, .card, .article, .list, .panel, .wrapper {
   background-color: #21252b !important;
   color: #abb2bf !important;
 }
@@ -54,47 +52,6 @@ img, video, canvas {
   opacity: 0.88 !important;
 }
 `
-
-// ScrollbarBaseStyle 基础滚动条美化样式：彻底根除横向滚动条，重塑为 4px 极窄半透明圆角胶囊
-const ScrollbarBaseStyle = `<style id="tb-base-scrollbar">
-html, body {
-  overflow-x: hidden !important;
-  max-width: 100vw !important;
-}
-::-webkit-scrollbar {
-  width: 4px !important;
-  height: 0px !important;
-}
-::-webkit-scrollbar:horizontal {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-  opacity: 0 !important;
-}
-::-webkit-scrollbar-track {
-  background: transparent !important;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(135, 135, 135, 0.28) !important;
-  border-radius: 999px !important;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(135, 135, 135, 0.58) !important;
-}
-::-webkit-scrollbar-button {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-}
-::-webkit-scrollbar-corner {
-  display: none !important;
-  background: transparent !important;
-}
-* {
-  scrollbar-width: thin !important;
-  scrollbar-color: rgba(135, 135, 135, 0.28) transparent !important;
-}
-</style>`
 
 // Payload 前端传入的参数。
 type Payload struct {

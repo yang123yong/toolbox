@@ -1,5 +1,5 @@
-// useBrowserProxy.js 提供内嵌浏览器的后端穿透代理连接、状态同步及 iframe URL 组装
-import { computed, nextTick, reactive, ref } from 'vue'
+// useBrowserProxy.js 提供内嵌浏览器的后端代理连接、状态同步及 iframe URL 组装
+import { computed, nextTick, reactive } from 'vue'
 
 export function useBrowserProxy({ silentRun, navState, modeState }) {
   const proxyState = reactive({
@@ -10,19 +10,16 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
     actualIframeSrc: '',
   })
 
-  // 计算实际加载的目标 URL（代理模式 vs 直连模式，支持深色与移动端小屏）
   const computedIframeSrc = computed(() => {
     if (!navState.currentUrl) return ''
     if (proxyState.useProxy && proxyState.proxyBaseUrl) {
       const darkParam = modeState.forceDark ? '&dark=1' : ''
       const mobileParam = modeState.isMobileMode ? '&mobile=1' : ''
-      const noScrollbarParam = modeState.hideScrollbar ? '&noscrollbar=1' : ''
-      return `${proxyState.proxyBaseUrl}${encodeURIComponent(navState.currentUrl)}${darkParam}${mobileParam}${noScrollbarParam}`
+      return `${proxyState.proxyBaseUrl}${encodeURIComponent(navState.currentUrl)}${darkParam}${mobileParam}`
     }
     return navState.currentUrl
   })
 
-  // 刷新当前页面
   function refreshCurrent() {
     navState.loading = true
     const current = computedIframeSrc.value
@@ -32,13 +29,11 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
     })
   }
 
-  // 切换代理穿透模式
   function toggleProxy() {
     proxyState.useProxy = !proxyState.useProxy
     refreshCurrent()
   }
 
-  // 初始化与启动代理服务
   async function initProxy() {
     try {
       const res = await silentRun({ action: 'status' })
@@ -60,7 +55,6 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
     }
   }
 
-  // 同步深色模式状态至 iframe
   function syncDarkModeToIframe(iframeRef) {
     try {
       if (iframeRef && iframeRef.value && iframeRef.value.contentWindow) {
@@ -69,19 +63,7 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
           dark: modeState.forceDark,
         }, '*')
       }
-    } catch (e) {}
-  }
-
-  // 同步滚动条隐藏状态至 iframe
-  function syncScrollbarToIframe(iframeRef) {
-    try {
-      if (iframeRef && iframeRef.value && iframeRef.value.contentWindow) {
-        iframeRef.value.contentWindow.postMessage({
-          type: 'toolbox_set_scrollbar',
-          mode: modeState.hideScrollbar ? 'hidden' : 'thin',
-        }, '*')
-      }
-    } catch (e) {}
+    } catch {}
   }
 
   return {
@@ -91,6 +73,5 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
     toggleProxy,
     initProxy,
     syncDarkModeToIframe,
-    syncScrollbarToIframe,
   }
 }

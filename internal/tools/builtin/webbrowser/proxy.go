@@ -211,12 +211,6 @@ func (t *Tool) handleProxy(w http.ResponseWriter, r *http.Request) {
 		mobileFlag = "true"
 	}
 
-	isNoScrollbar := r.URL.Query().Get("noscrollbar") == "1"
-	noScrollbarFlag := "false"
-	if isNoScrollbar {
-		noScrollbarFlag = "true"
-	}
-
 	isDark := r.URL.Query().Get("dark") == "1"
 	darkFlag := "false"
 	darkStyleTag := ""
@@ -230,7 +224,7 @@ func (t *Tool) handleProxy(w http.ResponseWriter, r *http.Request) {
 	t.mu.RUnlock()
 	proxyBase := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=", currentPort)
 
-	injection := t.buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag, noScrollbarFlag, darkFlag, finalURL.String())
+	injection := t.buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag, darkFlag, finalURL.String())
 
 	htmlContent := string(bodyBytes)
 	if headTagRegex.MatchString(htmlContent) {
@@ -245,9 +239,9 @@ func (t *Tool) handleProxy(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(htmlContent))
 }
 
-// buildProxyInjection 生成注入 HTML 的客户端穿透代理、深色模式及滚动条样式脚本。
-func (t *Tool) buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag, noScrollbarFlag, darkFlag, finalURLStr string) string {
-	return fmt.Sprintf(`<base href="%s">%s%s<script>
+// buildProxyInjection 生成注入 HTML 的客户端代理转发与深色模式脚本。
+func (t *Tool) buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag, darkFlag, finalURLStr string) string {
+	return fmt.Sprintf(`<base href="%s">%s<script>
 (function() {
   try {
     // 阻断防内嵌跳出脚本
@@ -259,14 +253,12 @@ func (t *Tool) buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag,
 
     var PROXY_BASE = %q;
     var isMobile = %s;
-    var isNoScrollbar = %s;
     var isDark = %s;
     var mobileParam = isMobile ? '&mobile=1' : '';
-    var noScrollbarParam = isNoScrollbar ? '&noscrollbar=1' : '';
     var darkParam = isDark ? '&dark=1' : '';
     var DARK_CSS = %q;
 
-    // 动态深色模式样式切换监听（父窗口 postMessage 驱动，0ms 即刻生效，无需刷新）
+    // 动态深色模式样式切换监听（父窗口 postMessage 驱动，无需刷新）
     window.addEventListener('message', function(e) {
       if (e.data && e.data.type === 'toolbox_set_dark') {
         isDark = !!e.data.dark;
@@ -287,31 +279,14 @@ func (t *Tool) buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag,
       }
     });
 
-    // 动态滚动条样式切换监听（父窗口 postMessage 驱动，0ms 即刻生效）
-    window.addEventListener('message', function(e) {
-      if (e.data && e.data.type === 'toolbox_set_scrollbar') {
-        var styleEl = document.getElementById('tb-scrollbar-mode');
-        if (!styleEl) {
-          styleEl = document.createElement('style');
-          styleEl.id = 'tb-scrollbar-mode';
-          document.head.appendChild(styleEl);
-        }
-        if (e.data.mode === 'hidden') {
-          styleEl.textContent = '::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; } * { scrollbar-width: none !important; }';
-        } else {
-          styleEl.textContent = '';
-        }
-      }
-    });
-
-    // 向宿主工具箱同步当前真实小说/网页 URL
+    // 向宿主工具箱同步当前网页 URL
     try {
       if (window.parent && window.parent !== window) {
         window.parent.postMessage({ type: 'toolbox_web_nav', url: %q }, '*');
       }
     } catch(e){}
 
-    // 智能将任意链接（相对路径、绝对路径、动态路径）转为本地代理 URL
+    // 智能将任意链接转为本地代理 URL
     function toProxyUrl(rawUrl) {
       if (!rawUrl) return '';
       try {
@@ -323,7 +298,7 @@ func (t *Tool) buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag,
           return resolved;
         }
         if (/^https?:\/\//i.test(resolved)) {
-          return PROXY_BASE + encodeURIComponent(resolved) + darkParam + mobileParam + noScrollbarParam;
+          return PROXY_BASE + encodeURIComponent(resolved) + darkParam + mobileParam;
         }
       } catch(e){}
       return rawUrl;
@@ -462,5 +437,5 @@ func (t *Tool) buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag,
     console.error('代理注入脚本执行异常:', err);
   }
 })();
-</script>`, baseURL, darkStyleTag, ScrollbarBaseStyle, proxyBase, mobileFlag, noScrollbarFlag, darkFlag, DarkThemeCSS, finalURLStr)
+</script>`, baseURL, darkStyleTag, proxyBase, mobileFlag, darkFlag, DarkThemeCSS, finalURLStr)
 }
