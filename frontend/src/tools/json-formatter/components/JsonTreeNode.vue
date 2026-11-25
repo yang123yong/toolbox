@@ -2,6 +2,7 @@
 <script setup>
 import { computed } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { joinJsonPath } from '../utils/jsonHelpers.js'
 
 const props = defineProps({
   nodeKey: {
@@ -195,7 +196,7 @@ function copyPath() {
         :depth="depth + 1"
         :is-last="idx === entries.length - 1"
         :collapsed-paths="collapsedPaths"
-        :path="isArray ? `${path}[${childKey}]` : `${path}.${childKey}`"
+        :path="joinJsonPath(path, childKey)"
         :search-query="searchQuery"
         :active-match-path="activeMatchPath"
         @toggle-path="$emit('toggle-path', $event)"

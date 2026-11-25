@@ -1,6 +1,7 @@
 <!-- Unix 时间戳转换为日期时间卡片组件 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
+import { UNIT_LABELS } from '../utils/timestampPrefs.js'
 
 defineProps({
   tsState: {
@@ -9,7 +10,7 @@ defineProps({
   },
 })
 
-const emit = defineEmits(['convert', 'use-current-ts', 'copy'])
+const emit = defineEmits(['convert', 'use-current-ts', 'clear', 'copy'])
 </script>
 
 <template>
@@ -21,10 +22,15 @@ const emit = defineEmits(['convert', 'use-current-ts', 'copy'])
         </span>
         <span>Unix 时间戳 → 日期时间 (Timestamp to Date)</span>
       </div>
-      <button class="ghost small" type="button" @click="emit('use-current-ts')">
-        <IconBase name="clock" :size="12" />
-        <span>填入当前时间戳</span>
-      </button>
+      <div class="ts-preset-btns preset-btns">
+        <button class="ghost small" type="button" @click="emit('use-current-ts')">
+          <IconBase name="clock" :size="12" />
+          <span>填入当前时间戳</span>
+        </button>
+        <button v-if="tsState.input" class="ghost small" type="button" @click="emit('clear')">
+          <span>清空</span>
+        </button>
+      </div>
     </div>
 
     <div class="ts-card-body card-body">
@@ -68,12 +74,22 @@ const emit = defineEmits(['convert', 'use-current-ts', 'copy'])
         <span>{{ tsState.error }}</span>
       </div>
 
+      <!-- 识别精度与相对时间条 -->
+      <div v-if="tsState.result" class="ts-meta-bar">
+        <span class="ts-meta-chip">
+          识别单位: <strong>{{ UNIT_LABELS[tsState.result.detectedUnit] || tsState.result.detectedUnit }}</strong>
+        </span>
+        <span v-if="tsState.result.relative" class="ts-meta-chip accent">
+          相对当前: <strong>{{ tsState.result.relative }}</strong>
+        </span>
+      </div>
+
       <!-- 转换结果网格 (2x2 对称四宫格) -->
       <div v-if="tsState.result" class="ts-result-grid result-grid">
         <div class="ts-res-item res-item">
           <span class="ts-res-label res-label">格式化日期时间 (Y-m-d H:i:s.ms)</span>
           <div class="ts-res-val-box res-val-box">
-            <span class="ts-res-val res-val font-mono highlight">{{ tsState.result.formatted }}</span>
+            <span class="ts-res-val res-val font-mono highlight" :title="tsState.result.formatted">{{ tsState.result.formatted }}</span>
             <button
               class="copy-btn"
               type="button"
@@ -88,7 +104,7 @@ const emit = defineEmits(['convert', 'use-current-ts', 'copy'])
         <div class="ts-res-item res-item">
           <span class="ts-res-label res-label">ISO 8601 (RFC 3339)</span>
           <div class="ts-res-val-box res-val-box">
-            <span class="ts-res-val res-val font-mono">{{ tsState.result.iso8601 }}</span>
+            <span class="ts-res-val res-val font-mono" :title="tsState.result.iso8601">{{ tsState.result.iso8601 }}</span>
             <button
               class="copy-btn"
               type="button"
@@ -103,7 +119,7 @@ const emit = defineEmits(['convert', 'use-current-ts', 'copy'])
         <div class="ts-res-item res-item">
           <span class="ts-res-label res-label">RFC 2822 / 1123 格式</span>
           <div class="ts-res-val-box res-val-box">
-            <span class="ts-res-val res-val font-mono">{{ tsState.result.rfc2822 }}</span>
+            <span class="ts-res-val res-val font-mono" :title="tsState.result.rfc2822">{{ tsState.result.rfc2822 }}</span>
             <button
               class="copy-btn"
               type="button"
@@ -116,9 +132,14 @@ const emit = defineEmits(['convert', 'use-current-ts', 'copy'])
         </div>
 
         <div class="ts-res-item res-item">
-          <span class="ts-res-label res-label">星期 / 年中第几天</span>
+          <span class="ts-res-label res-label">星期 / 年中第几天 / 生效时区</span>
           <div class="ts-res-val-box res-val-box">
-            <span class="ts-res-val res-val">{{ tsState.result.dayOfWeek }} (第 {{ tsState.result.dayOfYear }} 天) · [{{ tsState.result.timezoneName }}]</span>
+            <span
+              class="ts-res-val res-val"
+              :title="`${tsState.result.dayOfWeek} (第 ${tsState.result.dayOfYear} 天) · ${tsState.result.timezoneName}`"
+            >
+              {{ tsState.result.dayOfWeek }} (第 {{ tsState.result.dayOfYear }} 天) · [{{ tsState.result.timezoneName }}]
+            </span>
           </div>
         </div>
       </div>

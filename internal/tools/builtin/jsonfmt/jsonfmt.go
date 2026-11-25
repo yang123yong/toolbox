@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"toolbox/internal/tools"
@@ -22,13 +23,16 @@ const (
 	ModeFormat = "format"
 	// ModeCompact 压缩（去掉多余空白）
 	ModeCompact = "compact"
+	// ModeRepair 宽松修复后格式化
+	ModeRepair = "repair"
 )
 
 // Payload 是前端传入的参数，整体为 JSON 字符串。
 type Payload struct {
-	Input  string `json:"input"`  // 待处理的 JSON 文本
-	Indent int    `json:"indent"` // 缩进空格数，范围 1-8，非法值回落为 2
-	Mode   string `json:"mode"`   // format（默认）| compact
+	Input    string `json:"input"`    // 待处理的 JSON 文本
+	Indent   int    `json:"indent"`   // 缩进空格数，范围 1-8，非法值回落为 2
+	Mode     string `json:"mode"`     // format（默认）| compact | repair
+	SortKeys bool   `json:"sortKeys"` // 是否按对象 Key 字典序递归排序
 }
 
 // Result 是回传给前端的结果。
@@ -66,7 +70,7 @@ func (t *Tool) Info() tools.Info {
 	}
 }
 
-// Run 执行格式化或压缩。
+// Run 执行格式化、压缩、宽松修复或 Key 排序。
 func (t *Tool) Run(_ context.Context, payload string) (any, error) {
 	var p Payload
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
@@ -80,15 +84,44 @@ func (t *Tool) Run(_ context.Context, payload string) (any, error) {
 	if indent < 1 || indent > 8 {
 		indent = 2
 	}
+	indentStr := strings.Repeat(" ", indent)
+
+	src := p.Input
+	if p.Mode == ModeRepair {
+		src = repairLooseJSON(src)
+	}
 
 	var buf bytes.Buffer
+	if p.SortKeys {
+		dec := json.NewDecoder(strings.NewReader(src))
+		dec.UseNumber()
+		var v any
+		if err := dec.Decode(&v); err != nil {
+			return nil, fmt.Errorf("JSON 解析失败: %w", err)
+		}
+		var trailing any
+		if err := dec.Decode(&trailing); err != io.EOF {
+			return nil, errors.New("JSON 末尾存在多余内容")
+		}
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		if p.Mode != ModeCompact {
+			enc.SetIndent("", indentStr)
+		}
+		if err := enc.Encode(v); err != nil {
+			return nil, fmt.Errorf("JSON 排序编码失败: %w", err)
+		}
+		out := strings.TrimSuffix(buf.String(), "\n")
+		return &Result{Output: out, Bytes: len(out)}, nil
+	}
+
 	switch p.Mode {
 	case ModeCompact:
-		if err := json.Compact(&buf, []byte(p.Input)); err != nil {
+		if err := json.Compact(&buf, []byte(src)); err != nil {
 			return nil, fmt.Errorf("JSON 压缩失败: %w", err)
 		}
 	default:
-		if err := json.Indent(&buf, []byte(p.Input), "", strings.Repeat(" ", indent)); err != nil {
+		if err := json.Indent(&buf, []byte(src), "", indentStr); err != nil {
 			return nil, fmt.Errorf("JSON 格式化失败: %w", err)
 		}
 	}

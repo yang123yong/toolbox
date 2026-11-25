@@ -77,3 +77,23 @@
 .highlight-text {
   color: var(--accent);
 }
+
+.crc-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+}
+
+.crc-sub-label {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.crc-sub-label code {
+  color: var(--text);
+  font-weight: 600;
+}

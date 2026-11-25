@@ -32,6 +32,7 @@ const {
   isValid,
   parsedData,
   parseError,
+  hasLargeInteger,
   formattedText,
   stats,
   togglePath,
@@ -39,15 +40,17 @@ const {
   collapseAll,
   formatCode,
   compactCode,
+  sortKeysCode,
+  repairCode,
   escapeString,
   unescapeString,
   fillSample,
   clearAll,
 } = useJsonFormatter()
 
-// 复制 JSON 文本到系统剪贴板
+// 复制当前工作区中的 JSON 文本到系统剪贴板
 async function handleCopyJson() {
-  const content = formattedText.value || inputText.value
+  const content = inputText.value || formattedText.value
   if (!content.trim()) {
     showToast('暂无内容可复制', 'warning', 1500)
     return
@@ -77,7 +80,7 @@ async function handleCopyNode(val, msg) {
     :status="runner.statusText || '就绪'"
     :status-level="runner.status"
     :elapsed="runner.elapsed"
-    :output-text="formattedText"
+    :output-text="inputText || formattedText"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"
   >
@@ -97,6 +100,8 @@ async function handleCopyNode(val, msg) {
         @prev-match="prevMatch"
         @format="formatCode()"
         @compact="compactCode()"
+        @sort-keys="sortKeysCode"
+        @repair="repairCode"
         @escape="escapeString"
         @unescape="unescapeString"
         @expand-all="expandAll"
@@ -112,9 +117,11 @@ async function handleCopyNode(val, msg) {
       <JsonEditorCanvas
         v-model="inputText"
         :view-mode="viewMode"
+        :indent="indent"
         :parsed-data="parsedData"
         :is-valid="isValid"
         :parse-error="parseError"
+        :has-large-integer="hasLargeInteger"
         :collapsed-paths="collapsedPaths"
         :search-query="searchQuery"
         :active-match-path="activeMatchPath"
@@ -124,6 +131,7 @@ async function handleCopyNode(val, msg) {
         @copy="handleCopyNode"
         @sample="fillSample"
         @format="formatCode()"
+        @repair="repairCode"
       />
     </div>
   </ToolLayout>

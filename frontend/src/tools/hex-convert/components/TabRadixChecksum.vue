@@ -98,6 +98,12 @@ defineProps({
               <button type="button" class="btn-copy-small" @click="handleCopy(radixState.hex)">复制</button>
             </div>
           </div>
+          <div v-if="radixState.radixError" class="inline-notice error">
+            {{ radixState.radixError }}
+          </div>
+          <div v-else-if="radixState.hexWarning" class="inline-notice warning">
+            {{ radixState.hexWarning }}
+          </div>
         </div>
       </div>
 
@@ -145,10 +151,14 @@ defineProps({
             </div>
 
             <div class="ck-item span-2">
-              <div class="ck-name">CRC16-Modbus (高低字节大小端)</div>
+              <div class="ck-name">CRC16-Modbus (标准值 / 帧尾低前高后)</div>
               <div class="ck-val-row">
                 <span class="ck-val font-mono highlight-text">{{ radixState.crc16Modbus }}</span>
-                <button type="button" class="btn-copy-small" @click="handleCopy(radixState.crc16Modbus)">复制</button>
+                <button type="button" class="btn-copy-small" @click="handleCopy(radixState.crc16Modbus, '已复制 CRC16')">复制</button>
+              </div>
+              <div class="crc-sub-row">
+                <span class="crc-sub-label">低字节在前: <code class="font-mono">{{ radixState.crc16ModbusBytes }}</code></span>
+                <button type="button" class="btn-copy-small" @click="handleCopy(radixState.crc16ModbusBytes, '已复制低前高后字节')">复制字节</button>
               </div>
             </div>
 

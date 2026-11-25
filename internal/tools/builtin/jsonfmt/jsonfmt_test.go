@@ -51,3 +51,48 @@ func TestRunEmptyInput(t *testing.T) {
 		t.Fatal("空输入应当返回错误")
 	}
 }
+
+func TestRunSortKeysPreservesBigIntAndHTML(t *testing.T) {
+	tool := New()
+
+	raw := `{"z":1,"id":9007199254740993,"a":{"d":"x&y","c":2}}`
+	payload, _ := json.Marshal(Payload{Input: raw, Indent: 2, Mode: ModeFormat, SortKeys: true})
+	got, err := tool.Run(context.Background(), string(payload))
+	if err != nil {
+		t.Fatalf("Run 返回错误: %v", err)
+	}
+
+	res := got.(*Result)
+	if !strings.Contains(res.Output, `"id": 9007199254740993`) {
+		t.Fatalf("大整数精度丢失: %s", res.Output)
+	}
+	if !strings.Contains(res.Output, `"x&y"`) {
+		t.Fatalf("HTML 字符不应被转义: %s", res.Output)
+	}
+	idxA := strings.Index(res.Output, `"a"`)
+	idxID := strings.Index(res.Output, `"id"`)
+	idxZ := strings.Index(res.Output, `"z"`)
+	if !(idxA >= 0 && idxA < idxID && idxID < idxZ) {
+		t.Fatalf("Key 顺序未正确排序: %s", res.Output)
+	}
+}
+
+func TestRunRepairLooseJSON(t *testing.T) {
+	tool := New()
+
+	loose := "\uFEFF{\n  // 注释\n  foo: 'bar\\'baz',\n  /* 块注释 */ list: [1, 2,],\n  ok: True,\n  empty: None,\n}"
+	payload, _ := json.Marshal(Payload{Input: loose, Indent: 2, Mode: ModeRepair})
+	got, err := tool.Run(context.Background(), string(payload))
+	if err != nil {
+		t.Fatalf("Run repair 返回错误: %v", err)
+	}
+
+	res := got.(*Result)
+	var check map[string]any
+	if err := json.Unmarshal([]byte(res.Output), &check); err != nil {
+		t.Fatalf("修复结果非合法 JSON: %v\n%s", err, res.Output)
+	}
+	if check["foo"] != "bar'baz" || check["ok"] != true || check["empty"] != nil {
+		t.Fatalf("修复字段值不符合预期: %#v", check)
+	}
+}

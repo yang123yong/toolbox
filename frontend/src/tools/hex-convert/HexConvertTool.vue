@@ -1,10 +1,11 @@
 <!-- HexConvertTool.vue: 16进制转换与格式化主工具界面外壳组件，协调子组件与功能Tab路由 -->
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { loadHexPrefs, saveHexPrefs } from './utils/hexPrefs.js'
 import { useHexNumbers } from './composables/useHexNumbers.js'
 import { useBase64Hex } from './composables/useBase64Hex.js'
 import { useStringHex } from './composables/useStringHex.js'
@@ -34,10 +35,15 @@ function handleCopy(text, tip = '已复制') {
   copy(String(text), tip)
 }
 
-const activeTab = ref('bytes') // 'bytes' | 'base64' | 'string' | 'radix' | 'reverse'
+const VALID_TABS = new Set(['bytes', 'base64', 'string', 'radix', 'reverse'])
+const savedPrefs = loadHexPrefs()
+const activeTab = ref(VALID_TABS.has(savedPrefs.activeTab) ? savedPrefs.activeTab : 'bytes')
+watch(activeTab, (tab) => {
+  saveHexPrefs({ activeTab: tab })
+})
 
 // Tab 1: 16 进制与数值
-const { bytesState, swapEndian, setHexExample, numberView } = useHexNumbers()
+const { bytesState, hexValidation, swapEndian, setHexExample, numberView } = useHexNumbers()
 
 // Tab 2: Base64 ↔ Hex / 文本
 const { base64State, updateFromBase64, updateFromHex, updateFromPlainText } = useBase64Hex()
@@ -123,6 +129,7 @@ function handleTabsWheel(e) {
       <TabHexNumbers
         v-if="activeTab === 'bytes'"
         :bytes-state="bytesState"
+        :hex-validation="hexValidation"
         :number-view="numberView"
         :swap-endian="swapEndian"
         :set-hex-example="setHexExample"

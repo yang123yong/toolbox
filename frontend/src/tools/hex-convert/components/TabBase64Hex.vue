@@ -38,7 +38,7 @@ defineProps({
           </div>
           <div class="card-actions">
             <label class="checkbox-label">
-              <input v-model="base64State.urlSafe" type="checkbox" @change="updateFromHex" />
+              <input v-model="base64State.urlSafe" type="checkbox" />
               <span>URL-Safe (使用 - _)</span>
             </label>
             <button type="button" class="btn-copy-small" @click="handleCopy(base64State.base64Text, '已复制 Base64')">复制</button>
@@ -52,6 +52,9 @@ defineProps({
             placeholder="在此输入或粘贴 Base64 字符串..."
             @input="updateFromBase64"
           ></textarea>
+          <div v-if="base64State.base64Error" class="inline-notice error">
+            {{ base64State.base64Error }}
+          </div>
         </div>
       </div>
 
@@ -63,13 +66,13 @@ defineProps({
             <span>16 进制 Hex 字节</span>
           </div>
           <div class="card-actions">
-            <select v-model="base64State.hexFormat" class="styled-select-small" @change="updateFromBase64">
+            <select v-model="base64State.hexFormat" class="styled-select-small">
               <option value="space">空格分隔 (AA BB)</option>
               <option value="compact">紧凑连续 (AABB)</option>
               <option value="prefix">0x 前缀 (0xAA, 0xBB)</option>
             </select>
             <label class="checkbox-label">
-              <input v-model="base64State.uppercase" type="checkbox" @change="updateFromBase64" />
+              <input v-model="base64State.uppercase" type="checkbox" />
               <span>大写</span>
             </label>
             <button type="button" class="btn-copy-small" @click="handleCopy(base64State.hexText, '已复制 Hex')">复制</button>
@@ -83,6 +86,9 @@ defineProps({
             placeholder="在此输入或查看 16 进制字节序列..."
             @input="updateFromHex"
           ></textarea>
+          <div v-if="base64State.hexWarning" class="inline-notice warning">
+            {{ base64State.hexWarning }}
+          </div>
         </div>
       </div>
     </div>

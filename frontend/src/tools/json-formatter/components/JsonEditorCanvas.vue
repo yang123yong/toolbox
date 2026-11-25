@@ -13,6 +13,10 @@ const props = defineProps({
     type: String,
     default: 'code',
   },
+  indent: {
+    type: Number,
+    default: 2,
+  },
   parsedData: {
     type: [Object, Array, String, Number, Boolean, null],
     default: null,
@@ -24,6 +28,10 @@ const props = defineProps({
   parseError: {
     type: String,
     default: '',
+  },
+  hasLargeInteger: {
+    type: Boolean,
+    default: false,
   },
   collapsedPaths: {
     type: Object,
@@ -50,23 +58,31 @@ const emit = defineEmits([
   'copy',
   'sample',
   'format',
+  'repair',
 ])
 
 const { showToast } = useToast()
 
-// Tab 键与快捷键支持
+// Tab 键与快捷键支持（使用原生 insertText 保留浏览器 Ctrl+Z 撤销历史）
 function handleKeydown(e) {
   if (e.key === 'Tab') {
     e.preventDefault()
     const textarea = e.target
-    const start = textarea.selectionStart
-    const end = textarea.selectionEnd
-    const val = props.modelValue
-    const updated = val.substring(0, start) + '  ' + val.substring(end)
-    emit('update:modelValue', updated)
-    setTimeout(() => {
-      textarea.selectionStart = textarea.selectionEnd = start + 2
-    }, 0)
+    const spaces = ' '.repeat(Math.max(1, Number(props.indent) || 2))
+    const inserted = typeof document !== 'undefined' && document.execCommand
+      ? document.execCommand('insertText', false, spaces)
+      : false
+    if (!inserted) {
+      const start = textarea.selectionStart
+      const end = textarea.selectionEnd
+      if (typeof textarea.setRangeText === 'function') {
+        textarea.setRangeText(spaces, start, end, 'end')
+      } else {
+        textarea.value = textarea.value.substring(0, start) + spaces + textarea.value.substring(end)
+        textarea.selectionStart = textarea.selectionEnd = start + spaces.length
+      }
+      emit('update:modelValue', textarea.value)
+    }
   } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault()
     emit('format')
@@ -94,6 +110,9 @@ function handleKeydown(e) {
           <span class="error-title">JSON 语法错误:</span>
           <span>{{ parseError }}</span>
         </div>
+        <button type="button" class="btn-bar-repair" @click="$emit('repair')">
+          尝试宽松修复
+        </button>
       </div>
     </div>
 
@@ -114,7 +133,7 @@ function handleKeydown(e) {
         </button>
       </div>
 
-      <!-- 2. JSON 语法解析失败：指引切换至代码视图修改 -->
+      <!-- 2. JSON 语法解析失败：指引切换至代码视图修改或一键宽松修复 -->
       <div v-else-if="!isValid" class="canvas-error-state">
         <div class="error-circle-icon">
           <IconBase name="alert" :size="28" />
@@ -128,11 +147,17 @@ function handleKeydown(e) {
             <IconBase name="code" :size="13" />
             <span>切换至代码视图排查修改</span>
           </button>
+          <button class="btn-repair-tree" type="button" @click="$emit('repair')">
+            <span>尝试宽松修复</span>
+          </button>
         </div>
       </div>
 
       <!-- 3. 有效 JSON：高质感可交互树形节点视图 -->
       <div v-else class="canvas-tree-scroll">
+        <div v-if="hasLargeInteger" class="tree-precision-hint">
+          提示：检测到超 53 位大整数，树状预览受 JS 数值精度限制可能四舍五入；代码编辑与 Go 格式化/压缩/Key 排序均为无损保真。
+        </div>
         <div class="tree-content-root">
           <JsonTreeNode
             :value="parsedData"
@@ -372,6 +397,64 @@ function handleKeydown(e) {
 
 .btn-switch-code:hover {
   background: #dc2626;
+}
+
+.error-guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn-bar-repair {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-bar-repair:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.btn-repair-tree {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: #3b82f6;
+  border: 1px solid #3b82f6;
+  padding: 8px 18px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-repair-tree:hover {
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.tree-precision-hint {
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+:global(html[data-theme="dark"] .tree-precision-hint) {
+  color: #fbbf24;
 }
 
 /* 暗黑模式自适应 */

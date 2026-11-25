@@ -1,6 +1,6 @@
 // useRadixChecksum.js: 进制转换与工业通信校验和计算状态管理组合式函数
 import { reactive } from 'vue'
-import { calcCrc32, parseHexBytes } from '../utils/hexUtils.js'
+import { calcCrc32, inspectHexInput } from '../utils/hexUtils.js'
 
 export function useRadixChecksum() {
   const radixState = reactive({
@@ -13,17 +13,23 @@ export function useRadixChecksum() {
     lrc: '9C',
     bcc: '64',
     crc16Modbus: '6942',
+    crc16ModbusBytes: '42 69',
     crc32: '85B04856',
+    radixError: '',
+    hexWarning: '',
   })
 
   function calculateChecksums() {
-    const bytes = parseHexBytes(radixState.hex)
+    const info = inspectHexInput(radixState.hex)
+    radixState.hexWarning = info.errorMessage || info.warningMessage
+    const bytes = info.bytes
     if (bytes.length === 0) {
       radixState.checksum8 = '00'
       radixState.checksum16 = '0000'
       radixState.lrc = '00'
       radixState.bcc = '00'
       radixState.crc16Modbus = '0000'
+      radixState.crc16ModbusBytes = '00 00'
       radixState.crc32 = '00000000'
       return
     }
@@ -58,51 +64,98 @@ export function useRadixChecksum() {
     radixState.checksum16 = sum16.toString(16).padStart(4, '0').toUpperCase()
     radixState.lrc = lrc.toString(16).padStart(2, '0').toUpperCase()
     radixState.bcc = bcc.toString(16).padStart(2, '0').toUpperCase()
-    radixState.crc16Modbus = `${crc.toString(16).padStart(4, '0').toUpperCase()} (低前高后: ${crcLow.toString(16).padStart(2, '0').toUpperCase()} ${crcHigh.toString(16).padStart(2, '0').toUpperCase()})`
+    radixState.crc16Modbus = crc.toString(16).padStart(4, '0').toUpperCase()
+    radixState.crc16ModbusBytes = `${crcLow.toString(16).padStart(2, '0').toUpperCase()} ${crcHigh.toString(16).padStart(2, '0').toUpperCase()}`
     radixState.crc32 = calcCrc32(bytes)
   }
 
   function updateFromDec() {
-    try {
-      const val = BigInt(radixState.dec.trim() || '0')
-      radixState.bin = val.toString(2)
-      radixState.oct = val.toString(8)
-      radixState.hex = val.toString(16).toUpperCase()
+    const raw = radixState.dec.trim()
+    if (!raw) {
+      radixState.radixError = ''
+      radixState.bin = '0'
+      radixState.oct = '0'
+      radixState.hex = '0'
       calculateChecksums()
-    } catch {}
+      return
+    }
+    if (!/^\d+$/.test(raw)) {
+      radixState.radixError = '十进制仅支持非负数字 0~9'
+      return
+    }
+    const val = BigInt(raw)
+    radixState.radixError = ''
+    radixState.bin = val.toString(2)
+    radixState.oct = val.toString(8)
+    radixState.hex = val.toString(16).toUpperCase()
+    calculateChecksums()
   }
 
   function updateFromHexRadix() {
-    try {
-      const clean = radixState.hex.replace(/^0x/i, '').trim() || '0'
-      const val = BigInt('0x' + clean)
-      radixState.dec = val.toString(10)
-      radixState.bin = val.toString(2)
-      radixState.oct = val.toString(8)
+    const clean = radixState.hex.replace(/^0x/i, '').replace(/[\s_]/g, '').trim()
+    if (!clean) {
+      radixState.radixError = ''
+      radixState.dec = '0'
+      radixState.bin = '0'
+      radixState.oct = '0'
       calculateChecksums()
-    } catch {}
+      return
+    }
+    if (!/^[0-9a-fA-F]+$/.test(clean)) {
+      radixState.radixError = '十六进制仅支持 0~9 与 A~F'
+      calculateChecksums()
+      return
+    }
+    const val = BigInt('0x' + clean)
+    radixState.radixError = ''
+    radixState.dec = val.toString(10)
+    radixState.bin = val.toString(2)
+    radixState.oct = val.toString(8)
+    calculateChecksums()
   }
 
   function updateFromBin() {
-    try {
-      const clean = radixState.bin.replace(/^0b/i, '').trim() || '0'
-      const val = BigInt('0b' + clean)
-      radixState.dec = val.toString(10)
-      radixState.oct = val.toString(8)
-      radixState.hex = val.toString(16).toUpperCase()
+    const clean = radixState.bin.replace(/^0b/i, '').replace(/[\s_]/g, '').trim()
+    if (!clean) {
+      radixState.radixError = ''
+      radixState.dec = '0'
+      radixState.oct = '0'
+      radixState.hex = '0'
       calculateChecksums()
-    } catch {}
+      return
+    }
+    if (!/^[01]+$/.test(clean)) {
+      radixState.radixError = '二进制仅支持数字 0 与 1'
+      return
+    }
+    const val = BigInt('0b' + clean)
+    radixState.radixError = ''
+    radixState.dec = val.toString(10)
+    radixState.oct = val.toString(8)
+    radixState.hex = val.toString(16).toUpperCase()
+    calculateChecksums()
   }
 
   function updateFromOct() {
-    try {
-      const clean = radixState.oct.replace(/^0o/i, '').trim() || '0'
-      const val = BigInt('0o' + clean)
-      radixState.dec = val.toString(10)
-      radixState.bin = val.toString(2)
-      radixState.hex = val.toString(16).toUpperCase()
+    const clean = radixState.oct.replace(/^0o/i, '').replace(/[\s_]/g, '').trim()
+    if (!clean) {
+      radixState.radixError = ''
+      radixState.dec = '0'
+      radixState.bin = '0'
+      radixState.hex = '0'
       calculateChecksums()
-    } catch {}
+      return
+    }
+    if (!/^[0-7]+$/.test(clean)) {
+      radixState.radixError = '八进制仅支持数字 0~7'
+      return
+    }
+    const val = BigInt('0o' + clean)
+    radixState.radixError = ''
+    radixState.dec = val.toString(10)
+    radixState.bin = val.toString(2)
+    radixState.hex = val.toString(16).toUpperCase()
+    calculateChecksums()
   }
 
   return {

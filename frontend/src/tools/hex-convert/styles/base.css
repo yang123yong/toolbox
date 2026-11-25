@@ -280,3 +280,30 @@
   cursor: pointer;
   user-select: none;
 }
+
+/* 内联校验提示条 */
+.inline-notice {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.45;
+  border: 1px solid transparent;
+}
+
+.inline-notice.error {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.inline-notice.warning {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.btn-copy-small:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

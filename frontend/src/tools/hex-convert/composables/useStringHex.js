@@ -1,14 +1,18 @@
 // useStringHex.js: 文本字符串与 16 进制双向多编码转码组合式函数
 import { reactive, watch } from 'vue'
-import { bytesToHex, parseHexBytes } from '../utils/hexUtils.js'
+import { bytesToHex, inspectHexInput } from '../utils/hexUtils.js'
+import { loadHexPrefs, saveHexPrefs } from '../utils/hexPrefs.js'
 
 export function useStringHex(runTool, runnerState) {
+  const prefs = loadHexPrefs()
   const strState = reactive({
     text: 'Toolbox 极速工具箱！',
-    encoding: 'utf-8', // 'utf-8' | 'gbk' | 'ascii'
-    hexFormat: 'space', // 'space' | 'compact' | 'c-array' | 'go-slice' | 'escape'
+    encoding: prefs.strEncoding || 'utf-8', // 'utf-8' | 'gbk' | 'ascii'
+    hexFormat: prefs.strHexFormat || 'space', // 'space' | 'compact' | 'c-array' | 'go-slice' | 'escape'
     hexOutput: '',
     byteCount: 0,
+    encodingError: '',
+    hexWarning: '',
   })
 
   function renderCustomHex(bytes) {
@@ -43,14 +47,17 @@ export function useStringHex(runTool, runnerState) {
   }
 
   async function convertStrToHex() {
+    strState.hexWarning = ''
     if (!strState.text) {
       strState.hexOutput = ''
       strState.byteCount = 0
+      strState.encodingError = ''
       return
     }
 
     // 若为 GBK 则请求后端精确处理
     if (strState.encoding === 'gbk' && runTool) {
+      strState.encodingError = ''
       try {
         const res = await runTool({
           action: 'str-to-hex',
@@ -68,6 +75,17 @@ export function useStringHex(runTool, runnerState) {
       return
     }
 
+    if (strState.encoding === 'ascii') {
+      const nonAscii = [...strState.text].filter((ch) => ch.codePointAt(0) > 0x7f)
+      if (nonAscii.length > 0) {
+        strState.encodingError = `ASCII 模式仅支持 0x00~0x7F 字符，检测到非 ASCII 字符（如 "${nonAscii[0]}"），已按 UTF-8 字节预览`
+      } else {
+        strState.encodingError = ''
+      }
+    } else {
+      strState.encodingError = ''
+    }
+
     // 本地 UTF-8 / ASCII 高性能秒级转码
     const bytes = Array.from(new TextEncoder().encode(strState.text))
     strState.byteCount = bytes.length
@@ -78,12 +96,20 @@ export function useStringHex(runTool, runnerState) {
     if (!strState.hexOutput) {
       strState.text = ''
       strState.byteCount = 0
+      strState.encodingError = ''
+      strState.hexWarning = ''
       return
     }
-    const bytes = parseHexBytes(strState.hexOutput)
+    const checkRaw = strState.hexFormat === 'space' || strState.hexFormat === 'compact'
+      ? strState.hexOutput
+      : strState.hexOutput.replace(/^const\s+uint8_t\s+\w+\[\d*\]\s*=\s*\{/, '').replace(/^\[\]byte\{/, '').replace(/[};]+$/g, '')
+    const info = inspectHexInput(checkRaw)
+    strState.hexWarning = info.errorMessage || info.warningMessage
+    const bytes = info.bytes
     strState.byteCount = bytes.length
 
     if (strState.encoding === 'gbk' && runTool) {
+      strState.encodingError = ''
       try {
         const res = await runTool({
           action: 'hex-to-str',
@@ -101,14 +127,21 @@ export function useStringHex(runTool, runnerState) {
       return
     }
 
+    if (strState.encoding === 'ascii' && bytes.some(b => b > 0x7f)) {
+      strState.encodingError = '检测到 > 0x7F 的非 ASCII 字节，ASCII 解码结果可能出现替换字符'
+    } else {
+      strState.encodingError = ''
+    }
+
     try {
       strState.text = new TextDecoder(strState.encoding === 'ascii' ? 'ascii' : 'utf-8').decode(new Uint8Array(bytes))
-    } catch (err) {
+    } catch {
       strState.text = '解码失败'
     }
   }
 
-  watch([() => strState.encoding, () => strState.hexFormat], () => {
+  watch([() => strState.encoding, () => strState.hexFormat], ([encoding, hexFormat]) => {
+    saveHexPrefs({ strEncoding: encoding, strHexFormat: hexFormat })
     convertStrToHex()
   })
 

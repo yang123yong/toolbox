@@ -49,6 +49,8 @@ defineEmits([
   'prev-match',
   'format',
   'compact',
+  'sort-keys',
+  'repair',
   'escape',
   'unescape',
   'expand-all',
@@ -123,6 +125,26 @@ defineEmits([
       <button
         class="tb-btn ghost"
         type="button"
+        title="按对象 Key 字典序递归排序（保留大整数精度）"
+        :disabled="!hasInput"
+        @click="$emit('sort-keys')"
+      >
+        <span>Key 排序</span>
+      </button>
+
+      <button
+        class="tb-btn ghost"
+        type="button"
+        title="自动修复单引号、注释、未加引号 Key 及尾逗号等非标准 JSON"
+        :disabled="!hasInput"
+        @click="$emit('repair')"
+      >
+        <span>宽松修复</span>
+      </button>
+
+      <button
+        class="tb-btn ghost"
+        type="button"
         title="将 JSON 字符串双引号与换行转义"
         :disabled="!hasInput"
         @click="$emit('escape')"
@@ -133,7 +155,7 @@ defineEmits([
       <button
         class="tb-btn ghost"
         type="button"
-        title="去除多余的反斜杠转义"
+        title="去除反斜杠转义，若内容为 JSON 则自动格式化展开"
         :disabled="!hasInput"
         @click="$emit('unescape')"
       >
@@ -257,6 +279,13 @@ defineEmits([
 
         <span v-if="isValid" class="stat-pill font-mono">
           {{ stats.type }} | {{ stats.nodes }} 节点 | {{ stats.bytes }} B
+        </span>
+        <span
+          v-if="stats.hasLargeInteger"
+          class="stat-pill font-mono"
+          title="检测到超 53 位大整数，格式化/压缩/Key排序由 Go 后端无损保真处理"
+        >
+          64位整数保真
         </span>
       </div>
     </div>

@@ -1,13 +1,16 @@
 // useHexNumbers.js: 16进制与大小端数值类型双向解析与转换组合式函数
 import { computed, reactive, watch } from 'vue'
-import { bytesToHex, parseHexBytes } from '../utils/hexUtils.js'
+import { bytesToHex, encodeNumberToHexBytes, inspectHexInput } from '../utils/hexUtils.js'
+import { loadHexPrefs, saveHexPrefs } from '../utils/hexPrefs.js'
 
 export function useHexNumbers() {
+  const prefs = loadHexPrefs()
   const bytesState = reactive({
     hexInput: '3F 80 00 00',
-    endian: 'big', // 'big' | 'little'
+    endian: prefs.endian === 'little' ? 'little' : 'big', // 'big' | 'little'
     numInput: '1000',
-    numType: 'int32',
+    numType: prefs.numType || 'int32',
+    numError: '',
     reverseHexResult: {
       hexBig: '00 00 03 E8',
       hexLit: 'E8 03 00 00',
@@ -15,15 +18,15 @@ export function useHexNumbers() {
     },
   })
 
-  // 解析输入十六进制
-  const parsedBytes = computed(() => parseHexBytes(bytesState.hexInput))
+  // 校验并解析输入十六进制
+  const hexValidation = computed(() => inspectHexInput(bytesState.hexInput))
+  const parsedBytes = computed(() => hexValidation.value.bytes)
 
   // 翻转大小端
   function swapEndian() {
     const b = [...parsedBytes.value]
     b.reverse()
     bytesState.hexInput = bytesToHex(b, ' ', true)
-    bytesState.endian = bytesState.endian === 'big' ? 'little' : 'big'
   }
 
   // 快速填入 Hex 示例
@@ -111,61 +114,27 @@ export function useHexNumbers() {
 
   // 反向换算：数值 -> Hex
   function convertNumToHex() {
-    const valStr = String(bytesState.numInput).trim()
-    if (!valStr) return
+    const valStr = String(bytesState.numInput ?? '').trim()
+    if (!valStr) {
+      bytesState.numError = ''
+      bytesState.reverseHexResult = { hexBig: '', hexLit: '', binBig: '' }
+      return
+    }
 
-    const type = bytesState.numType
-    const buf = new ArrayBuffer(8)
-    const view = new DataView(buf)
+    const res = encodeNumberToHexBytes(valStr, bytesState.numType, false)
+    if (!res.ok) {
+      bytesState.numError = res.error
+      bytesState.reverseHexResult = { hexBig: '', hexLit: '', binBig: '' }
+      return
+    }
 
-    let byteLen = 4
-    try {
-      if (type === 'int8') {
-        byteLen = 1
-        view.setInt8(0, parseInt(valStr, 10))
-      } else if (type === 'uint8') {
-        byteLen = 1
-        view.setUint8(0, parseInt(valStr, 10))
-      } else if (type === 'int16') {
-        byteLen = 2
-        view.setInt16(0, parseInt(valStr, 10), false)
-      } else if (type === 'uint16') {
-        byteLen = 2
-        view.setUint16(0, parseInt(valStr, 10), false)
-      } else if (type === 'int32') {
-        byteLen = 4
-        view.setInt32(0, parseInt(valStr, 10), false)
-      } else if (type === 'uint32') {
-        byteLen = 4
-        view.setUint32(0, parseInt(valStr, 10), false)
-      } else if (type === 'float32') {
-        byteLen = 4
-        view.setFloat32(0, parseFloat(valStr), false)
-      } else if (type === 'int64') {
-        byteLen = 8
-        view.setBigInt64(0, BigInt(valStr), false)
-      } else if (type === 'uint64') {
-        byteLen = 8
-        view.setBigUint64(0, BigInt(valStr), false)
-      } else if (type === 'float64') {
-        byteLen = 8
-        view.setFloat64(0, parseFloat(valStr), false)
-      }
-
-      const bigBytes = new Uint8Array(buf.slice(0, byteLen))
-      const litBytes = new Uint8Array([...bigBytes].reverse())
-
-      bytesState.reverseHexResult = {
-        hexBig: bytesToHex(Array.from(bigBytes), ' ', true),
-        hexLit: bytesToHex(Array.from(litBytes), ' ', true),
-        binBig: Array.from(bigBytes).map(b => b.toString(2).padStart(8, '0')).join(' '),
-      }
-    } catch (err) {
-      bytesState.reverseHexResult = {
-        hexBig: '数值格式错误',
-        hexLit: '',
-        binBig: '',
-      }
+    bytesState.numError = ''
+    const bigBytes = res.bytes
+    const litBytes = [...bigBytes].reverse()
+    bytesState.reverseHexResult = {
+      hexBig: bytesToHex(bigBytes, ' ', true),
+      hexLit: bytesToHex(litBytes, ' ', true),
+      binBig: bigBytes.map(b => b.toString(2).padStart(8, '0')).join(' '),
     }
   }
 
@@ -173,9 +142,14 @@ export function useHexNumbers() {
     convertNumToHex()
   }, { immediate: true })
 
+  watch([() => bytesState.endian, () => bytesState.numType], ([endian, numType]) => {
+    saveHexPrefs({ endian, numType })
+  })
+
   return {
     bytesState,
     parsedBytes,
+    hexValidation,
     swapEndian,
     setHexExample,
     numberView,

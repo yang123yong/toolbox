@@ -7,6 +7,10 @@ defineProps({
     type: Object,
     required: true,
   },
+  hexValidation: {
+    type: Object,
+    default: () => ({ errorMessage: '', warningMessage: '' }),
+  },
   numberView: {
     type: Object,
     default: null,
@@ -55,7 +59,7 @@ defineProps({
                 小端 (Little-Endian)
               </button>
             </div>
-            <button type="button" class="btn-tool-action" title="一键翻转大小端序" @click="swapEndian">
+            <button type="button" class="btn-tool-action" title="反转当前输入字节序列（不改变大小端选择）" @click="swapEndian">
               <IconBase name="refresh" :size="12" />
               <span>字节翻转</span>
             </button>
@@ -70,6 +74,12 @@ defineProps({
               rows="3"
               placeholder="输入 16 进制字符串，如 3F 80 00 00 或 00 00 80 3F、0x12345678、01 02..."
             ></textarea>
+            <div v-if="hexValidation?.errorMessage" class="inline-notice error">
+              {{ hexValidation.errorMessage }}
+            </div>
+            <div v-else-if="hexValidation?.warningMessage" class="inline-notice warning">
+              {{ hexValidation.warningMessage }}
+            </div>
             <div class="textarea-meta">
               <span>有效字节数：<strong>{{ numberView ? numberView.byteCount : 0 }}</strong> 字节</span>
               <div class="quick-chips">
@@ -223,31 +233,49 @@ defineProps({
               class="styled-input font-mono"
               placeholder="如 1000 或 3.14159..."
             />
+            <div v-if="bytesState.numError" class="inline-notice error">
+              {{ bytesState.numError }}
+            </div>
           </div>
 
           <div class="result-box">
             <div class="res-item">
               <div class="res-head">
                 <span class="res-label">大端 16 进制 (Big-Endian)</span>
-                <button type="button" class="btn-copy-small" @click="handleCopy(bytesState.reverseHexResult.hexBig)">复制</button>
+                <button
+                  type="button"
+                  class="btn-copy-small"
+                  :disabled="!bytesState.reverseHexResult.hexBig"
+                  @click="handleCopy(bytesState.reverseHexResult.hexBig)"
+                >复制</button>
               </div>
-              <div class="res-val font-mono">{{ bytesState.reverseHexResult.hexBig }}</div>
+              <div class="res-val font-mono">{{ bytesState.reverseHexResult.hexBig || '-' }}</div>
             </div>
 
             <div class="res-item">
               <div class="res-head">
                 <span class="res-label">小端 16 进制 (Little-Endian)</span>
-                <button type="button" class="btn-copy-small" @click="handleCopy(bytesState.reverseHexResult.hexLit)">复制</button>
+                <button
+                  type="button"
+                  class="btn-copy-small"
+                  :disabled="!bytesState.reverseHexResult.hexLit"
+                  @click="handleCopy(bytesState.reverseHexResult.hexLit)"
+                >复制</button>
               </div>
-              <div class="res-val font-mono">{{ bytesState.reverseHexResult.hexLit }}</div>
+              <div class="res-val font-mono">{{ bytesState.reverseHexResult.hexLit || '-' }}</div>
             </div>
 
             <div class="res-item">
               <div class="res-head">
                 <span class="res-label">二进制比特 (Binary Bits)</span>
-                <button type="button" class="btn-copy-small" @click="handleCopy(bytesState.reverseHexResult.binBig)">复制</button>
+                <button
+                  type="button"
+                  class="btn-copy-small"
+                  :disabled="!bytesState.reverseHexResult.binBig"
+                  @click="handleCopy(bytesState.reverseHexResult.binBig)"
+                >复制</button>
               </div>
-              <div class="res-val font-mono wrap-bin">{{ bytesState.reverseHexResult.binBig }}</div>
+              <div class="res-val font-mono wrap-bin">{{ bytesState.reverseHexResult.binBig || '-' }}</div>
             </div>
           </div>
         </div>

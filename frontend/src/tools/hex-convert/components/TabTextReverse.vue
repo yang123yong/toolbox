@@ -152,8 +152,7 @@ defineProps({
                 </button>
                 <button
                   type="button"
-                  class="btn-copy-small"
-                  style="color: var(--accent); border-color: var(--accent);"
+                  class="btn-copy-small btn-copy-accent"
                   @click="handleCopy(reverseState.outputText, '反转结果已复制到剪贴板')"
                 >
                   复制结果

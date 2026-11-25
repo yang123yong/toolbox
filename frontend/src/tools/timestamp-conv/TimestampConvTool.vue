@@ -26,7 +26,9 @@ const {
   convertTsToDate,
   convertDateToTs,
   useCurrentTsForInput,
+  clearTsInput,
   useCurrentDateForInput,
+  clearDateInput,
   setDatePreset,
   handleCopy,
 } = useTimestampConv()
@@ -60,6 +62,7 @@ const {
         :ts-state="tsState"
         @convert="convertTsToDate"
         @use-current-ts="useCurrentTsForInput"
+        @clear="clearTsInput"
         @copy="handleCopy"
       />
 
@@ -68,6 +71,7 @@ const {
         :date-state="dateState"
         @convert="convertDateToTs"
         @use-current-date="useCurrentDateForInput"
+        @clear="clearDateInput"
         @set-preset="setDatePreset"
         @copy="handleCopy"
       />

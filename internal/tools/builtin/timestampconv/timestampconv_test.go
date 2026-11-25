@@ -45,4 +45,34 @@ func TestTimestampConvTool(t *testing.T) {
 	if dataTS.TimestampSec != 1700000000 {
 		t.Errorf("时间戳转换不匹配，期望 1700000000，实际 %d", dataTS.TimestampSec)
 	}
+
+	// 4. 测试 IANA 时区转换 (America/New_York & Asia/Shanghai) 与纳秒字符串精度
+	resNY, err := tool.Run(context.Background(), `{"action":"date-to-timestamp","dateStr":"2026-01-15T12:00:00","timezone":"America/New_York"}`)
+	if err != nil {
+		t.Fatalf("America/New_York 时区转换失败: %v", err)
+	}
+	ny := resNY.(*ConvertResult)
+	if ny.ISO8601 != "2026-01-15T12:00:00-05:00" {
+		t.Errorf("纽约冬季应为 -05:00，实际 %s", ny.ISO8601)
+	}
+	if ny.TimestampNSStr != "1768496400000000000" {
+		t.Errorf("纳秒字符串结果不匹配: %s", ny.TimestampNSStr)
+	}
+
+	// 5. 测试纪元零值与紧凑日期格式
+	resZero, err := tool.Run(context.Background(), `{"action":"date-to-timestamp","dateStr":"1970-01-01 00:00:00","timezone":"UTC"}`)
+	if err != nil {
+		t.Fatalf("Unix 纪元 0 解析失败: %v", err)
+	}
+	if resZero.(*ConvertResult).TimestampSecStr != "0" {
+		t.Errorf("期望纪元秒字符串为 0，实际 %s", resZero.(*ConvertResult).TimestampSecStr)
+	}
+
+	resCompact, err := tool.Run(context.Background(), `{"action":"date-to-timestamp","dateStr":"20260115080000","timezone":"Asia/Shanghai"}`)
+	if err != nil {
+		t.Fatalf("紧凑日期格式解析失败: %v", err)
+	}
+	if resCompact.(*ConvertResult).ISO8601 != "2026-01-15T08:00:00+08:00" {
+		t.Errorf("紧凑日期解析异常: %s", resCompact.(*ConvertResult).ISO8601)
+	}
 }

@@ -1,11 +1,17 @@
 // Unix 时间戳与标准日期时间双向转换及实时时钟 Composable
-import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import {
+  loadTimestampPrefs,
+  saveTimestampPrefs,
+  formatDateTimeInput,
+} from '../utils/timestampPrefs.js'
 
 export function useTimestampConv() {
   const { state: runner, run } = useToolRunner('timestamp-conv')
   const { copy } = useClipboard()
+  const savedPrefs = loadTimestampPrefs()
 
   const isLiveTicking = ref(true)
   let liveTimer = null
@@ -13,16 +19,16 @@ export function useTimestampConv() {
   const nowState = reactive({
     sec: 0,
     ms: 0,
-    us: 0,
-    ns: 0,
+    us: '0',
+    ns: '0',
     formatted: '',
   })
 
   // 时间戳 -> 日期状态
   const tsState = reactive({
     input: '',
-    unit: 'auto', // 'auto' | 's' | 'ms' | 'us' | 'ns'
-    timezone: 'local',
+    unit: savedPrefs.unit || 'auto', // 'auto' | 's' | 'ms' | 'us' | 'ns'
+    timezone: savedPrefs.tsTimezone || 'local',
     result: null,
     error: '',
   })
@@ -30,28 +36,25 @@ export function useTimestampConv() {
   // 日期 -> 时间戳状态
   const dateState = reactive({
     input: '',
-    timezone: 'local',
+    timezone: savedPrefs.dateTimezone || 'local',
     result: null,
     error: '',
+  })
+
+  watch([() => tsState.unit, () => tsState.timezone, () => dateState.timezone], ([unit, tsTimezone, dateTimezone]) => {
+    saveTimestampPrefs({ unit, tsTimezone, dateTimezone })
   })
 
   function updateLiveClock() {
     if (!isLiveTicking.value) return
     const now = new Date()
     const ms = now.getTime()
+    const msBig = BigInt(ms)
     nowState.sec = Math.floor(ms / 1000)
     nowState.ms = ms
-    nowState.us = ms * 1000
-    nowState.ns = ms * 1000000
-
-    const y = now.getFullYear()
-    const m = String(now.getMonth() + 1).padStart(2, '0')
-    const d = String(now.getDate()).padStart(2, '0')
-    const hh = String(now.getHours()).padStart(2, '0')
-    const mm = String(now.getMinutes()).padStart(2, '0')
-    const ss = String(now.getSeconds()).padStart(2, '0')
-    const mss = String(now.getMilliseconds()).padStart(3, '0')
-    nowState.formatted = `${y}-${m}-${d} ${hh}:${mm}:${ss}.${mss}`
+    nowState.us = (msBig * 1000n).toString()
+    nowState.ns = (msBig * 1000000n).toString()
+    nowState.formatted = formatDateTimeInput(now, true)
   }
 
   function toggleLiveClock() {
@@ -69,32 +72,17 @@ export function useTimestampConv() {
       return
     }
 
-    runner.running = true
-    runner.status = 'running'
-    runner.statusText = '正在转换时间戳...'
+    const res = await run({
+      action: 'timestamp-to-date',
+      timestamp: tsState.input.trim(),
+      unit: tsState.unit,
+      timezone: tsState.timezone,
+    }, '时间戳转换完成')
 
-    try {
-      const res = await run({
-        action: 'timestamp-to-date',
-        timestamp: tsState.input.trim(),
-        unit: tsState.unit,
-        timezone: tsState.timezone,
-      })
-      if (res && res.formatted) {
-        tsState.result = res
-        runner.running = false
-        runner.status = 'ok'
-        runner.statusText = '时间戳转换完成'
-      } else {
-        tsState.error = '转换失败，未获得有效结果'
-        runner.running = false
-        runner.status = 'error'
-      }
-    } catch (e) {
-      tsState.error = e?.message || String(e)
-      runner.running = false
-      runner.status = 'error'
-      runner.statusText = `转换失败: ${tsState.error}`
+    if (res && res.formatted) {
+      tsState.result = res
+    } else {
+      tsState.error = runner.error || '转换失败，请检查时间戳格式'
     }
   }
 
@@ -106,31 +94,16 @@ export function useTimestampConv() {
       return
     }
 
-    runner.running = true
-    runner.status = 'running'
-    runner.statusText = '正在转换日期时间...'
+    const res = await run({
+      action: 'date-to-timestamp',
+      dateStr: dateState.input.trim(),
+      timezone: dateState.timezone,
+    }, '日期时间转换完成')
 
-    try {
-      const res = await run({
-        action: 'date-to-timestamp',
-        dateStr: dateState.input.trim(),
-        timezone: dateState.timezone,
-      })
-      if (res && res.timestampSec) {
-        dateState.result = res
-        runner.running = false
-        runner.status = 'ok'
-        runner.statusText = '日期时间转换完成'
-      } else {
-        dateState.error = '转换失败，未获得有效结果'
-        runner.running = false
-        runner.status = 'error'
-      }
-    } catch (e) {
-      dateState.error = e?.message || String(e)
-      runner.running = false
-      runner.status = 'error'
-      runner.statusText = `转换失败: ${dateState.error}`
+    if (res && (res.timestampSecStr !== undefined || res.timestampSec !== undefined)) {
+      dateState.result = res
+    } else {
+      dateState.error = runner.error || '转换失败，请检查日期时间格式'
     }
   }
 
@@ -139,53 +112,59 @@ export function useTimestampConv() {
     convertTsToDate()
   }
 
+  function clearTsInput() {
+    tsState.input = ''
+    tsState.result = null
+    tsState.error = ''
+  }
+
   function useCurrentDateForInput() {
-    const now = new Date()
-    const y = now.getFullYear()
-    const m = String(now.getMonth() + 1).padStart(2, '0')
-    const d = String(now.getDate()).padStart(2, '0')
-    const hh = String(now.getHours()).padStart(2, '0')
-    const mm = String(now.getMinutes()).padStart(2, '0')
-    const ss = String(now.getSeconds()).padStart(2, '0')
-    dateState.input = `${y}-${m}-${d} ${hh}:${mm}:${ss}`
+    dateState.input = formatDateTimeInput(new Date(), false)
     convertDateToTs()
+  }
+
+  function clearDateInput() {
+    dateState.input = ''
+    dateState.result = null
+    dateState.error = ''
   }
 
   function setDatePreset(presetType) {
     const now = new Date()
+    let includeMs = false
     if (presetType === 'today_start') {
       now.setHours(0, 0, 0, 0)
     } else if (presetType === 'today_end') {
       now.setHours(23, 59, 59, 999)
+      includeMs = true
+    } else if (presetType === 'sub_1h') {
+      now.setHours(now.getHours() - 1)
     } else if (presetType === 'add_1h') {
       now.setHours(now.getHours() + 1)
+    } else if (presetType === 'sub_1d') {
+      now.setDate(now.getDate() - 1)
     } else if (presetType === 'add_1d') {
       now.setDate(now.getDate() + 1)
     }
 
-    const y = now.getFullYear()
-    const m = String(now.getMonth() + 1).padStart(2, '0')
-    const d = String(now.getDate()).padStart(2, '0')
-    const hh = String(now.getHours()).padStart(2, '0')
-    const mm = String(now.getMinutes()).padStart(2, '0')
-    const ss = String(now.getSeconds()).padStart(2, '0')
-    dateState.input = `${y}-${m}-${d} ${hh}:${mm}:${ss}`
+    dateState.input = formatDateTimeInput(now, includeMs)
     convertDateToTs()
   }
 
   async function handleCopy(text, label = '内容') {
-    if (!text) return
+    if (text === undefined || text === null || text === '') return
     await copy(String(text), `已成功复制 ${label} 到剪贴板`)
   }
 
-  onMounted(() => {
+  onMounted(async () => {
     updateLiveClock()
     liveTimer = setInterval(updateLiveClock, 1000)
 
-    // 初始预填并转换
+    // 顺序初始化预填与转换，避免并发覆盖 runner 状态
     tsState.input = String(Math.floor(Date.now() / 1000))
-    useCurrentDateForInput()
-    convertTsToDate()
+    dateState.input = formatDateTimeInput(new Date(), false)
+    await convertTsToDate()
+    await convertDateToTs()
   })
 
   onUnmounted(() => {
@@ -205,7 +184,9 @@ export function useTimestampConv() {
     convertTsToDate,
     convertDateToTs,
     useCurrentTsForInput,
+    clearTsInput,
     useCurrentDateForInput,
+    clearDateInput,
     setDatePreset,
     handleCopy,
   }

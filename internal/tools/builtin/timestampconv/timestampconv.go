@@ -8,10 +8,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata"
 
 	"toolbox/internal/tools"
 )
@@ -58,17 +58,22 @@ type Payload struct {
 }
 
 type ConvertResult struct {
-	TimestampSec int64  `json:"timestampSec"`
-	TimestampMS  int64  `json:"timestampMS"`
-	TimestampUS  int64  `json:"timestampUS"`
-	TimestampNS  int64  `json:"timestampNS"`
-	Formatted    string `json:"formatted"`    // 2026-09-15 16:59:48
-	ISO8601      string `json:"iso8601"`      // 2026-09-15T16:59:48+08:00
-	RFC2822      string `json:"rfc2822"`      // Tue, 15 Sep 2026 16:59:48 CST
-	TimezoneName string `json:"timezoneName"` // CST / UTC
-	DayOfWeek    string `json:"dayOfWeek"`    // 星期二
-	DayOfYear    int    `json:"dayOfYear"`    // 258
-	DetectedUnit string `json:"detectedUnit"` // s | ms | us | ns
+	TimestampSec    int64  `json:"timestampSec"`
+	TimestampMS     int64  `json:"timestampMS"`
+	TimestampUS     int64  `json:"timestampUS"`
+	TimestampNS     int64  `json:"timestampNS"`
+	TimestampSecStr string `json:"timestampSecStr"`
+	TimestampMSStr  string `json:"timestampMSStr"`
+	TimestampUSStr  string `json:"timestampUSStr"`
+	TimestampNSStr  string `json:"timestampNSStr"`
+	Formatted       string `json:"formatted"`    // 2026-09-15 16:59:48.000
+	ISO8601         string `json:"iso8601"`      // 2026-09-15T16:59:48+08:00
+	RFC2822         string `json:"rfc2822"`      // Tue, 15 Sep 2026 16:59:48 CST
+	TimezoneName    string `json:"timezoneName"` // CST (UTC+08:00)
+	DayOfWeek       string `json:"dayOfWeek"`    // 星期二
+	DayOfYear       int    `json:"dayOfYear"`    // 258
+	DetectedUnit    string `json:"detectedUnit"` // s | ms | us | ns
+	Relative        string `json:"relative"`     // 相对当前时间描述
 }
 
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
@@ -91,18 +96,51 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	}
 }
 
-func parseLocation(tz string) *time.Location {
+func parseLocation(tz string) (*time.Location, error) {
 	if tz == "" || strings.EqualFold(tz, "local") {
-		return time.Local
+		return time.Local, nil
 	}
 	if strings.EqualFold(tz, "utc") {
-		return time.UTC
+		return time.UTC, nil
 	}
 	loc, err := time.LoadLocation(tz)
 	if err != nil {
-		return time.Local
+		return nil, fmt.Errorf("无法加载时区 %q: %w", tz, err)
 	}
-	return loc
+	return loc, nil
+}
+
+func formatRelativeTime(target, now time.Time) string {
+	diff := target.Sub(now)
+	suffix := "前"
+	if diff > 0 {
+		suffix = "后"
+	} else {
+		diff = -diff
+	}
+	if diff < time.Second {
+		return "就是此刻"
+	}
+	secs := int64(diff.Seconds())
+	switch {
+	case secs < 60:
+		return fmt.Sprintf("%d 秒%s", secs, suffix)
+	case secs < 3600:
+		return fmt.Sprintf("%d 分钟%s", secs/60, suffix)
+	case secs < 86400:
+		hours := secs / 3600
+		mins := (secs % 3600) / 60
+		if mins > 0 {
+			return fmt.Sprintf("%d 小时 %d 分钟%s", hours, mins, suffix)
+		}
+		return fmt.Sprintf("%d 小时%s", hours, suffix)
+	case secs < 86400*30:
+		return fmt.Sprintf("%d 天%s", secs/86400, suffix)
+	case secs < 86400*365:
+		return fmt.Sprintf("约 %d 个月%s", secs/(86400*30), suffix)
+	default:
+		return fmt.Sprintf("约 %d 年%s", secs/(86400*365), suffix)
+	}
 }
 
 func buildConvertResult(tm time.Time, unit string) *ConvertResult {
@@ -112,25 +150,45 @@ func buildConvertResult(tm time.Time, unit string) *ConvertResult {
 	us := tm.UnixMicro()
 	ns := tm.UnixNano()
 
-	zoneName, _ := tm.Zone()
+	zoneName, offsetSec := tm.Zone()
+	sign := "+"
+	absOff := offsetSec
+	if absOff < 0 {
+		sign = "-"
+		absOff = -absOff
+	}
+	offsetLabel := fmt.Sprintf("UTC%s%02d:%02d", sign, absOff/3600, (absOff%3600)/60)
+	if zoneName != "" && zoneName != "UTC" && !strings.HasPrefix(zoneName, "UTC") {
+		zoneName = fmt.Sprintf("%s (%s)", zoneName, offsetLabel)
+	} else {
+		zoneName = offsetLabel
+	}
 
 	return &ConvertResult{
-		TimestampSec: sec,
-		TimestampMS:  ms,
-		TimestampUS:  us,
-		TimestampNS:  ns,
-		Formatted:    tm.Format("2006-01-02 15:04:05.000"),
-		ISO8601:      tm.Format(time.RFC3339),
-		RFC2822:      tm.Format(time.RFC1123),
-		TimezoneName: zoneName,
-		DayOfWeek:    weekdays[tm.Weekday()],
-		DayOfYear:    tm.YearDay(),
-		DetectedUnit: unit,
+		TimestampSec:    sec,
+		TimestampMS:     ms,
+		TimestampUS:     us,
+		TimestampNS:     ns,
+		TimestampSecStr: strconv.FormatInt(sec, 10),
+		TimestampMSStr:  strconv.FormatInt(ms, 10),
+		TimestampUSStr:  strconv.FormatInt(us, 10),
+		TimestampNSStr:  strconv.FormatInt(ns, 10),
+		Formatted:       tm.Format("2006-01-02 15:04:05.000"),
+		ISO8601:         tm.Format(time.RFC3339),
+		RFC2822:         tm.Format(time.RFC1123),
+		TimezoneName:    zoneName,
+		DayOfWeek:       weekdays[tm.Weekday()],
+		DayOfYear:       tm.YearDay(),
+		DetectedUnit:    unit,
+		Relative:        formatRelativeTime(tm, time.Now()),
 	}
 }
 
 func getNowResult(tz string) (*ConvertResult, error) {
-	loc := parseLocation(tz)
+	loc, err := parseLocation(tz)
+	if err != nil {
+		return nil, err
+	}
 	now := time.Now().In(loc)
 	return buildConvertResult(now, "s"), nil
 }
@@ -177,7 +235,10 @@ func convertTimestampToDate(tsStr, unit, tz string) (*ConvertResult, error) {
 		tm = time.Unix(val, 0)
 	}
 
-	loc := parseLocation(tz)
+	loc, err := parseLocation(tz)
+	if err != nil {
+		return nil, err
+	}
 	tm = tm.In(loc)
 
 	return buildConvertResult(tm, unit), nil
@@ -189,19 +250,29 @@ func convertDateToTimestamp(dateStr, tz string) (*ConvertResult, error) {
 		return nil, fmt.Errorf("日期时间字符串不能为空")
 	}
 
-	loc := parseLocation(tz)
+	loc, err := parseLocation(tz)
+	if err != nil {
+		return nil, err
+	}
 
-	// 支持的常见日期格式
+	// 支持的常见日期格式（含无时区 T 分隔、毫秒、紧凑数字日期等）
 	formats := []string{
 		"2006-01-02 15:04:05.999999999",
 		"2006-01-02 15:04:05",
 		"2006-01-02 15:04",
 		"2006-01-02",
+		"2006-01-02T15:04:05.999999999",
+		"2006-01-02T15:04:05",
+		"2006-01-02T15:04",
+		"2006/01/02 15:04:05.999999999",
 		"2006/01/02 15:04:05",
 		"2006/01/02 15:04",
 		"2006/01/02",
+		"20060102150405",
+		"20060102",
 		time.RFC3339Nano,
 		time.RFC3339,
+		time.RFC1123Z,
 		time.RFC1123,
 	}
 

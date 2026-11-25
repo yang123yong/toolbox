@@ -70,6 +70,9 @@ defineProps({
               placeholder="在此输入文本字符串..."
               @input="convertStrToHex"
             ></textarea>
+            <div v-if="strState.encodingError" class="inline-notice warning">
+              {{ strState.encodingError }}
+            </div>
           </div>
 
           <div class="field-block">
@@ -87,6 +90,9 @@ defineProps({
               placeholder="在此输入 16 进制字符串（支持双向还原文本）..."
               @input="convertHexToStr"
             ></textarea>
+            <div v-if="strState.hexWarning" class="inline-notice warning">
+              {{ strState.hexWarning }}
+            </div>
           </div>
         </div>
       </div>
