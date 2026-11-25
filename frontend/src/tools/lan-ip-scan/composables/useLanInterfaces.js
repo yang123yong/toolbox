@@ -2,11 +2,11 @@
 import { reactive } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 
-export function useLanInterfaces({ onPrefixChange }) {
+export function useLanInterfaces({ initialPrefix = '', onPrefixChange }) {
   const ifaceState = reactive({
     interfaces: [],
     selectedIface: '',
-    prefix: '192.168.11',
+    prefix: initialPrefix || '192.168.11',
   })
 
   // 获取本机网卡
@@ -15,12 +15,16 @@ export function useLanInterfaces({ onPrefixChange }) {
       const raw = await RunTool('lan-ip-scan', JSON.stringify({ action: 'get-interfaces' }))
       if (Array.isArray(raw) && raw.length > 0) {
         ifaceState.interfaces = raw
+        const matchedSaved = initialPrefix ? raw.find(i => i.prefix === initialPrefix) : null
         const physical = raw.find(i => !i.virtual)
-        const defaultIface = physical || raw[0]
+        const defaultIface = matchedSaved || physical || raw[0]
         ifaceState.selectedIface = defaultIface.name
-        ifaceState.prefix = defaultIface.prefix || '192.168.1'
-        if (typeof onPrefixChange === 'function') {
-          onPrefixChange(ifaceState.prefix)
+
+        if (!initialPrefix) {
+          ifaceState.prefix = defaultIface.prefix || '192.168.1'
+          if (typeof onPrefixChange === 'function') {
+            onPrefixChange(ifaceState.prefix)
+          }
         }
       }
     } catch (e) {

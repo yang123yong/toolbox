@@ -10,6 +10,21 @@ import (
 	"strings"
 )
 
+func isVirtualInterfaceName(name string) bool {
+	lower := strings.ToLower(name)
+	for _, kw := range []string{
+		"vmware", "virtualbox", "vbox", "hyper-v", "vethernet",
+		"loopback", "teredo", "isatap", "tailscale", "zerotier",
+		"wireguard", "wintun", "openvpn", "sangfor", "docker",
+		"wsl", "npcap", "bluetooth", "tunnel", "virtual",
+	} {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
 // GetLocalInterfaces 获取本机的有效 IPv4 网卡信息
 func GetLocalInterfaces() ([]NetworkInterface, error) {
 	ifaces, err := net.Interfaces()
@@ -28,6 +43,7 @@ func GetLocalInterfaces() ([]NetworkInterface, error) {
 			continue
 		}
 
+		isVirtual := isVirtualInterfaceName(iface.Name)
 		for _, addr := range addrs {
 			ipNet, ok := addr.(*net.IPNet)
 			if !ok || ipNet.IP.IsLoopback() {
@@ -44,13 +60,21 @@ func GetLocalInterfaces() ([]NetworkInterface, error) {
 			prefix := extractIPPrefix(ipStr)
 
 			results = append(results, NetworkInterface{
-				Name:   iface.Name,
-				IP:     ipStr,
-				Mask:   maskStr,
-				Prefix: prefix,
+				Name:    iface.Name,
+				IP:      ipStr,
+				Mask:    maskStr,
+				Prefix:  prefix,
+				Virtual: isVirtual,
 			})
 		}
 	}
+
+	sort.SliceStable(results, func(i, j int) bool {
+		if results[i].Virtual != results[j].Virtual {
+			return !results[i].Virtual
+		}
+		return results[i].Name < results[j].Name
+	})
 
 	return results, nil
 }
@@ -64,11 +88,25 @@ func extractIPPrefix(ipStr string) string {
 	return ipStr
 }
 
+func csvCell(value string) string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed != "" && trimmed != "-" {
+		switch trimmed[0] {
+		case '=', '+', '-', '@', '\t', '\r':
+			value = "'" + value
+		}
+	}
+	if strings.ContainsAny(value, ",\"\r\n") {
+		return `"` + strings.ReplaceAll(value, `"`, `""`) + `"`
+	}
+	return value
+}
+
 // ExportCSV 将扫描结果导出为 CSV 文本
 func ExportCSV(prefix string, items []HostResult) (string, error) {
 	_ = prefix
 	var sb strings.Builder
-	sb.WriteString("主机号,IP地址,状态,响应延迟(ms),MAC地址\n")
+	sb.WriteString("主机号,IP地址,状态,响应延迟(ms),MAC地址,主机名\n")
 
 	sorted := make([]HostResult, len(items))
 	copy(sorted, items)
@@ -78,24 +116,70 @@ func ExportCSV(prefix string, items []HostResult) (string, error) {
 
 	for _, item := range sorted {
 		statusText := "正常/通"
-		if item.Status != "online" {
+		switch item.Status {
+		case "online":
+			statusText = "正常/通"
+		case "offline":
 			statusText = "不通"
+		default:
+			statusText = "未监测"
 		}
 		rttText := "-"
 		if item.RTTMs >= 0 {
 			rttText = fmt.Sprintf("%d", item.RTTMs)
 		}
 
-		sb.WriteString(fmt.Sprintf("%d,%s,%s,%s,%s\n",
+		sb.WriteString(fmt.Sprintf("%d,%s,%s,%s,%s,%s\n",
 			item.Host,
-			item.IP,
-			statusText,
+			csvCell(item.IP),
+			csvCell(statusText),
 			rttText,
-			item.MAC,
+			csvCell(item.MAC),
+			csvCell(item.Hostname),
 		))
 	}
 
 	return sb.String(), nil
+}
+
+func buildToolCommandArgs(cmdType, targetIP string) ([]string, error) {
+	if cmdType == "netstat" {
+		return []string{"/c", "start", "", "cmd", "/k", "netstat", "-an"}, nil
+	}
+
+	cleanIP := strings.TrimSpace(targetIP)
+	if cleanIP == "" {
+		return nil, fmt.Errorf("目标 IP 不能为空")
+	}
+	parsed := net.ParseIP(cleanIP)
+	if parsed == nil {
+		return nil, fmt.Errorf("非法的目标 IP 地址：%q", targetIP)
+	}
+	safeIP := parsed.String()
+
+	switch cmdType {
+	case "ping":
+		return []string{"/c", "start", "", "cmd", "/k", "ping", safeIP}, nil
+	case "tracert":
+		return []string{"/c", "start", "", "cmd", "/k", "tracert", safeIP}, nil
+	case "telnet":
+		return []string{"/c", "start", "", "cmd", "/k", "telnet", safeIP}, nil
+	case "arp":
+		return []string{"/c", "start", "", "cmd", "/k", "arp", "-a", safeIP}, nil
+	case "share":
+		return []string{"/c", "start", "", `\\` + safeIP}, nil
+	case "browser":
+		host := safeIP
+		if parsed.To4() == nil {
+			host = "[" + safeIP + "]"
+		}
+		return []string{"/c", "start", "", "http://" + host}, nil
+	case "portscan":
+		psScript := fmt.Sprintf("Write-Host '正在对 %s 执行常用端口探测...'; 80,443,22,21,445,3389,8080,8443 | ForEach-Object { $t = New-Object Net.Sockets.TcpClient; try { $t.Connect('%s', $_); '端口 ' + $_ + ' [开放]' } catch { '端口 ' + $_ + ' [关闭]' } finally { $t.Close() } }", safeIP, safeIP)
+		return []string{"/c", "start", "", "powershell", "-NoExit", "-NoProfile", "-Command", psScript}, nil
+	default:
+		return nil, fmt.Errorf("未知的命令类型: %s", cmdType)
+	}
 }
 
 // ExecuteToolCommand 呼出系统原生终端/浏览器/共享文件服务执行调试工具
@@ -104,34 +188,12 @@ func ExecuteToolCommand(cmdType, targetIP string) (map[string]string, error) {
 		return nil, fmt.Errorf("该快捷命令当前仅支持在 Windows 系统下直接调起")
 	}
 
-	targetIP = strings.TrimSpace(targetIP)
-	if targetIP == "" {
-		return nil, fmt.Errorf("目标 IP 不能为空")
+	args, err := buildToolCommandArgs(cmdType, targetIP)
+	if err != nil {
+		return nil, err
 	}
 
-	var cmd *exec.Cmd
-
-	switch cmdType {
-	case "ping":
-		cmd = exec.Command("cmd", "/c", "start", "cmd", "/k", fmt.Sprintf("ping %s", targetIP))
-	case "tracert":
-		cmd = exec.Command("cmd", "/c", "start", "cmd", "/k", fmt.Sprintf("tracert %s", targetIP))
-	case "telnet":
-		cmd = exec.Command("cmd", "/c", "start", "cmd", "/k", fmt.Sprintf("telnet %s", targetIP))
-	case "netstat":
-		cmd = exec.Command("cmd", "/c", "start", "cmd", "/k", "netstat -an")
-	case "arp":
-		cmd = exec.Command("cmd", "/c", "start", "cmd", "/k", fmt.Sprintf("arp -a %s", targetIP))
-	case "share":
-		cmd = exec.Command("cmd", "/c", "start", fmt.Sprintf("\\\\%s", targetIP))
-	case "browser":
-		cmd = exec.Command("cmd", "/c", "start", fmt.Sprintf("http://%s", targetIP))
-	case "portscan":
-		cmd = exec.Command("cmd", "/c", "start", "cmd", "/k", fmt.Sprintf("echo 正在对 %s 执行常用端口探测... & powershell -Command \"80,443,22,21,445,3389,8080,8443 | %% { $t=New-Object Net.Sockets.TcpClient; try{ $t.Connect('%s', $_); '端口 '+$_+' [开放]' }catch{ '端口 '+$_+' [关闭]' }finally{ $t.Close() } }\"", targetIP, targetIP))
-	default:
-		return nil, fmt.Errorf("未知的命令类型: %s", cmdType)
-	}
-
+	cmd := exec.Command("cmd", args...)
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("调起系统命令失败: %w", err)
 	}

@@ -10,9 +10,17 @@ import (
 	"time"
 )
 
+const maxPortScanTasks = 65536
+
+type portScanTask struct {
+	ip   string
+	port int
+}
+
 // PortScanManager 端口扫描引擎管理器
 type PortScanManager struct {
 	mu           sync.RWMutex
+	runID        uint64
 	scanning     bool
 	totalPorts   int
 	scannedCount int
@@ -24,46 +32,72 @@ type PortScanManager struct {
 
 var globalPortScanner = &PortScanManager{}
 
-// StartPortScan 启动端口扫描任务
-func (pm *PortScanManager) StartPortScan(p Payload) (map[string]string, error) {
-	pm.mu.Lock()
-	if pm.cancelFunc != nil {
-		pm.cancelFunc()
+func cidrHostIPs(ip1, ip2, ip3, ip4, cidr int) ([]string, error) {
+	for _, oct := range []int{ip1, ip2, ip3, ip4} {
+		if oct < 0 || oct > 255 {
+			return nil, fmt.Errorf("CIDR IP 段必须为 0-255 之间的整数")
+		}
+	}
+	if cidr <= 0 {
+		cidr = 24
+	}
+	if cidr > 32 {
+		return nil, fmt.Errorf("CIDR 掩码位必须在 1-32 之间")
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	pm.cancelFunc = cancel
-	pm.scanning = true
-	pm.totalPorts = 0
-	pm.scannedCount = 0
-	pm.openCount = 0
-	pm.logs = make([]string, 0, 100)
-	pm.openResults = make([]PortResultItem, 0, 50)
-	pm.mu.Unlock()
+	ipVal := uint32(ip1)<<24 | uint32(ip2)<<16 | uint32(ip3)<<8 | uint32(ip4)
+	mask := ^uint32(0) << uint(32-cidr)
+	if cidr == 0 {
+		mask = 0
+	}
+	netAddr := ipVal & mask
+	bcastAddr := netAddr | ^mask
 
-	go pm.runPortScan(ctx, p)
-	return map[string]string{"status": "started"}, nil
+	startAddr := netAddr
+	endAddr := bcastAddr
+	if cidr <= 30 {
+		startAddr = netAddr + 1
+		endAddr = bcastAddr - 1
+	}
+
+	if endAddr < startAddr {
+		return nil, fmt.Errorf("该 CIDR 范围无可扫描主机")
+	}
+	count := uint64(endAddr-startAddr) + 1
+	if count > 4096 {
+		return nil, fmt.Errorf("CIDR 主机数过多（%d 个），请将掩码位设为 20 及以上（最多 4096 台主机）", count)
+	}
+
+	ips := make([]string, 0, int(count))
+	for addr := startAddr; addr <= endAddr; addr++ {
+		ips = append(ips, fmt.Sprintf("%d.%d.%d.%d",
+			byte(addr>>24), byte(addr>>16), byte(addr>>8), byte(addr)))
+		if addr == ^uint32(0) {
+			break
+		}
+	}
+	return ips, nil
 }
 
-// runPortScan 并发极速端口扫描任务
-func (pm *PortScanManager) runPortScan(ctx context.Context, p Payload) {
-	timeoutMs := p.TimeoutMs
-	if timeoutMs <= 0 {
-		timeoutMs = 50
+func validateTargetHost(raw string) (string, error) {
+	host := strings.TrimSpace(raw)
+	if host == "" {
+		return "127.0.0.1", nil
 	}
-	timeout := time.Duration(timeoutMs) * time.Millisecond
+	if strings.ContainsAny(host, " \t\r\n/\\") {
+		return "", fmt.Errorf("目标地址包含非法字符：%q", raw)
+	}
+	return host, nil
+}
 
-	type task struct {
-		ip   string
-		port int
-	}
-	var tasks []task
+func buildPortScanTasks(p Payload) ([]portScanTask, error) {
+	var tasks []portScanTask
 
 	switch p.Mode {
 	case "single-range":
-		ip := strings.TrimSpace(p.TargetIP)
-		if ip == "" {
-			ip = "127.0.0.1"
+		ip, err := validateTargetHost(p.TargetIP)
+		if err != nil {
+			return nil, err
 		}
 		startP := p.StartPort
 		endP := p.EndPort
@@ -77,23 +111,27 @@ func (pm *PortScanManager) runPortScan(ctx context.Context, p Payload) {
 			startP, endP = endP, startP
 		}
 		for port := startP; port <= endP; port++ {
-			tasks = append(tasks, task{ip: ip, port: port})
+			tasks = append(tasks, portScanTask{ip: ip, port: port})
 		}
 
 	case "single-list":
-		ip := strings.TrimSpace(p.TargetIP)
-		if ip == "" {
-			ip = "127.0.0.1"
+		ip, err := validateTargetHost(p.TargetIP)
+		if err != nil {
+			return nil, err
 		}
 		ports := parsePortList(p.PortListStr)
 		for _, port := range ports {
-			tasks = append(tasks, task{ip: ip, port: port})
+			tasks = append(tasks, portScanTask{ip: ip, port: port})
 		}
 
 	case "subnet-list":
-		prefix := strings.TrimSuffix(strings.TrimSpace(p.Subnet), ".")
-		if prefix == "" {
-			prefix = "192.168.11"
+		prefixInput := p.Subnet
+		if strings.TrimSpace(prefixInput) == "" {
+			prefixInput = "192.168.11"
+		}
+		prefix, err := validateSubnetPrefix(prefixInput)
+		if err != nil {
+			return nil, err
 		}
 		startH := p.StartHost
 		endH := p.EndHost
@@ -103,42 +141,88 @@ func (pm *PortScanManager) runPortScan(ctx context.Context, p Payload) {
 		if endH <= 0 || endH > 254 {
 			endH = 254
 		}
+		if startH > endH {
+			startH, endH = endH, startH
+		}
 		ports := parsePortList(p.PortListStr)
+		if (endH-startH+1)*len(ports) > maxPortScanTasks {
+			return nil, fmt.Errorf("扫描目标总数超出上限（%d 个端口任务），请缩小主机或端口范围", maxPortScanTasks)
+		}
 		for h := startH; h <= endH; h++ {
 			ip := fmt.Sprintf("%s.%d", prefix, h)
 			for _, port := range ports {
-				tasks = append(tasks, task{ip: ip, port: port})
+				tasks = append(tasks, portScanTask{ip: ip, port: port})
 			}
 		}
 
 	case "cidr":
-		ipStr := fmt.Sprintf("%d.%d.%d.%d", p.IP1, p.IP2, p.IP3, p.IP4)
-		prefix := extractIPPrefix(ipStr)
+		ips, err := cidrHostIPs(p.IP1, p.IP2, p.IP3, p.IP4, p.CIDR)
+		if err != nil {
+			return nil, err
+		}
 		ports := parsePortList(p.PortListStr)
-		for h := 1; h <= 254; h++ {
-			ip := fmt.Sprintf("%s.%d", prefix, h)
+		if len(ips)*len(ports) > maxPortScanTasks {
+			return nil, fmt.Errorf("扫描目标总数（%d）超出上限（%d），请缩小 CIDR 范围或端口数量", len(ips)*len(ports), maxPortScanTasks)
+		}
+		for _, ip := range ips {
 			for _, port := range ports {
-				tasks = append(tasks, task{ip: ip, port: port})
+				tasks = append(tasks, portScanTask{ip: ip, port: port})
 			}
 		}
 
 	default:
-		ip := strings.TrimSpace(p.TargetIP)
-		if ip == "" {
-			ip = "127.0.0.1"
+		ip, err := validateTargetHost(p.TargetIP)
+		if err != nil {
+			return nil, err
 		}
 		ports := parsePortList(p.PortListStr)
 		for _, port := range ports {
-			tasks = append(tasks, task{ip: ip, port: port})
+			tasks = append(tasks, portScanTask{ip: ip, port: port})
 		}
 	}
 
-	total := len(tasks)
+	if len(tasks) > maxPortScanTasks {
+		return nil, fmt.Errorf("扫描目标总数（%d）超出上限（%d）", len(tasks), maxPortScanTasks)
+	}
+	return tasks, nil
+}
+
+// StartPortScan 启动端口扫描任务
+func (pm *PortScanManager) StartPortScan(p Payload) (map[string]string, error) {
+	tasks, err := buildPortScanTasks(p)
+	if err != nil {
+		return nil, err
+	}
+
+	timeoutMs := p.TimeoutMs
+	if timeoutMs <= 0 {
+		timeoutMs = 50
+	}
+
 	pm.mu.Lock()
-	pm.totalPorts = total
-	pm.logs = append(pm.logs, fmt.Sprintf("开始端口扫描: 共 %d 个目标端口 (超时 %d ms)...", total, timeoutMs))
+	if pm.cancelFunc != nil {
+		pm.cancelFunc()
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	pm.runID++
+	currentRunID := pm.runID
+	pm.cancelFunc = cancel
+	pm.scanning = true
+	pm.totalPorts = len(tasks)
+	pm.scannedCount = 0
+	pm.openCount = 0
+	pm.logs = []string{fmt.Sprintf("开始端口扫描: 共 %d 个目标端口 (超时 %d ms)...", len(tasks), timeoutMs)}
+	pm.openResults = make([]PortResultItem, 0, 50)
 	pm.mu.Unlock()
 
+	go pm.runPortScan(ctx, currentRunID, tasks, time.Duration(timeoutMs)*time.Millisecond)
+	return map[string]string{"status": "started"}, nil
+}
+
+// runPortScan 并发极速端口扫描任务
+func (pm *PortScanManager) runPortScan(ctx context.Context, runID uint64, tasks []portScanTask, timeout time.Duration) {
+	total := len(tasks)
 	concurrency := 200
 	if total < concurrency {
 		concurrency = total
@@ -147,7 +231,7 @@ func (pm *PortScanManager) runPortScan(ctx context.Context, p Payload) {
 		concurrency = 1
 	}
 
-	taskChan := make(chan task, total)
+	taskChan := make(chan portScanTask, total)
 	for _, t := range tasks {
 		taskChan <- t
 	}
@@ -165,26 +249,30 @@ func (pm *PortScanManager) runPortScan(ctx context.Context, p Payload) {
 				default:
 				}
 
-				target := fmt.Sprintf("%s:%d", t.ip, t.port)
+				target := net.JoinHostPort(t.ip, fmt.Sprintf("%d", t.port))
 				start := time.Now()
 				conn, err := net.DialTimeout("tcp", target, timeout)
 				rtt := time.Since(start).Milliseconds()
 
 				pm.mu.Lock()
-				pm.scannedCount++
-				if err == nil {
-					conn.Close()
-					pm.openCount++
-					resItem := PortResultItem{
-						IP:    t.ip,
-						Port:  t.port,
-						Open:  true,
-						RTTMs: rtt,
+				if pm.runID == runID && pm.scanning {
+					pm.scannedCount++
+					if err == nil {
+						pm.openCount++
+						resItem := PortResultItem{
+							IP:    t.ip,
+							Port:  t.port,
+							Open:  true,
+							RTTMs: rtt,
+						}
+						pm.openResults = append(pm.openResults, resItem)
+						pm.logs = append(pm.logs, fmt.Sprintf("[+] %s:%d  --> 【开放】 (RTT=%dms)", t.ip, t.port, rtt))
 					}
-					pm.openResults = append(pm.openResults, resItem)
-					pm.logs = append(pm.logs, fmt.Sprintf("[+] %s:%d  --> 【开放】 (RTT=%dms)", t.ip, t.port, rtt))
 				}
 				pm.mu.Unlock()
+				if err == nil {
+					conn.Close()
+				}
 			}
 		}()
 	}
@@ -192,8 +280,10 @@ func (pm *PortScanManager) runPortScan(ctx context.Context, p Payload) {
 	wg.Wait()
 
 	pm.mu.Lock()
-	pm.scanning = false
-	pm.logs = append(pm.logs, fmt.Sprintf("扫描完成！共探测 %d 个端口，开放 %d 个", pm.scannedCount, pm.openCount))
+	if pm.runID == runID {
+		pm.scanning = false
+		pm.logs = append(pm.logs, fmt.Sprintf("扫描完成！共探测 %d 个端口，开放 %d 个", pm.scannedCount, pm.openCount))
+	}
 	pm.mu.Unlock()
 }
 

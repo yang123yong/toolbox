@@ -16,10 +16,11 @@ const (
 
 // NetworkInterface 网卡信息
 type NetworkInterface struct {
-	Name   string `json:"name"`   // 网卡名称
-	IP     string `json:"ip"`     // IPv4 地址
-	Mask   string `json:"mask"`   // 子网掩码
-	Prefix string `json:"prefix"` // 网段前缀，如 "192.168.11"
+	Name    string `json:"name"`    // 网卡名称
+	IP      string `json:"ip"`      // IPv4 地址
+	Mask    string `json:"mask"`    // 子网掩码
+	Prefix  string `json:"prefix"`  // 网段前缀，如 "192.168.11"
+	Virtual bool   `json:"virtual"` // 是否为虚拟/隧道网卡
 }
 
 // HostResult 单个 IP 的扫描结果

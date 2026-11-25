@@ -1,19 +1,22 @@
 // usePortScanModal.js: 端口扫描弹窗多模式调度、后台轮询进度与终端日志流式输出
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
+import { loadLanIpScanPrefs, saveLanIpScanPrefs } from '../utils/lanIpScanPrefs.js'
 
-export function usePortScanModal({ defaultPrefix, onCopy }) {
+export function usePortScanModal({ defaultPrefix }) {
+  const initialPrefs = loadLanIpScanPrefs()
+
   const portScanModal = reactive({
     visible: false,
     targetIp: '192.168.11.1',
-    singleStartPort: 1,
-    singleEndPort: 65535,
-    singlePortsList: '80, 443',
-    tcpTimeoutMs: 50,
+    singleStartPort: initialPrefs.singleStartPort,
+    singleEndPort: initialPrefs.singleEndPort,
+    singlePortsList: initialPrefs.singlePortsList,
+    tcpTimeoutMs: initialPrefs.tcpTimeoutMs,
     rangeSubnet: '192.168.11.',
     rangeStart: 1,
     rangeEnd: 254,
-    rangePorts: '25, 80, 443',
+    rangePorts: initialPrefs.rangePorts,
     ip1: 192,
     ip2: 168,
     ip3: 11,
@@ -24,7 +27,21 @@ export function usePortScanModal({ defaultPrefix, onCopy }) {
     activeMode: '',
   })
 
+  watch(
+    () => ({
+      singleStartPort: portScanModal.singleStartPort,
+      singleEndPort: portScanModal.singleEndPort,
+      singlePortsList: portScanModal.singlePortsList,
+      tcpTimeoutMs: portScanModal.tcpTimeoutMs,
+      rangePorts: portScanModal.rangePorts,
+    }),
+    (prefs) => {
+      saveLanIpScanPrefs(prefs)
+    }
+  )
+
   let portScanPollTimer = null
+  let portScanPollToken = 0
 
   function openPortScanModal(ip) {
     const target = ip || (defaultPrefix.value ? defaultPrefix.value + '.1' : '192.168.11.1')
@@ -44,13 +61,16 @@ export function usePortScanModal({ defaultPrefix, onCopy }) {
 
   function closePortScanModal() {
     clearPortScanPoll()
-    stopPortScan()
+    if (portScanModal.isScanning) {
+      stopPortScan()
+    }
     portScanModal.visible = false
   }
 
   function clearPortScanPoll() {
+    portScanPollToken += 1
     if (portScanPollTimer) {
-      clearInterval(portScanPollTimer)
+      clearTimeout(portScanPollTimer)
       portScanPollTimer = null
     }
   }
@@ -92,9 +112,17 @@ export function usePortScanModal({ defaultPrefix, onCopy }) {
     try {
       await RunTool('lan-ip-scan', JSON.stringify(payload))
 
-      portScanPollTimer = setInterval(async () => {
+      const token = ++portScanPollToken
+      const scheduleNext = () => {
+        if (token !== portScanPollToken) return
+        portScanPollTimer = setTimeout(pollOnce, 100)
+      }
+
+      const pollOnce = async () => {
+        if (token !== portScanPollToken) return
         try {
           const res = await RunTool('lan-ip-scan', JSON.stringify({ action: 'get-port-progress' }))
+          if (token !== portScanPollToken) return
           if (res) {
             if (Array.isArray(res.logs)) {
               portScanModal.resultsText = res.logs.join('\n')
@@ -103,16 +131,23 @@ export function usePortScanModal({ defaultPrefix, onCopy }) {
                 textarea.scrollTop = textarea.scrollHeight
               }
             }
-            if (!res.scanning) {
+            if (res.scanning) {
+              scheduleNext()
+            } else {
               clearPortScanPoll()
               portScanModal.isScanning = false
             }
+          } else {
+            scheduleNext()
           }
-        } catch (e) {
+        } catch {
+          if (token !== portScanPollToken) return
           clearPortScanPoll()
           portScanModal.isScanning = false
         }
-      }, 100)
+      }
+
+      scheduleNext()
     } catch (e) {
       portScanModal.isScanning = false
       portScanModal.resultsText += `启动失败: ${e.message || e}\n`

@@ -30,16 +30,21 @@ const emit = defineEmits(['back', 'open-doc'])
 const { state: runner, silentRun } = useToolRunner('lan-ip-scan')
 const { copy } = useClipboard()
 const copyKey = ref('')
+let copyResetTimer = null
 
 async function handleCopy(text, key, label = '内容') {
   if (!text) return
   const success = await copy(text, `已成功复制 ${label} 到剪贴板`)
   if (success) {
     copyKey.value = key
-    setTimeout(() => {
+    if (copyResetTimer) {
+      clearTimeout(copyResetTimer)
+    }
+    copyResetTimer = setTimeout(() => {
       if (copyKey.value === key) {
         copyKey.value = ''
       }
+      copyResetTimer = null
     }, 1600)
   }
 }
@@ -52,9 +57,9 @@ const {
   closePortScanModal,
   startPortScan,
   stopPortScan,
+  clearPortScanPoll,
 } = usePortScanModal({
   defaultPrefix: defaultPrefixRef,
-  onCopy: handleCopy,
 })
 
 // 扫描核心逻辑
@@ -86,6 +91,7 @@ const {
 
 // 网卡管理逻辑
 const { ifaceState, loadInterfaces, onIfaceChange } = useLanInterfaces({
+  initialPrefix: scanState.savedPrefix,
   onPrefixChange: (newPrefix) => {
     updateGridPrefix(newPrefix)
   },
@@ -105,6 +111,14 @@ onMounted(() => {
 
 onUnmounted(() => {
   clearPoll()
+  clearPortScanPoll()
+  if (portScanModal.isScanning) {
+    stopPortScan()
+  }
+  if (copyResetTimer) {
+    clearTimeout(copyResetTimer)
+    copyResetTimer = null
+  }
   window.removeEventListener('click', closeContextMenu)
   window.removeEventListener('contextmenu', onWindowContextMenu)
 })

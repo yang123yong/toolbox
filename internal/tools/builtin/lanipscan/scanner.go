@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 // ScannerManager 全网段并发扫描引擎管理器
 type ScannerManager struct {
 	mu           sync.RWMutex
+	runID        uint64
 	scanning     bool
 	continuous   bool
 	round        int
@@ -27,11 +29,31 @@ type ScannerManager struct {
 
 var globalScanner = &ScannerManager{}
 
+func validateSubnetPrefix(raw string) (string, error) {
+	prefix := strings.TrimSuffix(strings.TrimSpace(raw), ".")
+	parts := strings.Split(prefix, ".")
+	if len(parts) != 3 {
+		return "", fmt.Errorf("请输入有效的三段式 IPv4 网段前缀（如 192.168.11）")
+	}
+	clean := make([]string, 3)
+	for i, part := range parts {
+		if part == "" {
+			return "", fmt.Errorf("请输入有效的三段式 IPv4 网段前缀（如 192.168.11）")
+		}
+		v, err := strconv.Atoi(part)
+		if err != nil || v < 0 || v > 255 {
+			return "", fmt.Errorf("网段前缀含无效数字 %q（每段须在 0-255 之间）", part)
+		}
+		clean[i] = strconv.Itoa(v)
+	}
+	return strings.Join(clean, "."), nil
+}
+
 // StartScan 启动后台扫描/实时监测任务
 func (sm *ScannerManager) StartScan(prefix string, timeoutMs, intervalMs int, continuous bool) (map[string]string, error) {
-	prefix = strings.TrimSuffix(strings.TrimSpace(prefix), ".")
-	if prefix == "" {
-		return nil, fmt.Errorf("请输入有效的网段前缀（如 192.168.11）")
+	cleanPrefix, err := validateSubnetPrefix(prefix)
+	if err != nil {
+		return nil, err
 	}
 
 	if timeoutMs <= 0 {
@@ -47,11 +69,13 @@ func (sm *ScannerManager) StartScan(prefix string, timeoutMs, intervalMs int, co
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
+	sm.runID++
+	currentRunID := sm.runID
 	sm.cancelFunc = cancel
 	sm.scanning = true
 	sm.continuous = continuous
 	sm.round = 0
-	sm.prefix = prefix
+	sm.prefix = cleanPrefix
 	sm.scannedCount = 0
 	sm.totalOnline = 0
 	sm.totalOffline = 0
@@ -60,7 +84,7 @@ func (sm *ScannerManager) StartScan(prefix string, timeoutMs, intervalMs int, co
 	for i := 0; i < 254; i++ {
 		sm.items[i] = HostResult{
 			Host:   i + 1,
-			IP:     fmt.Sprintf("%s.%d", prefix, i+1),
+			IP:     fmt.Sprintf("%s.%d", cleanPrefix, i+1),
 			Status: "unscanned",
 			RTTMs:  -1,
 		}
@@ -68,13 +92,13 @@ func (sm *ScannerManager) StartScan(prefix string, timeoutMs, intervalMs int, co
 	sm.mu.Unlock()
 
 	// 异步执行极速并发探测/实时循环监测
-	go sm.runScan(ctx, prefix, timeoutMs, intervalMs, continuous)
+	go sm.runScan(ctx, currentRunID, cleanPrefix, timeoutMs, intervalMs, continuous)
 
 	return map[string]string{"status": "started"}, nil
 }
 
 // runScan 后台并发探测网段（支持单次扫描与实时持续监测循环）
-func (sm *ScannerManager) runScan(ctx context.Context, prefix string, timeoutMs, intervalMs int, continuous bool) {
+func (sm *ScannerManager) runScan(ctx context.Context, runID uint64, prefix string, timeoutMs, intervalMs int, continuous bool) {
 	timeout := time.Duration(timeoutMs) * time.Millisecond
 	interval := time.Duration(intervalMs) * time.Millisecond
 	if interval < 100*time.Millisecond {
@@ -85,7 +109,9 @@ func (sm *ScannerManager) runScan(ctx context.Context, prefix string, timeoutMs,
 		select {
 		case <-ctx.Done():
 			sm.mu.Lock()
-			sm.scanning = false
+			if sm.runID == runID {
+				sm.scanning = false
+			}
 			sm.mu.Unlock()
 			return
 		default:
@@ -122,9 +148,9 @@ func (sm *ScannerManager) runScan(ctx context.Context, prefix string, timeoutMs,
 				}
 				probeMu.Unlock()
 
-				// 实时更新单个主机结果（驱动前端“扫一个亮一个”）
+				// 实时更新单个主机结果（校验 runID 避免旧扫描污染新会话）
 				sm.mu.Lock()
-				if sm.scanning {
+				if sm.scanning && sm.runID == runID {
 					sm.items[h-1] = res
 					if sm.round == 0 && sm.scannedCount < 254 {
 						sm.scannedCount++
@@ -137,6 +163,10 @@ func (sm *ScannerManager) runScan(ctx context.Context, prefix string, timeoutMs,
 		wg.Wait()
 
 		sm.mu.Lock()
+		if sm.runID != runID {
+			sm.mu.Unlock()
+			return
+		}
 		if sm.scannedCount < 254 {
 			sm.scannedCount = 254
 		}
@@ -152,7 +182,9 @@ func (sm *ScannerManager) runScan(ctx context.Context, prefix string, timeoutMs,
 		select {
 		case <-ctx.Done():
 			sm.mu.Lock()
-			sm.scanning = false
+			if sm.runID == runID {
+				sm.scanning = false
+			}
 			sm.mu.Unlock()
 			return
 		case <-time.After(interval):
@@ -160,7 +192,9 @@ func (sm *ScannerManager) runScan(ctx context.Context, prefix string, timeoutMs,
 	}
 
 	sm.mu.Lock()
-	sm.scanning = false
+	if sm.runID == runID {
+		sm.scanning = false
+	}
 	sm.mu.Unlock()
 }
 

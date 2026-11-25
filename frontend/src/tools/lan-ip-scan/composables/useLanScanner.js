@@ -1,29 +1,49 @@
 // useLanScanner.js: 局域网 IP 扫描引擎调度、增量 Diff 状态维护、实时持续监测与 CSV 导出
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
+import { useToast } from '@/composables/useToast.js'
+import { loadLanIpScanPrefs, saveLanIpScanPrefs } from '../utils/lanIpScanPrefs.js'
 
 export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
+  const initialPrefs = loadLanIpScanPrefs()
+  const initialPrefix = initialPrefs.prefix || '192.168.11'
+  const { showToast } = useToast()
+
   const scanState = reactive({
-    prefix: '192.168.11',
-    viewMode: 'grid', // 'grid' | 'list'
+    prefix: initialPrefix,
+    savedPrefix: initialPrefs.prefix,
+    viewMode: initialPrefs.viewMode, // 'grid' | 'list'
     isScanning: false,   // 是否处于单次扫描进行中
     showOnline: false,   // 上线筛选
     showOffline: false,  // 下线筛选
     isMonitoring: false, // 实时监测状态
-    intervalSec: 5,      // 轮询间隔秒数
+    intervalSec: initialPrefs.intervalSec, // 轮询间隔秒数
     round: 0,            // 轮次
     searchQuery: '',
     activeHost: null,
     timeoutMs: 300,
   })
 
+  watch(
+    () => ({
+      prefix: scanState.prefix,
+      viewMode: scanState.viewMode,
+      intervalSec: scanState.intervalSec,
+    }),
+    (prefs) => {
+      saveLanIpScanPrefs(prefs)
+    }
+  )
+
   let pollTimer = null
+  let pollToken = 0
+  const changedTimers = new Map()
 
   // 初始化 1~254 网格节点
   const items = ref(
     Array.from({ length: 254 }, (_, i) => ({
       host: i + 1,
-      ip: `192.168.11.${i + 1}`,
+      ip: `${initialPrefix}.${i + 1}`,
       status: 'unscanned', // 'unscanned' | 'online' | 'offline'
       rttMs: -1,
       mac: '',
@@ -81,10 +101,15 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
   }
 
   function clearPoll() {
+    pollToken += 1
     if (pollTimer) {
-      clearInterval(pollTimer)
+      clearTimeout(pollTimer)
       pollTimer = null
     }
+    for (const timer of changedTimers.values()) {
+      clearTimeout(timer)
+    }
+    changedTimers.clear()
   }
 
   async function startSingleScan() {
@@ -103,13 +128,17 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
   }
 
   async function runScanTask(isContinuous) {
-    if (!scanState.prefix.trim()) {
+    const cleanPrefix = scanState.prefix.replace(/\.+$/, '').trim()
+    if (!cleanPrefix) {
+      scanState.isScanning = false
+      scanState.isMonitoring = false
+      runner.running = false
+      runner.status = 'error'
       runner.statusText = '请输入有效的网段前缀'
       return
     }
 
     clearPoll()
-    const cleanPrefix = scanState.prefix.replace(/\.+$/, '').trim()
 
     if (totalUnscanned.value === 254) {
       updateGridPrefix(cleanPrefix)
@@ -122,7 +151,7 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
     runner.status = 'running'
     runner.statusText = isContinuous ? '正在开启实时持续监测...' : '正在进行单次极速扫描...'
 
-    await silentRun({
+    const startRes = await silentRun({
       action: 'start-scan',
       prefix: cleanPrefix,
       timeoutMs: Number(scanState.timeoutMs) || 300,
@@ -130,9 +159,24 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
       continuous: isContinuous,
     })
 
-    pollTimer = setInterval(async () => {
+    if (!startRes) {
+      scanState.isScanning = false
+      scanState.isMonitoring = false
+      runner.running = false
+      return
+    }
+
+    const token = ++pollToken
+    const scheduleNext = () => {
+      if (token !== pollToken) return
+      pollTimer = setTimeout(pollOnce, 60)
+    }
+
+    const pollOnce = async () => {
+      if (token !== pollToken) return
       try {
         const raw = await RunTool('lan-ip-scan', JSON.stringify({ action: 'get-progress' }))
+        if (token !== pollToken) return
         if (raw && Array.isArray(raw.items)) {
           const currentList = items.value
           scanState.round = raw.round || 0
@@ -145,9 +189,12 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
             if (oldItem.status !== newItem.status) {
               if (oldItem.status !== 'unscanned') {
                 oldItem.changed = true
-                setTimeout(() => {
+                const prevTimer = changedTimers.get(idx)
+                if (prevTimer) clearTimeout(prevTimer)
+                changedTimers.set(idx, setTimeout(() => {
                   oldItem.changed = false
-                }, 2500)
+                  changedTimers.delete(idx)
+                }, 2500))
               }
               oldItem.status = newItem.status
               oldItem.rttMs = newItem.rttMs
@@ -169,6 +216,7 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
             } else {
               runner.statusText = `扫描中 (${raw.scannedCount}/254) · 上线 ${raw.totalOnline}，下线 ${raw.totalOffline}`
             }
+            scheduleNext()
           } else {
             clearPoll()
             scanState.isScanning = false
@@ -176,8 +224,11 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
             runner.status = 'ok'
             runner.statusText = `扫描完成：上线 ${raw.totalOnline} 个，下线 ${raw.totalOffline} 个`
           }
+        } else {
+          scheduleNext()
         }
       } catch (e) {
+        if (token !== pollToken) return
         clearPoll()
         scanState.isScanning = false
         runner.running = false
@@ -185,7 +236,9 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
         runner.status = 'error'
         runner.statusText = String(e?.message || e)
       }
-    }, 60)
+    }
+
+    scheduleNext()
   }
 
   async function stopScan() {
@@ -206,16 +259,23 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
         items: items.value,
       }))
 
-      if (csvContent) {
-        const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `LAN_IP_Scan_${scanState.prefix}_${Date.now()}.csv`
-        link.click()
-        URL.revokeObjectURL(link.href)
+      if (!csvContent) {
+        showToast('暂无可导出的扫描数据', 'warning')
+        return
       }
+
+      const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' })
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = `LAN_IP_Scan_${scanState.prefix}_${Date.now()}.csv`
+      link.click()
+      URL.revokeObjectURL(link.href)
+      showToast('扫描结果 CSV 已导出', 'success')
     } catch (e) {
-      console.error('导出失败:', e)
+      const msg = e?.message || String(e)
+      runner.status = 'error'
+      runner.statusText = `导出失败: ${msg}`
+      showToast(`导出 CSV 失败: ${msg}`, 'error')
     }
   }
 
