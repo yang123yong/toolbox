@@ -1,6 +1,6 @@
-<!-- 图片放大查看灯箱弹窗组件：支持自适应、缩放倍率调节、ESC 关闭与下载 -->
+<!-- 图片放大查看灯箱弹窗组件：支持自适应、基于实际尺寸的居中缩放、ESC 关闭与下载 -->
 <script setup>
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
@@ -28,37 +28,90 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'download'])
 
+const stageRef = ref(null)
+const imgRef = ref(null)
 const scale = ref(1)
-const fitMode = ref(true) // true: 适应窗口; false: 按 scale 百分比显示
+const fitMode = ref(true) // true: 自适应窗口; false: 按 scale 倍率精确渲染宽高
+const naturalSize = ref({ width: 0, height: 0 })
 
 watch(
-  () => props.visible,
-  (val) => {
-    if (val) {
+  () => [props.visible, props.src],
+  ([vis]) => {
+    if (vis) {
       fitMode.value = true
       scale.value = 1
+      naturalSize.value = { width: 0, height: 0 }
     }
   }
 )
 
-function zoomIn() {
+const imgStyle = computed(() => {
+  if (fitMode.value || !naturalSize.value.width || !naturalSize.value.height) {
+    return undefined
+  }
+  return {
+    width: `${Math.max(1, Math.round(naturalSize.value.width * scale.value))}px`,
+    height: `${Math.max(1, Math.round(naturalSize.value.height * scale.value))}px`,
+  }
+})
+
+function onImageLoad(e) {
+  const el = e.target
+  const w = el.naturalWidth || el.clientWidth || 0
+  const h = el.naturalHeight || el.clientHeight || 0
+  if (w > 0 && h > 0) {
+    naturalSize.value = { width: w, height: h }
+  }
+}
+
+function getCurrentEffectiveScale() {
+  if (!fitMode.value) return scale.value
+  const img = imgRef.value
+  if (img && naturalSize.value.width > 0 && img.clientWidth > 0) {
+    return img.clientWidth / naturalSize.value.width
+  }
+  return 1
+}
+
+async function centerStageScroll() {
+  await nextTick()
+  const stage = stageRef.value
+  if (!stage) return
+  stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2)
+  stage.scrollTop = Math.max(0, (stage.scrollHeight - stage.clientHeight) / 2)
+}
+
+function applyScale(nextScale) {
   fitMode.value = false
-  scale.value = Math.min(4, +(scale.value + 0.25).toFixed(2))
+  scale.value = Math.min(8, Math.max(0.1, +nextScale.toFixed(2)))
+  centerStageScroll()
+}
+
+function zoomIn() {
+  const base = getCurrentEffectiveScale()
+  const step = base >= 1 ? 0.25 : 0.15
+  applyScale(base + step)
 }
 
 function zoomOut() {
-  fitMode.value = false
-  scale.value = Math.max(0.25, +(scale.value - 0.25).toFixed(2))
+  const base = getCurrentEffectiveScale()
+  const step = base > 1 ? 0.25 : 0.15
+  applyScale(base - step)
 }
 
 function setOriginalSize() {
-  fitMode.value = false
-  scale.value = 1
+  applyScale(1)
 }
 
 function setFitWindow() {
   fitMode.value = true
   scale.value = 1
+  nextTick(() => {
+    if (stageRef.value) {
+      stageRef.value.scrollLeft = 0
+      stageRef.value.scrollTop = 0
+    }
+  })
 }
 
 function handleWheel(e) {
@@ -144,13 +197,20 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="img-lightbox-stage" @wheel="handleWheel" @click.self="emit('close')">
+        <div
+          ref="stageRef"
+          class="img-lightbox-stage"
+          @wheel="handleWheel"
+          @click.self="emit('close')"
+        >
           <img
+            ref="imgRef"
             :src="src"
             :alt="title"
             class="img-lightbox-img"
             :class="{ 'is-fit': fitMode }"
-            :style="fitMode ? undefined : { transform: `scale(${scale})` }"
+            :style="imgStyle"
+            @load="onImageLoad"
           />
         </div>
       </div>

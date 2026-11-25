@@ -74,6 +74,26 @@ func TestHashCalcText(t *testing.T) {
 	if textResSalt.MD5 != expectedMD5 {
 		t.Errorf("Salt MD5 mismatch: expected %s, got %s", expectedMD5, textResSalt.MD5)
 	}
+
+	// 3. HMAC 测试 (RFC 2202 test case: key="Jefe", data="what do ya want for nothing?")
+	payloadHmac, _ := json.Marshal(Payload{
+		Action:  ActionCalcText,
+		Text:    "what do ya want for nothing?",
+		Salt:    "Jefe",
+		SaltPos: "hmac",
+	})
+	resHmac, err := tool.Run(ctx, string(payloadHmac))
+	if err != nil {
+		t.Fatalf("Run failed with hmac: %v", err)
+	}
+	hmacRes := resHmac.(TextHashResult)
+	expectedHmacSHA256 := "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+	if hmacRes.SHA256 != expectedHmacSHA256 {
+		t.Errorf("HMAC-SHA256 mismatch: expected %s, got %s", expectedHmacSHA256, hmacRes.SHA256)
+	}
+	if hmacRes.CRC32 != "" {
+		t.Errorf("HMAC mode should leave CRC32 empty, got %q", hmacRes.CRC32)
+	}
 }
 
 func TestHashCalcFile(t *testing.T) {
@@ -102,6 +122,9 @@ func TestHashCalcFile(t *testing.T) {
 
 	if fileRes.MD5 != "e10adc3949ba59abbe56e057f20f883e" {
 		t.Errorf("file MD5 mismatch: %s", fileRes.MD5)
+	}
+	if fileRes.SHA224 == "" || fileRes.SHA384 == "" {
+		t.Errorf("file SHA224/SHA384 should be populated, got sha224=%q sha384=%q", fileRes.SHA224, fileRes.SHA384)
 	}
 	if fileRes.FileSize != 6 {
 		t.Errorf("file size mismatch: expected 6, got %d", fileRes.FileSize)

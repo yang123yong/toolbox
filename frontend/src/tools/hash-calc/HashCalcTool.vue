@@ -20,8 +20,8 @@ defineEmits(['back', 'open-doc'])
 
 const {
   runner,
-  copied,
-  copy,
+  copiedKey,
+  copyHash,
   activeTab,
   isUppercase,
   compareInput,
@@ -30,8 +30,10 @@ const {
   currentResult,
   matchInfo,
   allSummaryText,
+  clearTextState,
   selectLocalFile,
   calcFileHash,
+  clearFileState,
   formatHash,
   checkMatch,
 } = useHashCalcState()
@@ -40,8 +42,8 @@ const {
 <template>
   <ToolLayout
     :tool="tool"
-    :status="runner.status"
-    :status-level="runner.statusLevel"
+    :status="runner.statusText"
+    :status-level="runner.status"
     :elapsed="runner.elapsed"
     :output-text="allSummaryText"
     @back="$emit('back')"
@@ -60,6 +62,7 @@ const {
       <HashTextPanel
         v-if="activeTab === 'text'"
         :text-state="textState"
+        @clear="clearTextState"
       />
 
       <!-- 2. 文件哈希面板 -->
@@ -68,6 +71,7 @@ const {
         :file-state="fileState"
         @select-file="selectLocalFile"
         @calc-hash="calcFileHash"
+        @clear="clearFileState"
       />
 
       <!-- 3. 哈希一致性校验比对栏 -->
@@ -82,8 +86,9 @@ const {
         :result="currentResult"
         :format-hash="formatHash"
         :check-match="checkMatch"
-        :copied="copied"
-        @copy="copy"
+        :copied-key="copiedKey"
+        :is-hmac="activeTab === 'text' && textState.saltPos === 'hmac'"
+        @copy="copyHash"
       />
 
       <div v-else class="empty-placeholder">

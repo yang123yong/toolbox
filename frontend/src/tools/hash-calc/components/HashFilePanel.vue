@@ -9,7 +9,7 @@ defineProps({
   },
 })
 
-const emit = defineEmits(['select-file', 'calc-hash'])
+const emit = defineEmits(['select-file', 'calc-hash', 'clear'])
 </script>
 
 <template>
@@ -19,9 +19,20 @@ const emit = defineEmits(['select-file', 'calc-hash'])
         <IconBase name="file" :size="14" class="card-title-icon" />
         <span class="head-title">选择本地文件</span>
       </div>
-      <span v-if="fileState.result" class="file-size-badge">
-        {{ fileState.result.fileSizeFormatted }} ({{ fileState.result.fileSize.toLocaleString() }} 字节)
-      </span>
+      <div class="card-head-actions">
+        <span v-if="fileState.result" class="file-size-badge">
+          {{ fileState.result.fileSizeFormatted }} ({{ fileState.result.fileSize.toLocaleString() }} 字节)
+        </span>
+        <button
+          v-if="fileState.filePath || fileState.result || fileState.error"
+          class="ghost small"
+          type="button"
+          title="清空当前文件路径与结果"
+          @click="emit('clear')"
+        >
+          清空
+        </button>
+      </div>
     </div>
 
     <div class="file-pick-bar">

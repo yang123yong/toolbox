@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { loadHashCalcPrefs, saveHashCalcPrefs } from '../utils/hashCalcPrefs.js'
 
 // 支持的哈希算法配置
 export const HASH_ALGORITHMS = [
@@ -16,18 +17,22 @@ export const HASH_ALGORITHMS = [
 
 export function useHashCalcState() {
   const { state: runner, run, silentRun } = useToolRunner('hash-calc')
-  const { copied, copy } = useClipboard()
+  const { copy } = useClipboard()
 
-  const activeTab = ref('text') // 'text' | 'file'
-  const isUppercase = ref(false)
+  const prefs = loadHashCalcPrefs()
+  const activeTab = ref(prefs.activeTab) // 'text' | 'file'
+  const isUppercase = ref(prefs.isUppercase)
   const compareInput = ref('')
+  const copiedKey = ref('')
+  let copiedTimer = null
 
   // 文本哈希状态
   const textState = reactive({
     input: 'Hello, World!',
     salt: '',
-    saltPos: 'none', // 'none' | 'prefix' | 'suffix'
+    saltPos: prefs.saltPos, // 'none' | 'prefix' | 'suffix' | 'hmac'
     result: null,
+    error: '',
   })
 
   // 文件哈希状态
@@ -38,13 +43,28 @@ export function useHashCalcState() {
     error: '',
   })
 
+  watch(activeTab, (val) => saveHashCalcPrefs({ activeTab: val }))
+  watch(isUppercase, (val) => saveHashCalcPrefs({ isUppercase: val }))
+  watch(
+    () => textState.saltPos,
+    (val) => saveHashCalcPrefs({ saltPos: val })
+  )
+
   let debounceTimer = null
+  let textReqSeq = 0
 
   function triggerCalcText() {
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(async () => {
+      const seq = ++textReqSeq
       if (!textState.input) {
         textState.result = null
+        textState.error = ''
+        if (activeTab.value === 'text') {
+          runner.status = 'idle'
+          runner.statusText = '就绪'
+          runner.error = ''
+        }
         return
       }
       const res = await silentRun({
@@ -53,8 +73,13 @@ export function useHashCalcState() {
         salt: textState.salt,
         saltPos: textState.saltPos,
       })
+      if (seq !== textReqSeq) return
       if (res) {
         textState.result = res
+        textState.error = ''
+      } else {
+        textState.result = null
+        textState.error = runner.error || '文本哈希计算失败'
       }
     }, 150)
   }
@@ -67,11 +92,23 @@ export function useHashCalcState() {
     { immediate: true }
   )
 
+  function clearTextState() {
+    if (debounceTimer) clearTimeout(debounceTimer)
+    textReqSeq++
+    textState.input = ''
+    textState.salt = ''
+    textState.result = null
+    textState.error = ''
+    runner.status = 'idle'
+    runner.statusText = '就绪'
+    runner.error = ''
+  }
+
   async function selectLocalFile() {
     const res = await run({ action: 'select-file', filePath: fileState.filePath }, '选择本地文件')
-    if (res && res.filePath) {
+    if (res && !res.cancelled && res.filePath) {
       fileState.filePath = res.filePath
-      calcFileHash()
+      await calcFileHash()
     }
   }
 
@@ -85,11 +122,32 @@ export function useHashCalcState() {
       const res = await run({ action: 'calc-file', filePath: fileState.filePath }, '计算文件哈希')
       if (res) {
         fileState.result = res
+      } else {
+        fileState.error = runner.error || '计算文件摘要失败'
       }
-    } catch (err) {
-      fileState.error = String(err?.message || err || '计算文件摘要失败')
     } finally {
       fileState.loading = false
+    }
+  }
+
+  function clearFileState() {
+    fileState.filePath = ''
+    fileState.result = null
+    fileState.error = ''
+    runner.status = 'idle'
+    runner.statusText = '就绪'
+    runner.error = ''
+  }
+
+  async function copyHash(algoKey, hashValue, algoName = '哈希值') {
+    if (!hashValue) return
+    const ok = await copy(hashValue, `已复制 ${algoName} 到剪贴板`)
+    if (ok !== false) {
+      copiedKey.value = algoKey
+      if (copiedTimer) clearTimeout(copiedTimer)
+      copiedTimer = setTimeout(() => {
+        copiedKey.value = ''
+      }, 1800)
     }
   }
 
@@ -109,17 +167,17 @@ export function useHashCalcState() {
 
   const matchInfo = computed(() => {
     if (!compareTarget.value) return null
-    const currentResult = activeTab.value === 'text' ? textState.result : fileState.result
-    if (!currentResult) return null
+    const currentRes = activeTab.value === 'text' ? textState.result : fileState.result
+    if (!currentRes) return null
 
     const items = [
-      { name: 'MD5', val: currentResult.md5 },
-      { name: 'SHA-1', val: currentResult.sha1 },
-      { name: 'SHA-256', val: currentResult.sha256 },
-      { name: 'SHA-512', val: currentResult.sha512 },
-      { name: 'CRC32', val: currentResult.crc32 },
-      { name: 'SHA-224', val: currentResult.sha224 },
-      { name: 'SHA-384', val: currentResult.sha384 },
+      { name: 'MD5', val: currentRes.md5 },
+      { name: 'SHA-1', val: currentRes.sha1 },
+      { name: 'SHA-256', val: currentRes.sha256 },
+      { name: 'SHA-512', val: currentRes.sha512 },
+      { name: 'CRC32', val: currentRes.crc32 },
+      { name: 'SHA-224', val: currentRes.sha224 },
+      { name: 'SHA-384', val: currentRes.sha384 },
     ]
 
     for (const item of items) {
@@ -130,25 +188,37 @@ export function useHashCalcState() {
     return { matched: false }
   })
 
-  // 构造用于 ToolLayout 复制的摘要集合字符串
+  // 构造用于 ToolLayout 一键复制的摘要集合字符串
   const allSummaryText = computed(() => {
     const res = activeTab.value === 'text' ? textState.result : fileState.result
     if (!res) return ''
-    const prefix = activeTab.value === 'text' ? `[Text: ${res.length} Bytes]` : `[File: ${res.fileName} (${res.fileSizeFormatted})]`
-    return `${prefix}
-MD5:     ${formatHash(res.md5)}
-SHA-1:   ${formatHash(res.sha1)}
-SHA-256: ${formatHash(res.sha256)}
-SHA-512: ${formatHash(res.sha512)}
-CRC32:   ${formatHash(res.crc32)}`
+    const modeTag =
+      activeTab.value === 'text' && textState.saltPos === 'hmac' ? ' (HMAC)' : ''
+    const prefix =
+      activeTab.value === 'text'
+        ? `[Text: ${res.length} Bytes${modeTag}]`
+        : `[File: ${res.fileName} (${res.fileSizeFormatted})]`
+    const lines = [
+      prefix,
+      `MD5:     ${formatHash(res.md5)}`,
+      `SHA-1:   ${formatHash(res.sha1)}`,
+      `SHA-224: ${formatHash(res.sha224)}`,
+      `SHA-256: ${formatHash(res.sha256)}`,
+      `SHA-384: ${formatHash(res.sha384)}`,
+      `SHA-512: ${formatHash(res.sha512)}`,
+    ]
+    if (res.crc32) {
+      lines.push(`CRC32:   ${formatHash(res.crc32)}`)
+    }
+    return lines.join('\n')
   })
 
   const currentResult = computed(() => (activeTab.value === 'text' ? textState.result : fileState.result))
 
   return {
     runner,
-    copied,
-    copy,
+    copiedKey,
+    copyHash,
     activeTab,
     isUppercase,
     compareInput,
@@ -157,8 +227,10 @@ CRC32:   ${formatHash(res.crc32)}`
     currentResult,
     matchInfo,
     allSummaryText,
+    clearTextState,
     selectLocalFile,
     calcFileHash,
+    clearFileState,
     formatHash,
     checkMatch,
   }

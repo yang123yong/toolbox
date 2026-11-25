@@ -6,6 +6,7 @@ package hashcalc
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/md5"
 	"crypto/sha1"
 	"crypto/sha256"
@@ -13,6 +14,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"hash"
 	"hash/crc32"
 	"io"
 	"os"
@@ -58,7 +60,9 @@ type FileHashResult struct {
 	FileSizeFormatted string `json:"fileSizeFormatted"`
 	MD5               string `json:"md5"`
 	SHA1              string `json:"sha1"`
+	SHA224            string `json:"sha224"`
 	SHA256            string `json:"sha256"`
+	SHA384            string `json:"sha384"`
 	SHA512            string `json:"sha512"`
 	CRC32             string `json:"crc32"`
 }
@@ -109,7 +113,28 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	}
 }
 
+func calcHMAC(newHash func() hash.Hash, key, data []byte) string {
+	mac := hmac.New(newHash, key)
+	_, _ = mac.Write(data)
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
 func (t *Tool) calcTextHash(rawText, salt, saltPos string) TextHashResult {
+	inputBytes := []byte(rawText)
+	if saltPos == "hmac" {
+		keyBytes := []byte(salt)
+		return TextHashResult{
+			Length: len(inputBytes),
+			MD5:    calcHMAC(md5.New, keyBytes, inputBytes),
+			SHA1:   calcHMAC(sha1.New, keyBytes, inputBytes),
+			SHA224: calcHMAC(sha256.New224, keyBytes, inputBytes),
+			SHA256: calcHMAC(sha256.New, keyBytes, inputBytes),
+			SHA384: calcHMAC(sha512.New384, keyBytes, inputBytes),
+			SHA512: calcHMAC(sha512.New, keyBytes, inputBytes),
+			CRC32:  "",
+		}
+	}
+
 	finalStr := rawText
 	if salt != "" {
 		if saltPos == "prefix" {
@@ -120,23 +145,16 @@ func (t *Tool) calcTextHash(rawText, salt, saltPos string) TextHashResult {
 	}
 	bytesData := []byte(finalStr)
 
-	// MD5
 	m := md5.Sum(bytesData)
-	// SHA1
 	s1 := sha1.Sum(bytesData)
-	// SHA224
 	s224 := sha256.Sum224(bytesData)
-	// SHA256
 	s256 := sha256.Sum256(bytesData)
-	// SHA384
 	s384 := sha512.Sum384(bytesData)
-	// SHA512
 	s512 := sha512.Sum512(bytesData)
-	// CRC32 IEEE
 	c32 := crc32.ChecksumIEEE(bytesData)
 
 	return TextHashResult{
-		Length: len(bytesData),
+		Length: len(inputBytes),
 		MD5:    hex.EncodeToString(m[:]),
 		SHA1:   hex.EncodeToString(s1[:]),
 		SHA224: hex.EncodeToString(s224[:]),
@@ -169,12 +187,14 @@ func (t *Tool) calcFileHash(filePath string) (*FileHashResult, error) {
 
 	hMD5 := md5.New()
 	hSHA1 := sha1.New()
+	hSHA224 := sha256.New224()
 	hSHA256 := sha256.New()
+	hSHA384 := sha512.New384()
 	hSHA512 := sha512.New()
 	hCRC32 := crc32.NewIEEE()
 
 	// 使用 MultiWriter 一趟流式读取完成所有摘要计算
-	mw := io.MultiWriter(hMD5, hSHA1, hSHA256, hSHA512, hCRC32)
+	mw := io.MultiWriter(hMD5, hSHA1, hSHA224, hSHA256, hSHA384, hSHA512, hCRC32)
 
 	buf := make([]byte, 64*1024) // 64KB 缓冲区
 	if _, err := io.CopyBuffer(mw, file, buf); err != nil {
@@ -188,13 +208,15 @@ func (t *Tool) calcFileHash(filePath string) (*FileHashResult, error) {
 		FileSizeFormatted: formatFileSize(info.Size()),
 		MD5:               hex.EncodeToString(hMD5.Sum(nil)),
 		SHA1:              hex.EncodeToString(hSHA1.Sum(nil)),
+		SHA224:            hex.EncodeToString(hSHA224.Sum(nil)),
 		SHA256:            hex.EncodeToString(hSHA256.Sum(nil)),
+		SHA384:            hex.EncodeToString(hSHA384.Sum(nil)),
 		SHA512:            hex.EncodeToString(hSHA512.Sum(nil)),
 		CRC32:             fmt.Sprintf("%08X", hCRC32.Sum32()),
 	}, nil
 }
 
-func (t *Tool) selectFile(ctx context.Context, defaultPath string) (map[string]string, error) {
+func (t *Tool) selectFile(ctx context.Context, defaultPath string) (map[string]any, error) {
 	var selected string
 	var err error
 
@@ -211,11 +233,11 @@ func (t *Tool) selectFile(ctx context.Context, defaultPath string) (map[string]s
 	}
 
 	if err != nil || selected == "" {
-		return map[string]string{"filePath": defaultPath}, nil
+		return map[string]any{"filePath": defaultPath, "cancelled": true}, nil
 	}
 
 	absSelected, _ := filepath.Abs(selected)
-	return map[string]string{"filePath": absSelected}, nil
+	return map[string]any{"filePath": absSelected, "cancelled": false}, nil
 }
 
 func formatFileSize(bytes int64) string {

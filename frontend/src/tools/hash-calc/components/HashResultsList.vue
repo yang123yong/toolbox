@@ -16,7 +16,11 @@ defineProps({
     type: Function,
     required: true,
   },
-  copied: {
+  copiedKey: {
+    type: String,
+    default: '',
+  },
+  isHmac: {
     type: Boolean,
     default: false,
   },
@@ -31,28 +35,40 @@ const emit = defineEmits(['copy'])
       v-for="algo in HASH_ALGORITHMS"
       :key="algo.key"
       class="hash-item-row"
-      :class="{ matched: checkMatch(result[algo.key]) }"
+      :class="{
+        matched: checkMatch(result[algo.key]),
+        'is-na': !result[algo.key],
+      }"
     >
       <div class="algo-col">
-        <span class="algo-name">{{ algo.name }}</span>
+        <span class="algo-name">{{ isHmac && algo.key !== 'crc32' ? `HMAC-${algo.name}` : algo.name }}</span>
         <span class="algo-bits">{{ algo.bits }}</span>
       </div>
 
       <div class="value-col">
-        <span class="hash-mono">
+        <span
+          v-if="result[algo.key]"
+          class="hash-mono"
+          :title="formatHash(result[algo.key])"
+        >
           {{ formatHash(result[algo.key]) }}
+        </span>
+        <span v-else class="hash-na">
+          {{ isHmac && algo.key === 'crc32' ? '—（CRC32 非密码学散列，不支持 HMAC）' : '—' }}
         </span>
       </div>
 
       <div class="action-col">
         <button
           class="ghost small"
+          :class="{ copied: copiedKey === algo.key }"
           type="button"
+          :disabled="!result[algo.key]"
           title="复制此哈希值"
-          @click="emit('copy', formatHash(result[algo.key]))"
+          @click="emit('copy', algo.key, formatHash(result[algo.key]), isHmac ? `HMAC-${algo.name}` : algo.name)"
         >
-          <IconBase :name="copied ? 'check' : 'copy'" :size="13" />
-          <span>{{ copied ? '已复制' : '复制' }}</span>
+          <IconBase :name="copiedKey === algo.key ? 'check' : 'copy'" :size="13" />
+          <span>{{ copiedKey === algo.key ? '已复制' : '复制' }}</span>
         </button>
       </div>
     </div>
