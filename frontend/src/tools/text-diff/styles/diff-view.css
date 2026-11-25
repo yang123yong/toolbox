@@ -174,3 +174,61 @@
   color: var(--text-dim);
   font-size: 13.5px;
 }
+
+.hunk-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hunk-counter {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  font-family: var(--font-mono, monospace);
+  min-width: 42px;
+  text-align: center;
+}
+
+.nav-hunk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.inline-diff-del {
+  background: rgba(239, 68, 68, 0.42);
+  border-radius: 2px;
+  text-decoration: underline rgba(248, 113, 113, 0.7);
+}
+
+.inline-diff-ins {
+  background: rgba(34, 197, 94, 0.38);
+  border-radius: 2px;
+}
+
+.folded-diff-row {
+  padding: 5px 14px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  background: var(--bg-header, rgba(255, 255, 255, 0.03));
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.split-diff-row.is-active-hunk,
+.unified-diff-row.is-active-hunk {
+  box-shadow: inset 3px 0 0 var(--accent, #5aa9ff);
+}
+
+.diff-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: rgba(239, 68, 68, 0.12);
+  border-bottom: 1px solid rgba(239, 68, 68, 0.25);
+  color: #f87171;
+  font-size: 12.5px;
+}

@@ -20,19 +20,23 @@ const {
   runner,
   viewMode,
   showInput,
+  onlyDiff,
+  diffError,
   state,
   diffSummaryText,
+  unifiedPatchText,
   loadSample,
   swapTexts,
   clearAll,
+  copyUnifiedPatch,
 } = useTextDiff()
 </script>
 
 <template>
   <ToolLayout
     :tool="tool"
-    :status="runner.status"
-    :status-level="runner.statusLevel"
+    :status="runner.statusText"
+    :status-level="runner.status"
     :elapsed="runner.elapsed"
     :output-text="diffSummaryText"
     @back="$emit('back')"
@@ -43,6 +47,7 @@ const {
       <DiffToolbar
         v-model:view-mode="viewMode"
         v-model:show-input="showInput"
+        v-model:only-diff="onlyDiff"
         :state="state"
         @swap="swapTexts"
         @sample="loadSample"
@@ -61,6 +66,10 @@ const {
       <DiffViewCard
         :result="state.result"
         :view-mode="viewMode"
+        :only-diff="onlyDiff"
+        :diff-error="diffError"
+        :has-patch="Boolean(unifiedPatchText)"
+        @copy-patch="copyUnifiedPatch"
       />
     </div>
   </ToolLayout>

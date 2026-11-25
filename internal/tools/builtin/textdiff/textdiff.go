@@ -84,18 +84,60 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return nil, fmt.Errorf("参数解析失败: %w", err)
 	}
 
-	return t.computeDiff(p.Original, p.Modified, p.IgnoreWhitespace, p.IgnoreCase), nil
+	return t.computeDiff(p.Original, p.Modified, p.IgnoreWhitespace, p.IgnoreCase)
 }
 
-func (t *Tool) computeDiff(original, modified string, ignoreWs, ignoreCase bool) DiffResult {
+const maxDPMatrixCells = 4_000_000
+
+func (t *Tool) computeDiff(original, modified string, ignoreWs, ignoreCase bool) (DiffResult, error) {
 	linesA := splitLines(original)
 	linesB := splitLines(modified)
 
-	// 计算 LCS 矩阵
-	lcs := computeLCSMatrix(linesA, linesB, ignoreWs, ignoreCase)
+	// 1. 裁剪公共前缀与后缀，大幅缩小 LCS 矩阵规模
+	prefixLen := 0
+	for prefixLen < len(linesA) && prefixLen < len(linesB) && lineEquals(linesA[prefixLen], linesB[prefixLen], ignoreWs, ignoreCase) {
+		prefixLen++
+	}
 
-	// 回溯生成 Unified 线性序列
-	unified := backtrackUnified(lcs, linesA, linesB, ignoreWs, ignoreCase)
+	suffixLen := 0
+	for suffixLen < len(linesA)-prefixLen && suffixLen < len(linesB)-prefixLen &&
+		lineEquals(linesA[len(linesA)-1-suffixLen], linesB[len(linesB)-1-suffixLen], ignoreWs, ignoreCase) {
+		suffixLen++
+	}
+
+	midA := linesA[prefixLen : len(linesA)-suffixLen]
+	midB := linesB[prefixLen : len(linesB)-suffixLen]
+
+	if len(midA)*len(midB) > maxDPMatrixCells {
+		return DiffResult{}, fmt.Errorf("差异区间过大（%d × %d 行），超出安全矩阵上限，请分段后再进行对比", len(midA), len(midB))
+	}
+
+	unified := make([]DiffLine, 0, len(linesA)+len(linesB))
+	for k := 0; k < prefixLen; k++ {
+		unified = append(unified, DiffLine{
+			Type:    "equal",
+			OldLine: k + 1,
+			NewLine: k + 1,
+			Text:    linesB[k],
+		})
+	}
+
+	if len(midA) > 0 || len(midB) > 0 {
+		lcs := computeLCSMatrix(midA, midB, ignoreWs, ignoreCase)
+		midUnified := backtrackUnified(lcs, midA, midB, ignoreWs, ignoreCase, prefixLen, prefixLen)
+		unified = append(unified, midUnified...)
+	}
+
+	for k := 0; k < suffixLen; k++ {
+		oldNum := len(linesA) - suffixLen + k + 1
+		newNum := len(linesB) - suffixLen + k + 1
+		unified = append(unified, DiffLine{
+			Type:    "equal",
+			OldLine: oldNum,
+			NewLine: newNum,
+			Text:    linesB[newNum-1],
+		})
+	}
 
 	// 生成并排对齐行
 	sideBySide, stats := buildSideBySide(unified)
@@ -104,7 +146,7 @@ func (t *Tool) computeDiff(original, modified string, ignoreWs, ignoreCase bool)
 		Stats:      stats,
 		Unified:    unified,
 		SideBySide: sideBySide,
-	}
+	}, nil
 }
 
 func splitLines(s string) []string {
@@ -150,7 +192,7 @@ func computeLCSMatrix(a, b []string, ignoreWs, ignoreCase bool) [][]int {
 	return dp
 }
 
-func backtrackUnified(dp [][]int, a, b []string, ignoreWs, ignoreCase bool) []DiffLine {
+func backtrackUnified(dp [][]int, a, b []string, ignoreWs, ignoreCase bool, oldOffset, newOffset int) []DiffLine {
 	i, j := len(a), len(b)
 	rev := make([]DiffLine, 0, i+j)
 
@@ -158,8 +200,8 @@ func backtrackUnified(dp [][]int, a, b []string, ignoreWs, ignoreCase bool) []Di
 		if i > 0 && j > 0 && lineEquals(a[i-1], b[j-1], ignoreWs, ignoreCase) {
 			rev = append(rev, DiffLine{
 				Type:    "equal",
-				OldLine: i,
-				NewLine: j,
+				OldLine: oldOffset + i,
+				NewLine: newOffset + j,
 				Text:    b[j-1],
 			})
 			i--
@@ -168,14 +210,14 @@ func backtrackUnified(dp [][]int, a, b []string, ignoreWs, ignoreCase bool) []Di
 			rev = append(rev, DiffLine{
 				Type:    "insert",
 				OldLine: 0,
-				NewLine: j,
+				NewLine: newOffset + j,
 				Text:    b[j-1],
 			})
 			j--
 		} else if i > 0 && (j == 0 || dp[i][j-1] < dp[i-1][j]) {
 			rev = append(rev, DiffLine{
 				Type:    "delete",
-				OldLine: i,
+				OldLine: oldOffset + i,
 				NewLine: 0,
 				Text:    a[i-1],
 			})

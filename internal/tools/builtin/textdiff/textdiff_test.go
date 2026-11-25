@@ -3,6 +3,8 @@ package textdiff
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"toolbox/internal/tools"
@@ -96,5 +98,35 @@ func TestTextDiffOptions(t *testing.T) {
 	diffRes := res.(DiffResult)
 	if diffRes.Stats.Additions != 0 || diffRes.Stats.Deletions != 0 {
 		t.Errorf("expected 0 diffs when ignoring whitespace and case, got +%d -%d", diffRes.Stats.Additions, diffRes.Stats.Deletions)
+	}
+}
+
+func TestTextDiffLargeCommonPrefixSuffix(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// 构造 3000 行几乎相同的文本，仅中间 1 行有差异：裁剪前后缀后应迅速完成对比
+	var linesA, linesB []string
+	for i := 0; i < 3000; i++ {
+		linesA = append(linesA, fmt.Sprintf("common-line-%d", i))
+		if i == 1500 {
+			linesB = append(linesB, "modified-middle-line")
+		} else {
+			linesB = append(linesB, fmt.Sprintf("common-line-%d", i))
+		}
+	}
+
+	payload, _ := json.Marshal(Payload{
+		Original: strings.Join(linesA, "\n"),
+		Modified: strings.Join(linesB, "\n"),
+	})
+
+	res, err := tool.Run(ctx, string(payload))
+	if err != nil {
+		t.Fatalf("large prefix/suffix diff failed: %v", err)
+	}
+	diffRes := res.(DiffResult)
+	if diffRes.Stats.Deletions != 1 || diffRes.Stats.Additions != 1 || diffRes.Stats.Unchanged != 2999 {
+		t.Fatalf("unexpected stats: %+v", diffRes.Stats)
 	}
 }

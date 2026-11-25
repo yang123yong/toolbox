@@ -11,6 +11,10 @@ defineProps({
     type: Boolean,
     required: true,
   },
+  onlyDiff: {
+    type: Boolean,
+    default: false,
+  },
   state: {
     type: Object,
     required: true,
@@ -20,6 +24,7 @@ defineProps({
 const emit = defineEmits([
   'update:viewMode',
   'update:showInput',
+  'update:onlyDiff',
   'swap',
   'sample',
   'clear',
@@ -49,6 +54,14 @@ const emit = defineEmits([
   </div>
 
   <div class="filter-options">
+    <label class="check-opt" title="仅显示包含差异的行及其上下 3 行上下文，折叠大段相同内容">
+      <input
+        type="checkbox"
+        :checked="onlyDiff"
+        @change="emit('update:onlyDiff', $event.target.checked)"
+      />
+      <span>仅看差异</span>
+    </label>
     <label class="check-opt" title="比对时忽略行首与行尾的空格和制表符">
       <input type="checkbox" v-model="state.ignoreWhitespace" />
       <span>忽略首尾空白</span>
