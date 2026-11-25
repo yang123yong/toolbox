@@ -52,14 +52,12 @@ const emit = defineEmits([
           :value="dir"
           class="dir-input"
           placeholder="请输入或选择包含静态文件的文件夹路径..."
-          :disabled="running"
           spellcheck="false"
           @input="emit('update:dir', $event.target.value)"
         />
         <button
           class="ghost"
           type="button"
-          :disabled="running"
           title="更换要开启服务的文件目录"
           @click="emit('selectDir')"
         >
@@ -93,7 +91,6 @@ const emit = defineEmits([
             class="port-input"
             min="1"
             max="65535"
-            :disabled="running"
             @input="emit('update:port', Number($event.target.value))"
           />
         </div>
@@ -103,7 +100,6 @@ const emit = defineEmits([
             <input
               :checked="enableCors"
               type="checkbox"
-              :disabled="running"
               @change="emit('update:enableCors', $event.target.checked)"
             />
             <span class="toggle-text">
@@ -119,7 +115,6 @@ const emit = defineEmits([
             <input
               :checked="enableDirList"
               type="checkbox"
-              :disabled="running"
               @change="emit('update:enableDirList', $event.target.checked)"
             />
             <span class="toggle-text">
@@ -135,7 +130,6 @@ const emit = defineEmits([
             <input
               :checked="enableSpa"
               type="checkbox"
-              :disabled="running"
               @change="emit('update:enableSpa', $event.target.checked)"
             />
             <span class="toggle-text">

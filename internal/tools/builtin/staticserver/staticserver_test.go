@@ -96,3 +96,46 @@ func TestStaticServerTool(t *testing.T) {
 		t.Fatalf("停止服务失败: %+v", stoppedStatus)
 	}
 }
+
+func TestStaticServerValidationAndSpaLogs(t *testing.T) {
+	tmpDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tmpDir, "index.html"), []byte("SPA_INDEX"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	tool := New()
+
+	// 1. 非法端口应报错
+	if _, err := tool.Run(context.Background(), `{"action":"start","dir":"`+filepath.ToSlash(tmpDir)+`","port":70000}`); err == nil {
+		t.Fatalf("端口号 > 65535 应返回错误")
+	}
+
+	// 2. 不存在目录应报错
+	if _, err := tool.Run(context.Background(), `{"action":"start","dir":"`+filepath.ToSlash(filepath.Join(tmpDir, "missing_dir"))+`","port":9877}`); err == nil {
+		t.Fatalf("不存在的自定义目录应返回错误")
+	}
+
+	// 3. 启动 SPA 模式并访问子路由，日志应保留原始路径而非 /index.html
+	startRes, err := tool.Run(context.Background(), `{"action":"start","dir":"`+filepath.ToSlash(tmpDir)+`","port":0,"enableSpa":true}`)
+	if err != nil {
+		t.Fatalf("start SPA 失败: %v", err)
+	}
+	defer func() { _, _ = tool.Run(context.Background(), `{"action":"stop"}`) }()
+
+	st := startRes.(ServerStatus)
+	resp, err := http.Get(st.URLs[0] + "/users/profile")
+	if err != nil {
+		t.Fatalf("请求 SPA 路由失败: %v", err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if string(body) != "SPA_INDEX" {
+		t.Fatalf("SPA 回退内容不匹配: %q", string(body))
+	}
+
+	statusAfter, _ := tool.Run(context.Background(), `{"action":"status"}`)
+	logs := statusAfter.(ServerStatus).Logs
+	if len(logs) == 0 || logs[len(logs)-1].Path != "/users/profile" {
+		t.Fatalf("日志应保留原始 SPA 路由 /users/profile，实际: %+v", logs)
+	}
+}

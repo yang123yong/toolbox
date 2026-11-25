@@ -3,7 +3,7 @@
 export function useServerActions({ run, state, copy }) {
   async function selectDirectory() {
     const res = await run({ action: 'select-dir', dir: state.dir }, '选择根目录')
-    if (res && res.dir) {
+    if (res && !res.cancelled && res.dir) {
       state.dir = res.dir
     }
   }

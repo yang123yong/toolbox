@@ -7,15 +7,20 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // selectDirectory 调用 Wails 原生弹窗选择本地目录。
-func (t *Tool) selectDirectory(ctx context.Context, defaultDir string) (map[string]string, error) {
-	startDir := defaultDir
+func (t *Tool) selectDirectory(ctx context.Context, defaultDir string) (map[string]any, error) {
+	t.mu.RLock()
+	fallbackDir := t.dir
+	t.mu.RUnlock()
+
+	startDir := strings.TrimSpace(defaultDir)
 	if startDir == "" {
-		startDir = t.dir
+		startDir = fallbackDir
 	}
 
 	var selected string
@@ -29,40 +34,57 @@ func (t *Tool) selectDirectory(ctx context.Context, defaultDir string) (map[stri
 	}
 
 	if err != nil || selected == "" {
-		return map[string]string{"dir": startDir}, nil
+		return map[string]any{"dir": startDir, "cancelled": true}, nil
 	}
 
-	absSelected, _ := filepath.Abs(selected)
+	absSelected, absErr := filepath.Abs(selected)
+	if absErr != nil {
+		absSelected = selected
+	}
 
 	t.mu.Lock()
 	t.dir = absSelected
 	t.mu.Unlock()
 
-	return map[string]string{"dir": absSelected}, nil
+	return map[string]any{"dir": absSelected, "cancelled": false}, nil
 }
 
-// openBrowser 打开默认浏览器。
+// openBrowser 打开默认浏览器（严格校验 http/https 协议）。
 func (t *Tool) openBrowser(targetURL string) (any, error) {
-	if targetURL == "" {
-		targetURL = fmt.Sprintf("http://localhost:%d", t.port)
+	u := strings.TrimSpace(targetURL)
+	if u == "" {
+		t.mu.RLock()
+		port := t.port
+		t.mu.RUnlock()
+		u = fmt.Sprintf("http://localhost:%d", port)
 	}
-	cmd := exec.Command("cmd", "/c", "start", targetURL)
+	lower := strings.ToLower(u)
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		return nil, fmt.Errorf("仅支持打开 http:// 或 https:// 链接")
+	}
+
+	cmd := exec.Command("cmd", "/c", "start", "", u)
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("打开浏览器失败: %w", err)
 	}
-	return map[string]string{"url": targetURL}, nil
+	return map[string]string{"url": u}, nil
 }
 
 // openExplorer 打开本地资源管理器。
 func (t *Tool) openExplorer(targetDir string) (any, error) {
-	if targetDir == "" {
-		targetDir = t.dir
+	dir := strings.TrimSpace(targetDir)
+	if dir == "" {
+		t.mu.RLock()
+		dir = t.dir
+		t.mu.RUnlock()
 	}
-	absPath, err := filepath.Abs(targetDir)
+	absPath, err := filepath.Abs(dir)
 	if err != nil {
-		absPath = targetDir
+		absPath = dir
 	}
-	_ = os.MkdirAll(absPath, 0755)
+	if _, statErr := os.Stat(absPath); statErr != nil {
+		return nil, fmt.Errorf("目录不存在: %s", absPath)
+	}
 
 	cmd := exec.Command("explorer", absPath)
 	if err := cmd.Start(); err != nil {

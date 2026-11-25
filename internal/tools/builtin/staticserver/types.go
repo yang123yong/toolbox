@@ -46,15 +46,16 @@ type Payload struct {
 
 // ServerStatus 返回给前端的状态响应数据结构。
 type ServerStatus struct {
-	Running       bool       `json:"running"`
-	Dir           string     `json:"dir"`
-	Port          int        `json:"port"`
-	EnableCors    bool       `json:"enableCors"`
-	EnableDirList bool       `json:"enableDirList"`
-	EnableSpa     bool       `json:"enableSpa"`
-	URLs          []string   `json:"urls"`
-	ReqCount      int64      `json:"reqCount"`
-	Logs          []LogEntry `json:"logs"`
+	Running          bool       `json:"running"`
+	Dir              string     `json:"dir"`
+	Port             int        `json:"port"`
+	PortFallbackFrom int        `json:"portFallbackFrom,omitempty"`
+	EnableCors       bool       `json:"enableCors"`
+	EnableDirList    bool       `json:"enableDirList"`
+	EnableSpa        bool       `json:"enableSpa"`
+	URLs             []string   `json:"urls"`
+	ReqCount         int64      `json:"reqCount"`
+	Logs             []LogEntry `json:"logs"`
 }
 
 // Tool 实现 tools.Tool 接口。

@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -22,23 +23,40 @@ func (t *Tool) startServer(targetDir string, targetPort int, cors bool, dirList 
 		_ = t.stopServerLocked()
 	}
 
-	if targetDir == "" {
-		targetDir = t.dir
-	}
-	_ = os.MkdirAll(targetDir, 0755)
-	absDir, err := filepath.Abs(targetDir)
-	if err != nil {
-		absDir = targetDir
-	}
-
-	if targetPort <= 0 {
+	if targetPort == 0 {
 		targetPort = 8080
+	} else if targetPort < 1 || targetPort > 65535 {
+		return ServerStatus{}, fmt.Errorf("端口号必须在 1 到 65535 之间（当前: %d）", targetPort)
 	}
 
-	// 查找空闲端口
+	trimmedDir := strings.TrimSpace(targetDir)
+	var absDir string
+	if trimmedDir == "" {
+		absDir = t.dir
+		_ = os.MkdirAll(absDir, 0755)
+	} else {
+		var err error
+		absDir, err = filepath.Abs(trimmedDir)
+		if err != nil {
+			return ServerStatus{}, fmt.Errorf("无效目录路径: %w", err)
+		}
+		info, statErr := os.Stat(absDir)
+		if statErr != nil {
+			if absDir == t.dir {
+				_ = os.MkdirAll(absDir, 0755)
+			} else {
+				return ServerStatus{}, fmt.Errorf("指定的根目录不存在或无法访问: %s", absDir)
+			}
+		} else if !info.IsDir() {
+			return ServerStatus{}, fmt.Errorf("指定的路径不是文件夹: %s", absDir)
+		}
+	}
+
+	// 监听目标端口，占用时自动寻找空闲端口并标记 fallbackFrom
+	fallbackFrom := 0
 	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", targetPort))
 	if err != nil {
-		// 如果端口被占用，尝试寻找下一个空闲端口
+		fallbackFrom = targetPort
 		listener, err = net.Listen("tcp", ":0")
 		if err != nil {
 			return ServerStatus{}, fmt.Errorf("无法绑定端口: %w", err)
@@ -55,35 +73,38 @@ func (t *Tool) startServer(targetDir string, targetPort int, cors bool, dirList 
 
 	handler := t.buildHandler(absDir, cors, dirList, spa)
 
-	t.server = &http.Server{
+	srv := &http.Server{
 		Handler:      handler,
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 30 * time.Second,
 	}
-
+	t.server = srv
 	t.running = true
 
-	go func() {
-		_ = t.server.Serve(listener)
+	go func(activeSrv *http.Server) {
+		_ = activeSrv.Serve(listener)
 		t.mu.Lock()
-		t.running = false
+		if t.server == activeSrv {
+			t.running = false
+		}
 		t.mu.Unlock()
-	}()
+	}(srv)
 
 	urls := getLocalIPs(targetPort)
 	logsCopy := make([]LogEntry, len(t.logs))
 	copy(logsCopy, t.logs)
 
 	return ServerStatus{
-		Running:       true,
-		Dir:           absDir,
-		Port:          targetPort,
-		EnableCors:    cors,
-		EnableDirList: dirList,
-		EnableSpa:     spa,
-		URLs:          urls,
-		ReqCount:      t.reqCount,
-		Logs:          logsCopy,
+		Running:          true,
+		Dir:              absDir,
+		Port:             targetPort,
+		PortFallbackFrom: fallbackFrom,
+		EnableCors:       cors,
+		EnableDirList:    dirList,
+		EnableSpa:        spa,
+		URLs:             urls,
+		ReqCount:         t.reqCount,
+		Logs:             logsCopy,
 	}, nil
 }
 
@@ -138,44 +159,48 @@ func (t *Tool) buildHandler(absDir string, cors bool, dirList bool, spa bool) ht
 		start := time.Now()
 		atomic.AddInt64(&t.reqCount, 1)
 
+		// 保留原始请求路径供访问日志记录
+		origPath := r.URL.Path
+
 		// CORS 跨域支持
 		if cors {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, HEAD, PATCH")
 			w.Header().Set("Access-Control-Allow-Headers", "*")
-			if r.Method == "OPTIONS" {
-				w.WriteHeader(http.StatusNoContent)
+			if r.Method == http.MethodOptions {
+				rw := &statusResponseWriter{ResponseWriter: w, statusCode: http.StatusNoContent}
+				rw.WriteHeader(http.StatusNoContent)
+				t.addLogWithPath(origPath, r, rw, start)
 				return
 			}
 		}
 
-		// Response 监控包装器
 		rw := &statusResponseWriter{ResponseWriter: w, statusCode: http.StatusOK}
 
-		reqPath := r.URL.Path
-		absFilePath := filepath.Join(absDir, filepath.FromSlash(reqPath))
-
-		// 检查路径是否存在
+		cleanedURLPath := path.Clean("/" + r.URL.Path)
+		absFilePath := filepath.Join(absDir, filepath.FromSlash(cleanedURLPath))
 		fi, err := os.Stat(absFilePath)
 
-		// SPA 单页应用模式回退 (若访问不存在的文件，重定向至 /index.html)
-		if spa && (err != nil || os.IsNotExist(err)) && !strings.Contains(filepath.Base(reqPath), ".") {
+		// SPA 单页应用模式回退（直接用 ServeFile 返回 index.html，避免 http.FileServer 对 /index.html 的 ./ 重定向死循环）
+		if spa && (err != nil || os.IsNotExist(err)) && !strings.Contains(path.Base(cleanedURLPath), ".") {
 			indexPath := filepath.Join(absDir, "index.html")
 			if _, indexErr := os.Stat(indexPath); indexErr == nil {
-				r.URL.Path = "/index.html"
+				http.ServeFile(rw, r, indexPath)
+				t.addLogWithPath(origPath, r, rw, start)
+				return
 			}
 		} else if !dirList && err == nil && fi.IsDir() {
 			// 如果禁止目录列表且没有 index.html，返回 403
 			indexPath := filepath.Join(absFilePath, "index.html")
 			if _, indexErr := os.Stat(indexPath); indexErr != nil {
 				http.Error(rw, "403 Forbidden: Directory listing disabled", http.StatusForbidden)
-				t.addLog(r, rw, start)
+				t.addLogWithPath(origPath, r, rw, start)
 				return
 			}
 		}
 
 		fileServer.ServeHTTP(rw, r)
-		t.addLog(r, rw, start)
+		t.addLogWithPath(origPath, r, rw, start)
 	})
 }
 

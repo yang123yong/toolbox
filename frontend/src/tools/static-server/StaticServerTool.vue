@@ -36,7 +36,7 @@ const isActive = computed(() => !activeTabId.value || activeTabId.value === (pro
 const logsCardRef = ref(null)
 
 // 1. 核心状态与轮询
-const { state, startServer, stopServer } = useStaticServerState({
+const { state, activeConfig, hasPendingConfig, startServer, stopServer } = useStaticServerState({
   run,
   silentRun,
   isActive,
@@ -104,10 +104,12 @@ const {
       <!-- 头部状态指示区 -->
       <ServerStatusBanner
         :running="state.running"
-        :port="state.port"
-        :dir="state.dir"
+        :port="state.running ? activeConfig.port : state.port"
+        :dir="state.running ? activeConfig.dir : state.dir"
         :loading="state.loading"
+        :has-pending-config="hasPendingConfig"
         @start="startServer"
+        @restart="startServer"
         @stop="stopServer"
       />
 

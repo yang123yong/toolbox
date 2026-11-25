@@ -12,8 +12,16 @@ import (
 
 // addLog 添加访问日志。
 func (t *Tool) addLog(r *http.Request, rw *statusResponseWriter, start time.Time) {
+	t.addLogWithPath(r.URL.Path, r, rw, start)
+}
+
+// addLogWithPath 按指定路径添加访问日志（保留 SPA 回退前的原始访问路径）。
+func (t *Tool) addLogWithPath(reqPath string, r *http.Request, rw *statusResponseWriter, start time.Time) {
 	elapsed := time.Since(start).Milliseconds()
 	ip := getClientIP(r)
+	if reqPath == "" {
+		reqPath = r.URL.Path
+	}
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -24,7 +32,7 @@ func (t *Tool) addLog(r *http.Request, rw *statusResponseWriter, start time.Time
 		Time:      start.Format("15:04:05"),
 		IP:        ip,
 		Method:    r.Method,
-		Path:      r.URL.Path,
+		Path:      reqPath,
 		Status:    rw.statusCode,
 		ElapsedMs: elapsed,
 		Size:      formatBytes(rw.length),
