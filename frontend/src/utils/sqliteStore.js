@@ -127,7 +127,7 @@ export async function bootstrapSQLiteStore({ force = false, clearMissing = false
  * Queues a serialized per-key write to toolbox.db so rapid reactive updates stay ordered.
  */
 export function syncKVToSQLite(key, value) {
-  if (!key || SQLITE_SKIP_KEYS.has(key) || key === LEGACY_SQL_HISTORY_KEY) {
+  if (!key || SQLITE_SKIP_KEYS.has(key) || key === SQL_HISTORY_KEY) {
     return Promise.resolve(false)
   }
   const strVal = String(value ?? '')

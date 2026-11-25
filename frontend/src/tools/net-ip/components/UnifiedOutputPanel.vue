@@ -19,9 +19,17 @@ defineProps({
         type: Boolean,
         default: false,
     },
+    copiedField: {
+        type: String,
+        default: '',
+    },
 })
 
-const emit = defineEmits(['clear', 'copy'])
+const emit = defineEmits(['clear', 'copy', 'copy-field', 'ping-value'])
+
+function fieldKey(i, j) {
+    return `field-${i}-${j}`
+}
 </script>
 
 <template>
@@ -66,7 +74,30 @@ const emit = defineEmits(['clear', 'copy'])
         </div>
         <div v-for="(field, j) in block.fields" :key="'fd' + j" class="adapter-row">
           <span class="adapter-label">{{ field.label }}</span>
-          <span class="adapter-value font-mono">{{ field.value || '—' }}</span>
+          <div class="adapter-value-wrap">
+            <span class="adapter-value font-mono">{{ field.value || '—' }}</span>
+            <span v-if="field.value && field.value !== '—'" class="adapter-row-actions">
+              <button
+                v-if="field.pingTarget"
+                class="row-action-btn"
+                type="button"
+                title="Ping 此地址"
+                @click="emit('ping-value', field.pingTarget)"
+              >
+                <IconBase name="activity" :size="11" />
+                <span>Ping</span>
+              </button>
+              <button
+                :class="['row-action-btn', { copied: copiedField === fieldKey(i, j) }]"
+                type="button"
+                title="复制此项"
+                @click="emit('copy-field', fieldKey(i, j), field.copyValue || field.value)"
+              >
+                <IconBase :name="copiedField === fieldKey(i, j) ? 'check' : 'copy'" :size="11" />
+                <span>{{ copiedField === fieldKey(i, j) ? '已复制' : '复制' }}</span>
+              </button>
+            </span>
+          </div>
         </div>
       </div>
     </div>

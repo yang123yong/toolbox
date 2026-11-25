@@ -1,7 +1,7 @@
 <!-- 网络与 IP 地址检测、互转与诊断工具主入口 -->
 <script setup>
 import ToolLayout from '@/components/ToolLayout.vue'
-import {useNetIpState, DEFAULT_IP} from './composables/useNetIpState.js'
+import {useNetIpState} from './composables/useNetIpState.js'
 import NetIpToolbar from './components/NetIpToolbar.vue'
 import UnifiedOutputPanel from './components/UnifiedOutputPanel.vue'
 import Ipv4ConvertCard from './components/Ipv4ConvertCard.vue'
@@ -24,11 +24,15 @@ const {
     state,
     runner,
     copied,
+    copiedField,
     hasOutput,
     outputLevelClass,
+    toolStatusLevel,
+    toolStatusText,
     convertText,
     rerun,
     clearOutput,
+    copyFieldValue,
     refreshIPConfig,
     queryMyIP,
     ipv4ToLong,
@@ -50,8 +54,8 @@ const {
 <template>
   <ToolLayout
       :elapsed="runner.elapsed"
-      :status="runner.statusText"
-      :status-level="runner.status"
+      :status="toolStatusText"
+      :status-level="toolStatusLevel"
       :tool="tool"
       @back="emit('back')"
       @open-doc="emit('open-doc', $event)"
@@ -78,8 +82,11 @@ const {
         :has-output="hasOutput"
         :output-level-class="outputLevelClass"
         :copied="copied"
+        :copied-field="copiedField"
         @clear="clearOutput"
         @copy="copyOutput"
+        @copy-field="copyFieldValue"
+        @ping-value="setPingPreset"
       />
 
       <!-- 右列：核心交互工具区块 -->
@@ -103,10 +110,11 @@ const {
         <!-- 3. 通过域名获取 IP (DNS 解析) -->
         <DnsResolveCard
           :state="state"
-          :default-ip="DEFAULT_IP"
+          :copied-field="copiedField"
           @resolve="resolveDomain"
           @set-preset="setDomainPreset"
           @ping-ip="setPingPreset"
+          @copy-ip="(ip) => copyFieldValue('resolved-ip', ip)"
         />
 
         <!-- 4. WHOIS 查询 -->

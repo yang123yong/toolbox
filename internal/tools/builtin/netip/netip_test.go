@@ -2,6 +2,8 @@ package netip
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -373,5 +375,70 @@ func TestInfoMetadata(t *testing.T) {
 	}
 	if len(info.Keywords) == 0 && len(info.Tags) == 0 {
 		t.Fatal("Keywords 与 Tags 不能同时为空")
+	}
+}
+
+func TestBuildPingArgs(t *testing.T) {
+	if got := strings.Join(buildPingArgs("127.0.0.1", 0), " "); got != "-n 4 127.0.0.1" {
+		t.Fatalf("默认发包数参数异常：%q", got)
+	}
+	if got := strings.Join(buildPingArgs("223.5.5.5", 99), " "); got != "-n 10 223.5.5.5" {
+		t.Fatalf("上限截断参数异常：%q", got)
+	}
+	if got := strings.Join(buildPingArgs("2400:3200::1", 2), " "); got != "-n 2 -6 2400:3200::1" {
+		t.Fatalf("IPv6 ping 参数异常：%q", got)
+	}
+}
+
+func TestPublicIPFetchValidationAndFallback(t *testing.T) {
+	origAPI, origInfo, origIPify := ipAPIEndpoint, ipInfoEndpoint, ipifyEndpoint
+	defer func() {
+		ipAPIEndpoint, ipInfoEndpoint, ipifyEndpoint = origAPI, origInfo, origIPify
+	}()
+
+	errSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer errSrv.Close()
+
+	hugeSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(strings.Repeat("a", maxPublicIPBodyBytes+64)))
+	}))
+	defer hugeSrv.Close()
+
+	okIPifySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ip":"203.0.113.42"}`))
+	}))
+	defer okIPifySrv.Close()
+
+	// 非 200 状态码应拒绝（覆盖 ipify 缺失状态码校验的历史问题）
+	if _, err := fetchPublicIPJSON(context.Background(), publicIPHTTPClient, errSrv.URL, "test"); err == nil {
+		t.Fatal("非 200 状态码应报错")
+	}
+
+	// 超大响应体应拦截
+	if _, err := fetchPublicIPJSON(context.Background(), publicIPHTTPClient, hugeSrv.URL, "test"); err == nil {
+		t.Fatal("超大响应体应报错")
+	}
+
+	// 回退链路验证：前两家失败，第三家 ipify 成功返回
+	ipAPIEndpoint = errSrv.URL
+	ipInfoEndpoint = hugeSrv.URL
+	ipifyEndpoint = okIPifySrv.URL
+
+	res, err := GetPublicIP(context.Background())
+	if err != nil {
+		t.Fatalf("GetPublicIP 回退链路应成功，实际报错：%v", err)
+	}
+	if res.IP != "203.0.113.42" || res.Provider != "ipify.org" {
+		t.Fatalf("GetPublicIP 返回结果不符合预期：%+v", res)
+	}
+
+	// 三家均异常时报错
+	ipifyEndpoint = errSrv.URL
+	if _, err := GetPublicIP(context.Background()); err == nil {
+		t.Fatal("全部数据源失败时应报错")
 	}
 }

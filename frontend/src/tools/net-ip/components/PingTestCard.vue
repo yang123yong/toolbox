@@ -32,6 +32,17 @@ const emit = defineEmits(['ping', 'set-preset'])
           @keyup.enter="emit('ping')"
         />
       </label>
+      <select
+        v-model.number="state.pingCount"
+        class="netip-select"
+        aria-label="Ping 发包次数"
+        title="发包次数"
+      >
+        <option :value="1">1 次</option>
+        <option :value="4">4 次</option>
+        <option :value="8">8 次</option>
+        <option :value="10">10 次</option>
+      </select>
       <button :disabled="state.loading" type="button" @click="emit('ping')">
         <IconBase name="send" :size="13" />
         <span>Ping 测试</span>

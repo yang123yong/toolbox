@@ -76,8 +76,9 @@
 
 .adapter-row {
     display: grid;
-    grid-template-columns: minmax(120px, 36%) 1fr;
+    grid-template-columns: minmax(120px, 34%) 1fr;
     gap: 8px;
+    align-items: center;
     padding: 3px 0;
     font-size: 12px;
 }
@@ -87,9 +88,46 @@
     word-break: break-all;
 }
 
+.adapter-value-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
 .adapter-value {
     word-break: break-all;
     color: var(--text);
+}
+
+.adapter-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.row-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--text-dim);
+    font-size: 11px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.row-action-btn:hover,
+.row-action-btn.copied {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(56, 189, 248, 0.08);
 }
 
 /* 空闲引导 */

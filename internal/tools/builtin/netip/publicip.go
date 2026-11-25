@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+const maxPublicIPBodyBytes = 256 * 1024
+
+var (
+	publicIPHTTPClient = &http.Client{Timeout: 3 * time.Second}
+	ipAPIEndpoint      = "http://ip-api.com/json/?lang=zh-CN"
+	ipInfoEndpoint     = "https://ipinfo.io/json"
+	ipifyEndpoint      = "https://api.ipify.org?format=json"
+)
+
 // PublicIPResult 是公网 IP 查询的结果。
 type PublicIPResult struct {
 	IP        string `json:"ip"`        // 公网 IP
@@ -42,23 +51,38 @@ func GetPublicIP(ctx context.Context) (PublicIPResult, error) {
 	return PublicIPResult{}, fmt.Errorf("公网 IP 查询失败，请检查网络连接")
 }
 
-// 1. ip-api.com
-func queryIPAPI(ctx context.Context) (PublicIPResult, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://ip-api.com/json/?lang=zh-CN", nil)
+func fetchPublicIPJSON(ctx context.Context, client *http.Client, url, userAgent string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return PublicIPResult{}, err
+		return nil, err
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Toolbox)")
+	req.Header.Set("User-Agent", userAgent)
 
-	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return PublicIPResult{}, err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return PublicIPResult{}, fmt.Errorf("status code %d", resp.StatusCode)
+		return nil, fmt.Errorf("status code %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPublicIPBodyBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > maxPublicIPBodyBytes {
+		return nil, fmt.Errorf("response body too large")
+	}
+	return body, nil
+}
+
+// 1. ip-api.com
+func queryIPAPI(ctx context.Context) (PublicIPResult, error) {
+	body, err := fetchPublicIPJSON(ctx, publicIPHTTPClient, ipAPIEndpoint, "Mozilla/5.0 (Toolbox)")
+	if err != nil {
+		return PublicIPResult{}, err
 	}
 
 	var data struct {
@@ -71,7 +95,7 @@ func queryIPAPI(ctx context.Context) (PublicIPResult, error) {
 		Org        string `json:"org"`
 		As         string `json:"as"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+	if err := json.Unmarshal(body, &data); err != nil {
 		return PublicIPResult{}, err
 	}
 	if data.Status != "success" || data.Query == "" {
@@ -119,21 +143,9 @@ func queryIPAPI(ctx context.Context) (PublicIPResult, error) {
 
 // 2. ipinfo.io
 func queryIPInfo(ctx context.Context) (PublicIPResult, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://ipinfo.io/json", nil)
+	body, err := fetchPublicIPJSON(ctx, publicIPHTTPClient, ipInfoEndpoint, "curl/7.68.0")
 	if err != nil {
 		return PublicIPResult{}, err
-	}
-	req.Header.Set("User-Agent", "curl/7.68.0")
-
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return PublicIPResult{}, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return PublicIPResult{}, fmt.Errorf("status code %d", resp.StatusCode)
 	}
 
 	var data struct {
@@ -143,7 +155,7 @@ func queryIPInfo(ctx context.Context) (PublicIPResult, error) {
 		Country string `json:"country"`
 		Org     string `json:"org"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+	if err := json.Unmarshal(body, &data); err != nil {
 		return PublicIPResult{}, err
 	}
 	if data.IP == "" {
@@ -184,20 +196,7 @@ func queryIPInfo(ctx context.Context) (PublicIPResult, error) {
 
 // 3. ipify.org
 func queryIPify(ctx context.Context) (PublicIPResult, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.ipify.org?format=json", nil)
-	if err != nil {
-		return PublicIPResult{}, err
-	}
-	req.Header.Set("User-Agent", "Mozilla/5.0")
-
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return PublicIPResult{}, err
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
+	body, err := fetchPublicIPJSON(ctx, publicIPHTTPClient, ipifyEndpoint, "Mozilla/5.0")
 	if err != nil {
 		return PublicIPResult{}, err
 	}

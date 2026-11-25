@@ -7,13 +7,13 @@ defineProps({
         type: Object,
         required: true,
     },
-    defaultIp: {
+    copiedField: {
         type: String,
-        default: '127.0.0.1',
+        default: '',
     },
 })
 
-const emit = defineEmits(['resolve', 'set-preset', 'ping-ip'])
+const emit = defineEmits(['resolve', 'set-preset', 'ping-ip', 'copy-ip'])
 </script>
 
 <template>
@@ -49,14 +49,24 @@ const emit = defineEmits(['resolve', 'set-preset', 'ping-ip'])
       <button class="preset-pill" type="button" @click="emit('set-preset', 'github.com')">github.com</button>
     </div>
 
-    <div class="netip-row" style="margin-top: 4px;">
+    <div class="netip-row netip-subrow">
       <label class="netip-field">
         <span class="field-tag">回填 IP</span>
         <input v-model="state.ip" placeholder="解析成功后自动回填主 IP" spellcheck="false" readonly/>
       </label>
       <button
-        v-if="state.ip && state.ip !== defaultIp"
+        v-if="state.ip"
         class="ghost small"
+        type="button"
+        @click="emit('copy-ip', state.ip)"
+      >
+        <IconBase :name="copiedField === 'resolved-ip' ? 'check' : 'copy'" :size="12" />
+        <span>{{ copiedField === 'resolved-ip' ? '已复制' : '复制 IP' }}</span>
+      </button>
+      <button
+        v-if="state.ip"
+        class="ghost small"
+        :disabled="state.loading"
         type="button"
         @click="emit('ping-ip', state.ip)"
       >

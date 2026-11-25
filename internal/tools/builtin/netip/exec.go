@@ -60,13 +60,8 @@ func runFlushDNS(ctx context.Context) CmdResult {
 	return execLocal(ctx, timeoutQuick, "ipconfig", "/flushdns")
 }
 
-// runPing 对目标主机做连通性测试。
-// host 先经 normalizeHost 严格校验，再作为独立参数传给 ping，全程不经过 shell。
-func runPing(ctx context.Context, host string, count int) (CmdResult, error) {
-	target, err := normalizeHost(host)
-	if err != nil {
-		return CmdResult{}, err
-	}
+// buildPingArgs 构造 ping 命令参数并限制发包数量范围。
+func buildPingArgs(target string, count int) []string {
 	if count <= 0 {
 		count = defaultPingCount
 	}
@@ -79,7 +74,18 @@ func runPing(ctx context.Context, host string, count int) (CmdResult, error) {
 		args = append(args, "-6") // IPv6 目标显式指定协议，避免解析成错误族
 	}
 	args = append(args, target)
+	return args
+}
 
+// runPing 对目标主机做连通性测试。
+// host 先经 normalizeHost 严格校验，再作为独立参数传给 ping，全程不经过 shell。
+func runPing(ctx context.Context, host string, count int) (CmdResult, error) {
+	target, err := normalizeHost(host)
+	if err != nil {
+		return CmdResult{}, err
+	}
+
+	args := buildPingArgs(target, count)
 	result := execLocal(ctx, timeoutPing, "ping", args...)
 	result.Summary = summarizePing(result)
 	return result, nil
