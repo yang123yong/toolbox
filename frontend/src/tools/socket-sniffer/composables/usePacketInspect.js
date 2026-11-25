@@ -1,16 +1,18 @@
 // 抓包封包树状结构深度解析与十六进制转储查看 Composable
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onUnmounted, watch } from 'vue'
+import { loadSocketSnifferPrefs, saveSocketSnifferPrefs } from '../utils/socketSnifferPrefs.js'
 
-export function usePacketInspect({ copy, tableBodyRef }) {
+export function usePacketInspect({ copy, tableBodyRef, showToast }) {
+  const initialPrefs = loadSocketSnifferPrefs()
   const packets = ref([])
   const selectedIndex = ref(-1)
-  const autoScroll = ref(true)
+  const autoScroll = ref(initialPrefs.autoScroll)
   const searchKeyword = ref('')
   const copySuccessMsg = ref('')
 
   // 视图显示开关
-  const showBinaryData = ref(true)
-  const showTextData = ref(true)
+  const showBinaryData = ref(initialPrefs.showBinaryData)
+  const showTextData = ref(initialPrefs.showTextData)
 
   // 协议树与高亮联动
   const expandedNodes = ref(new Set())
@@ -18,8 +20,33 @@ export function usePacketInspect({ copy, tableBodyRef }) {
   const highlightRange = ref({ start: -1, end: -1 })
 
   // Payload 展示与复制
-  const payloadViewFormat = ref('text')
+  const payloadViewFormat = ref(initialPrefs.payloadViewFormat)
   const copyDataSuccess = ref(false)
+  let copyDataTimer = null
+  let copySummaryTimer = null
+
+  watch(
+    [autoScroll, showBinaryData, showTextData, payloadViewFormat],
+    ([scroll, bin, txt, fmt]) => {
+      saveSocketSnifferPrefs({
+        autoScroll: scroll,
+        showBinaryData: bin,
+        showTextData: txt,
+        payloadViewFormat: fmt,
+      })
+    }
+  )
+
+  onUnmounted(() => {
+    if (copyDataTimer) {
+      clearTimeout(copyDataTimer)
+      copyDataTimer = null
+    }
+    if (copySummaryTimer) {
+      clearTimeout(copySummaryTimer)
+      copySummaryTimer = null
+    }
+  })
 
   // 过滤后的数据包列表 (快速搜索过滤)
   const filteredPackets = computed(() => {
@@ -135,7 +162,11 @@ export function usePacketInspect({ copy, tableBodyRef }) {
     if (!payloadDisplayContent.value) return
     copy(payloadDisplayContent.value)
     copyDataSuccess.value = true
-    setTimeout(() => { copyDataSuccess.value = false }, 2000)
+    if (copyDataTimer) clearTimeout(copyDataTimer)
+    copyDataTimer = setTimeout(() => {
+      copyDataSuccess.value = false
+      copyDataTimer = null
+    }, 2000)
   }
 
   function cleanLabel(label) {
@@ -169,9 +200,16 @@ export function usePacketInspect({ copy, tableBodyRef }) {
 
   async function setPackets(newPackets) {
     const prevLen = packets.value.length
-    packets.value = newPackets
+    packets.value = Array.isArray(newPackets) ? newPackets : []
 
-    if (selectedIndex.value === -1 && packets.value.length > 0) {
+    if (packets.value.length === 0) {
+      selectedIndex.value = -1
+      selectedNodeKey.value = ''
+      highlightRange.value = { start: -1, end: -1 }
+    } else if (
+      selectedIndex.value === -1 ||
+      !packets.value.some(p => p.index === selectedIndex.value)
+    ) {
       selectPacket(packets.value[0].index)
     }
 
@@ -222,11 +260,13 @@ export function usePacketInspect({ copy, tableBodyRef }) {
   }
 
   function toggleTreeNode(label) {
-    if (expandedNodes.value.has(label)) {
-      expandedNodes.value.delete(label)
+    const next = new Set(expandedNodes.value)
+    if (next.has(label)) {
+      next.delete(label)
     } else {
-      expandedNodes.value.add(label)
+      next.add(label)
     }
+    expandedNodes.value = next
   }
 
   function onTreeNodeClick(node) {
@@ -247,7 +287,11 @@ export function usePacketInspect({ copy, tableBodyRef }) {
     if (!currentPacket.value) return
     copy(currentPacket.value.summary)
     copySuccessMsg.value = '会话已复制'
-    setTimeout(() => { copySuccessMsg.value = '' }, 2000)
+    if (copySummaryTimer) clearTimeout(copySummaryTimer)
+    copySummaryTimer = setTimeout(() => {
+      copySuccessMsg.value = ''
+      copySummaryTimer = null
+    }, 2000)
   }
 
   function handleExport() {
@@ -260,6 +304,9 @@ export function usePacketInspect({ copy, tableBodyRef }) {
     a.download = `packets_${Date.now()}.json`
     a.click()
     URL.revokeObjectURL(url)
+    if (typeof showToast === 'function') {
+      showToast(`已导出 ${packets.value.length} 条抓包记录 (JSON)`, 'success')
+    }
   }
 
   return {

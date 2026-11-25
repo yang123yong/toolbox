@@ -150,5 +150,6 @@ type Payload struct {
 	NicName     string       `json:"nicName"`     // 网卡名称
 	NicIP       string       `json:"nicIP"`       // 网卡 IP
 	Filter      FilterConfig `json:"filter"`      // 过滤配置
+	HasFilter   bool         `json:"hasFilter"`   // 是否显式下发过滤配置（支持清空/关闭过滤）
 	SampleCount int          `json:"sampleCount"` // 注入示例数据包数量 (用于无管理员权限时的演示)
 }

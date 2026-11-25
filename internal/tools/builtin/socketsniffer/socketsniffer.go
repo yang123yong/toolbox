@@ -32,6 +32,7 @@ type Tool struct {
 	mu sync.RWMutex
 
 	running      bool
+	captureID    uint64
 	selectedNic  string
 	selectedIP   string
 	localMAC     string
@@ -209,15 +210,35 @@ func (t *Tool) start(p Payload) (Status, error) {
 
 	nicName := p.NicName
 	targetIP := p.NicIP
+	matchedMAC := ""
 
-	// 若未指定网卡，自动挑选首个有效且启用的网卡
-	if targetIP == "" {
-		ifaces := t.listInterfaces()
+	ifaces := t.listInterfaces()
+	if targetIP != "" {
+		for _, info := range ifaces {
+			matched := info.IPv4 == targetIP
+			if !matched {
+				for _, ip := range info.IPv4List {
+					if ip == targetIP {
+						matched = true
+						break
+					}
+				}
+			}
+			if matched {
+				if nicName == "" {
+					nicName = info.Name
+				}
+				matchedMAC = info.MAC
+				break
+			}
+		}
+	} else {
+		// 若未指定网卡，自动挑选首个有效且启用的网卡
 		for _, info := range ifaces {
 			if info.SupportsRaw && info.IPv4 != "" {
 				nicName = info.Name
 				targetIP = info.IPv4
-				t.localMAC = info.MAC
+				matchedMAC = info.MAC
 				break
 			}
 		}
@@ -232,15 +253,18 @@ func (t *Tool) start(p Payload) (Status, error) {
 	// 记录选定网卡与过滤参数
 	t.selectedNic = nicName
 	t.selectedIP = targetIP
-	if p.Filter.PortFilter.Enabled || p.Filter.DataBlockFilter.Enabled {
+	t.localMAC = matchedMAC
+	if p.HasFilter || p.Filter.PortFilter.Enabled || p.Filter.DataBlockFilter.Enabled || len(p.Filter.PortFilter.Rules) > 0 {
 		t.filter = p.Filter
 	}
 	t.errorMessage = ""
 	t.startTime = time.Now()
+	t.captureID++
+	currentCaptureID := t.captureID
 
 	// 启动底层 Raw Socket 抓包
 	stopFn, err := StartRawSniffer(targetIP, func(raw []byte) {
-		t.handleRawPacket(raw)
+		t.handleCapturedPacket(currentCaptureID, raw)
 	})
 
 	if err != nil {
@@ -261,11 +285,12 @@ func (t *Tool) stop() Status {
 	defer t.mu.Unlock()
 
 	if t.running {
+		t.captureID++
+		t.running = false
 		if t.stopSniffer != nil {
 			t.stopSniffer()
 			t.stopSniffer = nil
 		}
-		t.running = false
 	}
 
 	return t.getStatusLocked()
@@ -290,13 +315,29 @@ func (t *Tool) setFilter(f FilterConfig) {
 	t.filter = f
 }
 
-func (t *Tool) handleRawPacket(raw []byte) {
+func (t *Tool) handleCapturedPacket(captureID uint64, raw []byte) {
 	now := time.Now()
-	atomic.AddInt64(&t.totalPackets, 1)
-	atomic.AddInt64(&t.totalBytes, int64(len(raw)))
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
+	if !t.running || t.captureID != captureID {
+		return
+	}
+	t.appendPacketLocked(now, raw)
+}
+
+func (t *Tool) handleRawPacket(raw []byte) {
+	now := time.Now()
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.appendPacketLocked(now, raw)
+}
+
+func (t *Tool) appendPacketLocked(now time.Time, raw []byte) {
+	atomic.AddInt64(&t.totalPackets, 1)
+	atomic.AddInt64(&t.totalBytes, int64(len(raw)))
 
 	seq := t.packetSeq
 	t.packetSeq++
@@ -311,14 +352,18 @@ func (t *Tool) handleRawPacket(raw []byte) {
 		return
 	}
 
-	// 存入环形列表
-	if len(t.packets) >= t.maxPackets {
-		t.packets = t.packets[1:]
-		t.rawBuffers = t.rawBuffers[1:]
-	}
-	t.packets = append(t.packets, *pkt)
 	rawCopy := make([]byte, len(raw))
 	copy(rawCopy, raw)
+
+	// 原地左移复用底层容量，避免切片头右移导致旧报文内存滞留
+	if len(t.packets) >= t.maxPackets {
+		copy(t.packets, t.packets[1:])
+		t.packets[len(t.packets)-1] = *pkt
+		copy(t.rawBuffers, t.rawBuffers[1:])
+		t.rawBuffers[len(t.rawBuffers)-1] = rawCopy
+		return
+	}
+	t.packets = append(t.packets, *pkt)
 	t.rawBuffers = append(t.rawBuffers, rawCopy)
 }
 

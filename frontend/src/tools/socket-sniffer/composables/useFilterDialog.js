@@ -1,28 +1,30 @@
 // 抓包过滤规则编辑、导入导出与校验逻辑 Composable
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
+import {
+  createDefaultFilter,
+  createEmptySlot,
+  loadSocketSnifferPrefs,
+  normalizeSnifferFilter,
+  saveSocketSnifferPrefs,
+} from '../utils/socketSnifferPrefs.js'
 
-export function useFilterDialog({ silentRun }) {
+export function useFilterDialog({ silentRun, showToast }) {
   const showFilterDialog = ref(false)
   const filterActiveTab = ref('datablock')
 
+  const initialFilter = loadSocketSnifferPrefs().filter
   const filterDraft = reactive({
-    portFilter: {
-      enabled: false,
-      mode: 'include', // 'include' | 'exclude'
-      rules: [],
-    },
-    dataBlockFilter: {
-      enabled: false,
-      matchMode: 'specific', // 'specific' | 'anywhere'
-      items: [
-        { offsetHex: '0x0000', offset: 0, hexData: '', textData: '', length: 0 },
-        { offsetHex: '0x0000', offset: 0, hexData: '', textData: '', length: 0 },
-        { offsetHex: '0x0000', offset: 0, hexData: '', textData: '', length: 0 },
-      ],
-      op1: 'or',
-      op2: 'or',
-    },
+    portFilter: initialFilter.portFilter,
+    dataBlockFilter: initialFilter.dataBlockFilter,
   })
+
+  function persistFilterDraft() {
+    saveSocketSnifferPrefs({
+      filter: JSON.parse(JSON.stringify(filterDraft)),
+    })
+  }
+
+  watch(filterDraft, persistFilterDraft, { deep: true })
 
   const portInput = reactive({
     start: 80,
@@ -219,18 +221,12 @@ export function useFilterDialog({ silentRun }) {
   }
 
   function resetAllFilters() {
-    filterDraft.portFilter.enabled = false
-    filterDraft.portFilter.mode = 'include'
-    filterDraft.portFilter.rules = []
-    filterDraft.dataBlockFilter.enabled = false
-    filterDraft.dataBlockFilter.matchMode = 'specific'
-    filterDraft.dataBlockFilter.items = [
-      { offsetHex: '0x0000', offset: 0, hexData: '', textData: '', length: 0 },
-      { offsetHex: '0x0000', offset: 0, hexData: '', textData: '', length: 0 },
-      { offsetHex: '0x0000', offset: 0, hexData: '', textData: '', length: 0 },
-    ]
-    filterDraft.dataBlockFilter.op1 = 'or'
-    filterDraft.dataBlockFilter.op2 = 'or'
+    const def = createDefaultFilter()
+    filterDraft.portFilter = def.portFilter
+    filterDraft.dataBlockFilter = {
+      ...def.dataBlockFilter,
+      items: [createEmptySlot(), createEmptySlot(), createEmptySlot()],
+    }
   }
 
   function handleExportFilter() {
@@ -246,6 +242,9 @@ export function useFilterDialog({ silentRun }) {
     a.download = `iptool_filter_${Date.now()}.json`
     a.click()
     URL.revokeObjectURL(url)
+    if (typeof showToast === 'function') {
+      showToast('过滤配置已导出', 'success')
+    }
   }
 
   function handleImportFilter() {
@@ -253,20 +252,25 @@ export function useFilterDialog({ silentRun }) {
     input.type = 'file'
     input.accept = '.json'
     input.onchange = (e) => {
-      const file = e.target.files[0]
+      const file = e.target.files?.[0]
       if (!file) return
       const reader = new FileReader()
       reader.onload = (re) => {
         try {
           const parsed = JSON.parse(re.target.result)
-          if (parsed.portFilter) {
-            Object.assign(filterDraft.portFilter, parsed.portFilter)
+          if (!parsed || typeof parsed !== 'object' || (!parsed.portFilter && !parsed.dataBlockFilter)) {
+            throw new Error('缺少 portFilter 或 dataBlockFilter 字段')
           }
-          if (parsed.dataBlockFilter) {
-            Object.assign(filterDraft.dataBlockFilter, parsed.dataBlockFilter)
+          const normalized = normalizeSnifferFilter(parsed)
+          filterDraft.portFilter = normalized.portFilter
+          filterDraft.dataBlockFilter = normalized.dataBlockFilter
+          if (typeof showToast === 'function') {
+            showToast('过滤配置导入成功', 'success')
           }
         } catch (err) {
-          console.error('导入过滤配置失败:', err)
+          if (typeof showToast === 'function') {
+            showToast(`导入过滤配置失败: ${err?.message || 'JSON 格式无效'}`, 'error')
+          }
         }
       }
       reader.readAsText(file)
@@ -293,15 +297,28 @@ export function useFilterDialog({ silentRun }) {
     }
 
     try {
-      await silentRun({
+      const res = await silentRun({
         action: 'set-filter',
+        hasFilter: true,
         filter: {
           portFilter: filterDraft.portFilter,
           dataBlockFilter: clonedDataBlock,
         },
       })
+      if (!res) {
+        if (typeof showToast === 'function') {
+          showToast('应用过滤规则失败', 'error')
+        }
+        return
+      }
+      if (typeof showToast === 'function') {
+        showToast('过滤规则已应用', 'success')
+      }
     } catch (err) {
-      console.error('应用过滤失败:', err)
+      if (typeof showToast === 'function') {
+        showToast(`应用过滤规则失败: ${err?.message || err}`, 'error')
+      }
+      return
     }
     showFilterDialog.value = false
   }

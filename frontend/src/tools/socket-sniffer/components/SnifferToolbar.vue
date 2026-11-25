@@ -63,7 +63,9 @@ const emit = defineEmits([
         title="停止捕包"
         @click="emit('stop')"
       >
-        <span class="btn-icon stop-square-icon">■</span>
+        <span class="btn-icon">
+          <IconBase name="square" :size="12" />
+        </span>
         <span class="btn-text">停止捕包</span>
       </button>
 
@@ -189,11 +191,6 @@ const emit = defineEmits([
 </template>
 
 <style scoped>
-.stop-square-icon {
-  font-size: 11px;
-  line-height: 1;
-}
-
 .spin-rotate {
   animation: spin 0.8s linear infinite;
 }

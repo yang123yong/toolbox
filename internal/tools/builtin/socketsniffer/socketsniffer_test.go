@@ -216,3 +216,33 @@ func TestToolActions(t *testing.T) {
 		t.Errorf("期望已清空为 0, 实际: %d", status.DisplayedCount)
 	}
 }
+
+func TestDecodeHexPattern(t *testing.T) {
+	b := decodeHexPattern("0x48 0X54:54,50\n20")
+	if string(b) != "HTTP " {
+		t.Fatalf("decodeHexPattern 解析失败: %q", string(b))
+	}
+	if bad := decodeHexPattern("0x48 5"); bad != nil {
+		t.Fatalf("奇数长度 hex 应返回 nil，实际：%v", bad)
+	}
+}
+
+func TestMaxPacketsRingAndStopGuard(t *testing.T) {
+	tool := New()
+	tool.maxPackets = 3
+	raw := buildMockIPv4Packet("10.0.0.1", "10.0.0.2", 6, 1234, 80, 1, 1, 0x18, []byte("hello"))
+
+	for i := 0; i < 5; i++ {
+		tool.handleRawPacket(raw)
+	}
+	status := tool.getStatus()
+	if len(status.Packets) != 3 || status.Packets[0].Index != 2 || status.Packets[2].Index != 4 {
+		t.Fatalf("环形缓冲保留最近 3 条失败: %+v", status.Packets)
+	}
+
+	// 未处于 running 或过期 captureID 的回调应直接丢弃
+	tool.handleCapturedPacket(999, raw)
+	if len(tool.getStatus().Packets) != 3 {
+		t.Fatal("已停止/过期会话回调不应写入缓冲区")
+	}
+}

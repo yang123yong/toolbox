@@ -1,8 +1,10 @@
 // 抓包核心运行状态、网卡嗅探通信与事件轮询 Composable
 import { reactive, ref, onMounted, onUnmounted, watch } from 'vue'
-import { RunTool, RelaunchAsAdmin } from '@wailsjs/go/main/App'
+import { RelaunchAsAdmin } from '@wailsjs/go/main/App'
+import { loadSocketSnifferPrefs, saveSocketSnifferPrefs } from '../utils/socketSnifferPrefs.js'
 
 export function useSnifferState({ silentRun, isActive, onPacketsReceived, showToast }) {
+  const initialPrefs = loadSocketSnifferPrefs()
   const status = reactive({
     running: false,
     isAdmin: false,
@@ -16,9 +18,15 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
     errorMessage: '',
   })
 
-  const chosenNicIP = ref('')
+  const chosenNicIP = ref(initialPrefs.chosenNicIP)
   const isRefreshing = ref(false)
   let pollTimer = null
+  let pollToken = 0
+  let unmounted = false
+
+  watch(chosenNicIP, (ip) => {
+    saveSocketSnifferPrefs({ chosenNicIP: ip || '' })
+  })
 
   // 格式化内存/字节大小
   function formatBytes(bytes) {
@@ -29,6 +37,31 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
     return (bytes / Math.pow(k, i)).toFixed(2) + ' ' + sizes[i]
   }
 
+  function applyStatusPayload(res) {
+    status.running = Boolean(res.running)
+    status.isAdmin = Boolean(res.isAdmin)
+    status.selectedNic = res.selectedNic || ''
+    status.selectedIP = res.selectedIP || ''
+    status.startTime = res.startTime || ''
+    status.totalPackets = res.totalPackets || 0
+    status.totalBytes = res.totalBytes || 0
+    status.displayedCount = res.displayedCount || 0
+    status.interfaces = res.interfaces || []
+    status.errorMessage = res.errorMessage || ''
+
+    const hasChosenInList = chosenNicIP.value && status.interfaces.some(n => n.ipv4 === chosenNicIP.value)
+    if (!hasChosenInList && res.selectedIP) {
+      chosenNicIP.value = res.selectedIP
+    } else if (!hasChosenInList && status.interfaces.length > 0) {
+      const activeNic = status.interfaces.find(n => n.supportsRaw) || status.interfaces[0]
+      if (activeNic) chosenNicIP.value = activeNic.ipv4
+    }
+
+    if (res.packets && typeof onPacketsReceived === 'function') {
+      onPacketsReceived(res.packets)
+    }
+  }
+
   async function fetchStatus(manual = false) {
     const startTime = Date.now()
     if (manual) {
@@ -37,67 +70,64 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
 
     try {
       const res = await silentRun({ action: 'status' })
-      if (!res) return
-
-      status.running = res.running
-      status.isAdmin = res.isAdmin
-      status.selectedNic = res.selectedNic
-      status.selectedIP = res.selectedIP
-      status.startTime = res.startTime
-      status.totalPackets = res.totalPackets || 0
-      status.totalBytes = res.totalBytes || 0
-      status.displayedCount = res.displayedCount || 0
-      status.interfaces = res.interfaces || []
-      status.errorMessage = res.errorMessage || ''
-
-      if (!chosenNicIP.value && res.selectedIP) {
-        chosenNicIP.value = res.selectedIP
-      } else if (!chosenNicIP.value && status.interfaces.length > 0) {
-        const activeNic = status.interfaces.find(n => n.supportsRaw) || status.interfaces[0]
-        if (activeNic) chosenNicIP.value = activeNic.ipv4
-      }
-
-      if (res.packets && typeof onPacketsReceived === 'function') {
-        onPacketsReceived(res.packets)
-      }
+      if (!res || unmounted) return null
+      applyStatusPayload(res)
 
       if (manual && typeof showToast === 'function') {
         const elapsed = Date.now() - startTime
         const delay = Math.max(0, 400 - elapsed)
         setTimeout(() => {
-          showToast(`状态已更新：${status.running ? '正在抓包' : '空闲'}，已截获 ${status.totalPackets} 个包`, 'success')
+          if (!unmounted) {
+            showToast(`状态已更新：${status.running ? '正在抓包' : '空闲'}，已截获 ${status.totalPackets} 个包`, 'success')
+          }
         }, delay)
       }
+      return res
     } catch (err) {
-      console.error('获取抓包状态失败:', err)
-      if (manual && typeof showToast === 'function') {
+      if (!unmounted && manual && typeof showToast === 'function') {
         showToast('获取抓包状态失败: ' + String(err), 'error')
       }
+      return null
     } finally {
       if (manual) {
         const elapsed = Date.now() - startTime
         const delay = Math.max(0, 400 - elapsed)
         setTimeout(() => {
-          isRefreshing.value = false
+          if (!unmounted) {
+            isRefreshing.value = false
+          }
         }, delay)
       }
     }
   }
 
   function startPolling() {
-    if (pollTimer) return
-    pollTimer = setInterval(() => {
-      if (status.running && (!isActive || isActive.value)) {
-        fetchStatus()
-      } else if (!status.running) {
-        stopPolling()
-      }
-    }, 800)
+    if (pollTimer || unmounted) return
+    const token = ++pollToken
+
+    const scheduleNext = () => {
+      if (unmounted || token !== pollToken) return
+      pollTimer = setTimeout(async () => {
+        pollTimer = null
+        if (unmounted || token !== pollToken) return
+        if (status.running && (!isActive || isActive.value)) {
+          await fetchStatus()
+        }
+        if (status.running && !unmounted && token === pollToken && (!isActive || isActive.value)) {
+          scheduleNext()
+        } else {
+          stopPolling()
+        }
+      }, 800)
+    }
+
+    scheduleNext()
   }
 
   function stopPolling() {
+    pollToken += 1
     if (pollTimer) {
-      clearInterval(pollTimer)
+      clearTimeout(pollTimer)
       pollTimer = null
     }
   }
@@ -123,6 +153,7 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
   })
 
   onUnmounted(() => {
+    unmounted = true
     stopPolling()
   })
 
@@ -138,21 +169,18 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
 
       const payload = {
         action: 'start',
-        nicName: nicName,
+        nicName,
         nicIP: chosenNicIP.value,
+        hasFilter: true,
         filter: filterConfig || {},
       }
 
-      let res = null
-      if (window?.go?.main?.App?.RunTool) {
-        res = await RunTool('socket-sniffer', JSON.stringify(payload))
-      } else {
-        res = await silentRun(payload)
-      }
-
-      if (res) {
-        status.running = Boolean(res.running)
-        status.errorMessage = res.errorMessage || ''
+      const res = await silentRun(payload)
+      if (res && !unmounted) {
+        applyStatusPayload(res)
+        if (res.errorMessage && typeof showToast === 'function') {
+          showToast(res.errorMessage, 'error')
+        }
         if (res.running && (!isActive || isActive.value)) {
           startPolling()
         }

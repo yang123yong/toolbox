@@ -6,6 +6,31 @@ import (
 	"strings"
 )
 
+func decodeHexPattern(pattern string) []byte {
+	tokens := strings.FieldsFunc(pattern, func(r rune) bool {
+		return r == ' ' || r == ',' || r == ':' || r == ';' || r == '\r' || r == '\n' || r == '\t'
+	})
+	if len(tokens) == 0 {
+		return nil
+	}
+	var sb strings.Builder
+	for _, tok := range tokens {
+		tok = strings.TrimPrefix(strings.TrimPrefix(tok, "0x"), "0X")
+		if tok != "" {
+			sb.WriteString(tok)
+		}
+	}
+	clean := sb.String()
+	if clean == "" || len(clean)%2 != 0 {
+		return nil
+	}
+	b, err := hex.DecodeString(clean)
+	if err != nil || len(b) == 0 {
+		return nil
+	}
+	return b
+}
+
 // MatchFilter 校验数据包是否满足设定的端口过滤和数据块匹配规则
 func MatchFilter(cfg *FilterConfig, pkt *PacketLog, raw []byte) bool {
 	if cfg == nil {
@@ -110,14 +135,7 @@ func matchDataBlockSlots(cfg *DataBlockFilterConfig, pkt *PacketLog, raw []byte)
 
 		var patternBytes []byte
 		if item.HexData != "" {
-			clean := strings.ReplaceAll(item.HexData, " ", "")
-			clean = strings.ReplaceAll(clean, "0x", "")
-			clean = strings.ReplaceAll(clean, ":", "")
-			clean = strings.ReplaceAll(clean, "\r", "")
-			clean = strings.ReplaceAll(clean, "\n", "")
-			clean = strings.ReplaceAll(clean, "\t", "")
-			b, err := hex.DecodeString(clean)
-			if err == nil && len(b) > 0 {
+			if b := decodeHexPattern(item.HexData); len(b) > 0 {
 				patternBytes = b
 			}
 		}
@@ -225,12 +243,8 @@ func matchSingleDataBlockRule(rule *DataBlockRule, pkt *PacketLog, raw []byte) b
 	}
 
 	if rule.Format == DataBlockHex {
-		// 清理空格、冒号与 0x 前缀
-		cleanPattern := strings.ReplaceAll(rule.Pattern, " ", "")
-		cleanPattern = strings.ReplaceAll(cleanPattern, ":", "")
-		cleanPattern = strings.ReplaceAll(cleanPattern, "0x", "")
-		patternBytes, err := hex.DecodeString(cleanPattern)
-		if err != nil || len(patternBytes) == 0 {
+		patternBytes := decodeHexPattern(rule.Pattern)
+		if len(patternBytes) == 0 {
 			return false
 		}
 

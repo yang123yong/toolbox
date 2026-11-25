@@ -47,7 +47,7 @@ const isActive = computed(() => !activeTabId.value || activeTabId.value === (pro
 
 // 报文列表与检查 Composable
 const tableBodyRef = ref(null)
-const inspect = usePacketInspect({ copy, tableBodyRef })
+const inspect = usePacketInspect({ copy, tableBodyRef, showToast })
 const {
   packets,
   selectedIndex,
@@ -79,7 +79,7 @@ const {
 } = inspect
 
 // 过滤配置弹窗 Composable
-const filter = useFilterDialog({ silentRun })
+const filter = useFilterDialog({ silentRun, showToast })
 const {
   showFilterDialog,
   filterActiveTab,
@@ -132,6 +132,14 @@ function onStartWithFilter() {
   })
 }
 
+function onToggleCapture() {
+  if (status.running) {
+    handleStop()
+  } else {
+    onStartWithFilter()
+  }
+}
+
 function onClearAll() {
   sniffer.handleClear(() => {
     inspect.clearPackets()
@@ -142,10 +150,11 @@ function onClearAll() {
 <template>
   <ToolLayout
     :tool="tool"
-    :status="status.running ? '捕包中' : '就绪'"
-    :status-level="status.running ? 'running' : 'idle'"
+    :status="status.errorMessage || (status.running ? '捕包中' : '就绪')"
+    :status-level="status.errorMessage ? 'error' : (status.running ? 'running' : 'idle')"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"
+    @run="onToggleCapture"
   >
     <div :class="['iptool-container', `theme-${currentTheme}`]">
       <!-- 1. 顶部操作栏 (Toolbar) -->
