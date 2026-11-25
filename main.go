@@ -255,6 +255,7 @@ func main() {
 				setupLinuxPetTransparency()
 			}
 		},
+		OnShutdown: app.shutdown,
 		Bind: []interface{}{
 			app,
 		},

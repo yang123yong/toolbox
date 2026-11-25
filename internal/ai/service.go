@@ -3,6 +3,7 @@ package ai
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -54,6 +55,40 @@ func (s *Service) UpdateStorageDir(root string) {
 	s.load()
 }
 
+type persistedConfig struct {
+	Enabled             bool    `json:"enabled"`
+	EnableThinking      bool    `json:"enableThinking"`
+	EnableAutonomousPet bool    `json:"enableAutonomousPet"`
+	Provider            string  `json:"provider"`
+	URL                 string  `json:"url"`
+	APIKey              string  `json:"apiKey,omitempty"`
+	EncryptedAPIKey     string  `json:"encryptedApiKey,omitempty"`
+	Model               string  `json:"model"`
+	SystemPrompt        string  `json:"systemPrompt"`
+	Temperature         float64 `json:"temperature"`
+}
+
+func toPersistedConfig(cfg *Config) (persistedConfig, error) {
+	out := persistedConfig{
+		Enabled:             cfg.Enabled,
+		EnableThinking:      cfg.EnableThinking,
+		EnableAutonomousPet: cfg.EnableAutonomousPet,
+		Provider:            cfg.Provider,
+		URL:                 cfg.URL,
+		Model:               cfg.Model,
+		SystemPrompt:        cfg.SystemPrompt,
+		Temperature:         cfg.Temperature,
+	}
+	if strings.TrimSpace(cfg.APIKey) != "" {
+		protected, err := userstore.Protect([]byte(cfg.APIKey))
+		if err != nil {
+			return out, fmt.Errorf("加密保存 AI 密钥失败: %w", err)
+		}
+		out.EncryptedAPIKey = base64.StdEncoding.EncodeToString(protected)
+	}
+	return out, nil
+}
+
 func (s *Service) load() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -65,15 +100,46 @@ func (s *Service) load() {
 		}
 		return
 	}
-	var c Config
-	if err := json.Unmarshal(data, &c); err != nil {
+	var raw persistedConfig
+	if err := json.Unmarshal(data, &raw); err != nil {
 		if s.config == nil {
 			s.config = DefaultConfig()
 		}
 		return
 	}
-	c.SystemPrompt = migrateCompanionPrompt(c.SystemPrompt)
+	apiKey := raw.APIKey
+	needsUpgrade := false
+	if raw.EncryptedAPIKey != "" {
+		cipherBytes, decErr := base64.StdEncoding.DecodeString(raw.EncryptedAPIKey)
+		if decErr == nil {
+			if plainBytes, unpErr := userstore.Unprotect(cipherBytes); unpErr == nil {
+				apiKey = string(plainBytes)
+			}
+		}
+	} else if strings.TrimSpace(raw.APIKey) != "" {
+		needsUpgrade = true
+	}
+
+	c := Config{
+		Enabled:             raw.Enabled,
+		EnableThinking:      raw.EnableThinking,
+		EnableAutonomousPet: raw.EnableAutonomousPet,
+		Provider:            raw.Provider,
+		URL:                 raw.URL,
+		APIKey:              apiKey,
+		Model:               raw.Model,
+		SystemPrompt:        migrateCompanionPrompt(raw.SystemPrompt),
+		Temperature:         raw.Temperature,
+	}
 	s.config = &c
+
+	if needsUpgrade {
+		if upgraded, encErr := toPersistedConfig(&c); encErr == nil {
+			if encoded, mErr := json.MarshalIndent(upgraded, "", "  "); mErr == nil {
+				_ = userstore.WriteFile(s.configPath, encoded, 0600)
+			}
+		}
+	}
 }
 
 func (s *Service) GetConfig() *Config {
@@ -96,14 +162,19 @@ func (s *Service) SaveConfig(cfg *Config) error {
 	copyCfg := *cfg
 	copyCfg.SystemPrompt = migrateCompanionPrompt(copyCfg.SystemPrompt)
 	cfg = &copyCfg
-	s.config = cfg
-	data, err := json.MarshalIndent(cfg, "", "  ")
+	diskCfg, err := toPersistedConfig(cfg)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(diskCfg, "", "  ")
 	if err != nil {
 		return fmt.Errorf("序列化配置失败: %w", err)
 	}
-    if err = userstore.WriteFile(s.configPath, data, 0600); err != nil { return err }
-    s.config = cfg
-    return nil
+	if err = userstore.WriteFile(s.configPath, data, 0600); err != nil {
+		return err
+	}
+	s.config = cfg
+	return nil
 }
 
 func (s *Service) TestConnection(cfg *Config) (string, error) {

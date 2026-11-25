@@ -208,6 +208,38 @@ export namespace main {
 	        this.height = source["height"];
 	    }
 	}
+	export class ToolHistoryPage {
+	    items: userstore.HistoryItem[];
+	    total: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ToolHistoryPage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.items = this.convertValues(source["items"], userstore.HistoryItem);
+	        this.total = source["total"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 
@@ -673,6 +705,50 @@ export namespace tools {
 
 export namespace userstore {
 	
+	export class DBStats {
+	    dbPath: string;
+	    dbSizeBytes: number;
+	    dbSizeText: string;
+	    kvCount: number;
+	    historyCount: number;
+	    secureProfileCount: number;
+	    journalMode: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DBStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dbPath = source["dbPath"];
+	        this.dbSizeBytes = source["dbSizeBytes"];
+	        this.dbSizeText = source["dbSizeText"];
+	        this.kvCount = source["kvCount"];
+	        this.historyCount = source["historyCount"];
+	        this.secureProfileCount = source["secureProfileCount"];
+	        this.journalMode = source["journalMode"];
+	    }
+	}
+	export class HistoryItem {
+	    id: number;
+	    module: string;
+	    itemId: string;
+	    payload: string;
+	    createdAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.module = source["module"];
+	        this.itemId = source["itemId"];
+	        this.payload = source["payload"];
+	        this.createdAt = source["createdAt"];
+	    }
+	}
 	export class StorageInfo {
 	    currentDir: string;
 	    defaultDir: string;

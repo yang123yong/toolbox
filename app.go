@@ -21,6 +21,7 @@ import (
 	"toolbox/internal/pet"
 	"toolbox/internal/tools"
 	"toolbox/internal/tools/builtin"
+	"toolbox/internal/userstore"
 )
 
 //go:embed all:docs
@@ -73,6 +74,11 @@ func (a *App) startup(ctx context.Context) {
 			}
 		}()
 	}
+}
+
+// shutdown flushes and closes the local SQLite configuration store gracefully.
+func (a *App) shutdown(ctx context.Context) {
+	_ = userstore.CloseDB()
 }
 
 // GetStartupTool 返回启动时指定的工具ID，若为空字符串则表示默认主窗口
@@ -302,7 +308,7 @@ func (a *App) OpenDocFile(docPath string) error {
 	if err != nil {
 		return err
 	}
-	return exec.Command("cmd", "/c", "start", "", absPath).Start()
+	return openExternalPath(absPath, false)
 }
 
 // GetAIConfig 获取大模型全局配置
