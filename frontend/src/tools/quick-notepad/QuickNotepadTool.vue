@@ -1,6 +1,6 @@
 <!-- 快捷记事本主视图容器组件，负责协调目录树、标签页、编辑器与模态弹窗系统 -->
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
@@ -47,6 +47,7 @@ const {
   triggerSave,
   flushSave,
   toggleFolder,
+  setAllFoldersExpanded,
   selectFile,
   closeTab,
   closeOtherTabs,
@@ -187,6 +188,19 @@ function handleEmptyTrash() {
   })
 }
 
+const saveStatusMeta = computed(() => {
+  switch (feedback.saveState) {
+    case 'saving':
+      return { cls: 'saving', text: '保存中…', title: '正在同步写入磁盘' }
+    case 'dirty':
+      return { cls: 'dirty', text: '未保存', title: '存在待保存修改，按 Ctrl+S 立即保存' }
+    case 'error':
+      return { cls: 'error', text: '保存异常', title: feedback.saveError || '保存失败，请点击保存重试或解决冲突' }
+    default:
+      return { cls: 'saved', text: '已保存', title: '本地笔记已与磁盘同步' }
+  }
+})
+
 onMounted(() => {
   loadData()
 })
@@ -202,6 +216,10 @@ onMounted(() => {
     @open-doc="emit('open-doc', $event)"
   >
     <template #toolbar>
+      <span class="save-state-pill" :class="saveStatusMeta.cls" :title="saveStatusMeta.title">
+        <span class="save-dot"></span>
+        <span>{{ saveStatusMeta.text }}</span>
+      </span>
       <button type="button" class="ghost" @click="handleManualSave">保存 / 重试</button>
       <button type="button" class="ghost" @click="handleReload">重新加载</button>
       <button type="button" class="ghost" @click="exportFile('txt')">导出当前内容</button>
@@ -220,6 +238,9 @@ onMounted(() => {
         :get-node-display-name="getNodeDisplayName"
         :get-match-snippet="getMatchSnippet"
         @toggle-folder="toggleFolder"
+        @toggle-all-folders="setAllFoldersExpanded"
+        @create-file="openCreateModal('file', $event)"
+        @create-folder="openCreateModal('folder', $event)"
         @select-file="selectFile"
         @context-menu="onContextMenu"
         @drag-start="onDragStart"
@@ -249,7 +270,7 @@ onMounted(() => {
         @editor-input="onEditorInput"
         @editor-keydown="onEditorKeyDown"
         @sync-scroll="syncScroll"
-        @flush-save="flushSave"
+        @flush-save="flushSave(false)"
         @preview-click="onPreviewClick"
         @copy-content="copyContent"
         @export-file="exportFile"
@@ -278,7 +299,7 @@ onMounted(() => {
       :node="modals.contextMenu.node"
       @create-file="openCreateModal('file', $event)"
       @create-folder="openCreateModal('folder', $event)"
-      @open-folder="closeContextMenu(); openStorageFolder()"
+      @open-folder="closeContextMenu(); openStorageFolder($event)"
       @toggle-pin="closeContextMenu(); togglePin($event)"
       @rename="openRenameModal"
       @move="openMoveModal"

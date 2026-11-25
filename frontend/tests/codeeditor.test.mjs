@@ -149,3 +149,68 @@ test('saving new blank document triggers save-as once and blocks concurrent dupl
   assert.equal(tab.isDirty, false)
 })
 
+test('batch close tabs handles closeOtherTabs and closeTabsToRight cleanly', async () => {
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'open-file') {
+      const name = payload.filePath.split('/').pop()
+      return {
+        path: payload.filePath,
+        name,
+        ext: '.txt',
+        content: 'init',
+        encoding: 'UTF-8',
+        lineEnding: 'LF',
+        size: 4,
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const t1 = await editor.openFile('C:/a.txt')
+  const t2 = await editor.openFile('C:/b.txt')
+  const t3 = await editor.openFile('C:/c.txt')
+  editor.updateTabContent(t2.id, 'dirty b')
+  editor.updateTabContent(t3.id, 'dirty c')
+
+  // 关闭右侧标签页（保留 t1，右侧 t2/t3 依次弹窗确认）
+  editor.closeTabsToRight(t1.id)
+  assert.equal(editor.unsavedModal.value.visible, true)
+  assert.equal(editor.unsavedModal.value.pendingAction, 'closeRight')
+  assert.equal(editor.unsavedModal.value.tab.id, t2.id)
+  await editor.handleUnsavedModalChoice('discard')
+  assert.equal(editor.unsavedModal.value.visible, true)
+  assert.equal(editor.unsavedModal.value.tab.id, t3.id)
+  await editor.handleUnsavedModalChoice('discard')
+
+  assert.equal(editor.unsavedModal.value.visible, false)
+  assert.deepEqual(editor.tabs.value.map((t) => t.id), [t1.id])
+  assert.equal(editor.activeTabId.value, t1.id)
+})
+
+test('binary file opens as readOnly and blocks direct overwrite save', async () => {
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'open-file') {
+      return {
+        path: 'C:/app.bin',
+        name: 'app.bin',
+        ext: '.bin',
+        content: 'ELF',
+        encoding: 'UTF-8',
+        lineEnding: 'LF',
+        size: 3,
+        readOnly: false,
+        isBinary: true,
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const tab = await editor.openFile('C:/app.bin')
+  assert.equal(tab.isBinary, true)
+  assert.equal(tab.readOnly, true)
+  const saved = await editor.saveActiveFile()
+  assert.equal(saved, false)
+})
+

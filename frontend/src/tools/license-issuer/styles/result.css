@@ -134,8 +134,13 @@
   border-color: rgba(59, 130, 246, 0.25);
 }
 
-.action-btn.subtle:hover {
+.action-btn.subtle:hover:not(:disabled) {
   background: rgba(59, 130, 246, 0.2);
+}
+
+.action-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }
 
 .json-preview-wrap {
@@ -159,6 +164,10 @@
 .tag-sig {
   font-size: 10.5px;
   color: #34d399;
+}
+
+.tag-sig.custom {
+  color: #fbbf24;
 }
 
 /* 许可证 JSON 代码预览框（支持暗黑/浅色模式） */

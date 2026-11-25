@@ -1,6 +1,9 @@
 // 快捷记事本编辑输入防抖、撤销重做历史栈与 Markdown 渲染 Composable
 import { computed, ref, watch } from 'vue'
 import { marked } from 'marked'
+import { sanitizeMarkdownHtml, toggleMarkdownTaskByIndex } from '../utils/quickNotepadPrefs.js'
+
+let activeTaskIndex = 0
 
 // 配置 marked 支持 GFM 标准规范（包括表格、换行、任务列表等）
 marked.setOptions({
@@ -13,8 +16,9 @@ marked.use({
     listitem(item) {
       if (item.task) {
         const checked = !!item.checked
+        const idx = activeTaskIndex++
         const rawText = (item.text || '').replace(/^<input[^>]*>/, '').trim()
-        return `<li class="md-task-item"><input type="checkbox" ${checked ? 'checked ' : ''}data-task="${rawText.replace(/"/g, '&quot;')}" class="md-task-checkbox" /> <span>${rawText}</span></li>\n`
+        return `<li class="md-task-item"><input type="checkbox" ${checked ? 'checked ' : ''}data-task-idx="${idx}" class="md-task-checkbox" /> <span>${rawText}</span></li>\n`
       }
       return `<li>${item.text}</li>\n`
     },
@@ -158,9 +162,15 @@ export function useNotepadEditor({ state, activeFile, getNodeDisplayName, trigge
     }, 0)
   }
 
-  // 监听编辑器按键 (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Tab)
+  // 监听编辑器按键 (Ctrl+S, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Tab)
   function onEditorKeyDown(e) {
     if (!activeFile.value) return
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      flushSave(false)
+      return
+    }
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
       e.preventDefault()
@@ -202,7 +212,29 @@ export function useNotepadEditor({ state, activeFile, getNodeDisplayName, trigge
 
     const tabSpaces = '  '
     if (start === end) {
-      if (!isShift) {
+      if (isShift) {
+        const lineStart = currentContent.lastIndexOf('\n', start - 1) + 1
+        const lineSlice = currentContent.slice(lineStart)
+        let removeLen = 0
+        if (lineSlice.startsWith('  ')) removeLen = 2
+        else if (lineSlice.startsWith('\t') || lineSlice.startsWith(' ')) removeLen = 1
+        if (removeLen > 0) {
+          const newContent =
+            currentContent.slice(0, lineStart) + currentContent.slice(lineStart + removeLen)
+          activeFile.value.content = newContent
+          const newCursor = Math.max(lineStart, start - removeLen)
+          if (h) {
+            h.undo.push({ content: newContent, cursor: newCursor })
+            h.redo = []
+            historyVersion.value++
+          }
+          triggerSave()
+          setTimeout(() => {
+            textarea.selectionStart = newCursor
+            textarea.selectionEnd = newCursor
+          }, 0)
+        }
+      } else {
         const newContent = currentContent.slice(0, start) + tabSpaces + currentContent.slice(end)
         activeFile.value.content = newContent
         const newCursor = start + tabSpaces.length
@@ -355,15 +387,16 @@ export function useNotepadEditor({ state, activeFile, getNodeDisplayName, trigge
     URL.revokeObjectURL(url)
   }
 
-  // Markdown 实时渲染（基于 marked 标准库，全面支持多级标题、表格、代码块、列表等）
+  // Markdown 实时渲染（基于 marked 标准库 + XSS 净化）
   function renderMarkdownHtml(mdText) {
     if (!mdText) return '<div class="empty-markdown">无正文内容</div>'
     try {
-      const html = marked.parse(mdText)
+      activeTaskIndex = 0
+      const html = sanitizeMarkdownHtml(marked.parse(mdText))
       return `<div class="markdown-preview-body">${html}</div>`
     } catch (e) {
       console.error('Markdown 渲染错误:', e)
-      return `<div class="markdown-preview-body">${mdText}</div>`
+      return `<div class="markdown-preview-body">${sanitizeMarkdownHtml(mdText)}</div>`
     }
   }
 
@@ -372,25 +405,22 @@ export function useNotepadEditor({ state, activeFile, getNodeDisplayName, trigge
     return renderMarkdownHtml(activeFile.value?.content || '')
   })
 
-  // 预览点击勾选框交互
+  // 预览点击勾选框交互（按任务索引精确切换对应行）
   function onPreviewClick(e) {
     if (e.target && e.target.type === 'checkbox' && activeFile.value) {
-      const taskText = e.target.getAttribute('data-task')
-      if (!taskText) return
-      const isChecked = e.target.checked
-      const lines = activeFile.value.content.split('\n')
-      const newLines = lines.map((line) => {
-        if (line.includes(taskText)) {
-          if (isChecked) {
-            return line.replace('- [ ]', '- [x]')
-          } else {
-            return line.replace('- [x]', '- [ ]').replace('- [X]', '- [ ]')
-          }
-        }
-        return line
-      })
-      activeFile.value.content = newLines.join('\n')
-      triggerSave()
+      const idxAttr = e.target.getAttribute('data-task-idx')
+      if (idxAttr === null) return
+      const taskIdx = Number(idxAttr)
+      if (!Number.isInteger(taskIdx)) return
+      const nextContent = toggleMarkdownTaskByIndex(
+        activeFile.value.content || '',
+        taskIdx,
+        Boolean(e.target.checked)
+      )
+      if (nextContent !== activeFile.value.content) {
+        activeFile.value.content = nextContent
+        triggerSave()
+      }
     }
   }
 

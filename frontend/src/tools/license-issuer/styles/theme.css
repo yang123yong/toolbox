@@ -228,3 +228,20 @@
 :global(html[data-theme="light"]) .empty-result-state h4 {
   color: #1e293b !important;
 }
+
+:global(html[data-theme="light"]) .keygen-info-box {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+:global(html[data-theme="light"]) .k-val {
+  color: #0369a1 !important;
+}
+
+:global(html[data-theme="light"]) .tag-sig {
+  color: #047857 !important;
+}
+
+:global(html[data-theme="light"]) .tag-sig.custom {
+  color: #b45309 !important;
+}

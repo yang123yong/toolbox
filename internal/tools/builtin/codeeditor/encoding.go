@@ -87,53 +87,58 @@ func detectEncodingAndDecode(raw []byte) (content string, detectedEncoding strin
 
 // encodeToTargetEncoding 将标准 UTF-8 内容编码为指定目标编码的字节流
 func encodeToTargetEncoding(content string, targetEncoding string) ([]byte, error) {
-	switch strings.ToUpper(strings.TrimSpace(targetEncoding)) {
-	case EncodingUTF8BOM:
+	norm := strings.ToUpper(strings.TrimSpace(targetEncoding))
+	norm = strings.ReplaceAll(norm, "-", "")
+	norm = strings.ReplaceAll(norm, " ", "")
+
+	switch norm {
+	case "UTF8BOM":
 		buf := append([]byte{0xEF, 0xBB, 0xBF}, []byte(content)...)
 		return buf, nil
 
-	case EncodingGBK, EncodingGB18030:
+	case "GBK", "GB18030":
 		encoder := simplifiedchinese.GB18030.NewEncoder()
 		reader := transform.NewReader(strings.NewReader(content), encoder)
 		encoded, err := io.ReadAll(reader)
 		if err != nil {
-			return nil, fmt.Errorf("转换为 GBK 编码失败: %w", err)
+			return nil, fmt.Errorf("转换为 %s 编码失败: %w", targetEncoding, err)
 		}
 		return encoded, nil
 
-	case EncodingUTF16LE:
+	case "UTF16LE":
 		encoder := unicode.UTF16(unicode.LittleEndian, unicode.UseBOM).NewEncoder()
 		reader := transform.NewReader(strings.NewReader(content), encoder)
 		return io.ReadAll(reader)
 
-	case EncodingUTF16BE:
+	case "UTF16BE":
 		encoder := unicode.UTF16(unicode.BigEndian, unicode.UseBOM).NewEncoder()
 		reader := transform.NewReader(strings.NewReader(content), encoder)
 		return io.ReadAll(reader)
 
-	case EncodingUTF8, "":
+	case "UTF8", "":
 		return []byte(content), nil
 
 	default:
-		return []byte(content), nil
+		return nil, fmt.Errorf("不支持的目标编码格式: %s", targetEncoding)
 	}
 }
 
-// detectLineEnding 检测文本中的主要换行符风格
+// detectLineEnding 统计并检测文本中的主导换行符风格
 func detectLineEnding(data []byte) string {
-	hasCRLF := bytes.Contains(data, []byte("\r\n"))
-	if hasCRLF {
-		return LineEndingCRLF
-	}
-	hasLF := bytes.Contains(data, []byte("\n"))
-	if hasLF {
+	crlfCount := bytes.Count(data, []byte("\r\n"))
+	lfOnlyCount := bytes.Count(data, []byte("\n")) - crlfCount
+	crOnlyCount := bytes.Count(data, []byte("\r")) - crlfCount
+
+	if crlfCount == 0 && lfOnlyCount == 0 && crOnlyCount == 0 {
 		return LineEndingLF
 	}
-	hasCR := bytes.Contains(data, []byte("\r"))
-	if hasCR {
-		return LineEndingCR
+	if crlfCount >= lfOnlyCount && crlfCount >= crOnlyCount && crlfCount > 0 {
+		return LineEndingCRLF
 	}
-	return LineEndingLF
+	if lfOnlyCount >= crOnlyCount && lfOnlyCount > 0 {
+		return LineEndingLF
+	}
+	return LineEndingCR
 }
 
 // applyLineEnding 统一调整文本内容的换行符格式
@@ -153,4 +158,3 @@ func applyLineEnding(content string, targetLineEnding string) string {
 		return normalized
 	}
 }
-

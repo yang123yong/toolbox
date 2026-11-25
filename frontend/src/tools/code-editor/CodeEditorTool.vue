@@ -45,6 +45,7 @@ const {
   setTabEncoding,
   setTabLineEnding,
   setTabLanguage,
+  toggleActiveTabReadOnly,
   checkContextMenuStatus,
   toggleContextMenuRegistration,
 } = editor
@@ -115,7 +116,7 @@ const cm = useCodeMirror({
   },
 })
 
-// 监听活动标签页切换，同步刷新 CodeMirror 文档
+// 监听活动标签页切换，同步刷新 CodeMirror 文档与只读状态
 watch(
   () => activeTabId.value,
   (newId) => {
@@ -123,9 +124,18 @@ watch(
     if (tab) {
       nextTick(() => {
         cm.setDoc(tab.content || '', tab.language)
+        cm.setReadOnly(Boolean(tab.readOnly))
         cm.focus()
       })
     }
+  }
+)
+
+// 监听当前标签页只读属性变化
+watch(
+  () => activeTab.value?.readOnly,
+  (val) => {
+    cm.setReadOnly(Boolean(val))
   }
 )
 
@@ -139,8 +149,9 @@ watch(
   }
 )
 
-// 全局主题监听器
+// 全局主题与事件监听器
 let themeObserver = null
+let offIncomingFile = null
 
 // 全局快捷键调度
 function handleKeyDown(e) {
@@ -277,7 +288,7 @@ onMounted(() => {
   // 6. 监听跨工具即时打开文件通知及 IPC 并发转发文件
   window.addEventListener('toolbox:code-editor-open-file', handleExternalOpenFile)
   if (window.runtime?.EventsOn) {
-    window.runtime.EventsOn('toolbox:incoming-file', (payload) => {
+    offIncomingFile = window.runtime.EventsOn('toolbox:incoming-file', (payload) => {
       if (payload && payload.tool === 'code-editor' && payload.file) {
         openFile(payload.file)
       }
@@ -294,6 +305,10 @@ function handleExternalOpenFile(e) {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
   window.removeEventListener('toolbox:code-editor-open-file', handleExternalOpenFile)
+  if (typeof offIncomingFile === 'function') {
+    offIncomingFile()
+    offIncomingFile = null
+  }
   if (themeObserver) {
     themeObserver.disconnect()
     themeObserver = null
@@ -345,7 +360,7 @@ onUnmounted(() => {
         @redo="cm.triggerRedo"
         @search="handleOpenSearch"
         @toggle-wrap="cm.toggleLineWrap"
-        @toggle-readonly="cm.toggleReadOnly"
+        @toggle-readonly="toggleActiveTabReadOnly"
         @toggle-context-menu="toggleContextMenuRegistration"
       />
 

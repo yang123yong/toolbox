@@ -88,7 +88,8 @@ defineProps({
         <button
           type="button"
           class="action-btn subtle"
-          title="将刚刚签发的授权直接应用到本机测试激活"
+          :disabled="issueResult.signedByCustom"
+          :title="issueResult.signedByCustom ? '自定义私钥签发的结果与客户端内置公钥不匹配，无法激活本机' : '将刚刚签发的授权直接应用到本机测试激活'"
           @click="handleApplyToSelf"
         >
           <IconBase name="sparkle" :size="14" />
@@ -100,7 +101,13 @@ defineProps({
       <div class="json-preview-wrap">
         <div class="preview-header">
           <span class="preview-title">许可证文件代码 (.lic JSON 格式)</span>
-          <span class="tag-sig">Ed25519 数字签名验证通过</span>
+          <span class="tag-sig" :class="{ custom: issueResult.signedByCustom }">
+            {{
+              issueResult.signedByCustom
+                ? '自定义私钥已签名（需配合对应公钥验签）'
+                : '官方内置私钥签名 · 本机可验签'
+            }}
+          </span>
         </div>
         <pre class="json-code-box"><code v-html="highlightedJson"></code></pre>
       </div>

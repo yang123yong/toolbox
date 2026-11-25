@@ -153,3 +153,55 @@ func TestCodeEditor_NonExistentFile(t *testing.T) {
 	}
 }
 
+func TestCodeEditor_SaveAndOpen_UTF16LE_And_UTF8BOM(t *testing.T) {
+	tool := New()
+	tmpDir := t.TempDir()
+
+	// 1. UTF-16 LE（同时验证 "UTF-16LE" 别名和 "UTF-16 LE" 规范名）
+	utf16Path := filepath.Join(tmpDir, "utf16le.txt")
+	savePayload, _ := json.Marshal(Payload{
+		Action:     ActionSaveFile,
+		FilePath:   utf16Path,
+		Content:    "Hello\n世界",
+		Encoding:   "UTF-16LE",
+		LineEnding: LineEndingLF,
+		Create:     true,
+	})
+	if _, err := tool.Run(context.Background(), string(savePayload)); err != nil {
+		t.Fatalf("save UTF-16LE failed: %v", err)
+	}
+	openPayload, _ := json.Marshal(Payload{Action: ActionOpenFile, FilePath: utf16Path})
+	res, err := tool.Run(context.Background(), string(openPayload))
+	if err != nil {
+		t.Fatalf("open UTF-16LE failed: %v", err)
+	}
+	opened := res.(*OpenFileResult)
+	if opened.Encoding != EncodingUTF16LE {
+		t.Errorf("expected encoding %q, got %q", EncodingUTF16LE, opened.Encoding)
+	}
+	if opened.Content != "Hello\n世界" {
+		t.Errorf("content mismatch: got %q", opened.Content)
+	}
+
+	// 2. UTF-8 BOM
+	bomPath := filepath.Join(tmpDir, "bom.txt")
+	bomPayload, _ := json.Marshal(Payload{
+		Action:     ActionSaveFile,
+		FilePath:   bomPath,
+		Content:    "BOM文本",
+		Encoding:   EncodingUTF8BOM,
+		LineEnding: LineEndingCRLF,
+		Create:     true,
+	})
+	if _, err := tool.Run(context.Background(), string(bomPayload)); err != nil {
+		t.Fatalf("save UTF-8 BOM failed: %v", err)
+	}
+	openBom, _ := json.Marshal(Payload{Action: ActionOpenFile, FilePath: bomPath})
+	resBom, err := tool.Run(context.Background(), string(openBom))
+	if err != nil {
+		t.Fatalf("open UTF-8 BOM failed: %v", err)
+	}
+	if resBom.(*OpenFileResult).Encoding != EncodingUTF8BOM {
+		t.Errorf("expected %q, got %q", EncodingUTF8BOM, resBom.(*OpenFileResult).Encoding)
+	}
+}

@@ -38,6 +38,9 @@ const {
 <template>
   <ToolLayout
     :tool="tool"
+    :status="runner.statusText"
+    :status-level="runner.status"
+    :elapsed="runner.elapsed"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"
   >

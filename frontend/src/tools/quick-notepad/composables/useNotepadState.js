@@ -1,6 +1,7 @@
 // 快捷记事本核心树结构、标签页状态流转与本地持久化组合式函数
 import { computed, reactive, watch, onUnmounted, onMounted } from 'vue'
 import { useToolFeedback, errorMessage } from '../../../composables/toolFeedback.js'
+import { loadQuickNotepadPrefs, saveQuickNotepadPrefs } from '../utils/quickNotepadPrefs.js'
 
 // Preserve an unsaved draft while switching tools in this application window.
 let retainedDraft = null
@@ -9,6 +10,7 @@ export function useNotepadState(runner) {
   let firstLoad = true
   const { run, silentRun } = runner
   const feedback = useToolFeedback('quick-notepad')
+  const prefs = loadQuickNotepadPrefs()
   let loaded = false
   let changeVersion = 0
   let savedVersion = 0
@@ -23,12 +25,17 @@ export function useNotepadState(runner) {
     nodes: [], // 所有节点列表
     trash: [], // 回收站节点列表
     searchQuery: '',
-    viewMode: 'edit', // 'edit' | 'split' | 'preview'
+    viewMode: prefs.viewMode, // 'edit' | 'split' | 'preview'
 
     // 拖拽节点 ID
     draggedNodeId: '',
     dragOverNodeId: '',
   })
+
+  watch(
+    () => state.viewMode,
+    (val) => saveQuickNotepadPrefs({ viewMode: val })
+  )
 
   // 选中的文件节点
   const activeFile = computed(() => {
@@ -242,7 +249,21 @@ export function useNotepadState(runner) {
   }
 
   onUnmounted(() => {
-    if (loaded && changeVersion !== savedVersion) retainedDraft = {owner: draftOwner, data: JSON.parse(JSON.stringify({revision: state.revision, nodes: state.nodes, activeId: state.activeId, openTabs: state.openTabs, trash: state.trash}))}
+    if (loaded && changeVersion !== savedVersion) {
+      retainedDraft = {
+        owner: draftOwner,
+        data: JSON.parse(
+          JSON.stringify({
+            revision: state.revision,
+            nodes: state.nodes,
+            activeId: state.activeId,
+            openTabs: state.openTabs,
+            trash: state.trash,
+            viewMode: state.viewMode,
+          })
+        ),
+      }
+    }
     clearTimeout(saveTimer)
     flushSave()
     window.removeEventListener('beforeunload', beforeUnload)
@@ -263,6 +284,18 @@ export function useNotepadState(runner) {
       node.expanded = !node.expanded
       triggerSave()
     }
+  }
+
+  // 一键展开/折叠全部目录
+  function setAllFoldersExpanded(expanded) {
+    let changed = false
+    for (const node of state.nodes) {
+      if (node.type === 'folder' && Boolean(node.expanded) !== Boolean(expanded)) {
+        node.expanded = Boolean(expanded)
+        changed = true
+      }
+    }
+    if (changed) triggerSave()
   }
 
   // 选择笔记文件
@@ -476,6 +509,7 @@ export function useNotepadState(runner) {
     triggerSave,
     flushSave,
     toggleFolder,
+    setAllFoldersExpanded,
     selectFile,
     closeTab,
     closeOtherTabs,

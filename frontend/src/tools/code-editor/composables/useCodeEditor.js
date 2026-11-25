@@ -29,7 +29,9 @@ export function useCodeEditor(runner) {
   const unsavedModal = ref({
     visible: false,
     tab: null,
-    pendingAction: null, // 'close' | 'closeOther' | 'closeAll' | 'reload'
+    pendingAction: null, // 'close' | 'closeOther' | 'closeRight' | 'closeAll' | 'reload'
+    remainingIds: [],
+    keepTabId: '',
   })
 
   // 当前激活标签对象
@@ -183,6 +185,8 @@ export function useCodeEditor(runner) {
       const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
       if (!res) throw new Error('后端未返回文件数据')
 
+      const isBinary = Boolean(res.isBinary)
+      const isReadOnly = Boolean(res.readOnly) || isBinary
       const newId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
       const tab = {
         id: newId,
@@ -195,7 +199,8 @@ export function useCodeEditor(runner) {
         lineEnding: res.lineEnding || 'CRLF',
         size: res.size || 0,
         modTime: res.modTime || '',
-        readOnly: Boolean(res.readOnly),
+        readOnly: isReadOnly,
+        isBinary,
         isDirty: false,
         isNew: false,
         cursor: { line: 1, col: 1, selectedLength: 0 },
@@ -212,7 +217,13 @@ export function useCodeEditor(runner) {
       }
 
       activeTabId.value = newId
-      setStatus(`已成功打开 ${res.name}`)
+      if (isBinary) {
+        setStatus(`检测到二进制文件 ${res.name}，已自动开启只读保护`, 'error')
+      } else if (isReadOnly) {
+        setStatus(`已打开 ${res.name}（只读文件）`)
+      } else {
+        setStatus(`已成功打开 ${res.name}`)
+      }
       return tab
     } catch (err) {
       setStatus(err.message || '打开文件失败', 'error')
@@ -239,6 +250,11 @@ export function useCodeEditor(runner) {
     if (isSaving) return false
     const tab = activeTab.value
     if (!tab) return false
+
+    if (tab.readOnly) {
+      setStatus('当前文件处于只读保护模式，请先切换为“编辑”或使用“另存为”', 'error')
+      return false
+    }
 
     // 如果是新建未保存过文件，触发另存为
     if (tab.isNew || !tab.filePath) {
@@ -317,6 +333,8 @@ export function useCodeEditor(runner) {
       tab.name = baseName
       tab.ext = ext
       tab.isNew = false
+      tab.readOnly = false
+      tab.isBinary = false
       tab.originalContent = tab.content
       tab.isDirty = false
       tab.size = res?.size || tab.content.length
@@ -343,6 +361,8 @@ export function useCodeEditor(runner) {
         visible: true,
         tab,
         pendingAction: 'reload',
+        remainingIds: [],
+        keepTabId: tab.id,
       }
       return
     }
@@ -357,20 +377,46 @@ export function useCodeEditor(runner) {
         })
       )
       const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
+      const isBinary = Boolean(res.isBinary)
       tab.content = res.content || ''
       tab.originalContent = res.content || ''
       tab.encoding = res.encoding || tab.encoding
       tab.lineEnding = res.lineEnding || tab.lineEnding
       tab.size = res.size || 0
       tab.modTime = res.modTime || ''
+      tab.isBinary = isBinary
+      tab.readOnly = Boolean(res.readOnly) || isBinary
       tab.isDirty = false
-      setStatus(`已重载 ${tab.name}`)
+      setStatus(isBinary ? `已重载 ${tab.name}（二进制只读保护）` : `已重载 ${tab.name}`)
     } catch (err) {
       setStatus(err.message || '重载文件失败', 'error')
     }
   }
 
-  // 7. 关闭标签页逻辑
+  // 7. 关闭标签页与批量队列处理
+  function startBatchClose(queueIds, pendingAction, keepTabId = '') {
+    for (let i = 0; i < queueIds.length; i++) {
+      const targetId = queueIds[i]
+      const tab = tabs.value.find((t) => t.id === targetId)
+      if (!tab) continue
+      if (!tab.isDirty) {
+        doCloseTab(targetId)
+        continue
+      }
+      unsavedModal.value = {
+        visible: true,
+        tab,
+        pendingAction,
+        remainingIds: queueIds.slice(i + 1),
+        keepTabId,
+      }
+      return
+    }
+    if (keepTabId && tabs.value.some((t) => t.id === keepTabId)) {
+      activeTabId.value = keepTabId
+    }
+  }
+
   function requestCloseTab(tabId) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab) return
@@ -380,6 +426,8 @@ export function useCodeEditor(runner) {
         visible: true,
         tab,
         pendingAction: 'close',
+        remainingIds: [],
+        keepTabId: '',
       }
       return
     }
@@ -407,58 +455,30 @@ export function useCodeEditor(runner) {
 
   // 8. 关闭其他标签页
   function closeOtherTabs(tabId) {
-    const dirtyOther = tabs.value.find((t) => t.id !== tabId && t.isDirty)
-    if (dirtyOther) {
-      unsavedModal.value = {
-        visible: true,
-        tab: dirtyOther,
-        pendingAction: 'closeOther',
-      }
-      return
-    }
-    tabs.value = tabs.value.filter((t) => t.id === tabId)
-    activeTabId.value = tabId
+    const toClose = tabs.value.filter((t) => t.id !== tabId).map((t) => t.id)
+    startBatchClose(toClose, 'closeOther', tabId)
   }
 
   // 9. 关闭右侧所有标签页
   function closeTabsToRight(tabId) {
     const idx = tabs.value.findIndex((t) => t.id === tabId)
     if (idx === -1) return
-    const rightTabs = tabs.value.slice(idx + 1)
-    const dirtyRight = rightTabs.find((t) => t.isDirty)
-    if (dirtyRight) {
-      unsavedModal.value = {
-        visible: true,
-        tab: dirtyRight,
-        pendingAction: 'closeRight',
-      }
-      return
-    }
-    tabs.value = tabs.value.slice(0, idx + 1)
-    if (!tabs.value.some((t) => t.id === activeTabId.value)) {
-      activeTabId.value = tabId
-    }
+    const toClose = tabs.value.slice(idx + 1).map((t) => t.id)
+    startBatchClose(toClose, 'closeRight', tabId)
   }
 
   // 10. 关闭所有标签页
   function closeAllTabs() {
-    const dirtyTab = tabs.value.find((t) => t.isDirty)
-    if (dirtyTab) {
-      unsavedModal.value = {
-        visible: true,
-        tab: dirtyTab,
-        pendingAction: 'closeAll',
-      }
-      return
-    }
-    tabs.value = []
-    newTab()
+    const toClose = tabs.value.map((t) => t.id)
+    startBatchClose(toClose, 'closeAll', '')
   }
 
   // 处理未保存关闭弹窗选择
   async function handleUnsavedModalChoice(choice) {
-    const { tab, pendingAction } = unsavedModal.value
+    const { tab, pendingAction, remainingIds = [], keepTabId = '' } = unsavedModal.value
     unsavedModal.value.visible = false
+    unsavedModal.value.remainingIds = []
+    unsavedModal.value.keepTabId = ''
     if (!tab) return
 
     if (choice === 'cancel') {
@@ -467,25 +487,33 @@ export function useCodeEditor(runner) {
 
     if (choice === 'save') {
       activeTabId.value = tab.id
+      if (tab.readOnly) {
+        tab.readOnly = false
+      }
       const ok = await saveActiveFile()
-      if (!ok) return // 保存失败则不继续关闭
+      if (!ok) return // 保存失败则中止关闭
     }
 
-    // choice === 'discard' 或保存成功后执行原动作
-    if (pendingAction === 'close') {
-      doCloseTab(tab.id)
-    } else if (pendingAction === 'reload') {
+    if (pendingAction === 'reload') {
       tab.isDirty = false
       await reloadActiveFile()
-    } else if (pendingAction === 'closeOther') {
-      tabs.value = tabs.value.filter((t) => t.id === tab.id || (t.isDirty && t.id !== tab.id))
-      doCloseTab(tab.id)
-    } else if (pendingAction === 'closeAll') {
-      doCloseTab(tab.id)
-      if (tabs.value.length > 0) {
-        closeAllTabs()
-      }
+      return
     }
+
+    doCloseTab(tab.id)
+    if (remainingIds.length > 0) {
+      startBatchClose(remainingIds, pendingAction, keepTabId)
+    } else if (keepTabId && tabs.value.some((t) => t.id === keepTabId)) {
+      activeTabId.value = keepTabId
+    }
+  }
+
+  function toggleActiveTabReadOnly() {
+    const tab = activeTab.value
+    if (!tab) return false
+    tab.readOnly = !tab.readOnly
+    setStatus(tab.readOnly ? '已开启只读保护模式' : '已解除只读限制，允许编辑')
+    return tab.readOnly
   }
 
   // 11. 更新标签文本内容 (由 CodeMirror DocChange 触发)
@@ -578,6 +606,7 @@ export function useCodeEditor(runner) {
     setTabEncoding,
     setTabLineEnding,
     setTabLanguage,
+    toggleActiveTabReadOnly,
     detectLanguageByExt,
     checkContextMenuStatus,
     toggleContextMenuRegistration,

@@ -56,7 +56,7 @@ const emit = defineEmits([
       <IconBase name="folder" :size="14" />
       <span>新建目录</span>
     </div>
-    <div class="menu-item" @click="emit('open-folder')">
+    <div class="menu-item" @click="emit('open-folder', node?.id || '')">
       <IconBase name="folder-open" :size="14" />
       <span>打开文件位置</span>
     </div>

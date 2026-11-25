@@ -158,7 +158,7 @@ const emit = defineEmits([
         :title="isContextMenuRegistered ? '已添加到 Windows 资源管理器右键菜单 (点击可取消注册)' : '一键添加到 Windows 资源管理器右键菜单 (免管理员权限)'"
         @click="emit('toggle-context-menu')"
       >
-        <IconBase :name="isContextMenuRegistered ? 'check' : 'external'" :size="12" />
+        <IconBase :name="isContextMenuRegistered ? 'check' : 'external-link'" :size="12" />
         <span>{{ isContextMenuRegistered ? '已加入右键菜单' : '加入右键菜单' }}</span>
       </button>
     </div>

@@ -20,6 +20,7 @@ type Payload struct {
 	IsPermanent bool   `json:"isPermanent,omitempty"`
 	Tier        string `json:"tier,omitempty"`
 	MaxVersion  string `json:"maxVersion,omitempty"`
+	KeyMode     string `json:"keyMode,omitempty"` // "builtin" | "custom"
 	PrivateKey  string `json:"privateKey,omitempty"`
 	LicContent  string `json:"licContent,omitempty"`
 	FileName    string `json:"fileName,omitempty"`
@@ -33,6 +34,7 @@ type IssueResult struct {
 	ExpireAt        string `json:"expireAt"`
 	IsPermanent     bool   `json:"isPermanent"`
 	Tier            string `json:"tier"`
+	SignedByCustom  bool   `json:"signedByCustom"`
 	RawJSON         string `json:"rawJson"`
 	PayloadBase64   string `json:"payloadBase64"`
 	SignatureBase64 string `json:"signatureBase64"`

@@ -15,10 +15,11 @@ import { html } from '@codemirror/lang-html'
 import { css } from '@codemirror/lang-css'
 import { markdown } from '@codemirror/lang-markdown'
 import { sql } from '@codemirror/lang-sql'
+import { loadCodeEditorPrefs, saveCodeEditorPrefs } from '../utils/codeEditorPrefs.js'
 
 export function useCodeMirror(options = {}) {
   let view = null
-  const isLineWrapping = ref(true)
+  const isLineWrapping = ref(loadCodeEditorPrefs().isLineWrapping)
   const isReadOnly = ref(false)
   const currentLanguage = ref('plaintext')
   const currentTheme = ref('dark')
@@ -246,20 +247,26 @@ export function useCodeMirror(options = {}) {
 
   // 切换自动换行
   function toggleLineWrap() {
-    if (!view) return
     isLineWrapping.value = !isLineWrapping.value
+    saveCodeEditorPrefs({ isLineWrapping: isLineWrapping.value })
+    if (!view) return
     view.dispatch({
       effects: wrapCompartment.reconfigure(isLineWrapping.value ? EditorView.lineWrapping : []),
     })
   }
 
-  // 切换只读模式
-  function toggleReadOnly() {
+  // 同步只读状态
+  function setReadOnly(nextReadOnly) {
+    isReadOnly.value = Boolean(nextReadOnly)
     if (!view) return
-    isReadOnly.value = !isReadOnly.value
     view.dispatch({
       effects: readOnlyCompartment.reconfigure(EditorState.readOnly.of(isReadOnly.value)),
     })
+  }
+
+  // 切换只读模式
+  function toggleReadOnly() {
+    setReadOnly(!isReadOnly.value)
   }
 
   // 执行撤销 (Undo)
@@ -375,6 +382,7 @@ export function useCodeMirror(options = {}) {
     setLanguage,
     setTheme,
     toggleLineWrap,
+    setReadOnly,
     toggleReadOnly,
     triggerUndo,
     triggerRedo,

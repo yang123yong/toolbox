@@ -14,8 +14,8 @@ const emit = defineEmits([
   'change-language',
 ])
 
-// 编码选项列表
-const encodings = ['UTF-8', 'GBK', 'GB18030', 'UTF-16LE', 'UTF-16BE']
+// 编码选项列表（与后端 encoding.go 常量严格一致）
+const encodings = ['UTF-8', 'UTF-8 BOM', 'GBK', 'GB18030', 'UTF-16 LE', 'UTF-16 BE']
 
 // 换行符选项
 const lineEndings = [
@@ -34,9 +34,9 @@ const languages = [
   { label: 'CSS / SCSS / Less', value: 'css' },
   { label: 'Markdown', value: 'markdown' },
   { label: 'SQL', value: 'sql' },
-  { label: 'Go', value: 'go' },
-  { label: 'Shell / Bash', value: 'shell' },
-  { label: 'YAML', value: 'yaml' },
+  { label: 'Go（纯文本）', value: 'go' },
+  { label: 'Shell / Bash（纯文本）', value: 'shell' },
+  { label: 'YAML（纯文本）', value: 'yaml' },
 ]
 
 // 格式化文件大小

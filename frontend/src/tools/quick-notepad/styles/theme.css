@@ -483,3 +483,47 @@ html[data-theme="light"] .template-group .micro-btn:disabled {
   border-color: #e2e8f0 !important;
   opacity: 0.55;
 }
+
+html[data-theme="light"] .notepad-tree-layout .quick-action-btn,
+.notepad-tree-layout.theme-light .quick-action-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html[data-theme="light"] .notepad-tree-layout .quick-action-btn:hover,
+.notepad-tree-layout.theme-light .quick-action-btn:hover {
+  border-color: #0284c7;
+  color: #0284c7;
+  background: #f0f9ff;
+}
+
+html[data-theme="light"] .notepad-tree-layout .search-clear-btn:hover,
+.notepad-tree-layout.theme-light .search-clear-btn:hover {
+  background: #e2e8f0 !important;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .save-state-pill.saved {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+html[data-theme="light"] .save-state-pill.dirty {
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+html[data-theme="light"] .save-state-pill.saving {
+  color: #0369a1;
+  background: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+html[data-theme="light"] .save-state-pill.error {
+  color: #dc2626;
+  background: #fef2f2;
+  border-color: #fecaca;
+}

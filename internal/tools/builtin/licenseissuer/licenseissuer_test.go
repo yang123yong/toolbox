@@ -58,4 +58,44 @@ func TestLicenseIssuer_Run(t *testing.T) {
 	if !ok || keyRes.PublicKey == "" || keyRes.PrivateKey == "" {
 		t.Fatalf("keygen 返回异常: %v", res)
 	}
+
+	// 5. 自定义密钥模式留空私钥应报错，非空应标记 SignedByCustom=true
+	emptyCustomBytes, _ := json.Marshal(Payload{
+		Action:      ActionIssue,
+		Customer:    "CustomUser",
+		IsPermanent: true,
+		KeyMode:     "custom",
+		PrivateKey:  "",
+	})
+	if _, err := tool.Run(context.Background(), string(emptyCustomBytes)); err == nil {
+		t.Fatalf("自定义私钥模式留空私钥应返回错误")
+	}
+
+	customIssueBytes, _ := json.Marshal(Payload{
+		Action:      ActionIssue,
+		Customer:    "CustomUser",
+		IsPermanent: false,
+		Days:        30,
+		KeyMode:     "custom",
+		PrivateKey:  keyRes.PrivateKey,
+	})
+	customRes, err := tool.Run(context.Background(), string(customIssueBytes))
+	if err != nil {
+		t.Fatalf("自定义私钥签发失败: %v", err)
+	}
+	customIssue := customRes.(IssueResult)
+	if !customIssue.SignedByCustom {
+		t.Fatalf("期望 SignedByCustom=true")
+	}
+
+	// 6. 非永久授权 days<=0 应报错
+	invalidDaysBytes, _ := json.Marshal(Payload{
+		Action:      ActionIssue,
+		Customer:    "BadDays",
+		IsPermanent: false,
+		Days:        0,
+	})
+	if _, err := tool.Run(context.Background(), string(invalidDaysBytes)); err == nil {
+		t.Fatalf("非永久授权 days<=0 应返回错误")
+	}
 }

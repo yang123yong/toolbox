@@ -25,13 +25,18 @@ const props = defineProps({
 const { showToast } = useToast()
 
 function copyPublicKey() {
-  props.copy(props.form.builtinPublicKey)
-  showToast('公钥已复制', 'info')
+  if (!props.form.builtinPublicKey) return
+  props.copy(props.form.builtinPublicKey, '内置公钥已复制')
 }
 
 function copyPrivateKey() {
-  props.copy(props.form.builtinPrivateKey)
-  showToast('主私钥已复制', 'info')
+  if (!props.form.builtinPrivateKey) return
+  props.copy(props.form.builtinPrivateKey, '内置主私钥已复制')
+}
+
+function copyKeyValue(value, label) {
+  if (!value) return
+  props.copy(value, `${label}已复制`)
 }
 </script>
 
@@ -88,17 +93,31 @@ function copyPrivateKey() {
         <div class="key-item">
           <div class="key-item-header">
             <span class="ki-label">客户端内置验签公钥：</span>
-            <button type="button" class="copy-mini-btn" @click="copyPublicKey">复制</button>
+            <button
+              v-if="form.builtinPublicKey"
+              type="button"
+              class="copy-mini-btn"
+              @click="copyPublicKey"
+            >
+              复制
+            </button>
           </div>
-          <code class="ki-val monospace">{{ form.builtinPublicKey }}</code>
+          <code class="ki-val monospace">{{ form.builtinPublicKey || '（由桌面端后端运行后自动读取）' }}</code>
         </div>
 
         <div class="key-item">
           <div class="key-item-header">
             <span class="ki-label">官方签发主私钥 (自动使用)：</span>
-            <button type="button" class="copy-mini-btn" @click="copyPrivateKey">复制</button>
+            <button
+              v-if="form.builtinPrivateKey"
+              type="button"
+              class="copy-mini-btn"
+              @click="copyPrivateKey"
+            >
+              复制
+            </button>
           </div>
-          <code class="ki-val monospace highlight-val">{{ form.builtinPrivateKey }}</code>
+          <code class="ki-val monospace highlight-val">{{ form.builtinPrivateKey || '（由桌面端后端运行后自动读取）' }}</code>
         </div>
       </div>
 
@@ -122,11 +141,29 @@ function copyPrivateKey() {
         <div v-if="keygenResult" class="keygen-info-box">
           <div class="keygen-title">新生成的 Ed25519 密钥对：</div>
           <div class="key-field">
-            <span class="k-label">公钥 (需替换客户端程序常量)：</span>
+            <div class="key-item-header">
+              <span class="k-label">公钥 (需替换客户端程序常量)：</span>
+              <button
+                type="button"
+                class="copy-mini-btn"
+                @click="copyKeyValue(keygenResult.publicKey, '新公钥')"
+              >
+                复制公钥
+              </button>
+            </div>
             <code class="k-val">{{ keygenResult.publicKey }}</code>
           </div>
           <div class="key-field">
-            <span class="k-label">私钥 (管理员签发凭证用)：</span>
+            <div class="key-item-header">
+              <span class="k-label">私钥 (管理员签发凭证用)：</span>
+              <button
+                type="button"
+                class="copy-mini-btn"
+                @click="copyKeyValue(keygenResult.privateKey, '新私钥')"
+              >
+                复制私钥
+              </button>
+            </div>
             <code class="k-val">{{ keygenResult.privateKey }}</code>
           </div>
         </div>

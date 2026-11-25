@@ -3,8 +3,9 @@ package licenseissuer
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
-	"math/rand"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,14 @@ import (
 
 	"toolbox/internal/license"
 )
+
+func nextLicenseRandSuffix() int64 {
+	n, err := rand.Int(rand.Reader, big.NewInt(9000))
+	if err != nil {
+		return time.Now().UnixNano()%9000 + 1000
+	}
+	return n.Int64() + 1000
+}
 
 func handleIssue(p *Payload) (any, error) {
 	customer := strings.TrimSpace(p.Customer)
@@ -36,17 +45,20 @@ func handleIssue(p *Payload) (any, error) {
 		maxVersion = "*"
 	}
 
+	privKey := strings.TrimSpace(p.PrivateKey)
+	if p.KeyMode == "custom" && privKey == "" {
+		return nil, fmt.Errorf("自定义私钥模式下私钥不能为空，请填写或生成新密钥对")
+	}
+
 	now := time.Now()
-	rnd := rand.New(rand.NewSource(time.Now().UnixNano()))
-	licenseID := fmt.Sprintf("LIC-%s-%04d", now.Format("20060102"), rnd.Intn(9000)+1000)
+	licenseID := fmt.Sprintf("LIC-%s-%04d", now.Format("20060102"), nextLicenseRandSuffix())
 
 	expireAtStr := "permanent"
 	if !p.IsPermanent {
-		days := p.Days
-		if days <= 0 {
-			days = 365
+		if p.Days <= 0 {
+			return nil, fmt.Errorf("指定有限天数时，有效天数必须大于 0")
 		}
-		expireAtStr = now.AddDate(0, 0, days).Format(time.RFC3339)
+		expireAtStr = now.AddDate(0, 0, p.Days).Format(time.RFC3339)
 	}
 
 	licData := license.LicenseData{
@@ -60,10 +72,12 @@ func handleIssue(p *Payload) (any, error) {
 		MaxVersion:  maxVersion,
 	}
 
-	fileObj, rawJSON, err := license.SignLicense(p.PrivateKey, licData)
+	fileObj, rawJSON, err := license.SignLicense(privKey, licData)
 	if err != nil {
 		return nil, fmt.Errorf("生成签名许可证失败: %w", err)
 	}
+
+	signedByCustom := p.KeyMode == "custom" || (privKey != "" && privKey != license.BuiltinPrivateKeyBase64)
 
 	return IssueResult{
 		LicenseID:       licenseID,
@@ -73,6 +87,7 @@ func handleIssue(p *Payload) (any, error) {
 		ExpireAt:        licData.ExpireAt,
 		IsPermanent:     licData.IsPermanent,
 		Tier:            licData.Tier,
+		SignedByCustom:  signedByCustom,
 		RawJSON:         rawJSON,
 		PayloadBase64:   fileObj.Payload,
 		SignatureBase64: fileObj.Signature,
