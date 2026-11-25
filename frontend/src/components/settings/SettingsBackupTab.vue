@@ -9,6 +9,7 @@ const {
   isExporting,
   isImporting,
   getAssetSummary,
+  getAssetSummaryAsync,
   exportBackup,
   inspectBackupFile,
   decryptBackupData,
@@ -29,8 +30,11 @@ const summary = ref({
   favoritesCount: 0,
 })
 
-function refreshSummary() {
+async function refreshSummary() {
   summary.value = getAssetSummary()
+  if (typeof getAssetSummaryAsync === 'function') {
+    summary.value = await getAssetSummaryAsync()
+  }
 }
 
 onMounted(() => {

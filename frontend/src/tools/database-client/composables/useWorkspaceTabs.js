@@ -1,5 +1,58 @@
 // useWorkspaceTabs.js: 数据库客户端工作区多标签页生命周期、切换滚动与右键菜单管理
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
+import { writeStorage } from '../../../utils/storage.js'
+
+const STORAGE_KEY_PAGE_SIZE = 'toolbox_db_table_page_size'
+const STORAGE_KEY_SQL_DRAFTS = 'toolbox_db_sql_drafts_v1'
+const MAX_SQL_DRAFTS = 20
+
+function readSavedPageSize() {
+  try {
+    const raw = globalThis.localStorage?.getItem(STORAGE_KEY_PAGE_SIZE)
+    const parsed = Number(raw)
+    if (Number.isFinite(parsed) && parsed >= 10 && parsed <= 2000) {
+      return parsed
+    }
+  } catch {}
+  return 50
+}
+
+function readAllSqlDrafts() {
+  try {
+    const raw = globalThis.localStorage?.getItem(STORAGE_KEY_SQL_DRAFTS)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed
+      }
+    }
+  } catch {}
+  return {}
+}
+
+function readSqlDraft(connId) {
+  if (!connId) return ''
+  const drafts = readAllSqlDrafts()
+  return typeof drafts[connId] === 'string' ? drafts[connId] : ''
+}
+
+function persistSqlDraft(connId, sqlText) {
+  if (!connId || typeof sqlText !== 'string') return
+  try {
+    if (!globalThis.localStorage) return
+    const drafts = readAllSqlDrafts()
+    const trimmed = sqlText.length > 262144 ? sqlText.slice(0, 262144) : sqlText
+    if (drafts[connId] === trimmed) return
+    delete drafts[connId]
+    drafts[connId] = trimmed
+    const keys = Object.keys(drafts)
+    while (keys.length > MAX_SQL_DRAFTS) {
+      const oldest = keys.shift()
+      if (oldest) delete drafts[oldest]
+    }
+    writeStorage('database-client', STORAGE_KEY_SQL_DRAFTS, JSON.stringify(drafts), { allowSQLiteOnlyOnQuota: true })
+  } catch {}
+}
 
 export function useWorkspaceTabs({
   tabsListRef: externalTabsListRef,
@@ -117,7 +170,7 @@ export function useWorkspaceTabs({
       table: tableName,
       loading: false,
       page: 1,
-      pageSize: 50,
+      pageSize: readSavedPageSize(),
       sortCol: '',
       sortDir: 'ASC',
       filter: '',
@@ -234,7 +287,7 @@ export function useWorkspaceTabs({
       type: 'sql-console',
       title: customTitle || `查询 [${conn.name}] #${count}`,
       database: dbName || conn.database || '',
-      sqlText: initialSql || 'SELECT 1;',
+      sqlText: initialSql || readSqlDraft(conn.id) || 'SELECT 1;',
       loading: false,
       result: null,
       history: [],
@@ -332,6 +385,29 @@ export function useWorkspaceTabs({
         closeTabContextMenu()
       }
     }
+  }
+
+  let draftSaveTimer = null
+  watch(
+    () => (currentTab.value?.type === 'sql-console' ? { id: currentTab.value.connId, sql: currentTab.value.sqlText } : null),
+    (next) => {
+      if (!next || !next.id) return
+      if (draftSaveTimer) clearTimeout(draftSaveTimer)
+      draftSaveTimer = setTimeout(() => {
+        persistSqlDraft(next.id, next.sql)
+      }, 400)
+    },
+  )
+  if (getCurrentInstance() && typeof onUnmounted === 'function') {
+    onUnmounted(() => {
+      if (draftSaveTimer) {
+        clearTimeout(draftSaveTimer)
+        draftSaveTimer = null
+      }
+      if (currentTab.value?.type === 'sql-console' && currentTab.value.connId) {
+        persistSqlDraft(currentTab.value.connId, currentTab.value.sqlText)
+      }
+    })
   }
 
   return {

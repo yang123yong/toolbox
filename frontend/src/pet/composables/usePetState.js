@@ -12,6 +12,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { PetAnimationManager } from '../animation/PetAnimationManager.js'
 import { PetActionScheduler } from '../animation/PetActionScheduler.js'
 import { ANIMATION_STATES, MOOD_STATES, EXPRESSION_STICKERS, getActionConfig } from '../config/petConfig.js'
+import { readKVFromSQLite, syncKVToSQLite } from '../../utils/sqliteStore.js'
 
 export function usePetState({ personality = ref('discovering') } = {}) {
   const animManager = new PetAnimationManager({ autoPreload: false })
@@ -85,11 +86,13 @@ export function usePetState({ personality = ref('discovering') } = {}) {
   }
 
   /**
-   * 保存桌面位置到本地存储
+   * 保存桌面位置到本地存储与 toolbox.db
    */
   function savePosition(x, y) {
     try {
-      localStorage.setItem('yhy_pet_desktop_pos', JSON.stringify({ x, y, timestamp: Date.now() }))
+      const serialized = JSON.stringify({ x, y, timestamp: Date.now() })
+      localStorage.setItem('yhy_pet_desktop_pos', serialized)
+      syncKVToSQLite('yhy_pet_desktop_pos', serialized)
     } catch (e) {}
   }
 
@@ -99,8 +102,12 @@ export function usePetState({ personality = ref('discovering') } = {}) {
   async function loadAndApplyPosition() {
     let saved = null
     try {
-      const raw = localStorage.getItem('yhy_pet_desktop_pos')
-      if (raw) saved = JSON.parse(raw)
+      const dbRaw = await readKVFromSQLite('yhy_pet_desktop_pos')
+      const raw = dbRaw || localStorage.getItem('yhy_pet_desktop_pos')
+      if (raw) {
+        saved = JSON.parse(raw)
+        if (dbRaw) localStorage.setItem('yhy_pet_desktop_pos', dbRaw)
+      }
     } catch (e) {}
 
     let workArea = null

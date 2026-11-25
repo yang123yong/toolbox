@@ -104,7 +104,7 @@ export function useRequestExecutor({
         if (!Array.isArray(activeProject.value.history)) {
           activeProject.value.history = []
         }
-        activeProject.value.history.unshift({
+        const historyItem = {
           id: 'hist_' + Date.now(),
           projectId: activeProject.value.id,
           method: currentReq.method,
@@ -113,13 +113,22 @@ export function useRequestExecutor({
           statusCode: res.statusCode,
           success: res.success,
           durationMs: res.timing?.totalDurationMs || 0,
+          createdAtMs: Date.now(),
           timestamp: new Date().toLocaleTimeString(),
           snapshot: snap,
-        })
-        if (activeProject.value.history.length > 50) {
-          activeProject.value.history = activeProject.value.history.slice(0, 50)
         }
-        saveToStorage()
+        activeProject.value.history.unshift(historyItem)
+        if (activeProject.value.history.length > 200) {
+          activeProject.value.history = activeProject.value.history.slice(0, 200)
+        }
+        const api = globalThis.window?.go?.main?.App
+        if (api?.AppendToolHistory) {
+          Promise.resolve(
+            api.AppendToolHistory('http_history:' + activeProject.value.id, historyItem.id, JSON.stringify(historyItem), 200),
+          ).catch(() => {})
+        } else {
+          saveToStorage()
+        }
       }
     }
   }
@@ -168,7 +177,12 @@ export function useRequestExecutor({
   function clearHistory() {
     if (activeProject.value) {
       activeProject.value.history = []
-      saveToStorage()
+      const api = globalThis.window?.go?.main?.App
+      if (api?.ClearToolHistory) {
+        Promise.resolve(api.ClearToolHistory('http_history:' + activeProject.value.id)).catch(() => {})
+      } else {
+        saveToStorage()
+      }
       showToast('已清空当前项目的历史记录', 'success')
     }
   }

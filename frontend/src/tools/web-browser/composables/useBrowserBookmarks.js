@@ -1,6 +1,6 @@
 import { writeStorage } from '../../../utils/storage.js'
 // useBrowserBookmarks.js 提供内嵌浏览器的书签持久化、增删改查及默认书签重置
-import { reactive } from 'vue'
+import { getCurrentInstance, onMounted, onUnmounted, reactive } from 'vue'
 
 export const DEFAULT_BOOKMARKS = [
   { name: '必应搜索', url: 'https://cn.bing.com/', icon: '🔍' },
@@ -72,6 +72,14 @@ export function useBrowserBookmarks() {
     try {
       writeStorage('web-browser', STORAGE_KEY_BOOKMARKS, JSON.stringify(bookmarkState.bookmarks))
     } catch (e) {}
+  }
+
+  if (getCurrentInstance() && typeof window !== 'undefined') {
+    const reloadBookmarks = () => {
+      bookmarkState.bookmarks = loadBookmarks()
+    }
+    onMounted(() => window.addEventListener('toolbox:data-restored', reloadBookmarks))
+    onUnmounted(() => window.removeEventListener('toolbox:data-restored', reloadBookmarks))
   }
 
   return {

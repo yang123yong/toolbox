@@ -3,11 +3,14 @@
 import { onMounted, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
+import { reloadPreferences } from '@/composables/usePreferences.js'
+import { bootstrapSQLiteStore } from '@/utils/sqliteStore.js'
 
 const { showToast } = useToast()
 
 const loading = ref(false)
 const saving = ref(false)
+const compacting = ref(false)
 const info = ref({
   currentDir: '',
   defaultDir: '',
@@ -16,6 +19,15 @@ const info = ref({
   fileCount: 0,
   freeSpace: '未知',
 })
+const dbStats = ref({
+  dbPath: '',
+  dbSizeBytes: 0,
+  dbSizeText: '0 B',
+  kvCount: 0,
+  historyCount: 0,
+  secureProfileCount: 0,
+  journalMode: 'wal',
+})
 
 const targetPath = ref('')
 const migrateData = ref(true)
@@ -23,17 +35,41 @@ const migrateData = ref(true)
 async function loadStorageInfo() {
   loading.value = true
   try {
-    if (window?.go?.main?.App?.GetStorageInfo) {
-      const data = await window.go.main.App.GetStorageInfo()
+    const appApi = window?.go?.main?.App
+    if (appApi?.GetStorageInfo) {
+      const [data, stats] = await Promise.all([
+        appApi.GetStorageInfo(),
+        appApi.GetDBStats ? appApi.GetDBStats().catch(() => null) : Promise.resolve(null),
+      ])
       if (data) {
         info.value = data
         targetPath.value = data.currentDir || ''
+      }
+      if (stats) {
+        dbStats.value = stats
       }
     }
   } catch (err) {
     showToast(`获取存储信息失败: ${err?.message || err}`, 'error')
   } finally {
     loading.value = false
+  }
+}
+
+async function handleCompactDB() {
+  if (compacting.value) return
+  compacting.value = true
+  try {
+    if (window?.go?.main?.App?.CompactConfigDB) {
+      const stats = await window.go.main.App.CompactConfigDB()
+      if (stats) dbStats.value = stats
+      await loadStorageInfo()
+      showToast('配置数据库已完成 WAL 落盘与空间整理', 'success')
+    }
+  } catch (err) {
+    showToast(`整理数据库失败: ${err?.message || err}`, 'error')
+  } finally {
+    compacting.value = false
   }
 }
 
@@ -67,6 +103,9 @@ async function handleApply() {
   try {
     if (window?.go?.main?.App?.SetStorageDir) {
       await window.go.main.App.SetStorageDir(path, migrateData.value)
+      await bootstrapSQLiteStore({ force: true, clearMissing: !migrateData.value })
+      reloadPreferences()
+      window.dispatchEvent(new CustomEvent('toolbox:data-restored', { detail: { mode: 'overwrite', modules: [] } }))
       showToast(
         migrateData.value
           ? '数据存储路径已更新，原有数据已完整迁移！'
@@ -89,6 +128,9 @@ async function handleResetDefault() {
   try {
     if (window?.go?.main?.App?.ResetStorageDir) {
       await window.go.main.App.ResetStorageDir(migrateData.value)
+      await bootstrapSQLiteStore({ force: true, clearMissing: !migrateData.value })
+      reloadPreferences()
+      window.dispatchEvent(new CustomEvent('toolbox:data-restored', { detail: { mode: 'overwrite', modules: [] } }))
       showToast(
         migrateData.value
           ? '已恢复为默认存储路径，数据已回迁！'
@@ -193,6 +235,26 @@ onMounted(() => {
             <span class="storage-stat-val">{{ info.freeSpace }}</span>
           </div>
         </div>
+
+        <!-- 统一 SQLite 配置库诊断条 -->
+        <div v-if="dbStats.dbPath || dbStats.kvCount || dbStats.historyCount || dbStats.secureProfileCount" class="storage-db-strip">
+          <div class="storage-db-meta">
+            <span class="storage-db-badge">toolbox.db · {{ (dbStats.journalMode || 'wal').toUpperCase() }}</span>
+            <span class="storage-db-detail">
+              配置项 {{ dbStats.kvCount }} 个 · 历史记录 {{ dbStats.historyCount }} 条 · 加密凭据 {{ dbStats.secureProfileCount || 0 }} 组 · 占用 {{ dbStats.dbSizeText }}
+            </span>
+          </div>
+          <button
+            class="storage-action-btn"
+            type="button"
+            :disabled="compacting || saving"
+            title="执行 WAL 落盘检查点并压缩清理碎片"
+            @click="handleCompactDB"
+          >
+            <IconBase name="refresh" :size="12" />
+            <span>{{ compacting ? '整理中...' : '整理数据库' }}</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -266,9 +328,9 @@ onMounted(() => {
       <div class="storage-tips-content">
         <span class="storage-tips-title">数据安全性与跨盘保护说明</span>
         <span>
-          • 随手记 / 笔记本的全部树状文章与草稿均存放于此目录，切换路径支持全自动原子复制。<br />
-          • SSH 远程主机、数据库连接凭据等使用 Windows DPAPI 加密保护，请在更换电脑前使用「数据备份」功能导出。<br />
-          • 禁止选择磁盘根目录（如 C:\）或 Windows 系统敏感文件夹，以保护系统稳定性。
+          • 全局偏好、工具状态与 SQL/HTTP 历史统一持久于 <code>toolbox.db</code>（SQLite WAL 模式，跨窗口并发安全且支持自定义路径迁移）。<br />
+          • SSH 远程主机、数据库连接凭据等使用系统级加密保护（Windows DPAPI / Linux AES-256-GCM），跨设备迁移请使用「数据备份」导出。<br />
+          • 禁止选择磁盘根目录（如 C:\ 或 /）或系统敏感目录，以保护系统稳定性。
         </span>
       </div>
     </div>

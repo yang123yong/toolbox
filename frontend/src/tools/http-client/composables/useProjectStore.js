@@ -1,4 +1,5 @@
 import { writeStorage } from '../../../utils/storage.js'
+import { buildHistoryRows, deleteKVFromSQLite, parseHistoryPage, readKVFromSQLite } from '../../../utils/sqliteStore.js'
 import { computed, ref } from 'vue'
 import {
   createDefaultProject,
@@ -17,6 +18,43 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
   const projectSearchKey = ref('')
 
   let saveTimer = null
+
+  function httpHistoryApi() {
+    const api = globalThis.window?.go?.main?.App
+    return api?.GetToolHistory && api?.ReplaceToolHistory ? api : null
+  }
+
+  function toHistoryRows(projectId, list) {
+    return buildHistoryRows('http_history:' + projectId, list, {
+      limit: 200,
+      timestampField: 'createdAtMs',
+    })
+  }
+
+  async function hydrateProjectsHistoryFromSQLite(projList) {
+    const api = httpHistoryApi()
+    if (!api || !Array.isArray(projList) || projList.length === 0) return
+    let migratedInline = false
+    await Promise.all(
+      projList.map(async (p) => {
+        if (!p?.id) return
+        try {
+          const mod = 'http_history:' + p.id
+          const page = await api.GetToolHistory(mod, '', 200, 0)
+          const parsedRows = parseHistoryPage(page)
+          if (parsedRows.length > 0) {
+            p.history = parsedRows
+          } else if (Array.isArray(p.history) && p.history.length > 0) {
+            await api.ReplaceToolHistory(mod, toHistoryRows(p.id, p.history))
+            migratedInline = true
+          }
+        } catch {}
+      }),
+    )
+    if (migratedInline) {
+      saveToStorage()
+    }
+  }
 
   const activeProject = computed(() => {
     return projects.value.find(p => p.id === activeProjectId.value) || projects.value[0] || null
@@ -78,6 +116,7 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
             })
           }
           localStorage.removeItem(STORAGE_HISTORY_KEY)
+          deleteKVFromSQLite(STORAGE_HISTORY_KEY)
         } catch (e) {
           console.warn('迁移旧历史记录异常:', e)
         }
@@ -91,6 +130,35 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
           selectApiNode(node)
           restoredApi = true
         }
+      }
+      if (!rawProjs) {
+        readKVFromSQLite(STORAGE_PROJECTS_KEY).then((dbRaw) => {
+          if (!dbRaw) return
+          try {
+            const dbProjs = JSON.parse(dbRaw)
+            if (Array.isArray(dbProjs) && dbProjs.length > 0) {
+              projects.value = dbProjs
+              projects.value.forEach((p) => {
+                if (!Array.isArray(p.history)) p.history = []
+              })
+              hydrateProjectsHistoryFromSQLite(projects.value)
+              if (!projects.value.some(p => p.id === activeProjectId.value)) {
+                activeProjectId.value = projects.value[0].id
+              }
+              const savedApiId = localStorage.getItem(STORAGE_ACTIVE_API_KEY)
+              if (savedApiId && findNodeById && selectApiNode) {
+                const n = findNodeById(activeProject.value?.tree || [], savedApiId)
+                if (n && n.type === 'api') {
+                  selectApiNode(n)
+                  return
+                }
+              }
+              if (loadFirstApiNode) loadFirstApiNode()
+            }
+          } catch {}
+        })
+      } else {
+        hydrateProjectsHistoryFromSQLite(projects.value)
       }
       if (!restoredApi && loadFirstApiNode) {
         loadFirstApiNode()
@@ -109,7 +177,10 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
       saveTimer = null
     }
     try {
-      writeStorage('http-client', STORAGE_PROJECTS_KEY, JSON.stringify(projects.value))
+      const serializeProjects = httpHistoryApi()
+        ? projects.value.map(p => ({ ...p, history: [] }))
+        : projects.value
+      writeStorage('http-client', STORAGE_PROJECTS_KEY, JSON.stringify(serializeProjects), { allowSQLiteOnlyOnQuota: true })
       writeStorage('http-client', STORAGE_ACTIVE_PROJ_KEY, activeProjectId.value)
       writeStorage('http-client', STORAGE_VIEW_KEY, currentView.value)
       if (activeApiId) {
@@ -131,10 +202,16 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
   }
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('toolbox:data-restored', () => {
+    window.addEventListener('toolbox:data-restored', async () => {
       try {
-        const raw = localStorage.getItem(STORAGE_PROJECTS_KEY)
-        if (raw) projects.value = JSON.parse(raw)
+        const raw = localStorage.getItem(STORAGE_PROJECTS_KEY) || (await readKVFromSQLite(STORAGE_PROJECTS_KEY))
+        if (raw) {
+          projects.value = JSON.parse(raw)
+          projects.value.forEach((p) => {
+            if (!Array.isArray(p.history)) p.history = []
+          })
+          await hydrateProjectsHistoryFromSQLite(projects.value)
+        }
       } catch (e) {}
     })
   }
@@ -199,6 +276,10 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
           activeProjectId.value = projects.value[0].id
         }
         saveToStorage()
+        const api = httpHistoryApi()
+        if (api?.ClearToolHistory) {
+          Promise.resolve(api.ClearToolHistory('http_history:' + pId)).catch(() => {})
+        }
         showToast('项目已删除', 'info')
       },
     })
@@ -234,6 +315,10 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
         parsed.colorIdx = projects.value.length % PROJECT_GRADIENTS.length
         if (!Array.isArray(parsed.history)) parsed.history = []
         projects.value.push(parsed)
+        const api = httpHistoryApi()
+        if (api && parsed.history.length > 0) {
+          Promise.resolve(api.ReplaceToolHistory('http_history:' + parsed.id, toHistoryRows(parsed.id, parsed.history))).catch(() => {})
+        }
         saveToStorage()
         enterProject(parsed, syncCurrentReqToNode, loadFirstApiNode)
         showToast('项目导入成功！', 'success')

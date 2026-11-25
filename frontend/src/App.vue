@@ -13,9 +13,10 @@ import ShortcutPromptModal from '@/components/ShortcutPromptModal.vue'
 import Pet from '@/pet/components/Pet.vue'
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
-import {usePreferences} from '@/composables/usePreferences.js'
+import {reloadPreferences, usePreferences} from '@/composables/usePreferences.js'
 import {useToast} from '@/composables/useToast.js'
 import {useLicense} from '@/composables/useLicense.js'
+import {bootstrapSQLiteStore, refreshSQLiteSnapshot, syncKVToSQLite} from '@/utils/sqliteStore.js'
 import {CreateDesktopShortcut, GetStartupTool, HasDesktopShortcut} from '@wailsjs/go/main/App'
 import {WindowSetTitle} from '@wailsjs/runtime/runtime'
 
@@ -104,6 +105,7 @@ async function checkDesktopShortcutOnStartup() {
                 }, 800)
             } else {
                 window.localStorage.setItem(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
+                syncKVToSQLite(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
             }
         }
     } catch (e) {
@@ -127,6 +129,7 @@ async function handleConfirmCreateShortcut() {
         showShortcutModal.value = false
         try {
             window.localStorage.setItem(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
+            syncKVToSQLite(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
         } catch (e) {}
     }
 }
@@ -135,6 +138,7 @@ function handleCancelShortcut() {
     showShortcutModal.value = false
     try {
         window.localStorage.setItem(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
+        syncKVToSQLite(STORAGE_KEY_SHORTCUT_PROMPTED, 'true')
     } catch (e) {}
 }
 
@@ -142,6 +146,10 @@ function handleCancelShortcut() {
 // 工具列表由后端注册中心统一下发，前端只负责渲染与检索
 onMounted(async () => {
     try {
+        // 先完成 toolbox.db 初始化与一次性迁移，确保跨窗口与备份迁移后的配置立即可用
+        await bootstrapSQLiteStore()
+        reloadPreferences()
+
         // 1. 优先探测是否为独立窗口启动（GetStartupTool 为毫秒级后端内存变量读取）
         let rawStartup = urlTool
         if (!rawStartup && window?.go?.main?.App?.GetStartupTool) {
@@ -508,14 +516,24 @@ function handleDataRestored() {
     prune(allCatalog.value.map((item) => item.id))
 }
 
+async function handleWindowFocus() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    const { changedKeys } = await refreshSQLiteSnapshot()
+    if (changedKeys.some((k) => k.startsWith('toolbox.preferences.') || k.startsWith('toolbox.nav.'))) {
+        reloadPreferences()
+    }
+}
+
 onMounted(() => {
     window.addEventListener('keydown', onKeydown)
     window.addEventListener('toolbox:data-restored', handleDataRestored)
+    window.addEventListener('focus', handleWindowFocus)
     window.addEventListener('toolbox:open-tool', (e) => { if (e.detail?.id) openTool(e.detail.id) })
 })
 onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown)
     window.removeEventListener('toolbox:data-restored', handleDataRestored)
+    window.removeEventListener('focus', handleWindowFocus)
 })
 </script>
 

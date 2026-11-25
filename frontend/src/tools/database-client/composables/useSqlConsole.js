@@ -1,6 +1,7 @@
 import { writeStorage } from '../../../utils/storage.js'
+import { buildHistoryRows, parseHistoryPage } from '../../../utils/sqliteStore.js'
 // 业务逻辑组合式函数：负责 SQL 脚本执行与中断调度、执行历史本地管理、词法单句解析切分与 EXPLAIN 性能诊断
-import { ref, reactive, computed, markRaw } from 'vue'
+import { ref, reactive, computed, markRaw, getCurrentInstance, onMounted, onUnmounted } from 'vue'
 import { formatSqlDateTimeString } from './useTableData.js'
 
 export function useSqlConsole({ silentRun, showToast, copy, getConnectionById, currentTab, exportDataAs }) {
@@ -154,34 +155,87 @@ function updateSelectedSql(tab) {
 // 2. SQL 执行历史记录持久化与抽屉控制 (Query History)
 // ------------------------------------------
 const STORAGE_KEY_SQL_HISTORY = 'toolbox_db_sql_history'
+const SQL_HISTORY_MODULE = 'sql_history'
+const SQL_HISTORY_LIMIT = 500
 const globalSqlHistory = ref([])
 const showSqlHistoryDrawer = ref(false)
 const sqlHistoryKeyword = ref('')
 
-function loadSqlHistory() {
+function appHistoryApi() {
+  return globalThis.window?.go?.main?.App || null
+}
+
+function loadSqlHistoryFromLocal() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_SQL_HISTORY)
-    if (raw) globalSqlHistory.value = JSON.parse(raw)
+    if (raw) return JSON.parse(raw)
+  } catch (e) {}
+  return []
+}
+
+async function loadSqlHistory() {
+  const localList = loadSqlHistoryFromLocal()
+  globalSqlHistory.value = Array.isArray(localList) ? localList : []
+
+  const api = appHistoryApi()
+  if (!api?.GetToolHistory) return
+  try {
+    const page = await api.GetToolHistory(SQL_HISTORY_MODULE, '', SQL_HISTORY_LIMIT, 0)
+    const parsedRows = parseHistoryPage(page, { attachDbId: true })
+    if (parsedRows.length > 0) {
+      globalSqlHistory.value = parsedRows
+    } else if (globalSqlHistory.value.length > 0 && api.ReplaceToolHistory) {
+      const migrationRows = buildHistoryRows(SQL_HISTORY_MODULE, globalSqlHistory.value, {
+        limit: SQL_HISTORY_LIMIT,
+        timestampField: 'timestamp',
+      })
+      await api.ReplaceToolHistory(SQL_HISTORY_MODULE, migrationRows)
+    }
   } catch (e) {
-    globalSqlHistory.value = []
+    console.warn('读取 SQLite SQL 历史失败，使用本地缓存:', e)
   }
 }
 
-function saveSqlHistory() {
+function saveSqlHistoryLocalCache() {
   try {
     writeStorage('database-client', STORAGE_KEY_SQL_HISTORY, JSON.stringify(globalSqlHistory.value.slice(0, 100)))
   } catch (e) {}
 }
 
+function saveSqlHistory() {
+  saveSqlHistoryLocalCache()
+  const api = appHistoryApi()
+  if (api?.ReplaceToolHistory) {
+    const rows = buildHistoryRows(SQL_HISTORY_MODULE, globalSqlHistory.value, {
+      limit: SQL_HISTORY_LIMIT,
+      timestampField: 'timestamp',
+      stripDbId: true,
+    })
+    Promise.resolve(api.ReplaceToolHistory(SQL_HISTORY_MODULE, rows)).catch((e) =>
+      console.warn('同步 SQL 历史到 SQLite 失败:', e),
+    )
+  }
+}
+
 function clearSqlHistory() {
   globalSqlHistory.value = []
-  saveSqlHistory()
+  saveSqlHistoryLocalCache()
+  const api = appHistoryApi()
+  if (api?.ClearToolHistory) {
+    Promise.resolve(api.ClearToolHistory(SQL_HISTORY_MODULE)).catch(() => {})
+  }
   showToast('已清空所有 SQL 执行历史', 'info')
 }
 
 function removeSqlHistoryItem(idx) {
-  globalSqlHistory.value.splice(idx, 1)
-  saveSqlHistory()
+  const [removed] = globalSqlHistory.value.splice(idx, 1)
+  saveSqlHistoryLocalCache()
+  const api = appHistoryApi()
+  if (removed?._dbId && api?.DeleteToolHistoryItem) {
+    Promise.resolve(api.DeleteToolHistoryItem(SQL_HISTORY_MODULE, removed._dbId)).catch(() => {})
+  } else {
+    saveSqlHistory()
+  }
 }
 
 function applySqlHistory(sql, mode = 'replace') {
@@ -431,9 +485,22 @@ async function executeSql(tab) {
     tab.history.unshift(historyItem)
     if (tab.history.length > 30) tab.history.pop()
 
-    // 加入全局持久化历史
+    // 加入全局持久化历史（SQLite 单行追加，避免大 JSON 重复序列化重写）
     globalSqlHistory.value.unshift(historyItem)
-    saveSqlHistory()
+    if (globalSqlHistory.value.length > SQL_HISTORY_LIMIT) {
+      globalSqlHistory.value.length = SQL_HISTORY_LIMIT
+    }
+    saveSqlHistoryLocalCache()
+    const api = appHistoryApi()
+    if (api?.AppendToolHistory) {
+      Promise.resolve(
+        api.AppendToolHistory(SQL_HISTORY_MODULE, historyItem.id, JSON.stringify(historyItem), SQL_HISTORY_LIMIT),
+      )
+        .then((dbId) => {
+          if (dbId) historyItem._dbId = dbId
+        })
+        .catch(() => {})
+    }
 
     if (res?.error) {
       showToast(`执行报错: ${res.error}`, 'error')
@@ -592,6 +659,18 @@ function closeAllDropdowns() {
   activeQueryResultInsertDropdownTabId.value = '';
   activeColVisibilityTabId.value = '';
 }
+
+  if (getCurrentInstance() && typeof window !== 'undefined') {
+    const handleDataRestored = () => {
+      loadSqlHistory()
+    }
+    onMounted(() => {
+      window.addEventListener('toolbox:data-restored', handleDataRestored)
+    })
+    onUnmounted(() => {
+      window.removeEventListener('toolbox:data-restored', handleDataRestored)
+    })
+  }
 
   return {
     closeAllDropdowns,

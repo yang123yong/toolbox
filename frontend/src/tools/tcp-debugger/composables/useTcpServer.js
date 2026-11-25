@@ -1,5 +1,6 @@
 // useTcpServer.js: TCP 服务端响应式状态、服务启停监听、多客户端会话推送与连接剔除
 import { reactive, ref, watch } from 'vue'
+import { writeStorage } from '../../../utils/storage.js'
 
 const STORAGE_KEY_SERVER_HOST = 'toolbox_tcp_server_host'
 const STORAGE_KEY_SERVER_PORT = 'toolbox_tcp_server_port'
@@ -44,7 +45,7 @@ export function useTcpServer({ run, runner, applyStatus, triggerQuickSync }) {
       const p = Number(val)
       if (p > 0 && p <= 65535) {
         try {
-          localStorage.setItem(STORAGE_KEY_SERVER_PORT, String(p))
+          writeStorage('tcp-debugger', STORAGE_KEY_SERVER_PORT, String(p))
         } catch (e) {}
       }
     }
@@ -55,7 +56,7 @@ export function useTcpServer({ run, runner, applyStatus, triggerQuickSync }) {
     (val) => {
       if (val) {
         try {
-          localStorage.setItem(STORAGE_KEY_SERVER_HOST, String(val))
+          writeStorage('tcp-debugger', STORAGE_KEY_SERVER_HOST, String(val))
         } catch (e) {}
       }
     }

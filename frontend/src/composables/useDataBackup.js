@@ -3,6 +3,7 @@
 import { ref } from 'vue'
 import { reloadPreferences } from './usePreferences.js'
 import { readProfiles, saveProfiles, stripCredentials, SECURE_KEYS } from '../utils/secureProfiles.js'
+import { buildHistoryRows, deleteKVFromSQLite, parseHistoryPage, readKVFromSQLite, syncKVToSQLite } from '../utils/sqliteStore.js'
 import {useToolFeedback} from './toolFeedback.js'
 
 // 本地存储键名定义映射
@@ -10,7 +11,7 @@ export const STORAGE_KEYS = {
   // SSH 客户端
   SSH_HOSTS: 'toolbox.ssh.hosts_v1',
   SSH_SNIPPETS: 'toolbox.ssh.snippets',
-  SSH_COLLAPSED_GROUPS: 'toolbox.ssh.collapsed_groups',
+  SSH_COLLAPSED_GROUPS: 'toolbox.ssh.collapsed_groups_v1',
 
   // 数据库客户端
   DB_BOOKMARKS: 'toolbox_database_bookmarks',
@@ -253,6 +254,17 @@ export function useDataBackup() {
     }
   }
 
+  async function getAssetSummaryAsync() {
+    const summary = getAssetSummary()
+    if (!summary.httpProjects) {
+      try {
+        const dbHttp = await readKVFromSQLite(STORAGE_KEYS.HTTP_PROJECTS)
+        if (dbHttp) summary.httpProjects = JSON.parse(dbHttp).length || 0
+      } catch {}
+    }
+    return summary
+  }
+
   // 收集所选模块的数据
   async function collectModulesData(selectedModuleIds = [], includeCredentials = false) {
     const data = {}
@@ -260,18 +272,29 @@ export function useDataBackup() {
 
     // 1. SSH
     if (modulesSet.has('ssh')) {
+      const rawCollapsedGroups =
+        localStorage.getItem(STORAGE_KEYS.SSH_COLLAPSED_GROUPS) ||
+        localStorage.getItem('toolbox.ssh.collapsed_groups')
       data.ssh = {
         hosts: await readProfiles(STORAGE_KEYS.SSH_HOSTS),
         snippets: safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_SNIPPETS), []),
-        collapsedGroups: safeJsonParse(localStorage.getItem(STORAGE_KEYS.SSH_COLLAPSED_GROUPS), []),
+        collapsedGroups: safeJsonParse(rawCollapsedGroups, []),
       }
     }
 
     // 2. Database
     if (modulesSet.has('database')) {
+      let sqlHistory = safeJsonParse(localStorage.getItem(STORAGE_KEYS.DB_SQL_HISTORY), [])
+      try {
+        if (desktop()?.GetToolHistory) {
+          const page = await desktop().GetToolHistory('sql_history', '', 500, 0)
+          const parsed = parseHistoryPage(page)
+          if (parsed.length > 0) sqlHistory = parsed
+        }
+      } catch (e) {}
       data.database = {
         bookmarks: await readProfiles(STORAGE_KEYS.DB_BOOKMARKS),
-        sqlHistory: safeJsonParse(localStorage.getItem(STORAGE_KEYS.DB_SQL_HISTORY), []),
+        sqlHistory,
       }
     }
 
@@ -284,8 +307,22 @@ export function useDataBackup() {
 
     // 4. HTTP Client
     if (modulesSet.has('httpClient')) {
+      const rawHttpProjs = localStorage.getItem(STORAGE_KEYS.HTTP_PROJECTS) || (await readKVFromSQLite(STORAGE_KEYS.HTTP_PROJECTS))
+      const projects = safeJsonParse(rawHttpProjs, [])
+      try {
+        if (Array.isArray(projects) && desktop()?.GetToolHistory) {
+          await Promise.all(
+            projects.map(async (p) => {
+              if (!p?.id || (Array.isArray(p.history) && p.history.length > 0)) return
+              const page = await desktop().GetToolHistory('http_history:' + p.id, '', 200, 0)
+              const parsed = parseHistoryPage(page)
+              if (parsed.length > 0) p.history = parsed
+            }),
+          )
+        }
+      } catch (e) {}
       data.httpClient = {
-        projects: safeJsonParse(localStorage.getItem(STORAGE_KEYS.HTTP_PROJECTS), []),
+        projects,
         history: safeJsonParse(localStorage.getItem(STORAGE_KEYS.HTTP_HISTORY), []),
       }
     }
@@ -622,13 +659,55 @@ export function useDataBackup() {
           appliedProfiles.push(key)
           await saveProfiles('settings', key, JSON.parse(values.get(key)))
         } else {
-          localStorage.setItem(key, values.get(key))
+          const val = values.get(key)
+          if (key === STORAGE_KEYS.DB_SQL_HISTORY && desktop()?.ReplaceToolHistory) {
+            try { localStorage.setItem(key, val) } catch {}
+            const list = safeJsonParse(val, [])
+            const rows = buildHistoryRows('sql_history', list, { limit: 500, timestampField: 'timestamp' })
+            await desktop().ReplaceToolHistory('sql_history', rows)
+          } else {
+            let storeVal = val
+            if (key === STORAGE_KEYS.HTTP_PROJECTS && desktop()?.ReplaceToolHistory) {
+              const restoredProjs = safeJsonParse(val, [])
+              if (Array.isArray(restoredProjs)) {
+                await Promise.all(
+                  restoredProjs.map(async (proj) => {
+                    if (!proj?.id) return
+                    const rows = buildHistoryRows('http_history:' + proj.id, proj.history, {
+                      limit: 200,
+                      timestampField: 'createdAtMs',
+                    })
+                    await desktop().ReplaceToolHistory('http_history:' + proj.id, rows)
+                  }),
+                )
+                storeVal = JSON.stringify(restoredProjs.map((proj) => ({ ...proj, history: [] })))
+              }
+            }
+            const synced = await syncKVToSQLite(key, storeVal)
+            try {
+              localStorage.setItem(key, storeVal)
+            } catch (err) {
+              if (!synced) throw err
+            }
+          }
           committedKeys.push(key)
         }
       }
     } catch (error) {
       const failures = []
-      for (const key of committedKeys) {try {original.get(key) === null ? localStorage.removeItem(key) : localStorage.setItem(key, original.get(key))} catch {failures.push('本地设置')} }
+      for (const key of committedKeys) {
+        try {
+          if (original.get(key) === null) {
+            localStorage.removeItem(key)
+            await deleteKVFromSQLite(key)
+          } else {
+            localStorage.setItem(key, original.get(key))
+            await syncKVToSQLite(key, original.get(key))
+          }
+        } catch {
+          failures.push('本地设置')
+        }
+      }
       for (const key of appliedProfiles) {
         const mapping = key === STORAGE_KEYS.SSH_HOSTS ? ['ssh','hosts'] : key === STORAGE_KEYS.DB_BOOKMARKS ? ['database','bookmarks'] : ['redis','bookmarks']
         try {await saveProfiles('settings', key, before[mapping[0]][mapping[1]])} catch {failures.push('连接配置')}
@@ -654,6 +733,7 @@ export function useDataBackup() {
     isExporting,
     isImporting,
     getAssetSummary,
+    getAssetSummaryAsync,
     exportBackup,
     inspectBackupFile,
     decryptBackupData,

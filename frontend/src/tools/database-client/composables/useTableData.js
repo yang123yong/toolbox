@@ -1,5 +1,6 @@
 // 业务逻辑组合式函数：负责数据表格分页查询、高级 WHERE 过滤拼装、单元格就地编辑、草稿变更批量提交与 CSV/JSON 导出
 import { ref, reactive, nextTick, markRaw } from 'vue'
+import { writeStorage } from '../../../utils/storage.js'
 
 export const FILTER_OPERATORS = [
   { value: '=', label: '等于' },
@@ -346,8 +347,14 @@ function handlePageChange(tab, newPage) {
 }
 
 function handlePageSizeChange(tab, newSize) {
-  tab.pageSize = Number(newSize)
+  const parsed = Number(newSize)
+  tab.pageSize = parsed
   tab.page = 1
+  try {
+    if (globalThis.localStorage && Number.isFinite(parsed) && parsed >= 10 && parsed <= 2000) {
+      writeStorage('database-client', 'toolbox_db_table_page_size', String(parsed))
+    }
+  } catch {}
   fetchTableData(tab)
 }
 

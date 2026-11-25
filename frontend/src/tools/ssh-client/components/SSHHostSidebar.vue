@@ -219,14 +219,20 @@ async function handleContextAction(action) {
   }
 }
 
+function handleDataRestored() {
+  collapsedGroups.value = loadCollapsed()
+}
+
 onMounted(() => {
   window.addEventListener('click', closeContextMenu)
   window.addEventListener('contextmenu', closeContextMenu)
+  window.addEventListener('toolbox:data-restored', handleDataRestored)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('click', closeContextMenu)
   window.removeEventListener('contextmenu', closeContextMenu)
+  window.removeEventListener('toolbox:data-restored', handleDataRestored)
 })
 </script>
 

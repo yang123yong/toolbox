@@ -136,7 +136,7 @@ if (typeof window !== 'undefined') {
     })
 }
 
-// 热重载本地偏好数据（备份恢复后触发）
+// 热重载本地偏好数据（SQLite 初始化或备份恢复后触发）
 export function reloadPreferences() {
     favorites.value = readList(KEY_FAVORITES)
     recent.value = readList(KEY_RECENT)
@@ -144,6 +144,7 @@ export function reloadPreferences() {
     collapsed.value = readFlag(KEY_COLLAPSED)
     theme.value = getInitialTheme()
     compactHeader.value = getInitialCompactHeader()
+    closeAction.value = getInitialCloseAction()
     applyTheme(theme.value)
 }
 

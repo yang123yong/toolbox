@@ -1,5 +1,6 @@
 // useTcpClient.js: TCP 客户端响应式状态、连接/断开网络操作、数据发送与定时循环发送器
 import { reactive, ref, watch, onUnmounted } from 'vue'
+import { writeStorage } from '../../../utils/storage.js'
 
 const STORAGE_KEY_CLIENT_HOST = 'toolbox_tcp_client_host'
 const STORAGE_KEY_CLIENT_PORT = 'toolbox_tcp_client_port'
@@ -45,7 +46,7 @@ export function useTcpClient({ run, runner, applyStatus, triggerQuickSync }) {
       const p = Number(val)
       if (p > 0 && p <= 65535) {
         try {
-          localStorage.setItem(STORAGE_KEY_CLIENT_PORT, String(p))
+          writeStorage('tcp-debugger', STORAGE_KEY_CLIENT_PORT, String(p))
         } catch (e) {}
       }
     }
@@ -56,7 +57,7 @@ export function useTcpClient({ run, runner, applyStatus, triggerQuickSync }) {
     (val) => {
       if (val) {
         try {
-          localStorage.setItem(STORAGE_KEY_CLIENT_HOST, String(val))
+          writeStorage('tcp-debugger', STORAGE_KEY_CLIENT_HOST, String(val))
         } catch (e) {}
       }
     }
