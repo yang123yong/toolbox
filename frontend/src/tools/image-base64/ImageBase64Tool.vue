@@ -22,6 +22,8 @@ const {
   imgPreview,
   imgFileName,
   imgFileSizeText,
+  imgFileSizeWarning,
+  imgError,
   imgDimensions,
   imgMimeType,
   pureBase64,
@@ -34,6 +36,8 @@ const {
   decodeError,
   handleFileDrop,
   handleFileSelect,
+  handlePaste,
+  clearImageToB64,
   parseB64ToImg,
   fillExampleB64,
   clearDecoded,
@@ -46,7 +50,7 @@ const {
   <ToolLayout
     :tool="tool"
     :status="runner.statusText"
-    :status-level="runner.statusLevel"
+    :status-level="runner.status"
     :elapsed="runner.elapsed"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"
@@ -60,6 +64,8 @@ const {
         v-if="activeTab === 'img2b64'"
         :img-file-name="imgFileName"
         :img-file-size-text="imgFileSizeText"
+        :img-file-size-warning="imgFileSizeWarning"
+        :img-error="imgError"
         :img-dimensions="imgDimensions"
         :img-mime-type="imgMimeType"
         :img-preview="imgPreview"
@@ -69,6 +75,8 @@ const {
         :css-code="cssCode"
         @file-drop="handleFileDrop"
         @file-select="handleFileSelect"
+        @paste="handlePaste"
+        @clear="clearImageToB64"
         @copy="handleCopy"
       />
 

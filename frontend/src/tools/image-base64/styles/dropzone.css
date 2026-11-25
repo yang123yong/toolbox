@@ -13,9 +13,14 @@
   transition: all 0.2s ease;
 }
 
-.drop-zone:hover {
+.drop-zone:hover,
+.drop-zone.drag-over {
   border-color: var(--accent, #38bdf8);
-  background: rgba(56, 189, 248, 0.04);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.drop-zone.drag-over {
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
 
 .file-input-hidden {

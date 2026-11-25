@@ -1,8 +1,10 @@
 <!-- Base64 转图片输入、解析与下载展示面板组件 -->
 <script setup>
+import { computed, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import ImagePreviewModal from './ImagePreviewModal.vue'
 
-defineProps({
+const props = defineProps({
   b64Input: {
     type: String,
     default: '',
@@ -25,7 +27,16 @@ defineProps({
   },
 })
 
-defineEmits(['update:b64Input', 'parse', 'fill-example', 'clear', 'download', 'copy'])
+const emit = defineEmits(['update:b64Input', 'parse', 'fill-example', 'clear', 'download', 'copy'])
+
+const showLightbox = ref(false)
+
+const lightboxSubtitle = computed(() => {
+  if (!props.decodedInfo) return ''
+  return [props.decodedInfo.mimeType, props.decodedInfo.dimensions, props.decodedInfo.sizeText]
+    .filter(Boolean)
+    .join(' · ')
+})
 </script>
 
 <template>
@@ -48,9 +59,11 @@ defineEmits(['update:b64Input', 'parse', 'fill-example', 'clear', 'download', 'c
         <textarea
           :value="b64Input"
           class="b64-textarea"
-          placeholder="请输入 Base64 编码（如 data:image/png;base64,... 或纯 Base64 字符串）..."
+          placeholder="请输入 Base64 编码（支持 data:image/...;base64,...、纯 Base64、URL-safe Base64 或 CSS url(...) 包裹文本）..."
           rows="4"
           @input="$emit('update:b64Input', $event.target.value)"
+          @keydown.ctrl.enter.prevent="$emit('parse')"
+          @keydown.meta.enter.prevent="$emit('parse')"
         ></textarea>
 
         <div class="action-bar">
@@ -85,8 +98,16 @@ defineEmits(['update:b64Input', 'parse', 'fill-example', 'clear', 'download', 'c
       </div>
 
       <div class="card-body row-layout">
-        <div class="preview-box">
+        <div class="preview-box preview-box-zoomable" @click="showLightbox = true">
           <img :src="decodedPreview" alt="Decoded Image" class="preview-img" />
+          <button
+            class="preview-zoom-btn"
+            type="button"
+            title="放大查看图片"
+            @click.stop="showLightbox = true"
+          >
+            <IconBase name="search" :size="14" />
+          </button>
         </div>
 
         <div class="decoded-meta">
@@ -116,5 +137,15 @@ defineEmits(['update:b64Input', 'parse', 'fill-example', 'clear', 'download', 'c
         </div>
       </div>
     </div>
+
+    <ImagePreviewModal
+      :visible="showLightbox"
+      :src="decodedPreview"
+      title="Base64 还原图片预览"
+      :subtitle="lightboxSubtitle"
+      :show-download="true"
+      @close="showLightbox = false"
+      @download="emit('download')"
+    />
   </div>
 </template>

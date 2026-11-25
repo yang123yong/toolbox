@@ -28,9 +28,22 @@ html[data-theme="light"] .drop-zone {
   border-color: #cbd5e1;
 }
 
-html[data-theme="light"] .drop-zone:hover {
+html[data-theme="light"] .drop-zone:hover,
+html[data-theme="light"] .drop-zone.drag-over {
   border-color: #0284c7;
   background: #f0f9ff;
+}
+
+html[data-theme="light"] .warning-banner {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+html[data-theme="light"] .error-tip {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
 }
 
 html[data-theme="light"] .drop-text,
@@ -95,4 +108,54 @@ html[data-theme="light"] .copy-btn {
 html[data-theme="light"] .copy-btn:hover {
   background: #e0f2fe;
   border-color: #0284c7;
+}
+
+html[data-theme="light"] .preview-zoom-btn {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+html[data-theme="light"] .preview-zoom-btn:hover,
+html[data-theme="light"] .preview-box-zoomable:hover .preview-zoom-btn {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .img-lightbox-dialog {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .img-lightbox-header {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+html[data-theme="light"] .img-lightbox-title {
+  color: #0f172a;
+}
+
+html[data-theme="light"] .zoom-group {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .lightbox-btn {
+  color: #334155;
+}
+
+html[data-theme="light"] .lightbox-btn:hover {
+  background: #f1f5f9;
+  color: #0284c7;
+}
+
+html[data-theme="light"] .lightbox-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .img-lightbox-stage {
+  background-color: #f8fafc;
 }

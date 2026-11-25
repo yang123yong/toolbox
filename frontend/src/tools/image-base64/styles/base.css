@@ -49,6 +49,13 @@
   flex-shrink: 0;
 }
 
+.head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .file-tags {
   display: flex;
   gap: 6px;

@@ -76,64 +76,161 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 }
 
 func parseBase64Data(rawInput string) *ParseResult {
-	rawInput = strings.TrimSpace(rawInput)
-	if rawInput == "" {
+	cleanedInput := stripWrapper(rawInput)
+	if cleanedInput == "" {
 		return &ParseResult{IsValid: false, ErrText: "请输入 Base64 字符串"}
 	}
 
 	var mimeType string
-	var pureB64 string
+	var payloadB64 string
 
-	// 1. 判断是否包含 data:image/...;base64, 前缀
-	if strings.HasPrefix(rawInput, "data:") {
-		idx := strings.Index(rawInput, ";base64,")
+	// 1. 判断是否包含 data:...;base64, 前缀（不区分大小写）
+	if len(cleanedInput) >= 5 && strings.EqualFold(cleanedInput[:5], "data:") {
+		lower := strings.ToLower(cleanedInput)
+		idx := strings.Index(lower, ";base64,")
 		if idx != -1 {
-			mimeType = rawInput[5:idx]
-			pureB64 = rawInput[idx+8:]
+			mimeType = strings.ToLower(strings.TrimSpace(cleanedInput[5:idx]))
+			payloadB64 = cleanedInput[idx+8:]
 		} else {
-			pureB64 = rawInput
+			payloadB64 = cleanedInput
 		}
 	} else {
-		pureB64 = rawInput
+		payloadB64 = cleanedInput
 	}
 
-	// 清理多余空格/换行
-	pureB64 = strings.ReplaceAll(pureB64, " ", "")
-	pureB64 = strings.ReplaceAll(pureB64, "\n", "")
-	pureB64 = strings.ReplaceAll(pureB64, "\r", "")
-
-	// 2. 尝试解码
-	decoded, err := base64.StdEncoding.DecodeString(pureB64)
+	// 2. 尝试兼容标准 / 无填充 / URL-safe Base64 解码
+	decoded, err := decodeFlexibleBase64(payloadB64)
 	if err != nil {
 		return &ParseResult{
 			IsValid: false,
 			ErrText: fmt.Sprintf("Base64 解码失败: %v", err),
 		}
 	}
-
-	// 3. 自动探测 MIME 类型
-	if mimeType == "" {
-		detected := http.DetectContentType(decoded)
-		if strings.HasPrefix(detected, "image/") {
-			mimeType = detected
-		} else if strings.Contains(string(decoded[:min(len(decoded), 100)]), "<svg") {
-			mimeType = "image/svg+xml"
-		} else {
-			mimeType = "image/png" // 默认回落
+	if len(decoded) == 0 {
+		return &ParseResult{
+			IsValid: false,
+			ErrText: "解码结果为空，请检查输入的 Base64 字符串",
 		}
 	}
 
-	dataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, pureB64)
+	// 3. 校验或自动探测图片 MIME 类型
+	if mimeType != "" {
+		if !strings.HasPrefix(mimeType, "image/") {
+			return &ParseResult{
+				IsValid: false,
+				ErrText: fmt.Sprintf("非图片 MIME 类型 (%s)，请确认输入是否为图片 Base64", mimeType),
+			}
+		}
+	} else {
+		mimeType = detectImageMime(decoded)
+		if mimeType == "" {
+			return &ParseResult{
+				IsValid: false,
+				ErrText: "未识别为有效图片格式，请确认输入是否为图片的 Base64",
+			}
+		}
+	}
+
+	canonicalB64 := base64.StdEncoding.EncodeToString(decoded)
+	dataURL := fmt.Sprintf("data:%s;base64,%s", mimeType, canonicalB64)
 	sizeBytes := len(decoded)
 
 	return &ParseResult{
 		MimeType:   mimeType,
-		PureBase64: pureB64,
+		PureBase64: canonicalB64,
 		DataURL:    dataURL,
 		SizeBytes:  sizeBytes,
 		SizeText:   formatFileSize(sizeBytes),
 		IsValid:    true,
 	}
+}
+
+func stripWrapper(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	lower := strings.ToLower(s)
+	if strings.HasPrefix(lower, "background-image:") || strings.HasPrefix(lower, "background:") {
+		if colonIdx := strings.IndexByte(s, ':'); colonIdx != -1 {
+			s = strings.TrimSpace(s[colonIdx+1:])
+			s = strings.TrimSpace(strings.TrimSuffix(s, ";"))
+			lower = strings.ToLower(s)
+		}
+	}
+	if strings.HasPrefix(lower, "url(") {
+		trimmed := strings.TrimSpace(strings.TrimSuffix(s, ";"))
+		if strings.HasSuffix(trimmed, ")") {
+			s = strings.TrimSpace(trimmed[4 : len(trimmed)-1])
+		}
+	}
+	if len(s) >= 2 && ((s[0] == '"' && s[len(s)-1] == '"') || (s[0] == '\'' && s[len(s)-1] == '\'')) {
+		s = strings.TrimSpace(s[1 : len(s)-1])
+	}
+	return s
+}
+
+func decodeFlexibleBase64(b64 string) ([]byte, error) {
+	cleaned := strings.Map(func(r rune) rune {
+		switch r {
+		case ' ', '\n', '\r', '\t':
+			return -1
+		default:
+			return r
+		}
+	}, b64)
+	if cleaned == "" {
+		return nil, fmt.Errorf("Base64 内容为空")
+	}
+
+	if decoded, err := base64.StdEncoding.DecodeString(cleaned); err == nil {
+		return decoded, nil
+	}
+	unpadded := strings.TrimRight(cleaned, "=")
+	if decoded, err := base64.RawStdEncoding.DecodeString(unpadded); err == nil {
+		return decoded, nil
+	}
+	urlNorm := strings.NewReplacer("-", "+", "_", "/").Replace(unpadded)
+	if decoded, err := base64.RawStdEncoding.DecodeString(urlNorm); err == nil {
+		return decoded, nil
+	}
+	return base64.StdEncoding.DecodeString(cleaned)
+}
+
+func detectImageMime(decoded []byte) string {
+	if len(decoded) == 0 {
+		return ""
+	}
+	if len(decoded) >= 12 && string(decoded[:4]) == "RIFF" && string(decoded[8:12]) == "WEBP" {
+		return "image/webp"
+	}
+	if len(decoded) >= 4 && decoded[0] == 0x00 && decoded[1] == 0x00 && decoded[2] == 0x01 && decoded[3] == 0x00 {
+		return "image/x-icon"
+	}
+	if len(decoded) >= 6 && (string(decoded[:6]) == "GIF87a" || string(decoded[:6]) == "GIF89a") {
+		return "image/gif"
+	}
+	if len(decoded) >= 12 && string(decoded[4:8]) == "ftyp" {
+		brand := string(decoded[8:12])
+		if brand == "avif" || brand == "avis" {
+			return "image/avif"
+		}
+	}
+	if len(decoded) >= 4 && ((decoded[0] == 'I' && decoded[1] == 'I' && decoded[2] == 0x2a && decoded[3] == 0x00) ||
+		(decoded[0] == 'M' && decoded[1] == 'M' && decoded[2] == 0x00 && decoded[3] == 0x2a)) {
+		return "image/tiff"
+	}
+
+	detected := http.DetectContentType(decoded)
+	if strings.HasPrefix(detected, "image/") {
+		return detected
+	}
+
+	head := strings.ToLower(string(decoded[:min(len(decoded), 512)]))
+	if strings.Contains(head, "<svg") {
+		return "image/svg+xml"
+	}
+	return ""
 }
 
 func formatFileSize(bytes int) string {
@@ -144,11 +241,4 @@ func formatFileSize(bytes int) string {
 		return fmt.Sprintf("%.2f KB", float64(bytes)/1024.0)
 	}
 	return fmt.Sprintf("%.2f MB", float64(bytes)/(1024.0*1024.0))
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }
