@@ -1,6 +1,6 @@
 import { writeStorage } from '../../../utils/storage.js'
 // 业务逻辑组合式函数：负责 SQL 脚本执行与中断调度、执行历史本地管理、词法单句解析切分与 EXPLAIN 性能诊断
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, markRaw } from 'vue'
 import { formatSqlDateTimeString } from './useTableData.js'
 
 export function useSqlConsole({ silentRun, showToast, copy, getConnectionById, currentTab, exportDataAs }) {
@@ -277,16 +277,37 @@ function startColResize(e, tab, col) {
   isResizingCol = true
   const startX = e.clientX
   const startW = th.getBoundingClientRect().width
+  const widthKey = `${tab.id}_${col}`
+  let pendingClientX = startX
+  let rafId = 0
+
+  function applyWidth() {
+    rafId = 0
+    if (!isResizingCol) return
+    const delta = pendingClientX - startX
+    tableColWidths[widthKey] = Math.max(60, Math.round(startW + delta))
+  }
 
   function onMouseMove(moveEvent) {
     if (!isResizingCol) return
-    const delta = moveEvent.clientX - startX
-    const newWidth = Math.max(60, Math.round(startW + delta))
-    tableColWidths[`${tab.id}_${col}`] = newWidth
+    pendingClientX = moveEvent.clientX
+    if (!rafId && typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(applyWidth)
+    } else if (typeof requestAnimationFrame !== 'function') {
+      applyWidth()
+    }
   }
 
-  function onMouseUp() {
+  function onMouseUp(upEvent) {
     isResizingCol = false
+    if (rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId)
+      rafId = 0
+    }
+    if (upEvent && typeof upEvent.clientX === 'number') {
+      const delta = upEvent.clientX - startX
+      tableColWidths[widthKey] = Math.max(60, Math.round(startW + delta))
+    }
     window.removeEventListener('mousemove', onMouseMove)
     window.removeEventListener('mouseup', onMouseUp)
   }
@@ -385,6 +406,9 @@ async function executeSql(tab) {
       tab.result = { error: '执行未返回有效结果或服务连接断开' }
       showToast('SQL 执行未响应或已超时', 'error')
       return
+    }
+    if (Array.isArray(res.rows)) {
+      res.rows = markRaw(res.rows)
     }
     tab.result = res
 

@@ -336,3 +336,143 @@ func TestDatabaseClient_BitNormalization(t *testing.T) {
 		}
 	}
 }
+
+// TestDatabaseClient_BatchCommit 测试单事务批量提交的原子性成功与异常整体回滚
+func TestDatabaseClient_BatchCommit(t *testing.T) {
+	ctx := context.Background()
+	tool := New()
+	defer tool.Close()
+
+	dbPath := filepath.Join(t.TempDir(), "batch_commit.db")
+	opts := ConnectOptions{
+		ID:       "conn_batch_test",
+		Type:     "sqlite",
+		Name:     "Batch SQLite",
+		FilePath: dbPath,
+	}
+	if _, err := tool.handleConnect(ctx, opts); err != nil {
+		t.Fatalf("connect failed: %v", err)
+	}
+	_, err := tool.handleExecSQL(ctx, opts.ID, "main", `
+		CREATE TABLE items (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			qty INTEGER NOT NULL
+		);
+		INSERT INTO items (id, name, qty) VALUES (1, 'apple', 10), (2, 'banana', 20);
+	`)
+	if err != nil {
+		t.Fatalf("create table failed: %v", err)
+	}
+
+	// 1. 正常单事务批量更新 + 新增
+	resAny, err := tool.handleBatchCommit(ctx, RequestPayload{
+		ConnID: opts.ID,
+		Table:  "items",
+		Updates: []BatchUpdateItem{
+			{PKValues: map[string]any{"id": 1}, RowData: map[string]any{"qty": 99}},
+		},
+		Inserts: []map[string]any{
+			{"name": "cherry", "qty": 30},
+			{"name": "date", "qty": 40},
+		},
+	})
+	if err != nil {
+		t.Fatalf("batchCommit expected success, got error: %v", err)
+	}
+	resMap := resAny.(map[string]any)
+	if resMap["updatedCount"].(int) != 1 || resMap["insertedCount"].(int) != 2 {
+		t.Fatalf("unexpected batchCommit counts: %+v", resMap)
+	}
+
+	// 2. 事务原子回滚测试：第1条更新合法，但第2条插入违反 NOT NULL 约束，应整体回滚
+	_, err = tool.handleBatchCommit(ctx, RequestPayload{
+		ConnID: opts.ID,
+		Table:  "items",
+		Updates: []BatchUpdateItem{
+			{PKValues: map[string]any{"id": 1}, RowData: map[string]any{"name": "mutated_apple"}},
+		},
+		Inserts: []map[string]any{
+			{"name": nil, "qty": 50},
+		},
+	})
+	if err == nil {
+		t.Fatalf("expected batchCommit error on NOT NULL violation")
+	}
+
+	// 校验 id=1 的 name 未被前一条 UPDATE 污染（已被整体回滚）
+	checkRes, err := tool.handleExecSQL(ctx, opts.ID, "main", "SELECT name, qty FROM items WHERE id = 1;")
+	if err != nil {
+		t.Fatalf("query verify failed: %v", err)
+	}
+	qr := checkRes.(*QueryResult)
+	if len(qr.Rows) != 1 || qr.Rows[0]["name"] != "apple" || qr.Rows[0]["qty"].(int64) != 99 {
+		t.Fatalf("rollback check failed, got row: %+v", qr.Rows)
+	}
+}
+
+// TestDatabaseClient_StreamDumpToFile 测试大库/多表 SQL 流式直接落盘导出与 SQLite 快速列表
+func TestDatabaseClient_StreamDumpToFile(t *testing.T) {
+	ctx := context.Background()
+	tool := New()
+	defer tool.Close()
+
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "stream_dump.db")
+	opts := ConnectOptions{
+		ID:       "conn_stream_test",
+		Type:     "sqlite",
+		Name:     "Stream SQLite",
+		FilePath: dbPath,
+	}
+	if _, err := tool.handleConnect(ctx, opts); err != nil {
+		t.Fatalf("connect failed: %v", err)
+	}
+	_, err := tool.handleExecSQL(ctx, opts.ID, "main", `
+		CREATE TABLE records (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT);
+		INSERT INTO records (title, body) VALUES ('first', 'line1\nline2'), ('second', 'hello ''world''');
+		ANALYZE;
+	`)
+	if err != nil {
+		t.Fatalf("setup failed: %v", err)
+	}
+
+	// 验证 ANALYZE 后 sqlite_stat1 一次性批量读取表估算行数
+	tblRes, err := tool.handleListTables(ctx, opts.ID, "main")
+	if err != nil {
+		t.Fatalf("list tables failed: %v", err)
+	}
+	tables := tblRes.(map[string]any)["tables"].([]TableMeta)
+	if len(tables) == 0 {
+		t.Fatalf("expected tables in SQLite")
+	}
+
+	outSQLPath := filepath.Join(tmpDir, "export_out.sql")
+	dumpRes, err := tool.handleDumpSQL(ctx, RequestPayload{
+		ConnID:     opts.ID,
+		Database:   "main",
+		Tables:     []string{"records"},
+		DumpType:   "both",
+		SaveToFile: true,
+		FilePath:   outSQLPath,
+	})
+	if err != nil {
+		t.Fatalf("stream dump failed: %v", err)
+	}
+	resMap := dumpRes.(map[string]any)
+	if !resMap["ok"].(bool) || resMap["filePath"].(string) != outSQLPath {
+		t.Fatalf("unexpected stream dump response: %+v", resMap)
+	}
+	if resMap["rowCount"].(int) != 2 {
+		t.Fatalf("expected 2 exported rows, got %v", resMap["rowCount"])
+	}
+
+	raw, err := os.ReadFile(outSQLPath)
+	if err != nil {
+		t.Fatalf("read dumped sql file failed: %v", err)
+	}
+	content := string(raw)
+	if !strings.Contains(content, "CREATE TABLE") || !strings.Contains(content, "INSERT INTO `records`") {
+		t.Fatalf("dumped file missing expected SQL content: %s", content)
+	}
+}

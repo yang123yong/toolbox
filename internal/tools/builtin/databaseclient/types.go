@@ -21,32 +21,43 @@ type TableDumpConfig struct {
 	DumpType string `json:"dumpType,omitempty"` // 导出类型: "both"(结构与数据), "structure"(仅DDL), "data"(仅INSERT)
 }
 
+// BatchUpdateItem 批量事务提交中的单条更新项（主键定位 + 待修改字段）
+type BatchUpdateItem struct {
+	PKValues map[string]any `json:"pkValues"`
+	RowData  map[string]any `json:"rowData"`
+}
+
 // RequestPayload 前端与后端通信的统一请求体结构
 type RequestPayload struct {
-	Action       string            `json:"action"`                 // 动作标识
-	Options      ConnectOptions    `json:"options"`                // 连接参数 (用于 test-connect 和 connect)
-	ConnID       string            `json:"connId"`                 // 活跃连接唯一 ID
-	Database     string            `json:"database"`               // 目标数据库名
-	Table        string            `json:"table"`                  // 目标数据表名
-	Tables       []string          `json:"tables,omitempty"`       // 批量操作或转储指定的表名列表
-	TableConfigs []TableDumpConfig `json:"tableConfigs,omitempty"` // 每张表的个性化转储配置列表
-	Page         int               `json:"page"`                   // 分页查询页码 (从 1 开始)
-	PageSize     int               `json:"pageSize"`               // 每页显示条数 (如 50, 100)
-	SortCol      string            `json:"sortCol"`                // 排序字段列名
-	SortDir      string            `json:"sortDir"`                // 排序方向: "ASC" 或 "DESC"
-	Filter       string            `json:"filter"`                 // 快速过滤关键字或高级自定义 WHERE 表达式
-	SQL          string            `json:"sql"`                    // 任意待执行的 SQL 语句文本
-	RowData      map[string]any    `json:"rowData"`                // 用于插入 (insert-row) 或更新 (update-row) 的行数据
-	PKValues     map[string]any    `json:"pkValues"`               // 用于唯一定位行的主键键值对 (update-row / delete-row)
-	PKList       []map[string]any  `json:"pkList"`                 // 批量删除时传入的多行主键集合
-	NewTable     string            `json:"newTable"`               // 重命名操作的目标新表名
-	TargetTable  string            `json:"targetTable"`            // 复制表操作的目标表名
-	WithData     bool              `json:"withData"`               // 复制表时是否携带真实数据
-	Charset      string            `json:"charset,omitempty"`      // 建库建表字符集 (如 utf8mb4)
-	Collation    string            `json:"collation,omitempty"`    // 建库建表排序规则 (如 utf8mb4_general_ci)
-	DumpType     string            `json:"dumpType,omitempty"`     // 全局转储类型: "both", "structure", "data"
-	DropTable    *bool             `json:"dropTable,omitempty"`    // 转储时是否包含 DROP TABLE IF EXISTS 语句 (默认 true)
-	CreateDB     *bool             `json:"createDb,omitempty"`     // 转储时是否包含 CREATE DATABASE 与 USE 语句 (默认 true)
+	Action          string            `json:"action"`                    // 动作标识
+	Options         ConnectOptions    `json:"options"`                   // 连接参数 (用于 test-connect 和 connect)
+	ConnID          string            `json:"connId"`                    // 活跃连接唯一 ID
+	Database        string            `json:"database"`                  // 目标数据库名
+	Table           string            `json:"table"`                     // 目标数据表名
+	Tables          []string          `json:"tables,omitempty"`          // 批量操作或转储指定的表名列表
+	TableConfigs    []TableDumpConfig `json:"tableConfigs,omitempty"`    // 每张表的个性化转储配置列表
+	Page            int               `json:"page"`                      // 分页查询页码 (从 1 开始)
+	PageSize        int               `json:"pageSize"`                  // 每页显示条数 (如 50, 100)
+	SortCol         string            `json:"sortCol"`                   // 排序字段列名
+	SortDir         string            `json:"sortDir"`                   // 排序方向: "ASC" 或 "DESC"
+	Filter          string            `json:"filter"`                    // 快速过滤关键字或高级自定义 WHERE 表达式
+	SQL             string            `json:"sql"`                       // 任意待执行的 SQL 语句文本
+	RowData         map[string]any    `json:"rowData"`                   // 用于插入 (insert-row) 或更新 (update-row) 的行数据
+	PKValues        map[string]any    `json:"pkValues"`                  // 用于唯一定位行的主键键值对 (update-row / delete-row)
+	PKList          []map[string]any  `json:"pkList"`                    // 批量删除时传入的多行主键集合
+	Updates         []BatchUpdateItem `json:"updates,omitempty"`         // 批量事务提交时的更新行集合
+	Inserts         []map[string]any  `json:"inserts,omitempty"`         // 批量事务提交时的新增行集合
+	NewTable        string            `json:"newTable"`                  // 重命名操作的目标新表名
+	TargetTable     string            `json:"targetTable"`               // 复制表操作的目标表名
+	WithData        bool              `json:"withData"`                  // 复制表时是否携带真实数据
+	Charset         string            `json:"charset,omitempty"`         // 建库建表字符集 (如 utf8mb4)
+	Collation       string            `json:"collation,omitempty"`       // 建库建表排序规则 (如 utf8mb4_general_ci)
+	DumpType        string            `json:"dumpType,omitempty"`        // 全局转储类型: "both", "structure", "data"
+	DropTable       *bool             `json:"dropTable,omitempty"`       // 转储时是否包含 DROP TABLE IF EXISTS 语句 (默认 true)
+	CreateDB        *bool             `json:"createDb,omitempty"`        // 转储时是否包含 CREATE DATABASE 与 USE 语句 (默认 true)
+	SaveToFile      bool              `json:"saveToFile,omitempty"`      // 导出 SQL 时直接流式写入本地文件，不经过前端内存拼接
+	FilePath        string            `json:"filePath,omitempty"`        // 指定流式导出目标文件路径（为空时弹出系统保存框）
+	DefaultFilename string            `json:"defaultFilename,omitempty"` // 保存对话框默认文件名
 }
 
 // ColumnInfo 数据表单个字段列定义元数据
@@ -99,13 +110,16 @@ type TableMeta struct {
 
 // QueryResult SQL 执行返回结果集与诊断状态
 type QueryResult struct {
-	Columns      []string         `json:"columns"`         // 返回结果集的列名集合
-	ColumnTypes  []string         `json:"columnTypes"`     // 各列数据类型
-	Rows         []map[string]any `json:"rows"`            // 数据行集合（以 Map 字典形式承载）
-	TotalRows    int64            `json:"totalRows"`       // 命中或返回的数据总行数
-	AffectedRows int64            `json:"affectedRows"`    // 写操作影响的行数 (DML)
-	LastInsertID int64            `json:"lastInsertId"`    // 最后插入生成的主键自增 ID
-	ExecutionMs  int64            `json:"executionMs"`     // 实际执行耗时（毫秒）
-	IsQuery      bool             `json:"isQuery"`         // 是否为查询语句 (SELECT / SHOW / EXPLAIN)
-	Error        string           `json:"error,omitempty"` // 执行错误时的详细信息
+	Columns            []string         `json:"columns"`                      // 返回结果集的列名集合
+	ColumnTypes        []string         `json:"columnTypes"`                  // 各列数据类型
+	Rows               []map[string]any `json:"rows"`                         // 数据行集合（以 Map 字典形式承载）
+	TotalRows          int64            `json:"totalRows"`                    // 命中或返回的数据总行数
+	TotalRowsEstimated bool             `json:"totalRowsEstimated,omitempty"` // 总行数是否为估算值（大表跳过阻塞 COUNT(*) 时为 true）
+	AffectedRows       int64            `json:"affectedRows"`                 // 写操作影响的行数 (DML)
+	LastInsertID       int64            `json:"lastInsertId"`                 // 最后插入生成的主键自增 ID
+	ExecutionMs        int64            `json:"executionMs"`                  // 实际执行耗时（毫秒）
+	IsQuery            bool             `json:"isQuery"`                      // 是否为查询语句 (SELECT / SHOW / EXPLAIN)
+	Truncated          bool             `json:"truncated,omitempty"`          // 查询结果集是否因超出前端安全渲染上限而被截断
+	MaxRows            int              `json:"maxRows,omitempty"`            // 单次查询允许返回的最大行数上限
+	Error              string           `json:"error,omitempty"`              // 执行错误时的详细信息
 }

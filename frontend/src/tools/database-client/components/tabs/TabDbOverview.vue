@@ -98,7 +98,7 @@
                   </thead>
                   <tbody>
                     <tr
-                      v-for="tbl in filteredOverviewTables(currentTab)"
+                      v-for="tbl in overviewTables"
                       :key="tbl.name"
                       class="overview-row"
                       @contextmenu.stop.prevent="openTableContextMenu($event, { id: currentTab.connId, name: currentTab.connName }, currentTab.database, tbl.name)"
@@ -162,7 +162,7 @@
                         </button>
                       </td>
                     </tr>
-                    <tr v-if="!filteredOverviewTables(currentTab).length">
+                    <tr v-if="!overviewTables.length">
                       <td colspan="11" class="empty-td">
                         当前数据库下暂无数据表，或无符合过滤条件的表
                       </td>
@@ -174,16 +174,16 @@
               <!-- 概览底栏汇总统计 -->
               <div class="pane-pagination">
                 <div class="page-stats">
-                  共 <b>{{ filteredOverviewTables(currentTab).length }}</b> 张表 / 视图 | 
-                  总容量: <b>{{ formatBytes(getDatabaseTotalSize(currentTab.connId, currentTab.database)) }}</b> |
-                  总估算记录数: <b>{{ getDatabaseTotalRows(currentTab.connId, currentTab.database).toLocaleString() }}</b>
+                  共 <b>{{ overviewTables.length }}</b> 张表 / 视图 | 
+                  总容量: <b>{{ formatBytes(overviewTotalSize) }}</b> |
+                  总估算记录数: <b>{{ overviewTotalRows.toLocaleString() }}</b>
                 </div>
               </div>
             </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
@@ -221,10 +221,15 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
 }
 
-function filteredOverviewTables(tab) {
+const rawOverviewTables = computed(() => {
+  const tab = props.currentTab
   if (!tab || !tab.connId || !tab.database) return []
-  const tables = props.getConnState(tab.connId)?.tablesMap?.[tab.database] || []
-  const q = (tab.filter || '').trim().toLowerCase()
+  return props.getConnState(tab.connId)?.tablesMap?.[tab.database] || []
+})
+
+const overviewTables = computed(() => {
+  const tables = rawOverviewTables.value
+  const q = (props.currentTab?.filter || '').trim().toLowerCase()
   let list = tables
   if (q) {
     list = list.filter(t => {
@@ -241,15 +246,13 @@ function filteredOverviewTables(tab) {
     if (va > vb) return dbOverviewSortAsc.value ? 1 : -1
     return 0
   })
-}
+})
 
-function getDatabaseTotalSize(connId, dbName) {
-  const tables = props.getConnState(connId)?.tablesMap?.[dbName] || []
-  return tables.reduce((acc, t) => acc + (t.size || t.dataLength || 0), 0)
-}
+const overviewTotalSize = computed(() => {
+  return rawOverviewTables.value.reduce((acc, t) => acc + (t.size || t.dataLength || 0), 0)
+})
 
-function getDatabaseTotalRows(connId, dbName) {
-  const tables = props.getConnState(connId)?.tablesMap?.[dbName] || []
-  return tables.reduce((acc, t) => acc + (t.rows || 0), 0)
-}
+const overviewTotalRows = computed(() => {
+  return rawOverviewTables.value.reduce((acc, t) => acc + (t.rows || 0), 0)
+})
 </script>

@@ -9,19 +9,107 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 	_ "modernc.org/sqlite"
 )
 
+const tableMetaCacheTTL = 60 * time.Second
+
+type tableMetaCacheEntry struct {
+	primaryKeys    []string
+	columnComments map[string]string
+	colTypes       map[string]string
+	hasGridMeta    bool
+	hasColTypes    bool
+	fetchedAt      time.Time
+}
+
 // activeConnection 活跃数据库连接运行时包装实例
 type activeConnection struct {
-	id       string         // 运行时唯一连接标识
-	dbType   string         // 数据库驱动类型: "mysql" 或 "sqlite"
-	db       *sql.DB        // 底层 database/sql 连接池句柄
-	options  ConnectOptions // 创建此连接时使用的原始配置信息
-	lastUsed time.Time      // 最后一次执行操作的时间戳（用于空闲检测）
+	id        string                          // 运行时唯一连接标识
+	dbType    string                          // 数据库驱动类型: "mysql" 或 "sqlite"
+	db        *sql.DB                         // 底层 database/sql 连接池句柄
+	options   ConnectOptions                  // 创建此连接时使用的原始配置信息
+	lastUsed  time.Time                       // 最后一次执行操作的时间戳（用于空闲检测）
+	metaMu    sync.RWMutex                    // 保护表级元数据缓存
+	metaCache map[string]*tableMetaCacheEntry // key: "database\x00table"
+}
+
+func makeMetaCacheKey(database, table string) string {
+	return database + "\x00" + table
+}
+
+func (c *activeConnection) getCachedMeta(database, table string) (*tableMetaCacheEntry, bool) {
+	c.metaMu.RLock()
+	defer c.metaMu.RUnlock()
+	if c.metaCache == nil {
+		return nil, false
+	}
+	entry, ok := c.metaCache[makeMetaCacheKey(database, table)]
+	if !ok || entry == nil || time.Since(entry.fetchedAt) > tableMetaCacheTTL {
+		return nil, false
+	}
+	return entry, true
+}
+
+func (c *activeConnection) setGridMetaCache(database, table string, pks []string, comments map[string]string) {
+	c.metaMu.Lock()
+	defer c.metaMu.Unlock()
+	if c.metaCache == nil {
+		c.metaCache = make(map[string]*tableMetaCacheEntry)
+	}
+	key := makeMetaCacheKey(database, table)
+	entry := c.metaCache[key]
+	if entry == nil || time.Since(entry.fetchedAt) > tableMetaCacheTTL {
+		entry = &tableMetaCacheEntry{}
+		c.metaCache[key] = entry
+	}
+	entry.primaryKeys = append([]string(nil), pks...)
+	cpComments := make(map[string]string, len(comments))
+	for k, v := range comments {
+		cpComments[k] = v
+	}
+	entry.columnComments = cpComments
+	entry.hasGridMeta = true
+	entry.fetchedAt = time.Now()
+}
+
+func (c *activeConnection) setColTypesCache(database, table string, colTypes map[string]string) {
+	c.metaMu.Lock()
+	defer c.metaMu.Unlock()
+	if c.metaCache == nil {
+		c.metaCache = make(map[string]*tableMetaCacheEntry)
+	}
+	key := makeMetaCacheKey(database, table)
+	entry := c.metaCache[key]
+	if entry == nil || time.Since(entry.fetchedAt) > tableMetaCacheTTL {
+		entry = &tableMetaCacheEntry{}
+		c.metaCache[key] = entry
+	}
+	cpTypes := make(map[string]string, len(colTypes))
+	for k, v := range colTypes {
+		cpTypes[k] = v
+	}
+	entry.colTypes = cpTypes
+	entry.hasColTypes = true
+	entry.fetchedAt = time.Now()
+}
+
+func (c *activeConnection) invalidateTableMeta(database, table string) {
+	c.metaMu.Lock()
+	defer c.metaMu.Unlock()
+	if c.metaCache != nil {
+		delete(c.metaCache, makeMetaCacheKey(database, table))
+	}
+}
+
+func (c *activeConnection) invalidateAllMeta() {
+	c.metaMu.Lock()
+	defer c.metaMu.Unlock()
+	c.metaCache = nil
 }
 
 // openDB 根据连接配置初始化驱动并打开底层 *sql.DB 连接池
@@ -225,6 +313,7 @@ func (t *Tool) getConn(connID string) (*activeConnection, error) {
 					if pingErr := newDB.PingContext(testCtx); pingErr == nil {
 						cur.db = newDB
 						cur.lastUsed = time.Now()
+						cur.invalidateAllMeta()
 						testCancel()
 						t.mu.Unlock()
 						return cur, nil

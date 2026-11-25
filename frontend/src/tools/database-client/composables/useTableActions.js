@@ -27,6 +27,20 @@ export function useTableActions({
   loadTables,
   fetchTableData,
   finishCellEdit,
+  startCellEdit,
+  getDisplayedColumns,
+  setActiveCell,
+  setCellRange,
+  clearCellSelection,
+  getCellRangeStats,
+  moveActiveCell,
+  extendCellRange,
+  batchSetCellRangeValue,
+  pushUndoSnapshot,
+  undoLastChange,
+  getLastCopiedRangeText,
+  copyCellRangeData,
+  pasteToCellRange,
   copySelectedRowsData,
   pasteRowsData,
   handleSaveDesignTab,
@@ -125,6 +139,7 @@ const rowContextMenu = reactive({
   row: null,
   col: '',
   cellVal: null,
+  rangeStats: null,
 })
 
 let lastRowContextMenuOpenTime = 0
@@ -149,6 +164,26 @@ function openRowContextMenu(e, tab, rowIdx, col = '') {
     tab.selectedRows = [rowIdx]
     tab.lastSelectedRowIdx = rowIdx
   }
+
+  // 若右键点击某单元格且不在已有框选区域内，自动把锚点定位到该格以便直接右键粘贴
+  const colsList = getDisplayedColumns ? getDisplayedColumns(tab) : (tab.columns || [])
+  const colIdx = col ? colsList.indexOf(col) : -1
+  if (col && colIdx >= 0) {
+    const r = tab.cellRange
+    const inExistingRange = Boolean(
+      r &&
+      (r.endRow > r.startRow || r.endColIdx > r.startColIdx) &&
+      rowIdx >= r.startRow &&
+      rowIdx <= r.endRow &&
+      colIdx >= r.startColIdx &&
+      colIdx <= r.endColIdx
+    )
+    if (!inExistingRange) {
+      setActiveCell?.(tab, rowIdx, col)
+      setCellRange?.(tab, rowIdx, rowIdx, colIdx, colIdx)
+    }
+  }
+  rowContextMenu.rangeStats = getCellRangeStats ? getCellRangeStats(tab) : null
 
   const clientX = e?.clientX ?? (window.innerWidth / 2)
   const clientY = e?.clientY ?? (window.innerHeight / 2)
@@ -606,6 +641,8 @@ function handleTableKeyDown(e) {
       currentTab.value.editCellModal.visible = false
     } else if (inlineEditing && inlineEditing.rowIdx >= 0) {
       finishCellEdit?.(currentTab.value, false)
+    } else if (currentTab.value?.cellRange || currentTab.value?.activeCell) {
+      clearCellSelection?.(currentTab.value)
     } else if (currentTab.value?.newDraftRows?.length) {
       // 若最后一行是未填写内容的空草稿行，按 Esc 自动撤销/移除该空行
       const drafts = currentTab.value.newDraftRows
@@ -629,32 +666,138 @@ function handleTableKeyDown(e) {
 
   if (!currentTab.value || currentTab.value.type !== 'table-data') return
   const tab = currentTab.value
+  const colsList = getDisplayedColumns ? getDisplayedColumns(tab) : (tab.columns || [])
+  const activeEl = document.activeElement
+  const isEditingInline = Boolean(inlineEditing && inlineEditing.tabId === tab.id && inlineEditing.rowIdx >= 0)
+  const isTextInputFocused = Boolean(
+    activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT' || activeEl.isContentEditable)
+  )
+  const hasBlockingDialog = Boolean(
+    contextMenu.visible ||
+    rowContextMenu.visible ||
+    dbContextMenu.visible ||
+    deleteRowModal.visible ||
+    dropModal.visible ||
+    truncateModal.visible ||
+    copyModal.visible ||
+    renameModal.visible ||
+    tab.insertModal?.visible ||
+    tab.editCellModal?.visible
+  )
 
-  // Ctrl+C / Cmd+C: 复制选中行
+  function scrollCellIntoView(pos) {
+    if (!pos) return
+    const td = document.querySelector?.(`td[data-row-idx="${pos.rowIdx}"][data-col-idx="${pos.colIdx}"]`)
+    td?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }
+
+  // 行内编辑状态下支持 Tab / Shift+Tab 自动提交当前格并跳到相邻格
+  if (isEditingInline && e.key === 'Tab') {
+    e.preventDefault()
+    finishCellEdit?.(tab, true)
+    const pos = moveActiveCell?.(tab, 0, e.shiftKey ? -1 : 1, colsList, { wrap: true })
+    scrollCellIntoView(pos)
+    return
+  }
+
+  // Ctrl+Z / Cmd+Z: 未处于输入框打字时，撤销上一步网格暂存变更
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+    if (!isTextInputFocused && !hasBlockingDialog && undoLastChange) {
+      if (undoLastChange(tab)) {
+        e.preventDefault()
+      }
+      return
+    }
+  }
+
+  // Ctrl+C / Cmd+C: 优先复制框选单元格区域；若未框选单元格则复制选中整行
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-    const activeEl = document.activeElement
-    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') && activeEl.selectionStart !== activeEl.selectionEnd) {
+    if (isTextInputFocused && activeEl.selectionStart !== activeEl.selectionEnd) {
       return // 用户正在选中文本框内的局部文本，保留系统原生复制
+    }
+    if (tab.cellRange && copyCellRangeData) {
+      e.preventDefault()
+      copyCellRangeData(tab, colsList)
+      return
     }
     if (tab.selectedRows && tab.selectedRows.length > 0) {
       e.preventDefault()
       copySelectedRowsData(tab)
     }
+    return
   }
 
-  // Ctrl+V / Cmd+V: 粘贴为多行草稿
+  // Ctrl+V / Cmd+V: 若当前选中了目标单元格/区域则原地粘贴到对应位置，否则追加为下方新草稿行
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-    const activeEl = document.activeElement
-    // 如果焦点在普通的非表格单元格输入框中，不拦截
-    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') && !activeEl.classList.contains('draft-cell-input') && !activeEl.classList.contains('inline-cell-input')) {
+    // 如果正在行内编辑单个 input，保留输入框原生粘贴
+    if (activeEl && activeEl.classList.contains('inline-cell-input')) {
       return
     }
-    navigator.clipboard.readText().then(text => {
-      if (text && (text.includes('\n') || text.includes('\t'))) {
-        e.preventDefault()
+    // 如果焦点在普通的非表格单元格输入框中（且不是表格的 draft-cell-input），不拦截
+    if (isTextInputFocused && !activeEl.classList.contains('draft-cell-input')) {
+      return
+    }
+    e.preventDefault()
+    const readTextPromise = navigator.clipboard?.readText
+      ? navigator.clipboard.readText().catch(() => '')
+      : Promise.resolve('')
+    readTextPromise.then(clipText => {
+      const text = clipText || (getLastCopiedRangeText ? getLastCopiedRangeText() : '')
+      if (!text) return
+      if ((tab.activeCell || tab.cellRange) && pasteToCellRange) {
+        pasteToCellRange(tab, text, colsList)
+      } else if (text.includes('\n') || text.includes('\t')) {
         pasteRowsData(tab, text)
       }
     }).catch(() => {})
+    return
+  }
+
+  // 非输入框聚焦且无弹窗遮挡时，启用数据表格键盘导航与快捷批处理
+  if (!isTextInputFocused && !isEditingInline && !hasBlockingDialog) {
+    const arrowMap = {
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+    }
+    if (arrowMap[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const [dRow, dCol] = arrowMap[e.key]
+      if (tab.activeCell || tab.cellRange || tab.rows?.length) {
+        e.preventDefault()
+        const pos = e.shiftKey
+          ? extendCellRange?.(tab, dRow, dCol, colsList)
+          : moveActiveCell?.(tab, dRow, dCol, colsList)
+        scrollCellIntoView(pos)
+      }
+      return
+    }
+
+    if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey && (tab.activeCell || tab.cellRange)) {
+      e.preventDefault()
+      const pos = moveActiveCell?.(tab, 0, e.shiftKey ? -1 : 1, colsList, { wrap: true })
+      scrollCellIntoView(pos)
+      return
+    }
+
+    if ((e.key === 'Enter' || e.key === 'F2') && tab.activeCell && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (activeEl && (activeEl.tagName === 'BUTTON' || activeEl.tagName === 'A')) return
+      e.preventDefault()
+      const rowCount = tab.rows ? tab.rows.length : 0
+      if (tab.activeCell.rowIdx < rowCount) {
+        startCellEdit?.(tab, tab.activeCell.rowIdx, tab.activeCell.col)
+      } else {
+        const draftIdx = tab.activeCell.rowIdx - rowCount
+        const draftInput = document.getElementById?.(`draft-input-${draftIdx}-${tab.activeCell.col}`)
+        draftInput?.focus?.()
+      }
+      return
+    }
+
+    if (e.key === 'Delete' && (tab.cellRange || tab.activeCell) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      batchSetCellRangeValue?.(tab, null, colsList, 'NULL')
+    }
   }
 }
 
@@ -884,6 +1027,7 @@ function setCellNullFromMenu() {
   const { tab, rowIdx, col } = rowContextMenu;
   closeRowContextMenu();
   if (!tab || rowIdx < 0 || !col) return;
+  pushUndoSnapshot?.(tab);
   const rowCount = tab.rows ? tab.rows.length : 0;
   if (rowIdx < rowCount) {
     if (!tab.dirtyCells) tab.dirtyCells = {};
@@ -903,6 +1047,7 @@ function setCellEmptyStrFromMenu() {
   const { tab, rowIdx, col } = rowContextMenu;
   closeRowContextMenu();
   if (!tab || rowIdx < 0 || !col) return;
+  pushUndoSnapshot?.(tab);
   const rowCount = tab.rows ? tab.rows.length : 0;
   if (rowIdx < rowCount) {
     if (!tab.dirtyCells) tab.dirtyCells = {};
@@ -922,6 +1067,7 @@ function setCellBitValFromMenu(val) {
   const { tab, rowIdx, col } = rowContextMenu;
   closeRowContextMenu();
   if (!tab || rowIdx < 0 || !col) return;
+  pushUndoSnapshot?.(tab);
   const targetVal = Number(val) === 1 ? 1 : 0;
   const rowCount = tab.rows ? tab.rows.length : 0;
   if (rowIdx < rowCount) {
@@ -936,6 +1082,49 @@ function setCellBitValFromMenu(val) {
     }
   }
   showToast(`已将第 ${rowIdx + 1} 行「${col}」设为 ${targetVal}`, 'success');
+}
+
+function setCellRangeNullFromMenu() {
+  const { tab } = rowContextMenu;
+  closeRowContextMenu();
+  if (!tab) return;
+  const colsList = getDisplayedColumns ? getDisplayedColumns(tab) : (tab.columns || []);
+  batchSetCellRangeValue?.(tab, null, colsList, 'NULL');
+}
+
+function setCellRangeEmptyStrFromMenu() {
+  const { tab } = rowContextMenu;
+  closeRowContextMenu();
+  if (!tab) return;
+  const colsList = getDisplayedColumns ? getDisplayedColumns(tab) : (tab.columns || []);
+  batchSetCellRangeValue?.(tab, '', colsList, '空文本 ("")');
+}
+
+function copyCellRangeFromMenu() {
+  const { tab } = rowContextMenu;
+  closeRowContextMenu();
+  if (!tab) return;
+  const colsList = getDisplayedColumns ? getDisplayedColumns(tab) : (tab.columns || []);
+  copyCellRangeData?.(tab, colsList);
+}
+
+async function pasteToCellRangeFromMenu() {
+  const { tab } = rowContextMenu;
+  closeRowContextMenu();
+  if (!tab) return;
+  let clipText = '';
+  try {
+    if (navigator.clipboard?.readText) {
+      clipText = await navigator.clipboard.readText();
+    }
+  } catch (e) {}
+  const text = clipText || (getLastCopiedRangeText ? getLastCopiedRangeText() : '');
+  if (!text) {
+    showToast('剪贴板暂无可粘贴的表格数据', 'info');
+    return;
+  }
+  const colsList = getDisplayedColumns ? getDisplayedColumns(tab) : (tab.columns || []);
+  pasteToCellRange?.(tab, text, colsList);
 }
 
   return {
@@ -966,7 +1155,11 @@ function setCellBitValFromMenu(val) {
     setCellNullFromMenu,
     setCellEmptyStrFromMenu,
     setCellBitValFromMenu,
+    setCellRangeNullFromMenu,
+    setCellRangeEmptyStrFromMenu,
     copyRowCellValue,
+    copyCellRangeFromMenu,
+    pasteToCellRangeFromMenu,
     copyRowColumnName,
     copySingleRowInsert,
     copyRowUpdate,

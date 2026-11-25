@@ -34,6 +34,8 @@ func (t *Tool) handleRenameTable(ctx context.Context, connID, database, oldTable
 	if _, err := c.db.ExecContext(ctx, sqlText); err != nil {
 		return nil, fmt.Errorf("重命名表失败: %w", err)
 	}
+	c.invalidateTableMeta(database, oldTable)
+	c.invalidateTableMeta(database, newTable)
 	return map[string]any{"ok": true, "message": fmt.Sprintf("表已成功重命名为 %s", newTable)}, nil
 }
 
@@ -146,6 +148,7 @@ func (t *Tool) handleDropTable(ctx context.Context, connID, database, table stri
 	if _, err := c.db.ExecContext(ctx, sqlText); err != nil {
 		return nil, fmt.Errorf("删除表失败: %w", err)
 	}
+	c.invalidateTableMeta(database, table)
 	return map[string]any{"ok": true, "message": fmt.Sprintf("表 %s 已成功删除", table)}, nil
 }
 
@@ -200,5 +203,6 @@ func (t *Tool) handleDropDatabase(ctx context.Context, connID, database string) 
 	if _, err := c.db.ExecContext(ctx, sqlText); err != nil {
 		return nil, fmt.Errorf("删除数据库失败: %w", err)
 	}
+	c.invalidateAllMeta()
 	return map[string]any{"ok": true, "database": database, "message": fmt.Sprintf("数据库 %s 已被彻底删除", database)}, nil
 }

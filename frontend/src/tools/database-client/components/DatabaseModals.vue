@@ -57,7 +57,11 @@ defineProps({
   setCellNullFromMenu: { type: Function, required: true },
   setCellEmptyStrFromMenu: { type: Function, required: true },
   setCellBitValFromMenu: { type: Function, default: () => {} },
+  setCellRangeNullFromMenu: { type: Function, default: () => {} },
+  setCellRangeEmptyStrFromMenu: { type: Function, default: () => {} },
   copyRowCellValue: { type: Function, required: true },
+  copyCellRangeFromMenu: { type: Function, default: () => {} },
+  pasteToCellRangeFromMenu: { type: Function, default: () => {} },
   copyRowColumnName: { type: Function, required: true },
   copySingleRowInsert: { type: Function, required: true },
   copyRowUpdate: { type: Function, required: true },
@@ -157,7 +161,11 @@ defineExpose({
       :set-cell-null-from-menu="setCellNullFromMenu"
       :set-cell-empty-str-from-menu="setCellEmptyStrFromMenu"
       :set-cell-bit-val-from-menu="setCellBitValFromMenu"
+      :set-cell-range-null-from-menu="setCellRangeNullFromMenu"
+      :set-cell-range-empty-str-from-menu="setCellRangeEmptyStrFromMenu"
       :copy-row-cell-value="copyRowCellValue"
+      :copy-cell-range-from-menu="copyCellRangeFromMenu"
+      :paste-to-cell-range-from-menu="pasteToCellRangeFromMenu"
       :copy-row-column-name="copyRowColumnName"
       :copy-single-row-insert="copySingleRowInsert"
       :copy-row-update="copyRowUpdate"

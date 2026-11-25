@@ -157,8 +157,14 @@ const tableDataActionMock = async (payload) => {
       executionMs: 12
     }
   }
-  if (payload.action === 'update-row') {
-    return { ok: true, affectedRows: 1 }
+  if (payload.action === 'batch-commit') {
+    globalThis.__lastBatchCommitPayload = payload
+    return {
+      ok: true,
+      updatedCount: payload.updates?.length || 0,
+      insertedCount: payload.inserts?.length || 0,
+      affectedRows: (payload.updates?.length || 0) + (payload.inserts?.length || 0),
+    }
   }
   if (payload.action === 'insert-row') {
     return { ok: true, affectedRows: 1, lastInsertId: 3 }
@@ -220,10 +226,12 @@ sampleTab.newDraftRows[0].age = 22
 assert.equal(tableData.getPendingChangeCount(sampleTab), 2, '待提交数应为 2 (1 修改 + 1 草稿)')
 console.log('  ✓ 草稿行添加与待提交数量统计正常')
 
-// 2.5 提交所有变更 (UPDATE + INSERT)
+// 2.5 提交所有变更 (单事务 batch-commit: UPDATE + INSERT)
 await tableData.submitAllChanges(sampleTab)
+assert.equal(globalThis.__lastBatchCommitPayload?.updates?.length, 1, 'batch-commit 应携带 1 条更新')
+assert.equal(globalThis.__lastBatchCommitPayload?.inserts?.length, 1, 'batch-commit 应携带 1 条新增')
 assert.equal(sampleTab.newDraftRows.length, 0, '提交后草稿行应被清空')
-console.log('  ✓ 批量提交数据变更成功')
+console.log('  ✓ 单事务 batch-commit 批量提交数据变更成功')
 
 // 2.6 导出 CSV 与导出 JSON 功能测试
 sampleTab.selectedRows = [0]
@@ -250,6 +258,54 @@ assert(whereSql.includes("`username` LIKE '%ali%'"), '应包含 LIKE 筛选')
 assert(whereSql.includes("`age` >= 20"), '应包含 >= 筛选')
 assert(whereSql.includes("BETWEEN '2026-01-01' AND '2026-12-31'"), '应包含 BETWEEN 筛选')
 console.log('  ✓ 高级 WHERE 筛选器 SQL 生成正确:\n    ->', whereSql)
+
+// 2.8 二维矩形区域框选 (Shift + 鼠标) 与区域复制/原地粘贴测试
+await tableData.fetchTableData(sampleTab)
+const dispCols = ['id', 'username', 'age', 'created_at']
+tableData.setActiveCell(sampleTab, 0, 'username')
+tableData.setCellRange(sampleTab, 0, 1, 1, 2) // 选中 (0..1 行, username..age 2列)
+assert.deepEqual(tableData.getCellRangeStats(sampleTab), { rows: 2, cols: 2, count: 4, isMulti: true })
+const copiedRangeOk = await tableData.copyCellRangeData(sampleTab, dispCols)
+assert.equal(copiedRangeOk, true, '区域复制应成功')
+assert.equal(globalThis.__copiedText, 'alice\t25\nbob\t30', '应生成准确的 2x2 TSV 文本')
+
+// 将第0行的 username/age (1x2) 粘贴到第1行 username 起点的区域，并测试溢出新增草稿行
+tableData.setActiveCell(sampleTab, 1, 'username')
+tableData.setCellRange(sampleTab, 1, 1, 1, 1)
+const pastedCnt = tableData.pasteToCellRange(sampleTab, 'alice\t25\ncharlie\t28', dispCols)
+assert.equal(pastedCnt, 4, '应粘贴 4 个单元格')
+assert.equal(sampleTab.dirtyCells[1].username, 'alice', '第2行原有数据应被原地修改并标记为 dirty')
+assert.equal(sampleTab.dirtyCells[1].age, '25', '第2行 age 应同步更新')
+assert.equal(sampleTab.newDraftRows.length, 1, '溢出部分应自动追加草稿行')
+assert.equal(sampleTab.newDraftRows[0].username, 'charlie')
+assert.equal(sampleTab.newDraftRows[0].age, '28')
+
+// 清理粘贴测试产生的脏状态，避免影响后续测试
+sampleTab.dirtyCells = {}
+sampleTab.newDraftRows = []
+sampleTab.undoStack = []
+tableData.clearCellSelection(sampleTab)
+console.log('  ✓ Shift 矩形区域选中、TSV 复制与原地/溢出粘贴正常')
+
+// 2.9 键盘导航 (moveActiveCell / extendCellRange)、选区批处理与 Ctrl+Z 撤销测试
+tableData.setActiveCell(sampleTab, 0, 'id', 0)
+const movedRight = tableData.moveActiveCell(sampleTab, 0, 1, dispCols)
+assert.equal(movedRight.col, 'username', '右移应聚焦 username 列')
+const extended = tableData.extendCellRange(sampleTab, 1, 1, dispCols) // 扩选 (0..1 行, username..age)
+assert.deepEqual(extended, { rowIdx: 1, colIdx: 2 })
+assert.deepEqual(tableData.getCellRangeStats(sampleTab), { rows: 2, cols: 2, count: 4, isMulti: true })
+
+const clearedCells = tableData.batchSetCellRangeValue(sampleTab, null, dispCols, 'NULL')
+assert.equal(clearedCells, 4, '区域批处理应置空 4 个单元格')
+assert.equal(sampleTab.dirtyCells[0].username, null)
+assert.equal(sampleTab.dirtyCells[1].age, null)
+assert.equal(sampleTab.undoStack.length, 1, '批处理后应记录 1 步撤销快照')
+
+const undone = tableData.undoLastChange(sampleTab)
+assert.equal(undone, true, 'Ctrl+Z 撤销应成功')
+assert.equal(Object.keys(sampleTab.dirtyCells).length, 0, '撤销后应恢复 dirtyCells 为空')
+tableData.clearCellSelection(sampleTab)
+console.log('  ✓ 键盘导航扩选、区域批量置 NULL 与 Ctrl+Z 撤销正常工作')
 
 // -------------------------------------------------------------
 // 模块 3 测试: useTableDesigner

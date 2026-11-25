@@ -151,6 +151,8 @@ func SetCustomDir(newPath string, migrate bool) error {
 	_ = os.Remove(testFile)
 
 	curDir, _ := Dir()
+	// Flush WAL and close any open SQLite handle before migrating or switching directories.
+	_ = CloseDB()
 	if migrate && !strings.EqualFold(curDir, absPath) {
 		if err := CopyDir(curDir, absPath); err != nil {
 			return fmt.Errorf("数据迁移失败: %w", err)
@@ -183,6 +185,7 @@ func ResetCustomDir(migrate bool) error {
 	}
 
 	curDir, _ := Dir()
+	_ = CloseDB()
 	if migrate && !strings.EqualFold(curDir, defDir) {
 		if err := CopyDir(curDir, defDir); err != nil {
 			return fmt.Errorf("数据回迁失败: %w", err)
@@ -230,8 +233,12 @@ func CopyDir(src, dst string) error {
 			return os.MkdirAll(targetPath, 0700)
 		}
 
-		// 忽略临时文件、锁文件以及主配置指针文件
-		if strings.HasSuffix(name, ".lock") || strings.HasPrefix(name, ".toolbox-") || name == "storage_config.json" {
+		// 忽略临时文件、锁文件、SQLite WAL/SHM 临时文件以及主配置指针文件
+		if strings.HasSuffix(name, ".lock") ||
+			strings.HasPrefix(name, ".toolbox-") ||
+			strings.HasSuffix(name, ".db-wal") ||
+			strings.HasSuffix(name, ".db-shm") ||
+			name == "storage_config.json" {
 			return nil
 		}
 

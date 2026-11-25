@@ -190,6 +190,12 @@ async function submitExportSql() {
 
   modal.exporting = true
   try {
+    const now = new Date()
+    const pad = n => String(n).padStart(2, '0')
+    const timeStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+    const prefix = selectedTables.length === 1 ? selectedTables[0] : database
+    const defaultFilename = `${prefix}_dump_${timeStr}.sql`
+
     const res = await props.silentRun({
       action: 'dump-database-sql',
       connId: conn.id,
@@ -199,11 +205,25 @@ async function submitExportSql() {
       dumpType,
       dropTable,
       createDb,
+      saveToFile: true,
+      defaultFilename,
     })
+    if (res?.canceled) {
+      showToast('已取消 SQL 导出', 'info')
+      return
+    }
     if (res?.error) {
       showToast(`导出 SQL 失败: ${res.error}`, 'error')
       return
     }
+
+    const rowCountText = res?.rowCount !== undefined ? ` (共 ${Number(res.rowCount).toLocaleString()} 条记录)` : ''
+    if (res?.filePath) {
+      showToast(`已流式导出 ${selectedTables.length} 张表${rowCountText}至 ${res.filePath}`, 'success')
+      modal.visible = false
+      return
+    }
+
     const sqlContent = res?.sql || ''
     if (!sqlContent) {
       showToast('导出的 SQL 内容为空', 'warning')
@@ -213,18 +233,13 @@ async function submitExportSql() {
     const blob = new Blob([sqlContent], { type: 'application/sql;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    const now = new Date()
-    const pad = n => String(n).padStart(2, '0')
-    const timeStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
-    const prefix = selectedTables.length === 1 ? selectedTables[0] : database
     a.href = url
-    a.download = `${prefix}_dump_${timeStr}.sql`
+    a.download = defaultFilename
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
 
-    const rowCountText = res?.rowCount !== undefined ? ` (共 ${Number(res.rowCount).toLocaleString()} 条记录)` : ''
     showToast(`已成功导出 ${selectedTables.length} 张表${rowCountText}为 .sql 文件！`, 'success')
     modal.visible = false
   } catch (err) {

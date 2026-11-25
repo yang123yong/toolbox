@@ -2,12 +2,25 @@
 package databaseclient
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
+
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+type sqlStringWriter interface {
+	WriteString(string) (int, error)
+}
+
+func escapeIdent(name string) string {
+	return strings.ReplaceAll(name, "`", "``")
+}
 
 // handleDumpTableSQL 导出指定单表的 SQL 脚本（结构、数据或兼顾，保留旧接口兼容性）
 func (t *Tool) handleDumpTableSQL(ctx context.Context, connID, database, table, dumpType string) (any, error) {
@@ -170,21 +183,93 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 		return nil, errors.New("未选择或未找到任何可导出的数据表")
 	}
 
-	var sb strings.Builder
-	sb.WriteString("-- ========================================================\n")
-	sb.WriteString("-- Toolbox Database Client SQL Dump\n")
-	if database != "" {
-		sb.WriteString(fmt.Sprintf("-- Database: %s\n", database))
+	var writer sqlStringWriter
+	var memBuilder *strings.Builder
+	var outFile *os.File
+	var bufWriter *bufio.Writer
+	var targetPath string
+	dumpSuccess := false
+
+	if req.SaveToFile {
+		targetPath = strings.TrimSpace(req.FilePath)
+		if targetPath == "" && ctx != nil {
+			defaultName := strings.TrimSpace(req.DefaultFilename)
+			if defaultName == "" {
+				prefix := database
+				if len(targetTables) == 1 {
+					prefix = targetTables[0].name
+				}
+				if prefix == "" {
+					prefix = "database"
+				}
+				defaultName = fmt.Sprintf("%s_dump_%s.sql", prefix, time.Now().Format("20060102_150405"))
+			}
+			selected, dlgErr := wailsRuntime.SaveFileDialog(ctx, wailsRuntime.SaveDialogOptions{
+				DefaultFilename: defaultName,
+				Title:           "流式导出 SQL 脚本",
+				Filters: []wailsRuntime.FileFilter{
+					{DisplayName: "SQL 脚本 (*.sql)", Pattern: "*.sql"},
+					{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+				},
+			})
+			if dlgErr != nil {
+				return nil, fmt.Errorf("打开保存对话框失败: %w", dlgErr)
+			}
+			if strings.TrimSpace(selected) == "" {
+				return map[string]any{"ok": true, "canceled": true}, nil
+			}
+			targetPath = selected
+		}
+		if targetPath == "" {
+			return nil, errors.New("未指定导出文件路径")
+		}
+		if abs, err := filepath.Abs(targetPath); err == nil {
+			targetPath = abs
+		}
+		if dir := filepath.Dir(targetPath); dir != "" {
+			_ = os.MkdirAll(dir, 0755)
+		}
+		f, createErr := os.Create(targetPath)
+		if createErr != nil {
+			return nil, fmt.Errorf("创建导出文件失败: %w", createErr)
+		}
+		outFile = f
+		bufWriter = bufio.NewWriterSize(f, 256*1024)
+		writer = bufWriter
+		defer func() {
+			if outFile != nil {
+				_ = outFile.Close()
+				if !dumpSuccess {
+					_ = os.Remove(targetPath)
+				}
+			}
+		}()
+	} else {
+		memBuilder = &strings.Builder{}
+		writer = memBuilder
 	}
-	sb.WriteString(fmt.Sprintf("-- Export Date: %s\n", time.Now().Format("2006-01-02 15:04:05")))
-	sb.WriteString(fmt.Sprintf("-- Server Type: %s\n", strings.ToUpper(c.dbType)))
-	sb.WriteString(fmt.Sprintf("-- Global Default Dump Type: %s\n", globalDumpType))
-	sb.WriteString(fmt.Sprintf("-- Tables Count: %d\n", len(targetTables)))
-	sb.WriteString("-- ========================================================\n\n")
+
+	writeStr := func(s string) error {
+		_, wErr := writer.WriteString(s)
+		return wErr
+	}
+
+	if err := writeStr("-- ========================================================\n"); err != nil {
+		return nil, err
+	}
+	_ = writeStr("-- Toolbox Database Client SQL Dump\n")
+	if database != "" {
+		_ = writeStr(fmt.Sprintf("-- Database: %s\n", database))
+	}
+	_ = writeStr(fmt.Sprintf("-- Export Date: %s\n", time.Now().Format("2006-01-02 15:04:05")))
+	_ = writeStr(fmt.Sprintf("-- Server Type: %s\n", strings.ToUpper(c.dbType)))
+	_ = writeStr(fmt.Sprintf("-- Global Default Dump Type: %s\n", globalDumpType))
+	_ = writeStr(fmt.Sprintf("-- Tables Count: %d\n", len(targetTables)))
+	_ = writeStr("-- ========================================================\n\n")
 
 	if c.dbType == "mysql" {
-		sb.WriteString("SET NAMES utf8mb4;\n")
-		sb.WriteString("SET FOREIGN_KEY_CHECKS = 0;\n\n")
+		_ = writeStr("SET NAMES utf8mb4;\n")
+		_ = writeStr("SET FOREIGN_KEY_CHECKS = 0;\n\n")
 
 		includeCreateDB := true
 		if req.CreateDB != nil {
@@ -192,26 +277,27 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 		}
 
 		if database != "" {
+			safeDB := escapeIdent(database)
 			if includeCreateDB {
-				sb.WriteString(fmt.Sprintf("-- ----------------------------\n-- Database structure for `%s`\n-- ----------------------------\n", database))
+				_ = writeStr(fmt.Sprintf("-- ----------------------------\n-- Database structure for `%s`\n-- ----------------------------\n", safeDB))
 				var dbName, createDBSQL string
-				err := c.db.QueryRowContext(ctx, fmt.Sprintf("SHOW CREATE DATABASE `%s`;", database)).Scan(&dbName, &createDBSQL)
+				err := c.db.QueryRowContext(ctx, fmt.Sprintf("SHOW CREATE DATABASE `%s`;", safeDB)).Scan(&dbName, &createDBSQL)
 				if err == nil && createDBSQL != "" {
 					if !strings.Contains(strings.ToUpper(createDBSQL), "IF NOT EXISTS") {
 						createDBSQL = strings.Replace(createDBSQL, "CREATE DATABASE", "CREATE DATABASE IF NOT EXISTS", 1)
 					}
-					sb.WriteString(createDBSQL)
-					sb.WriteString(";\n")
+					_ = writeStr(createDBSQL)
+					_ = writeStr(";\n")
 				} else {
-					sb.WriteString(fmt.Sprintf("CREATE DATABASE IF NOT EXISTS `%s` DEFAULT CHARACTER SET utf8mb4;\n", database))
+					_ = writeStr(fmt.Sprintf("CREATE DATABASE IF NOT EXISTS `%s` DEFAULT CHARACTER SET utf8mb4;\n", safeDB))
 				}
-				sb.WriteString(fmt.Sprintf("USE `%s`;\n\n", database))
+				_ = writeStr(fmt.Sprintf("USE `%s`;\n\n", safeDB))
 			} else {
-				sb.WriteString(fmt.Sprintf("USE `%s`;\n\n", database))
+				_ = writeStr(fmt.Sprintf("USE `%s`;\n\n", safeDB))
 			}
 		}
 	} else {
-		sb.WriteString("PRAGMA foreign_keys = OFF;\n\n")
+		_ = writeStr("PRAGMA foreign_keys = OFF;\n\n")
 	}
 
 	totalRowCount := 0
@@ -219,47 +305,48 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 
 	for _, target := range targetTables {
 		table := target.name
+		safeTable := escapeIdent(table)
 		exportedTableNames = append(exportedTableNames, table)
 
 		// 3.1 导出表结构 (DDL)
 		if target.includeStructure {
-			sb.WriteString(fmt.Sprintf("-- ----------------------------\n-- Table structure for `%s` (mode: %s)\n-- ----------------------------\n", table, target.dumpType))
+			_ = writeStr(fmt.Sprintf("-- ----------------------------\n-- Table structure for `%s` (mode: %s)\n-- ----------------------------\n", safeTable, target.dumpType))
 			if includeDrop {
-				sb.WriteString(fmt.Sprintf("DROP TABLE IF EXISTS `%s`;\n", table))
+				_ = writeStr(fmt.Sprintf("DROP TABLE IF EXISTS `%s`;\n", safeTable))
 			}
 			if c.dbType == "mysql" {
 				var tblName, createDDL string
 				var query string
 				if database != "" {
-					query = fmt.Sprintf("SHOW CREATE TABLE `%s`.`%s`;", database, table)
+					query = fmt.Sprintf("SHOW CREATE TABLE `%s`.`%s`;", escapeIdent(database), safeTable)
 				} else {
-					query = fmt.Sprintf("SHOW CREATE TABLE `%s`;", table)
+					query = fmt.Sprintf("SHOW CREATE TABLE `%s`;", safeTable)
 				}
 				err := c.db.QueryRowContext(ctx, query).Scan(&tblName, &createDDL)
 				if err != nil {
 					return nil, fmt.Errorf("获取表 %s 建表 DDL 失败: %w", table, err)
 				}
-				sb.WriteString(createDDL)
-				sb.WriteString(";\n\n")
+				_ = writeStr(createDDL)
+				_ = writeStr(";\n\n")
 			} else {
 				var createDDL string
 				err := c.db.QueryRowContext(ctx, "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&createDDL)
 				if err != nil {
 					return nil, fmt.Errorf("获取 SQLite 表 %s 建表 DDL 失败: %w", table, err)
 				}
-				sb.WriteString(createDDL)
-				sb.WriteString(";\n\n")
+				_ = writeStr(createDDL)
+				_ = writeStr(";\n\n")
 			}
 		}
 
 		// 3.2 导出表数据 (INSERT INTO)
 		if target.includeData {
-			sb.WriteString(fmt.Sprintf("-- ----------------------------\n-- Records of `%s`\n-- ----------------------------\n", table))
+			_ = writeStr(fmt.Sprintf("-- ----------------------------\n-- Records of `%s`\n-- ----------------------------\n", safeTable))
 			var selectSQL string
 			if c.dbType == "mysql" && database != "" {
-				selectSQL = fmt.Sprintf("SELECT * FROM `%s`.`%s`;", database, table)
+				selectSQL = fmt.Sprintf("SELECT * FROM `%s`.`%s`;", escapeIdent(database), safeTable)
 			} else {
-				selectSQL = fmt.Sprintf("SELECT * FROM `%s`;", table)
+				selectSQL = fmt.Sprintf("SELECT * FROM `%s`;", safeTable)
 			}
 			rows, err := c.db.QueryContext(ctx, selectSQL)
 			if err != nil {
@@ -282,22 +369,22 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 
 			escapedCols := make([]string, len(cols))
 			for i, col := range cols {
-				escapedCols[i] = fmt.Sprintf("`%s`", strings.ReplaceAll(col, "`", "``"))
+				escapedCols[i] = fmt.Sprintf("`%s`", escapeIdent(col))
 			}
 			colsPart := strings.Join(escapedCols, ", ")
 
 			batchSize := 100
 			var currentBatchValues []string
 			tableRowCount := 0
+			dest := make([]any, len(cols))
+			valPointers := make([]any, len(cols))
+			for i := range dest {
+				valPointers[i] = &dest[i]
+			}
 
 			for rows.Next() {
 				tableRowCount++
 				totalRowCount++
-				dest := make([]any, len(cols))
-				valPointers := make([]any, len(cols))
-				for i := range dest {
-					valPointers[i] = &dest[i]
-				}
 				if err := rows.Scan(valPointers...); err != nil {
 					rows.Close()
 					return nil, fmt.Errorf("扫描表 %s 行数据失败: %w", table, err)
@@ -362,9 +449,12 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 				}
 				currentBatchValues = append(currentBatchValues, fmt.Sprintf("(%s)", strings.Join(valStrs, ", ")))
 
-				// 达到批次大小立即刷入
+				// 达到批次大小立即流式刷入
 				if len(currentBatchValues) >= batchSize {
-					sb.WriteString(fmt.Sprintf("INSERT INTO `%s` (%s) VALUES\n  %s;\n", table, colsPart, strings.Join(currentBatchValues, ",\n  ")))
+					if err := writeStr(fmt.Sprintf("INSERT INTO `%s` (%s) VALUES\n  %s;\n", safeTable, colsPart, strings.Join(currentBatchValues, ",\n  "))); err != nil {
+						rows.Close()
+						return nil, fmt.Errorf("写入导出文件失败: %w", err)
+					}
 					currentBatchValues = currentBatchValues[:0]
 				}
 			}
@@ -372,24 +462,51 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 
 			// 刷入尾部残留批次
 			if len(currentBatchValues) > 0 {
-				sb.WriteString(fmt.Sprintf("INSERT INTO `%s` (%s) VALUES\n  %s;\n", table, colsPart, strings.Join(currentBatchValues, ",\n  ")))
+				if err := writeStr(fmt.Sprintf("INSERT INTO `%s` (%s) VALUES\n  %s;\n", safeTable, colsPart, strings.Join(currentBatchValues, ",\n  "))); err != nil {
+					return nil, fmt.Errorf("写入导出文件失败: %w", err)
+				}
 			}
 			if tableRowCount == 0 {
-				sb.WriteString(fmt.Sprintf("-- Table `%s` has no records.\n", table))
+				_ = writeStr(fmt.Sprintf("-- Table `%s` has no records.\n", safeTable))
 			}
-			sb.WriteString("\n")
+			_ = writeStr("\n")
 		}
 	}
 
 	if c.dbType == "mysql" {
-		sb.WriteString("SET FOREIGN_KEY_CHECKS = 1;\n")
+		_ = writeStr("SET FOREIGN_KEY_CHECKS = 1;\n")
 	} else {
-		sb.WriteString("PRAGMA foreign_keys = ON;\n")
+		_ = writeStr("PRAGMA foreign_keys = ON;\n")
+	}
+
+	if bufWriter != nil {
+		if err := bufWriter.Flush(); err != nil {
+			return nil, fmt.Errorf("刷新写入导出文件失败: %w", err)
+		}
+		var writtenBytes int64
+		if info, statErr := outFile.Stat(); statErr == nil {
+			writtenBytes = info.Size()
+		}
+		if err := outFile.Close(); err != nil {
+			return nil, fmt.Errorf("关闭导出文件失败: %w", err)
+		}
+		outFile = nil
+		dumpSuccess = true
+		return map[string]any{
+			"ok":           true,
+			"filePath":     targetPath,
+			"bytesWritten": writtenBytes,
+			"rowCount":     totalRowCount,
+			"tableCount":   len(targetTables),
+			"tables":       exportedTableNames,
+			"database":     database,
+			"dumpType":     globalDumpType,
+		}, nil
 	}
 
 	return map[string]any{
 		"ok":         true,
-		"sql":        sb.String(),
+		"sql":        memBuilder.String(),
 		"rowCount":   totalRowCount,
 		"tableCount": len(targetTables),
 		"tables":     exportedTableNames,

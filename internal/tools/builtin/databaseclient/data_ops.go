@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -32,82 +33,80 @@ func (t *Tool) handleGetTableData(ctx context.Context, req RequestPayload) (any,
 	offset := (page - 1) * pageSize
 
 	dbType := strings.ToLower(c.dbType)
-	var tableName string
-	if dbType == "sqlite" || dbType == "sqlite3" {
-		tableName = fmt.Sprintf("`%s`", req.Table)
-	} else {
-		if req.Database != "" {
-			tableName = fmt.Sprintf("`%s`.`%s`", req.Database, req.Table)
-		} else {
-			tableName = fmt.Sprintf("`%s`", req.Table)
-		}
-	}
+	tableName := resolveTableIdent(c.dbType, req.Database, req.Table)
 
-	// 提前获取该表的主键列列表，供前端网格原地行修改与选择删除做精确定位
+	// 提前获取该表的主键列与字段注释（优先命中连接级元数据缓存，避免翻页/排序重复查 information_schema）
 	var primaryKeys []string
-	if dbType == "sqlite" || dbType == "sqlite3" {
-		colRows, _ := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", req.Table))
-		if colRows != nil {
-			for colRows.Next() {
-				var cid, notnull, pk int
-				var name, dType string
-				var dflt *string
-				if err := colRows.Scan(&cid, &name, &dType, &notnull, &dflt, &pk); err == nil && pk > 0 {
-					primaryKeys = append(primaryKeys, name)
-				}
-			}
-			_ = colRows.Close()
+	var columnComments map[string]string
+	if cached, ok := c.getCachedMeta(req.Database, req.Table); ok && cached.hasGridMeta {
+		primaryKeys = append([]string(nil), cached.primaryKeys...)
+		columnComments = make(map[string]string, len(cached.columnComments))
+		for k, v := range cached.columnComments {
+			columnComments[k] = v
 		}
 	} else {
-		pkQuery := `
-			SELECT COLUMN_NAME
-			FROM information_schema.KEY_COLUMN_USAGE
-			WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY'
-			ORDER BY ORDINAL_POSITION;
-		`
-		pkRows, _ := c.db.QueryContext(ctx, pkQuery, req.Database, req.Table)
-		if pkRows != nil {
-			for pkRows.Next() {
-				var pkCol string
-				if err := pkRows.Scan(&pkCol); err == nil {
-					primaryKeys = append(primaryKeys, pkCol)
-				}
-			}
-			_ = pkRows.Close()
-		}
-	}
-
-	// 获取字段注释说明 (MySQL/PostgreSQL 等)
-	columnComments := make(map[string]string)
-	if dbType != "sqlite" && dbType != "sqlite3" {
-		commentQuery := `
-			SELECT COLUMN_NAME, IFNULL(COLUMN_COMMENT, '')
-			FROM information_schema.COLUMNS
-			WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?;
-		`
-		cRows, _ := c.db.QueryContext(ctx, commentQuery, req.Database, req.Table)
-		if cRows != nil {
-			for cRows.Next() {
-				var colName, comment string
-				if err := cRows.Scan(&colName, &comment); err == nil {
-					trimmed := strings.TrimSpace(comment)
-					if trimmed != "" {
-						columnComments[colName] = trimmed
+		columnComments = make(map[string]string)
+		if dbType == "sqlite" || dbType == "sqlite3" {
+			colRows, _ := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", req.Table))
+			if colRows != nil {
+				for colRows.Next() {
+					var cid, notnull, pk int
+					var name, dType string
+					var dflt *string
+					if err := colRows.Scan(&cid, &name, &dType, &notnull, &dflt, &pk); err == nil && pk > 0 {
+						primaryKeys = append(primaryKeys, name)
 					}
 				}
+				_ = colRows.Close()
 			}
-			_ = cRows.Close()
+		} else {
+			pkQuery := `
+				SELECT COLUMN_NAME
+				FROM information_schema.KEY_COLUMN_USAGE
+				WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND CONSTRAINT_NAME = 'PRIMARY'
+				ORDER BY ORDINAL_POSITION;
+			`
+			pkRows, _ := c.db.QueryContext(ctx, pkQuery, req.Database, req.Table)
+			if pkRows != nil {
+				for pkRows.Next() {
+					var pkCol string
+					if err := pkRows.Scan(&pkCol); err == nil {
+						primaryKeys = append(primaryKeys, pkCol)
+					}
+				}
+				_ = pkRows.Close()
+			}
+
+			commentQuery := `
+				SELECT COLUMN_NAME, IFNULL(COLUMN_COMMENT, '')
+				FROM information_schema.COLUMNS
+				WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?;
+			`
+			cRows, _ := c.db.QueryContext(ctx, commentQuery, req.Database, req.Table)
+			if cRows != nil {
+				for cRows.Next() {
+					var colName, comment string
+					if err := cRows.Scan(&colName, &comment); err == nil {
+						trimmed := strings.TrimSpace(comment)
+						if trimmed != "" {
+							columnComments[colName] = trimmed
+						}
+					}
+				}
+				_ = cRows.Close()
+			}
 		}
+		c.setGridMetaCache(req.Database, req.Table, primaryKeys, columnComments)
 	}
 
-	// 动态排序构建
+	// 动态排序构建（反引号转义加固）
 	orderClause := ""
 	if req.SortCol != "" {
 		dir := "ASC"
 		if strings.ToUpper(req.SortDir) == "DESC" {
 			dir = "DESC"
 		}
-		orderClause = fmt.Sprintf("ORDER BY `%s` %s", req.SortCol, dir)
+		orderClause = fmt.Sprintf("ORDER BY `%s` %s", strings.ReplaceAll(req.SortCol, "`", "``"), dir)
 	}
 
 	// 快速过滤或高级自定义 WHERE 条件构建
@@ -121,12 +120,7 @@ func (t *Tool) handleGetTableData(ctx context.Context, req RequestPayload) (any,
 		}
 	}
 
-	// 统计符合条件的总行数
-	var totalCount int64
-	countSQL := fmt.Sprintf("SELECT COUNT(*) FROM %s %s;", tableName, whereClause)
-	_ = c.db.QueryRowContext(ctx, countSQL).Scan(&totalCount)
-
-	// 分页执行数据拉取
+	// 优先分页拉取数据；若首页数据不足一页，则可直接得出总行数，免去额外 COUNT(*) 扫表开销
 	dataSQL := fmt.Sprintf("SELECT * FROM %s %s %s LIMIT %d OFFSET %d;", tableName, whereClause, orderClause, pageSize, offset)
 
 	start := time.Now()
@@ -134,25 +128,61 @@ func (t *Tool) handleGetTableData(ctx context.Context, req RequestPayload) (any,
 	if err != nil {
 		return nil, fmt.Errorf("执行查询失败: %w", err)
 	}
-	defer rows.Close()
+	res, scanErr := scanRowsToResult(rows)
+	_ = rows.Close()
+	if scanErr != nil {
+		return nil, scanErr
+	}
 
-	res, err := scanRowsToResult(rows)
-	if err != nil {
-		return nil, err
+	var totalCount int64
+	var totalEstimated bool
+	if offset == 0 && len(res.Rows) < pageSize {
+		totalCount = int64(len(res.Rows))
+	} else if whereClause == "" && dbType != "sqlite" && dbType != "sqlite3" {
+		// MySQL 大表优化：先瞬时读取 information_schema.TABLES 估算行数；>= 10 万行直接采用估算值，避免阻塞 COUNT(*) 扫全表
+		var estRows int64
+		_ = c.db.QueryRowContext(ctx, `
+			SELECT IFNULL(TABLE_ROWS, 0)
+			FROM information_schema.TABLES
+			WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+			LIMIT 1;
+		`, req.Database, req.Table).Scan(&estRows)
+
+		const exactCountThreshold = 100000
+		if estRows >= exactCountThreshold {
+			totalCount = estRows
+			totalEstimated = true
+		} else {
+			countCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+			countSQL := fmt.Sprintf("SELECT COUNT(*) FROM %s;", tableName)
+			if err := c.db.QueryRowContext(countCtx, countSQL).Scan(&totalCount); err != nil {
+				totalCount = estRows
+				if totalCount < int64(offset+len(res.Rows)) {
+					totalCount = int64(offset + len(res.Rows))
+				}
+				totalEstimated = true
+			}
+			cancel()
+		}
+	} else {
+		countCtx, cancel := context.WithTimeout(ctx, 2000*time.Millisecond)
+		countSQL := fmt.Sprintf("SELECT COUNT(*) FROM %s %s;", tableName, whereClause)
+		if err := c.db.QueryRowContext(countCtx, countSQL).Scan(&totalCount); err != nil {
+			totalCount = int64(offset + len(res.Rows))
+			totalEstimated = true
+		}
+		cancel()
 	}
 	res.TotalRows = totalCount
+	res.TotalRowsEstimated = totalEstimated
 	res.ExecutionMs = time.Since(start).Milliseconds()
 	res.IsQuery = true
 
+	// 仅通过 result 返回数据集，消除 rows/columns 的双倍 JSON 序列化与 IPC 冗余传输
 	return map[string]any{
 		"ok":             true,
-		"columns":        res.Columns,
-		"columnTypes":    res.ColumnTypes,
 		"columnComments": columnComments,
 		"primaryKeys":    primaryKeys,
-		"rows":           res.Rows,
-		"totalRows":      totalCount,
-		"executionMs":    res.ExecutionMs,
 		"result":         res,
 		"page":           page,
 		"pageSize":       pageSize,
@@ -188,6 +218,8 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 		strings.HasPrefix(trimmedUpper, "DESC ") ||
 		strings.HasPrefix(trimmedUpper, "PRAGMA")
 
+	const maxSQLConsoleRows = 2000
+
 	if isQuery {
 		rows, err := c.db.QueryContext(ctx, sqlText)
 		if err != nil {
@@ -199,7 +231,7 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 		}
 		defer rows.Close()
 
-		res, err := scanRowsToResult(rows)
+		res, err := scanRowsToResultLimited(rows, maxSQLConsoleRows)
 		if err != nil {
 			return &QueryResult{
 				ExecutionMs: time.Since(start).Milliseconds(),
@@ -213,7 +245,7 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 		return res, nil
 	}
 
-	// 否则作为 DML / DDL 执行
+	// 否则作为 DML / DDL 执行，清理元数据缓存防 DDL 后脏读
 	execRes, err := c.db.ExecContext(ctx, sqlText)
 	if err != nil {
 		return &QueryResult{
@@ -222,6 +254,7 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 			Error:       err.Error(),
 		}, nil
 	}
+	c.invalidateAllMeta()
 
 	affected, _ := execRes.RowsAffected()
 	lastID, _ := execRes.LastInsertId()
@@ -235,11 +268,18 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 
 // getTableColumnDataTypes 获取指定表各列的数据类型小写映射 (例如 "deleted" -> "bit")
 func (t *Tool) getTableColumnDataTypes(ctx context.Context, c *activeConnection, database, table string) map[string]string {
-	colTypes := make(map[string]string)
 	if c == nil || c.db == nil {
-		return colTypes
+		return make(map[string]string)
+	}
+	if cached, ok := c.getCachedMeta(database, table); ok && cached.hasColTypes {
+		cp := make(map[string]string, len(cached.colTypes))
+		for k, v := range cached.colTypes {
+			cp[k] = v
+		}
+		return cp
 	}
 
+	colTypes := make(map[string]string)
 	if c.dbType == "sqlite" {
 		rows, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", table))
 		if err == nil {
@@ -266,6 +306,7 @@ func (t *Tool) getTableColumnDataTypes(ctx context.Context, c *activeConnection,
 			}
 		}
 	}
+	c.setColTypesCache(database, table, colTypes)
 	return colTypes
 }
 
@@ -316,6 +357,60 @@ func normalizeColumnValue(val any, colType string) any {
 	return val
 }
 
+func resolveTableIdent(dbType, database, table string) string {
+	safeTable := strings.ReplaceAll(table, "`", "``")
+	if strings.EqualFold(dbType, "sqlite") || strings.EqualFold(dbType, "sqlite3") || database == "" {
+		return fmt.Sprintf("`%s`", safeTable)
+	}
+	safeDB := strings.ReplaceAll(database, "`", "``")
+	return fmt.Sprintf("`%s`.`%s`", safeDB, safeTable)
+}
+
+func sortedMapKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func buildUpdateStatement(tableName string, rowData, pkValues map[string]any, colTypes map[string]string) (string, []any) {
+	setKeys := sortedMapKeys(rowData)
+	pkKeys := sortedMapKeys(pkValues)
+	setClauses := make([]string, 0, len(setKeys))
+	whereClauses := make([]string, 0, len(pkKeys))
+	args := make([]any, 0, len(setKeys)+len(pkKeys))
+
+	for _, k := range setKeys {
+		setClauses = append(setClauses, fmt.Sprintf("`%s` = ?", strings.ReplaceAll(k, "`", "``")))
+		args = append(args, normalizeColumnValue(rowData[k], colTypes[k]))
+	}
+	for _, k := range pkKeys {
+		whereClauses = append(whereClauses, fmt.Sprintf("`%s` = ?", strings.ReplaceAll(k, "`", "``")))
+		args = append(args, normalizeColumnValue(pkValues[k], colTypes[k]))
+	}
+
+	sqlText := fmt.Sprintf("UPDATE %s SET %s WHERE %s;", tableName, strings.Join(setClauses, ", "), strings.Join(whereClauses, " AND "))
+	return sqlText, args
+}
+
+func buildInsertStatement(tableName string, rowData map[string]any, colTypes map[string]string) (string, []any) {
+	keys := sortedMapKeys(rowData)
+	cols := make([]string, 0, len(keys))
+	placeholders := make([]string, 0, len(keys))
+	args := make([]any, 0, len(keys))
+
+	for _, k := range keys {
+		cols = append(cols, fmt.Sprintf("`%s`", strings.ReplaceAll(k, "`", "``")))
+		placeholders = append(placeholders, "?")
+		args = append(args, normalizeColumnValue(rowData[k], colTypes[k]))
+	}
+
+	sqlText := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s);", tableName, strings.Join(cols, ", "), strings.Join(placeholders, ", "))
+	return sqlText, args
+}
+
 // handleUpdateRow 就地编辑单元格后根据主键条件执行单行 UPDATE 更新
 func (t *Tool) handleUpdateRow(ctx context.Context, req RequestPayload) (any, error) {
 	c, err := t.getConn(req.ConnID)
@@ -326,31 +421,10 @@ func (t *Tool) handleUpdateRow(ctx context.Context, req RequestPayload) (any, er
 		return nil, errors.New("缺少更新数据或主键定位信息")
 	}
 
-	var tableName string
-	if c.dbType == "sqlite" {
-		tableName = fmt.Sprintf("`%s`", req.Table)
-	} else {
-		tableName = fmt.Sprintf("`%s`.`%s`", req.Database, req.Table)
-	}
-
+	tableName := resolveTableIdent(c.dbType, req.Database, req.Table)
 	colTypes := t.getTableColumnDataTypes(ctx, c, req.Database, req.Table)
+	sqlText, args := buildUpdateStatement(tableName, req.RowData, req.PKValues, colTypes)
 
-	// 构建 SET 字段及对应参数
-	var setClauses []string
-	var args []any
-	for k, v := range req.RowData {
-		setClauses = append(setClauses, fmt.Sprintf("`%s` = ?", k))
-		args = append(args, normalizeColumnValue(v, colTypes[k]))
-	}
-
-	// 构建 WHERE 主键精确定位条件
-	var whereClauses []string
-	for k, v := range req.PKValues {
-		whereClauses = append(whereClauses, fmt.Sprintf("`%s` = ?", k))
-		args = append(args, normalizeColumnValue(v, colTypes[k]))
-	}
-
-	sqlText := fmt.Sprintf("UPDATE %s SET %s WHERE %s;", tableName, strings.Join(setClauses, ", "), strings.Join(whereClauses, " AND "))
 	res, err := c.db.ExecContext(ctx, sqlText, args...)
 	if err != nil {
 		return nil, fmt.Errorf("更新数据失败: %w", err)
@@ -369,31 +443,84 @@ func (t *Tool) handleInsertRow(ctx context.Context, req RequestPayload) (any, er
 		return nil, errors.New("插入数据不能为空")
 	}
 
-	var tableName string
-	if c.dbType == "sqlite" {
-		tableName = fmt.Sprintf("`%s`", req.Table)
-	} else {
-		tableName = fmt.Sprintf("`%s`.`%s`", req.Database, req.Table)
-	}
-
+	tableName := resolveTableIdent(c.dbType, req.Database, req.Table)
 	colTypes := t.getTableColumnDataTypes(ctx, c, req.Database, req.Table)
+	sqlText, args := buildInsertStatement(tableName, req.RowData, colTypes)
 
-	var cols []string
-	var placeholders []string
-	var args []any
-	for k, v := range req.RowData {
-		cols = append(cols, fmt.Sprintf("`%s`", k))
-		placeholders = append(placeholders, "?")
-		args = append(args, normalizeColumnValue(v, colTypes[k]))
-	}
-
-	sqlText := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s);", tableName, strings.Join(cols, ", "), strings.Join(placeholders, ", "))
 	res, err := c.db.ExecContext(ctx, sqlText, args...)
 	if err != nil {
 		return nil, fmt.Errorf("插入行失败: %w", err)
 	}
 	lastID, _ := res.LastInsertId()
 	return map[string]any{"ok": true, "affectedRows": 1, "lastInsertId": lastID}, nil
+}
+
+// handleBatchCommit 在单个数据库事务中原子性批量提交全部修改行 (UPDATE) 与新增行 (INSERT)，任一失败即整批回滚
+func (t *Tool) handleBatchCommit(ctx context.Context, req RequestPayload) (any, error) {
+	c, err := t.getConn(req.ConnID)
+	if err != nil {
+		return nil, err
+	}
+	if len(req.Updates) == 0 && len(req.Inserts) == 0 {
+		return nil, errors.New("没有待提交的修改或新增数据")
+	}
+
+	tableName := resolveTableIdent(c.dbType, req.Database, req.Table)
+	colTypes := t.getTableColumnDataTypes(ctx, c, req.Database, req.Table)
+
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("开启批量提交事务失败: %w", err)
+	}
+
+	rollbackWith := func(msg string, cause error) (any, error) {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("%s（事务已整体回滚）: %w", msg, cause)
+	}
+
+	var updatedCount int
+	var insertedCount int
+	var totalAffected int64
+
+	for i, item := range req.Updates {
+		if len(item.RowData) == 0 || len(item.PKValues) == 0 {
+			_ = tx.Rollback()
+			return nil, fmt.Errorf("第 %d 条更新缺少更新字段或主键定位信息（事务已整体回滚）", i+1)
+		}
+		sqlText, args := buildUpdateStatement(tableName, item.RowData, item.PKValues, colTypes)
+		res, err := tx.ExecContext(ctx, sqlText, args...)
+		if err != nil {
+			return rollbackWith(fmt.Sprintf("第 %d 条更新失败", i+1), err)
+		}
+		aff, _ := res.RowsAffected()
+		totalAffected += aff
+		updatedCount++
+	}
+
+	for i, rowData := range req.Inserts {
+		if len(rowData) == 0 {
+			continue
+		}
+		sqlText, args := buildInsertStatement(tableName, rowData, colTypes)
+		res, err := tx.ExecContext(ctx, sqlText, args...)
+		if err != nil {
+			return rollbackWith(fmt.Sprintf("第 %d 条新增行插入失败", i+1), err)
+		}
+		aff, _ := res.RowsAffected()
+		totalAffected += aff
+		insertedCount++
+	}
+
+	if err := tx.Commit(); err != nil {
+		return rollbackWith("提交事务失败", err)
+	}
+
+	return map[string]any{
+		"ok":            true,
+		"updatedCount":  updatedCount,
+		"insertedCount": insertedCount,
+		"affectedRows":  totalAffected,
+	}, nil
 }
 
 // handleDeleteRows 依据传入的一组主键集合批量或单条删除数据行
@@ -448,41 +575,53 @@ func (t *Tool) handleDeleteRows(ctx context.Context, req RequestPayload) (any, e
 
 // scanRowsToResult 通用扫描辅助函数：将 database/sql 结果集流式扫描到内存 QueryResult 结构中
 func scanRowsToResult(rows *sql.Rows) (*QueryResult, error) {
+	return scanRowsToResultLimited(rows, 0)
+}
+
+// scanRowsToResultLimited 扫描结果集并支持安全行数上限截断（maxRows <= 0 表示不限制）
+func scanRowsToResultLimited(rows *sql.Rows, maxRows int) (*QueryResult, error) {
 	colTypes, err := rows.ColumnTypes()
 	if err != nil {
 		return nil, err
 	}
 
-	columns := make([]string, len(colTypes))
-	typeNames := make([]string, len(colTypes))
+	colCount := len(colTypes)
+	columns := make([]string, colCount)
+	typeNames := make([]string, colCount)
+	isBitCol := make([]bool, colCount)
 	for i, ct := range colTypes {
 		columns[i] = ct.Name()
-		typeNames[i] = ct.DatabaseTypeName()
+		dbTypeName := ct.DatabaseTypeName()
+		typeNames[i] = dbTypeName
+		upperType := strings.ToUpper(dbTypeName)
+		isBitCol[i] = upperType == "BIT" || strings.HasPrefix(upperType, "BIT")
+	}
+
+	values := make([]any, colCount)
+	valuePtrs := make([]any, colCount)
+	for i := range values {
+		valuePtrs[i] = &values[i]
 	}
 
 	var resultRows []map[string]any
+	truncated := false
 	for rows.Next() {
-		values := make([]any, len(columns))
-		valuePtrs := make([]any, len(columns))
-		for i := range values {
-			valuePtrs[i] = &values[i]
+		if maxRows > 0 && len(resultRows) >= maxRows {
+			truncated = true
+			break
 		}
 
 		if err := rows.Scan(valuePtrs...); err != nil {
 			return nil, err
 		}
 
-		rowMap := make(map[string]any, len(columns))
+		rowMap := make(map[string]any, colCount)
 		for i, col := range columns {
 			val := values[i]
-			colType := ""
-			if i < len(typeNames) {
-				colType = strings.ToUpper(typeNames[i])
-			}
 
 			// 特殊处理 BIT 类型 (例如 MySQL BIT(1)~BIT(64))
 			// MySQL 驱动默认将 BIT 扫描为 []byte，单字节 0x00 会被转为不可见的 ASCII NUL "\x00" 导致前端展示为空白或异常方块
-			if colType == "BIT" || strings.HasPrefix(colType, "BIT") {
+			if isBitCol[i] {
 				if b, ok := val.([]byte); ok {
 					if len(b) == 0 {
 						rowMap[col] = int64(0)
@@ -517,5 +656,7 @@ func scanRowsToResult(rows *sql.Rows) (*QueryResult, error) {
 		Columns:     columns,
 		ColumnTypes: typeNames,
 		Rows:        resultRows,
+		Truncated:   truncated,
+		MaxRows:     maxRows,
 	}, nil
 }

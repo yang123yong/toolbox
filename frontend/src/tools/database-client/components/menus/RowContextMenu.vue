@@ -14,7 +14,11 @@ const emit = defineEmits([
   'set-cell-null',
   'set-cell-empty-str',
   'set-cell-bit-val',
+  'set-range-null',
+  'set-range-empty-str',
   'copy-cell-value',
+  'copy-cell-range',
+  'paste-cell-range',
   'copy-column-name',
   'copy-single-row-insert',
   'copy-row-update',
@@ -115,7 +119,62 @@ function isBitCol(tab, col) {
 
       <div v-if="rowContextMenu.col" class="menu-divider"></div>
 
-      <!-- 复制单元格值 & 复制字段名 -->
+      <!-- 复制选中区域 / 粘贴到区域 / 复制单元格值 / 复制字段名 -->
+      <button
+        v-if="rowContextMenu.rangeStats?.isMulti"
+        class="context-menu-item"
+        title="复制当前框选的矩形单元格区域 (Ctrl+C)"
+        type="button"
+        @click="emit('copy-cell-range')"
+      >
+        <span class="menu-icon">
+          <IconBase name="grid" :size="13" />
+        </span>
+        <span class="menu-text">复制选中区域 ({{ rowContextMenu.rangeStats.rows }}×{{ rowContextMenu.rangeStats.cols }})</span>
+        <span class="menu-shortcut-hint">Ctrl+C</span>
+      </button>
+
+      <button
+        v-if="rowContextMenu.rangeStats?.isMulti"
+        class="context-menu-item"
+        title="将当前框选区域的所有单元格批量设为 NULL (Delete)"
+        type="button"
+        @click="emit('set-range-null')"
+      >
+        <span class="menu-icon">
+          <IconBase name="close" :size="13" />
+        </span>
+        <span class="menu-text">选中区域批量设为 NULL</span>
+        <span class="menu-shortcut-hint">Del</span>
+      </button>
+
+      <button
+        v-if="rowContextMenu.rangeStats?.isMulti"
+        class="context-menu-item"
+        title="将当前框选区域的所有单元格批量设为空文本"
+        type="button"
+        @click="emit('set-range-empty-str')"
+      >
+        <span class="menu-icon">
+          <IconBase name="text" :size="13" />
+        </span>
+        <span class="menu-text">选中区域批量设为空文本 ("")</span>
+      </button>
+
+      <button
+        v-if="rowContextMenu.col"
+        class="context-menu-item"
+        title="将剪贴板内容从当前单元格位置起原地粘贴 (Ctrl+V)"
+        type="button"
+        @click="emit('paste-cell-range')"
+      >
+        <span class="menu-icon">
+          <IconBase name="file" :size="13" />
+        </span>
+        <span class="menu-text">粘贴到此处区域</span>
+        <span class="menu-shortcut-hint">Ctrl+V</span>
+      </button>
+
       <button
         v-if="rowContextMenu.col"
         class="context-menu-item"

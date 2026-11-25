@@ -238,24 +238,48 @@ function toggleConnExpand(conn) {
   state.expanded = !state.expanded
 }
 
-// 搜索时异步预拉取尚未拉取表元数据的数据库，确保跨库搜索表名即时生效
+// 搜索时异步预拉取尚未拉取表元数据的业务数据库（跳过系统内置库，并限制最大并发为 2，防止并发请求打满连接池）
+const SYSTEM_SCHEMAS = new Set(['information_schema', 'mysql', 'performance_schema', 'sys'])
 let searchPreloadTimer = null
+let searchPreloadRunId = 0
+
 watch(connectionFilter, (val) => {
   const q = val.trim()
+  if (searchPreloadTimer) {
+    clearTimeout(searchPreloadTimer)
+    searchPreloadTimer = null
+  }
+  const runId = ++searchPreloadRunId
   if (!q) return
-  if (searchPreloadTimer) clearTimeout(searchPreloadTimer)
-  searchPreloadTimer = setTimeout(() => {
+
+  searchPreloadTimer = setTimeout(async () => {
+    const queue = []
     for (const conn of connections.value) {
       const state = connStates[conn.id]
       if (state && state.isConnected && Array.isArray(state.databases)) {
         for (const dbName of state.databases) {
+          if (SYSTEM_SCHEMAS.has(String(dbName).toLowerCase())) continue
           if (!state.tablesMap?.[dbName]) {
-            loadTables(conn.id, dbName)
+            queue.push({ connId: conn.id, dbName })
           }
         }
       }
     }
-  }, 120)
+    if (!queue.length) return
+
+    let cursor = 0
+    const workerCount = Math.min(2, queue.length)
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (cursor < queue.length && runId === searchPreloadRunId) {
+          const item = queue[cursor++]
+          if (item) {
+            await loadTables(item.connId, item.dbName)
+          }
+        }
+      })
+    )
+  }, 220)
 })
 
 // 判定连接本身是否匹配
@@ -283,93 +307,99 @@ function tableSelfMatches(table, q) {
   return false
 }
 
-// 判定数据库及其子表是否匹配
-function dbMatches(connId, dbName, q) {
-  if (!q) return true
-  if (dbSelfMatches(dbName, q)) return true
-  const tables = getConnState(connId).tablesMap?.[dbName] || []
-  return tables.some(t => tableSelfMatches(t, q))
-}
+// 预计算过滤树快照，避免侧边栏模板每次重绘在多个 helper 中对同一节点反复执行 fuzzyMatch
+const treeFilterSnapshot = computed(() => {
+  const q = connectionFilter.value.trim()
+  if (!q) return null
 
-// 判定连接及其子库、子表是否匹配
-function connMatches(conn, q) {
-  if (!q) return true
-  if (connSelfMatches(conn, q)) return true
-  const state = getConnState(conn.id)
-  if (state.isConnected && state.databases?.length) {
-    return state.databases.some(dbName => dbMatches(conn.id, dbName, q))
+  const matchedConns = []
+  const connSelfMap = new Map()
+  const connExpandedMap = new Map()
+  const filteredDbsMap = new Map()
+  const filteredTablesMap = new Map()
+  const dbExpandedMap = new Map()
+
+  for (const conn of connections.value) {
+    const selfMatch = connSelfMatches(conn, q)
+    connSelfMap.set(conn.id, selfMatch)
+    const state = connStates[conn.id]
+    const dbs = (state && state.isConnected && Array.isArray(state.databases)) ? state.databases : []
+
+    const matchingDbs = []
+    let hasDescendantMatch = false
+    for (const dbName of dbs) {
+      const dbSelf = dbSelfMatches(dbName, q)
+      const tables = state.tablesMap?.[dbName] || []
+      const matchedTables = tables.filter(t => tableSelfMatches(t, q))
+      const hasTableHit = matchedTables.length > 0
+      const dbKey = `${conn.id}\x00${dbName}`
+
+      dbExpandedMap.set(dbKey, hasTableHit)
+      if (hasTableHit) {
+        filteredTablesMap.set(dbKey, matchedTables)
+      } else if (dbSelf || selfMatch) {
+        filteredTablesMap.set(dbKey, tables)
+      } else {
+        filteredTablesMap.set(dbKey, matchedTables)
+      }
+
+      if (dbSelf || hasTableHit) {
+        matchingDbs.push(dbName)
+        hasDescendantMatch = true
+      }
+    }
+
+    connExpandedMap.set(conn.id, hasDescendantMatch)
+    filteredDbsMap.set(conn.id, matchingDbs.length > 0 ? matchingDbs : (selfMatch ? dbs : matchingDbs))
+
+    if (selfMatch || hasDescendantMatch) {
+      matchedConns.push(conn)
+    }
   }
-  return false
-}
+
+  return {
+    matchedConns,
+    connExpandedMap,
+    filteredDbsMap,
+    filteredTablesMap,
+    dbExpandedMap,
+  }
+})
 
 // 过滤后的连接树 (只要连接名、子库名或子表名命中任一，即可保留该连接)
 const filteredConnections = computed(() => {
-  const q = connectionFilter.value.trim()
-  if (!q) return connections.value
-  return connections.value.filter(c => connMatches(c, q))
+  if (!treeFilterSnapshot.value) return connections.value
+  return treeFilterSnapshot.value.matchedConns
 })
 
-// 过滤后的数据库列表 (在搜索时自动筛选命中该词的库，或包含命中表的库)
+// 过滤后的数据库列表 (直接读取缓存快照)
 function getFilteredDatabases(connId) {
-  const state = getConnState(connId)
-  const dbs = state.databases || []
-  const q = connectionFilter.value.trim()
-  if (!q) return dbs
-  const conn = getConnectionById(connId)
-  const hasSpecificMatch = dbs.some(db => dbMatches(connId, db, q))
-  if (hasSpecificMatch) {
-    return dbs.filter(db => dbMatches(connId, db, q))
+  if (treeFilterSnapshot.value) {
+    return treeFilterSnapshot.value.filteredDbsMap.get(connId) || []
   }
-  if (conn && connSelfMatches(conn, q)) {
-    return dbs
-  }
-  return dbs.filter(db => dbMatches(connId, db, q))
+  return getConnState(connId).databases || []
 }
 
-// 过滤后的数据表列表 (在搜索时筛选表名或表注释命中的表)
+// 过滤后的数据表列表 (直接读取缓存快照)
 function getFilteredTables(connId, dbName) {
-  const state = getConnState(connId)
-  const tables = state.tablesMap?.[dbName] || []
-  const q = connectionFilter.value.trim()
-  if (!q) return tables
-  const matchedTables = tables.filter(t => tableSelfMatches(t, q))
-  if (matchedTables.length > 0) {
-    return matchedTables
+  if (treeFilterSnapshot.value) {
+    return treeFilterSnapshot.value.filteredTablesMap.get(`${connId}\x00${dbName}`) || []
   }
-  if (dbSelfMatches(dbName, q)) {
-    return tables
-  }
-  const conn = getConnectionById(connId)
-  if (conn && connSelfMatches(conn, q)) {
-    return tables
-  }
-  return matchedTables
+  return getConnState(connId).tablesMap?.[dbName] || []
 }
 
 // 判定数据库是否展开：在搜索模式下，如果该库包含命中表，则智能自动展开
 function isDbExpanded(connId, dbName) {
-  const q = connectionFilter.value.trim()
-  if (q) {
-    const state = getConnState(connId)
-    const tables = state.tablesMap?.[dbName] || []
-    if (tables.some(t => tableSelfMatches(t, q))) {
-      return true
-    }
+  if (treeFilterSnapshot.value?.dbExpandedMap.get(`${connId}\x00${dbName}`)) {
+    return true
   }
   return Boolean(getConnState(connId).expandedDbs?.[dbName])
 }
 
 // 判定连接是否展开：在搜索模式下，如果该连接包含命中库或命中表，则智能自动展开
 function isConnExpanded(connId) {
-  const q = connectionFilter.value.trim()
-  if (q) {
-    const state = getConnState(connId)
-    if (state.isConnected) {
-      const dbs = state.databases || []
-      if (dbs.some(db => dbMatches(connId, db, q))) {
-        return true
-      }
-    }
+  if (treeFilterSnapshot.value?.connExpandedMap.get(connId)) {
+    return true
   }
   return Boolean(getConnState(connId).expanded)
 }

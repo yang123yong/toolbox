@@ -83,9 +83,25 @@ defineProps({
     type: Function,
     default: () => {},
   },
+  setCellRangeNullFromMenu: {
+    type: Function,
+    default: () => {},
+  },
+  setCellRangeEmptyStrFromMenu: {
+    type: Function,
+    default: () => {},
+  },
   copyRowCellValue: {
     type: Function,
     required: true,
+  },
+  copyCellRangeFromMenu: {
+    type: Function,
+    default: () => {},
+  },
+  pasteToCellRangeFromMenu: {
+    type: Function,
+    default: () => {},
   },
   copyRowColumnName: {
     type: Function,
@@ -205,7 +221,11 @@ const emit = defineEmits([
       @set-cell-null="setCellNullFromMenu"
       @set-cell-empty-str="setCellEmptyStrFromMenu"
       @set-cell-bit-val="setCellBitValFromMenu"
+      @set-range-null="setCellRangeNullFromMenu"
+      @set-range-empty-str="setCellRangeEmptyStrFromMenu"
       @copy-cell-value="copyRowCellValue"
+      @copy-cell-range="copyCellRangeFromMenu"
+      @paste-cell-range="pasteToCellRangeFromMenu"
       @copy-column-name="copyRowColumnName"
       @copy-single-row-insert="(keepPk) => copySingleRowInsert(keepPk)"
       @copy-row-update="copyRowUpdate"

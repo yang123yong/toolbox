@@ -1,5 +1,5 @@
 // 业务逻辑组合式函数：负责数据表格分页查询、高级 WHERE 过滤拼装、单元格就地编辑、草稿变更批量提交与 CSV/JSON 导出
-import { ref, reactive, nextTick } from 'vue'
+import { ref, reactive, nextTick, markRaw } from 'vue'
 
 export const FILTER_OPERATORS = [
   { value: '=', label: '等于' },
@@ -43,6 +43,10 @@ async function fetchTableData(tab) {
   tab.loading = true
   tab.selectedRows = []
   tab.lastSelectedRowIdx = null
+  tab.activeCell = null
+  tab.cellRange = null
+  tab.rangeFocus = null
+  tab.undoStack = []
   tab.newDraftRows = []
   tab.dirtyCells = {}
   try {
@@ -69,8 +73,27 @@ async function fetchTableData(tab) {
       }
       tab.columnTypesMap = typesMap
       tab.primaryKeys = res.primaryKeys || res.result?.primaryKeys || []
-      tab.rows = res.rows || res.result?.rows || []
+      const rawRows = res.rows || res.result?.rows || []
+      // 使用 markRaw 跳过对只读结果行数组的深度 Proxy 代理包装，并在加载时预格式化时间字段，渲染期 O(1) 读取
+      const timeColSet = new Set(tab.columns.filter(col => isTimeField(col, tab)))
+      const formattedRows = rawRows.map((row) => {
+        const out = {}
+        for (let i = 0; i < tab.columns.length; i++) {
+          const col = tab.columns[i]
+          let val = row?.[col]
+          if (val !== null && val !== undefined && val !== '') {
+            if (timeColSet.has(col) || (typeof val === 'string' && val.includes('T'))) {
+              val = formatSqlDateTimeString(val)
+            }
+          }
+          out[col] = val
+        }
+        return out
+      })
+      tab.rows = markRaw(rawRows)
+      tab.formattedRows = markRaw(formattedRows)
       tab.totalRows = res.totalRows ?? res.result?.totalRows ?? 0
+      tab.totalRowsEstimated = Boolean(res.totalRowsEstimated ?? res.result?.totalRowsEstimated)
       tab.executionMs = res.executionMs ?? res.result?.executionMs ?? 0
       if (tab.columns.length && (!tab.filterRules || !tab.filterRules.length)) {
         tab.filterRules = [createDefaultRule(tab, tab.columns[0])]
@@ -364,25 +387,93 @@ function startCellEdit(tab, rowIdx, col) {
   })
 }
 
+const MAX_UNDO_STEPS = 50
+
+function clonePlainObjectMap(obj) {
+  if (!obj) return {}
+  const out = {}
+  for (const k of Object.keys(obj)) {
+    out[k] = obj[k] && typeof obj[k] === 'object' ? { ...obj[k] } : obj[k]
+  }
+  return out
+}
+
+function cloneDraftRows(rows) {
+  if (!Array.isArray(rows) || !rows.length) return []
+  return rows.map(r => ({ ...r }))
+}
+
+function pushUndoSnapshot(tab) {
+  if (!tab) return
+  if (!Array.isArray(tab.undoStack)) tab.undoStack = []
+  tab.undoStack.push({
+    dirtyCells: clonePlainObjectMap(tab.dirtyCells),
+    newDraftRows: cloneDraftRows(tab.newDraftRows),
+  })
+  if (tab.undoStack.length > MAX_UNDO_STEPS) {
+    tab.undoStack.shift()
+  }
+}
+
+function undoLastChange(tab) {
+  if (!tab || !Array.isArray(tab.undoStack) || tab.undoStack.length === 0) {
+    return false
+  }
+  const snap = tab.undoStack.pop()
+  inlineEditing.tabId = ''
+  inlineEditing.rowIdx = -1
+  inlineEditing.col = ''
+  inlineEditing.val = ''
+  tab.dirtyCells = snap.dirtyCells || {}
+  tab.newDraftRows = snap.newDraftRows || []
+  showToast(`已撤销上一步变更 (剩余可撤销 ${tab.undoStack.length} 步)`, 'info')
+  return true
+}
+
+function applyPersistedCellValue(tab, rowIdx, col, nextVal) {
+  const originalVal = tab.rows[rowIdx]?.[col]
+  if (nextVal === null) {
+    if (originalVal === null || originalVal === undefined) {
+      if (tab.dirtyCells?.[rowIdx]) {
+        delete tab.dirtyCells[rowIdx][col]
+        if (Object.keys(tab.dirtyCells[rowIdx]).length === 0) delete tab.dirtyCells[rowIdx]
+      }
+      return false
+    }
+    if (!tab.dirtyCells) tab.dirtyCells = {}
+    if (!tab.dirtyCells[rowIdx]) tab.dirtyCells[rowIdx] = {}
+    tab.dirtyCells[rowIdx][col] = null
+    return true
+  }
+  const origStr = originalVal === null || originalVal === undefined ? '' : String(originalVal)
+  const formattedOrig = formatSqlDateTimeString(origStr)
+  const changed = originalVal === null || originalVal === undefined || (nextVal !== origStr && nextVal !== formattedOrig)
+  if (changed) {
+    if (!tab.dirtyCells) tab.dirtyCells = {}
+    if (!tab.dirtyCells[rowIdx]) tab.dirtyCells[rowIdx] = {}
+    tab.dirtyCells[rowIdx][col] = nextVal
+    return true
+  }
+  if (tab.dirtyCells?.[rowIdx]) {
+    delete tab.dirtyCells[rowIdx][col]
+    if (Object.keys(tab.dirtyCells[rowIdx]).length === 0) {
+      delete tab.dirtyCells[rowIdx]
+    }
+  }
+  return false
+}
+
 // 结束就地编辑并记录为未提交修改
 function finishCellEdit(tab, save) {
   if (inlineEditing.tabId !== tab.id || inlineEditing.rowIdx < 0 || !inlineEditing.col) return
   if (save) {
     const { rowIdx, col, val } = inlineEditing
-    const originalVal = tab.rows[rowIdx]?.[col]
-    const origStr = originalVal === null || originalVal === undefined ? '' : String(originalVal)
-    const formattedOrig = formatSqlDateTimeString(origStr)
-    if (val !== origStr && val !== formattedOrig) {
-      if (!tab.dirtyCells) tab.dirtyCells = {}
-      if (!tab.dirtyCells[rowIdx]) tab.dirtyCells[rowIdx] = {}
-      tab.dirtyCells[rowIdx][col] = val
-    } else {
-      if (tab.dirtyCells?.[rowIdx]) {
-        delete tab.dirtyCells[rowIdx][col]
-        if (Object.keys(tab.dirtyCells[rowIdx]).length === 0) {
-          delete tab.dirtyCells[rowIdx]
-        }
-      }
+    const curDisplay = getCellDisplayVal(tab, rowIdx, col)
+    const curStr = curDisplay === null || curDisplay === undefined ? '' : String(curDisplay)
+    const wasNull = curDisplay === null || curDisplay === undefined
+    if (val !== curStr || wasNull) {
+      pushUndoSnapshot(tab)
+      applyPersistedCellValue(tab, rowIdx, col, val)
     }
   }
   inlineEditing.tabId = ''
@@ -391,14 +482,21 @@ function finishCellEdit(tab, save) {
   inlineEditing.val = ''
 }
 
-// 获取单元格当前展示值 (若已修改展示修改后的新值，时间字段均格式化为标准 SQL 格式)
+// 获取单元格当前展示值 (若已修改展示修改后的新值，未修改时优先 O(1) 读取预格式化缓存)
 function getCellDisplayVal(tab, rowIdx, col) {
-  let val
   if (tab.dirtyCells?.[rowIdx] && col in tab.dirtyCells[rowIdx]) {
-    val = tab.dirtyCells[rowIdx][col]
-  } else {
-    val = tab.rows[rowIdx]?.[col]
+    const val = tab.dirtyCells[rowIdx][col]
+    if (val !== null && val !== undefined && val !== '') {
+      if (isTimeField(col, tab) || (typeof val === 'string' && val.includes('T'))) {
+        return formatSqlDateTimeString(val)
+      }
+    }
+    return val
   }
+  if (tab.formattedRows?.[rowIdx] && col in tab.formattedRows[rowIdx]) {
+    return tab.formattedRows[rowIdx][col]
+  }
+  const val = tab.rows?.[rowIdx]?.[col]
   if (val !== null && val !== undefined && val !== '') {
     if (isTimeField(col, tab) || (typeof val === 'string' && val.includes('T'))) {
       return formatSqlDateTimeString(val)
@@ -415,6 +513,7 @@ function isCellDirty(tab, rowIdx, col) {
 // 1. 在列表下方新增一行草稿
 function addNewDraftRow(tab) {
   if (!tab.newDraftRows) tab.newDraftRows = []
+  pushUndoSnapshot(tab)
   const newRow = { _draftId: 'draft_' + Date.now() + Math.random().toString(36).slice(2, 6) }
   ;(tab.columns || []).forEach(c => {
     newRow[c] = ''
@@ -436,6 +535,7 @@ function addNewDraftRow(tab) {
 // 移除指定的草稿行
 function removeDraftRow(tab, draftIdx) {
   if (!tab.newDraftRows) return
+  pushUndoSnapshot(tab)
   tab.newDraftRows.splice(draftIdx, 1)
 }
 
@@ -447,8 +547,16 @@ function getPendingChangeCount(tab) {
   return dirtyCount + draftCount
 }
 
+function normalizeBitForSubmit(tab, col, val) {
+  const colType = (tab.columnTypesMap?.[col] || '').toUpperCase()
+  if (colType === 'BIT' || colType.startsWith('BIT')) {
+    if (val === '1' || val === 1 || val === true || val === 'true' || val === "b'1'") return 1
+    if (val === '0' || val === 0 || val === false || val === 'false' || val === "b'0'") return 0
+  }
+  return val
+}
 
-// 批量提交所有未提交变更 (UPDATE + INSERT)
+// 批量提交所有未提交变更 (单事务原子 batch-commit：UPDATE + INSERT 一次落库，失败整体回滚)
 async function submitAllChanges(tab) {
   const pendingCount = getPendingChangeCount(tab)
   if (pendingCount === 0) {
@@ -462,122 +570,76 @@ async function submitAllChanges(tab) {
     return
   }
 
-  tab.loading = true
-  let updateSuccess = 0
-  let insertSuccess = 0
-  let errorMsg = ''
+  const updates = []
+  for (const rIdxStr of dirtyRowIndices) {
+    const rowIdx = Number(rIdxStr)
+    const origRow = tab.rows[rowIdx]
+    if (!origRow) continue
+    const pkValues = {}
+    tab.primaryKeys.forEach(pk => {
+      pkValues[pk] = origRow[pk]
+    })
+    const modifiedFields = { ...tab.dirtyCells[rowIdx] }
+    for (const col of Object.keys(modifiedFields)) {
+      modifiedFields[col] = normalizeBitForSubmit(tab, col, modifiedFields[col])
+    }
+    updates.push({ pkValues, rowData: modifiedFields })
+  }
 
-  try {
-    // 1. 提交已有行的 UPDATE
-    for (const rIdxStr of dirtyRowIndices) {
-      const rowIdx = Number(rIdxStr)
-      const origRow = tab.rows[rowIdx]
-      if (!origRow) continue
-      const pkValues = {}
-      tab.primaryKeys.forEach(pk => {
-        pkValues[pk] = origRow[pk]
+  const inserts = []
+  if (tab.newDraftRows && tab.newDraftRows.length) {
+    for (let i = 0; i < tab.newDraftRows.length; i++) {
+      const draft = tab.newDraftRows[i]
+      const rowData = {}
+      tab.columns.forEach(col => {
+        let val = draft[col]
+        if (tab.primaryKeys && tab.primaryKeys.includes(col)) {
+          if (val === '' || val === null || val === undefined || val === '(自动递增)') {
+            return
+          }
+        }
+        if (val !== '' && val !== null && val !== undefined) {
+          if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/i.test(val)) {
+            val = val.replace('T', ' ').replace(/(\.\d+)?Z?$/i, '')
+          }
+          val = normalizeBitForSubmit(tab, col, val)
+          rowData[col] = val
+        }
       })
-      const modifiedFields = { ...tab.dirtyCells[rowIdx] }
-      // 对 BIT / BOOLEAN 列进行数值规范化 (防范 '0' / '1' 字符串在 MySQL prepared 语句中被解析为 ASCII 48/49 导致错误)
-      for (const col of Object.keys(modifiedFields)) {
-        const colType = (tab.columnTypesMap?.[col] || '').toUpperCase()
-        if (colType === 'BIT' || colType.startsWith('BIT')) {
-          const raw = modifiedFields[col]
-          if (raw === '1' || raw === 1 || raw === true || raw === 'true' || raw === "b'1'") {
-            modifiedFields[col] = 1
-          } else if (raw === '0' || raw === 0 || raw === false || raw === 'false' || raw === "b'0'") {
-            modifiedFields[col] = 0
-          }
-        }
-      }
-      try {
-        const res = await runAction({
-          action: 'update-row',
-          connId: tab.connId,
-          database: tab.database,
-          table: tab.table,
-          pkValues,
-          rowData: modifiedFields,
-        })
-        if (res && (res.ok || res.affectedRows !== undefined)) {
-          updateSuccess++
-        } else {
-          errorMsg = res?.error || `第 ${rowIdx + 1} 行更新失败`
-          break
-        }
-      } catch (err) {
-        errorMsg = `第 ${rowIdx + 1} 行更新失败: ${err?.message || err}`
-        break
+      if (Object.keys(rowData).length > 0) {
+        inserts.push(rowData)
       }
     }
+  }
 
-    // 2. 提交新增草稿行的 INSERT
-    if (!errorMsg && tab.newDraftRows && tab.newDraftRows.length) {
-      for (let i = 0; i < tab.newDraftRows.length; i++) {
-        const draft = tab.newDraftRows[i]
-        const rowData = {}
-        tab.columns.forEach(col => {
-          let val = draft[col]
-          // 主键处理：若为空则不传给后端，交由数据库自增生成，防止 Duplicate entry 冲突
-          if (tab.primaryKeys && tab.primaryKeys.includes(col)) {
-            if (val === '' || val === null || val === undefined || val === '(自动递增)') {
-              return
-            }
-          }
-          if (val !== '' && val !== null && val !== undefined) {
-            // 时间字段 ISO 格式容错
-            if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/i.test(val)) {
-              val = val.replace('T', ' ').replace(/(\.\d+)?Z?$/i, '')
-            }
-            // BIT 字段数值规范化
-            const colType = (tab.columnTypesMap?.[col] || '').toUpperCase()
-            if (colType === 'BIT' || colType.startsWith('BIT')) {
-              if (val === '1' || val === 1 || val === true || val === 'true' || val === "b'1'") {
-                val = 1
-              } else if (val === '0' || val === 0 || val === false || val === 'false' || val === "b'0'") {
-                val = 0
-              }
-            }
-            rowData[col] = val
-          }
-        })
+  if (!updates.length && !inserts.length) {
+    showToast('没有有效的待提交变更', 'info')
+    return
+  }
 
-        if (Object.keys(rowData).length === 0) {
-          continue
-        }
-
-        try {
-          const res = await runAction({
-            action: 'insert-row',
-            connId: tab.connId,
-            database: tab.database,
-            table: tab.table,
-            rowData,
-          })
-          if (res && (res.ok || res.affectedRows >= 1 || res.lastInsertId !== undefined)) {
-            insertSuccess++
-          } else {
-            errorMsg = res?.error || `第 ${i + 1} 条新增行插入失败`
-            break
-          }
-        } catch (err) {
-          errorMsg = `第 ${i + 1} 条新增行插入失败: ${err?.message || err}`
-          break
-        }
-      }
-    }
-
-    if (errorMsg) {
-      showToast(`保存中断: ${errorMsg} (已提交更新 ${updateSuccess} 条, 新增 ${insertSuccess} 条)`, 'error')
-      await fetchTableData(tab)
-    } else {
-      showToast(`已成功保存变更 (更新: ${updateSuccess} 条, 新增: ${insertSuccess} 条)`, 'success')
+  tab.loading = true
+  try {
+    const res = await runAction({
+      action: 'batch-commit',
+      connId: tab.connId,
+      database: tab.database,
+      table: tab.table,
+      updates,
+      inserts,
+    })
+    if (res && res.ok) {
+      const uCnt = res.updatedCount ?? updates.length
+      const iCnt = res.insertedCount ?? inserts.length
+      showToast(`已单事务保存全部变更 (更新: ${uCnt} 条, 新增: ${iCnt} 条)`, 'success')
       tab.dirtyCells = {}
       tab.newDraftRows = []
+      tab.undoStack = []
       await fetchTableData(tab)
+    } else {
+      showToast(`提交失败（已整批回滚，未修改任何数据）: ${res?.error || '未知错误'}`, 'error')
     }
   } catch (err) {
-    showToast(`提交保存异常: ${err?.message || err}`, 'error')
+    showToast(`提交失败（已整批回滚）: ${err?.message || err}`, 'error')
   } finally {
     tab.loading = false
   }
@@ -603,6 +665,7 @@ function confirmDiscardChanges() {
   if (tab) {
     tab.dirtyCells = {}
     tab.newDraftRows = []
+    tab.undoStack = []
     inlineEditing.rowIdx = -1
     inlineEditing.col = ''
     showToast('已放弃所有未保存修改', 'info')
@@ -614,6 +677,10 @@ function confirmDiscardChanges() {
 // 行点击与 Shift 连续选择
 function handleRowClick(event, tab, rowIdx) {
   if (event.target.tagName === 'INPUT' && event.target.type !== 'checkbox') return
+  if (tab.suppressNextRowClick) {
+    tab.suppressNextRowClick = false
+    return
+  }
 
   if (event.shiftKey && tab.lastSelectedRowIdx !== null && tab.lastSelectedRowIdx !== undefined) {
     const start = Math.min(tab.lastSelectedRowIdx, rowIdx)
@@ -639,6 +706,9 @@ function handleRowClick(event, tab, rowIdx) {
 
 // 复选框点击与 Shift 连续勾选
 function handleRowCheckboxClick(event, tab, rowIdx) {
+  tab.activeCell = null
+  tab.cellRange = null
+  tab.rangeFocus = null
   if (event.shiftKey && tab.lastSelectedRowIdx !== null && tab.lastSelectedRowIdx !== undefined) {
     const start = Math.min(tab.lastSelectedRowIdx, rowIdx)
     const end = Math.max(tab.lastSelectedRowIdx, rowIdx)
@@ -656,6 +726,320 @@ function handleRowCheckboxClick(event, tab, rowIdx) {
     }
     tab.lastSelectedRowIdx = rowIdx
   }
+}
+
+// ==========================================
+// 4.3 单元格二维矩形区域框选 (Shift + 鼠标/键盘导航) 与区域复制/粘贴/批处理
+// ==========================================
+let lastCopiedRange = null
+
+function setActiveCell(tab, rowIdx, col, colIdx = -1) {
+  if (!tab) return
+  tab.activeCell = { rowIdx, col }
+  if (colIdx >= 0) {
+    tab.rangeFocus = { rowIdx, colIdx }
+  }
+}
+
+function setCellRange(tab, startRow, endRow, startColIdx, endColIdx) {
+  if (!tab) return
+  tab.cellRange = {
+    startRow: Math.min(startRow, endRow),
+    endRow: Math.max(startRow, endRow),
+    startColIdx: Math.min(startColIdx, endColIdx),
+    endColIdx: Math.max(startColIdx, endColIdx),
+  }
+}
+
+function clearCellSelection(tab) {
+  if (!tab) return
+  tab.activeCell = null
+  tab.cellRange = null
+  tab.rangeFocus = null
+}
+
+function getCellRangeStats(tab) {
+  const r = tab?.cellRange
+  if (!r) return null
+  const rows = r.endRow - r.startRow + 1
+  const cols = r.endColIdx - r.startColIdx + 1
+  return { rows, cols, count: rows * cols, isMulti: rows * cols > 1 }
+}
+
+function moveActiveCell(tab, dRow, dCol, displayedCols, { wrap = false } = {}) {
+  if (!tab) return null
+  const colsList = Array.isArray(displayedCols) && displayedCols.length ? displayedCols : (tab.columns || [])
+  const totalCols = colsList.length
+  const existingRows = tab.rows ? tab.rows.length : 0
+  const totalRows = existingRows + (tab.newDraftRows ? tab.newDraftRows.length : 0)
+  if (!totalCols || !totalRows) return null
+
+  const curRow = tab.activeCell?.rowIdx ?? 0
+  const curColIdx = tab.activeCell ? Math.max(0, colsList.indexOf(tab.activeCell.col)) : 0
+
+  let nextRow = curRow
+  let nextColIdx = curColIdx
+  if (wrap) {
+    const pos = Math.max(0, Math.min(totalRows * totalCols - 1, curRow * totalCols + curColIdx + dCol))
+    nextRow = Math.floor(pos / totalCols)
+    nextColIdx = pos % totalCols
+  } else {
+    nextRow = Math.max(0, Math.min(totalRows - 1, curRow + dRow))
+    nextColIdx = Math.max(0, Math.min(totalCols - 1, curColIdx + dCol))
+  }
+
+  const nextCol = colsList[nextColIdx]
+  setActiveCell(tab, nextRow, nextCol, nextColIdx)
+  setCellRange(tab, nextRow, nextRow, nextColIdx, nextColIdx)
+  if (nextRow < existingRows) {
+    tab.selectedRows = [nextRow]
+    tab.lastSelectedRowIdx = nextRow
+  }
+  return { rowIdx: nextRow, colIdx: nextColIdx, col: nextCol }
+}
+
+function extendCellRange(tab, dRow, dCol, displayedCols) {
+  if (!tab) return null
+  const colsList = Array.isArray(displayedCols) && displayedCols.length ? displayedCols : (tab.columns || [])
+  const totalCols = colsList.length
+  const totalRows = (tab.rows ? tab.rows.length : 0) + (tab.newDraftRows ? tab.newDraftRows.length : 0)
+  if (!totalCols || !totalRows) return null
+
+  if (!tab.activeCell) {
+    setActiveCell(tab, 0, colsList[0], 0)
+  }
+  const anchorRow = tab.activeCell.rowIdx
+  const anchorColIdx = Math.max(0, colsList.indexOf(tab.activeCell.col))
+
+  const curFocusRow = tab.rangeFocus?.rowIdx ?? anchorRow
+  const curFocusColIdx = tab.rangeFocus?.colIdx ?? anchorColIdx
+  const nextFocusRow = Math.max(0, Math.min(totalRows - 1, curFocusRow + dRow))
+  const nextFocusColIdx = Math.max(0, Math.min(totalCols - 1, curFocusColIdx + dCol))
+
+  tab.rangeFocus = { rowIdx: nextFocusRow, colIdx: nextFocusColIdx }
+  setCellRange(tab, anchorRow, nextFocusRow, anchorColIdx, nextFocusColIdx)
+  return { rowIdx: nextFocusRow, colIdx: nextFocusColIdx }
+}
+
+// 批量将当前选中区域（或焦点单元格）设为指定值（如 null / ''），统一暂存为 dirtyCells 并支持 Ctrl+Z 撤销
+function batchSetCellRangeValue(tab, targetVal, displayedCols, label = '') {
+  if (!tab) return 0
+  const colsList = Array.isArray(displayedCols) && displayedCols.length ? displayedCols : (tab.columns || [])
+  if (!colsList.length) return 0
+
+  let range = tab.cellRange
+  if (!range && tab.activeCell) {
+    const cIdx = colsList.indexOf(tab.activeCell.col)
+    if (cIdx >= 0) {
+      range = {
+        startRow: tab.activeCell.rowIdx,
+        endRow: tab.activeCell.rowIdx,
+        startColIdx: cIdx,
+        endColIdx: cIdx,
+      }
+    }
+  }
+  if (!range) return 0
+
+  const existingRowCount = tab.rows ? tab.rows.length : 0
+  const maxRowIdx = existingRowCount + (tab.newDraftRows ? tab.newDraftRows.length : 0) - 1
+  const startRow = Math.max(0, range.startRow)
+  const endRow = Math.min(maxRowIdx, range.endRow)
+  const startColIdx = Math.max(0, range.startColIdx)
+  const endColIdx = Math.min(colsList.length - 1, range.endColIdx)
+  if (endRow < startRow || endColIdx < startColIdx) return 0
+
+  pushUndoSnapshot(tab)
+  let updatedCells = 0
+  for (let r = startRow; r <= endRow; r++) {
+    for (let c = startColIdx; c <= endColIdx; c++) {
+      const col = colsList[c]
+      if (r < existingRowCount) {
+        applyPersistedCellValue(tab, r, col, targetVal)
+      } else {
+        const draftIdx = r - existingRowCount
+        if (tab.newDraftRows?.[draftIdx]) {
+          tab.newDraftRows[draftIdx][col] = targetVal
+        }
+      }
+      updatedCells++
+    }
+  }
+
+  if (updatedCells > 0) {
+    const desc = label || (targetVal === null ? 'NULL' : (targetVal === '' ? '空文本 ("")' : String(targetVal)))
+    showToast(`已将选中的 ${updatedCells} 个单元格设为 ${desc} (Ctrl+Z 可撤销)`, 'success')
+  }
+  return updatedCells
+}
+
+function getLastCopiedRangeText() {
+  return lastCopiedRange?.text || ''
+}
+
+function parseClipboardMatrix(text) {
+  if (text === undefined || text === null || text === '') return []
+  if (lastCopiedRange && lastCopiedRange.text === text && Array.isArray(lastCopiedRange.matrix)) {
+    return lastCopiedRange.matrix
+  }
+  const normalized = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  const trimmed = normalized.endsWith('\n') ? normalized.slice(0, -1) : normalized
+  if (trimmed === '') return [['']]
+  return trimmed.split('\n').map(line => line.split('\t'))
+}
+
+// 复制当前二维选中区域（兼容 TSV 与内部精确矩阵缓存）
+async function copyCellRangeData(tab, displayedCols) {
+  if (!tab) return false
+  const colsList = Array.isArray(displayedCols) && displayedCols.length ? displayedCols : (tab.columns || [])
+  if (!colsList.length) return false
+
+  let range = tab.cellRange
+  if (!range && tab.activeCell) {
+    const colIdx = colsList.indexOf(tab.activeCell.col)
+    if (colIdx >= 0) {
+      range = {
+        startRow: tab.activeCell.rowIdx,
+        endRow: tab.activeCell.rowIdx,
+        startColIdx: colIdx,
+        endColIdx: colIdx,
+      }
+    }
+  }
+  if (!range) return false
+
+  const rowCount = tab.rows ? tab.rows.length : 0
+  const maxRowIdx = rowCount + (tab.newDraftRows ? tab.newDraftRows.length : 0) - 1
+  const startRow = Math.max(0, range.startRow)
+  const endRow = Math.min(maxRowIdx, range.endRow)
+  const startColIdx = Math.max(0, range.startColIdx)
+  const endColIdx = Math.min(colsList.length - 1, range.endColIdx)
+  if (endRow < startRow || endColIdx < startColIdx) return false
+
+  const matrix = []
+  const lines = []
+  for (let r = startRow; r <= endRow; r++) {
+    const rowVals = []
+    for (let c = startColIdx; c <= endColIdx; c++) {
+      const col = colsList[c]
+      let val
+      if (r < rowCount) {
+        val = getCellDisplayVal(tab, r, col)
+      } else {
+        val = tab.newDraftRows?.[r - rowCount]?.[col]
+      }
+      const strVal = (val === null || val === undefined) ? '' : String(val)
+      rowVals.push(strVal)
+    }
+    matrix.push(rowVals)
+    lines.push(rowVals.join('\t'))
+  }
+
+  const text = lines.join('\n')
+  lastCopiedRange = { text, matrix }
+
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch (e) {
+    copy(text)
+  }
+
+  const rCount = endRow - startRow + 1
+  const cCount = endColIdx - startColIdx + 1
+  showToast(
+    rCount * cCount > 1
+      ? `已复制选中区域 (${rCount} 行 × ${cCount} 列，共 ${rCount * cCount} 格)`
+      : `已复制单元格「${colsList[startColIdx]}」的值`,
+    'success'
+  )
+  return true
+}
+
+// 将剪贴板矩阵/值按锚点或选区原地粘贴到数据表任意目标区域
+function pasteToCellRange(tab, text, displayedCols) {
+  if (!tab) return 0
+  const colsList = Array.isArray(displayedCols) && displayedCols.length ? displayedCols : (tab.columns || [])
+  if (!colsList.length) return 0
+
+  const matrix = parseClipboardMatrix(text)
+  if (!matrix.length) return 0
+
+  let anchorRow = tab.cellRange?.startRow ?? tab.activeCell?.rowIdx ?? -1
+  let anchorColIdx = tab.cellRange?.startColIdx ?? (tab.activeCell ? colsList.indexOf(tab.activeCell.col) : -1)
+  if (anchorRow < 0 || anchorColIdx < 0 || anchorColIdx >= colsList.length) {
+    return 0
+  }
+
+  const existingRowCount = tab.rows ? tab.rows.length : 0
+  let fillMatrix = matrix
+
+  // 若剪贴板为单值 (1x1) 且目标选中了多格区域，则按 Excel 逻辑自动填充整个目标选区
+  const range = tab.cellRange
+  if (
+    matrix.length === 1 &&
+    matrix[0].length === 1 &&
+    range &&
+    (range.endRow > range.startRow || range.endColIdx > range.startColIdx)
+  ) {
+    const scalar = matrix[0][0]
+    const targetRows = range.endRow - range.startRow + 1
+    const targetCols = Math.min(colsList.length - 1, range.endColIdx) - range.startColIdx + 1
+    fillMatrix = Array.from({ length: targetRows }, () => Array(targetCols).fill(scalar))
+    anchorRow = range.startRow
+    anchorColIdx = range.startColIdx
+  }
+
+  let pastedCount = 0
+  let maxWrittenColIdx = anchorColIdx
+  const maxWrittenRowIdx = anchorRow + fillMatrix.length - 1
+  pushUndoSnapshot(tab)
+
+  for (let rOffset = 0; rOffset < fillMatrix.length; rOffset++) {
+    const targetRowIdx = anchorRow + rOffset
+    const rowCells = fillMatrix[rOffset]
+
+    // 若粘贴超出当前现有行与草稿行末尾，自动追加新草稿行承接
+    while (targetRowIdx >= existingRowCount + (tab.newDraftRows ? tab.newDraftRows.length : 0)) {
+      if (!tab.newDraftRows) tab.newDraftRows = []
+      const newDraft = { _draftId: 'draft_' + Date.now() + Math.random().toString(36).slice(2, 6) }
+      ;(tab.columns || []).forEach(c => {
+        newDraft[c] = ''
+      })
+      tab.newDraftRows.push(newDraft)
+    }
+
+    for (let cOffset = 0; cOffset < rowCells.length; cOffset++) {
+      const targetColIdx = anchorColIdx + cOffset
+      if (targetColIdx >= colsList.length) break
+      if (targetColIdx > maxWrittenColIdx) maxWrittenColIdx = targetColIdx
+
+      const col = colsList[targetColIdx]
+      let nextVal = rowCells[cOffset] ?? ''
+      if (nextVal !== '' && (isTimeField(col, tab) || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/i.test(nextVal))) {
+        nextVal = formatSqlDateTimeString(nextVal)
+      }
+
+      if (targetRowIdx < existingRowCount) {
+        applyPersistedCellValue(tab, targetRowIdx, col, nextVal)
+      } else {
+        const draftIdx = targetRowIdx - existingRowCount
+        if (tab.newDraftRows?.[draftIdx]) {
+          tab.newDraftRows[draftIdx][col] = nextVal
+        }
+      }
+      pastedCount++
+    }
+  }
+
+  if (pastedCount > 0) {
+    setActiveCell(tab, anchorRow, colsList[anchorColIdx], anchorColIdx)
+    setCellRange(tab, anchorRow, maxWrittenRowIdx, anchorColIdx, maxWrittenColIdx)
+    tab.rangeFocus = { rowIdx: maxWrittenRowIdx, colIdx: maxWrittenColIdx }
+    showToast(`已粘贴 ${pastedCount} 个单元格到目标区域，核对蓝色标记后点击「提交」保存`, 'success')
+  } else if (Array.isArray(tab.undoStack) && tab.undoStack.length) {
+    tab.undoStack.pop()
+  }
+  return pastedCount
 }
 
 // 复制选中的多行数据 (TSV 格式，兼容 Excel / 其他表格)
@@ -701,6 +1085,7 @@ function pasteRowsData(tab, text) {
   }
 
   if (!tab.newDraftRows) tab.newDraftRows = []
+  pushUndoSnapshot(tab)
   let addedCount = 0
 
   linesToParse.forEach(line => {
@@ -953,6 +1338,18 @@ function exportDataAs(tab, format, includePk = true) {
     confirmDiscardChanges,
     handleRowClick,
     handleRowCheckboxClick,
+    setActiveCell,
+    setCellRange,
+    clearCellSelection,
+    getCellRangeStats,
+    moveActiveCell,
+    extendCellRange,
+    batchSetCellRangeValue,
+    pushUndoSnapshot,
+    undoLastChange,
+    getLastCopiedRangeText,
+    copyCellRangeData,
+    pasteToCellRange,
     copySelectedRowsData,
     pasteRowsData,
     openDeleteRowsModal,

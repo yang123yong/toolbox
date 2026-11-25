@@ -42,6 +42,7 @@ const (
 	ActionExecSQL         = "exec-sql"          // 执行自定义 SQL 语句
 	ActionUpdateRow       = "update-row"        // 单行就地单元格更新
 	ActionInsertRow       = "insert-row"        // 插入新数据行
+	ActionBatchCommit     = "batch-commit"      // 单事务批量提交修改与新增行
 	ActionDeleteRows      = "delete-rows"       // 批量或按主键删除数据行
 	ActionRenameTable     = "rename-table"      // 重命名数据表
 	ActionCopyTable       = "copy-table"        // 复制数据表（结构或结构+数据）
@@ -132,6 +133,8 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return t.handleUpdateRow(ctx, req)
 	case ActionInsertRow:
 		return t.handleInsertRow(ctx, req)
+	case ActionBatchCommit:
+		return t.handleBatchCommit(ctx, req)
 	case ActionDeleteRows:
 		return t.handleDeleteRows(ctx, req)
 

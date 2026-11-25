@@ -111,8 +111,32 @@
                       </div>
                     </div>
                     <div class="result-stat-bar">
-                      <span>返回 <b>{{ currentTab.result.totalRows }}</b> 条记录，耗时 <b>{{ currentTab.result.executionMs }} ms</b></span>
+                      <span>
+                        返回 <b>{{ currentTab.result.totalRows }}</b> 条记录，耗时 <b>{{ currentTab.result.executionMs }} ms</b>
+                        <template v-if="currentTab.result.truncated">
+                          （已安全截断前 {{ currentTab.result.maxRows || 2000 }} 条展示，建议补充 LIMIT）
+                        </template>
+                      </span>
                       <div class="result-stat-actions ml-auto">
+                        <template v-if="resultTotalPages > 1">
+                          <button
+                            class="tb-btn small"
+                            :disabled="resultPage <= 1"
+                            @click="resultPage--"
+                          >
+                            上一页
+                          </button>
+                          <span style="font-size: 11px; color: var(--text-secondary, #64748b); padding: 0 4px;">
+                            {{ resultPage }} / {{ resultTotalPages }}
+                          </span>
+                          <button
+                            class="tb-btn small"
+                            :disabled="resultPage >= resultTotalPages"
+                            @click="resultPage++"
+                          >
+                            下一页
+                          </button>
+                        </template>
                         <button
                           class="tb-btn small"
                           title="导出查询结果为 CSV 文件"
@@ -172,7 +196,7 @@
                         </tr>
                       </thead>
                       <tbody>
-                        <tr v-for="(row, rIdx) in currentTab.result.rows" :key="rIdx">
+                        <tr v-for="(row, rIdx) in pagedResultRows" :key="rIdx">
                           <td v-for="col in currentTab.result.columns" :key="col">
                             <span v-if="row[col] === null" class="null-tag">NULL</span>
                             <span v-else>{{ row[col] }}</span>
@@ -191,9 +215,10 @@
 </template>
 
 <script setup>
+import { computed, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
-defineProps({
+const props = defineProps({
   currentTab: { type: Object, required: true },
   getConnectionById: { type: Function, required: true },
   executeSql: { type: Function, default: () => {} },
@@ -216,4 +241,25 @@ defineProps({
 })
 
 defineEmits(['openHistory', 'toggleHistory'])
+
+const RESULT_PAGE_SIZE = 100
+const resultPage = ref(1)
+
+watch(() => props.currentTab?.result, () => {
+  resultPage.value = 1
+})
+
+const resultTotalPages = computed(() => {
+  const len = props.currentTab?.result?.rows?.length || 0
+  return Math.max(1, Math.ceil(len / RESULT_PAGE_SIZE))
+})
+
+const pagedResultRows = computed(() => {
+  const rows = props.currentTab?.result?.rows
+  if (!Array.isArray(rows) || rows.length <= RESULT_PAGE_SIZE) {
+    return rows || []
+  }
+  const start = (resultPage.value - 1) * RESULT_PAGE_SIZE
+  return rows.slice(start, start + RESULT_PAGE_SIZE)
+})
 </script>

@@ -49,12 +49,14 @@ func (t *Tool) handleListTables(ctx context.Context, connID, database string) (a
 	if err != nil {
 		return nil, err
 	}
+	// 刷新库下表清单时清理元数据缓存，保证后续表结构/数据操作读取最新定义
+	c.invalidateAllMeta()
 
 	dbType := strings.ToLower(c.dbType)
 	var tables []TableMeta
 
 	if dbType == "sqlite" || dbType == "sqlite3" {
-		// SQLite: 通过 sqlite_master 获取表和视图清单
+		// SQLite: 通过 sqlite_master 获取表和视图清单，并一次性批量读取 sqlite_sequence 与 sqlite_stat1，彻底消除 N+1 SELECT COUNT(*) 扫表瓶颈
 		query := `SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY name;`
 		rows, err := c.db.QueryContext(ctx, query)
 		if err != nil {
@@ -74,19 +76,42 @@ func (t *Tool) handleListTables(ctx context.Context, connID, database string) (a
 		}
 		_ = rows.Close()
 
+		seqMap := make(map[string]int64)
+		if seqRows, seqErr := c.db.QueryContext(ctx, "SELECT name, seq FROM sqlite_sequence;"); seqErr == nil {
+			for seqRows.Next() {
+				var tblName string
+				var seqVal int64
+				if err := seqRows.Scan(&tblName, &seqVal); err == nil {
+					seqMap[tblName] = seqVal
+				}
+			}
+			_ = seqRows.Close()
+		}
+
+		statRowsMap := make(map[string]int64)
+		if statRows, statErr := c.db.QueryContext(ctx, "SELECT tbl, stat FROM sqlite_stat1;"); statErr == nil {
+			for statRows.Next() {
+				var tblName, statStr string
+				if err := statRows.Scan(&tblName, &statStr); err == nil {
+					if fields := strings.Fields(statStr); len(fields) > 0 {
+						var est int64
+						_, _ = fmt.Sscanf(fields[0], "%d", &est)
+						if est > statRowsMap[tblName] {
+							statRowsMap[tblName] = est
+						}
+					}
+				}
+			}
+			_ = statRows.Close()
+		}
+
 		for _, item := range rawList {
-			var rowCount int64
-			_ = c.db.QueryRowContext(ctx, fmt.Sprintf("SELECT COUNT(*) FROM `%s`;", item.name)).Scan(&rowCount)
-
-			var autoInc int64
-			_ = c.db.QueryRowContext(ctx, "SELECT seq FROM sqlite_sequence WHERE name = ?;", item.name).Scan(&autoInc)
-
 			tables = append(tables, TableMeta{
 				Name:          item.name,
 				Type:          item.tblType,
-				Rows:          rowCount,
+				Rows:          statRowsMap[item.name],
 				Engine:        "SQLite",
-				AutoIncrement: autoInc,
+				AutoIncrement: seqMap[item.name],
 			})
 		}
 	} else {

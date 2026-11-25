@@ -168,6 +168,16 @@ html[data-theme="dark"] .cell-val.is-dirty {
   background-color: rgba(59, 130, 246, 0.22) !important;
   box-shadow: inset 0 0 0 1px #60a5fa;
 }
+html[data-theme="dark"] .cell-val.in-cell-range {
+  background-color: rgba(59, 130, 246, 0.24) !important;
+}
+html[data-theme="dark"] .cell-val.is-active-cell {
+  box-shadow: inset 0 0 0 2px #60a5fa !important;
+}
+html[data-theme="dark"] .cell-range-badge {
+  background: rgba(59, 130, 246, 0.22) !important;
+  color: #93c5fd !important;
+}
 html[data-theme="dark"] .inline-cell-input {
   background: #0f172a !important;
   color: #f1f5f9 !important;

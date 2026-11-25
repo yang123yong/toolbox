@@ -167,6 +167,7 @@ func (t *Tool) handleExecSQLScript(ctx context.Context, connID, database, script
 			successCount++
 		}
 	}
+	c.invalidateAllMeta()
 
 	return map[string]any{
 		"ok":          errorCount == 0,
