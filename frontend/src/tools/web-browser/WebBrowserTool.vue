@@ -6,6 +6,7 @@ import { computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { useToast } from '@/composables/useToast.js'
 import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
 
 import './styles/web-browser.css'
@@ -31,8 +32,9 @@ const emit = defineEmits(['back', 'open-doc'])
 
 const isStandalone = inject('isStandalone', ref(false))
 
-const { silentRun } = useToolRunner('web-browser')
+const { state: runner, silentRun } = useToolRunner('web-browser')
 const { copy } = useClipboard()
+const { showToast } = useToast()
 const { launchTool: launchStandaloneTool } = useStandaloneLauncher()
 
 const { navState, pushHistory, navigateTo, goBack, goForward } = useBrowserNavigation()
@@ -93,13 +95,12 @@ async function openInNewWindow() {
 }
 
 async function openInSystemBrowser() {
-  if (!navState.currentUrl) return
-  try {
-    await silentRun({ action: 'open-external', url: navState.currentUrl })
-  } catch (err) {
-    console.error('调用系统默认浏览器失败:', err)
-  }
   modeState.showMoreMenu = false
+  if (!navState.currentUrl) return
+  const res = await silentRun({ action: 'open-external', url: navState.currentUrl })
+  if (!res) {
+    showToast(runner.error || '调用系统默认浏览器失败', 'error')
+  }
 }
 
 function onIframeLoad() {
@@ -156,6 +157,9 @@ onUnmounted(() => {
 <template>
   <ToolLayout
     :tool="tool"
+    :status="runner.statusText"
+    :status-level="runner.status"
+    :elapsed="runner.elapsed"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"
   >

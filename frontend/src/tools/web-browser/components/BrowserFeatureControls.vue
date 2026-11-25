@@ -129,7 +129,7 @@ const emit = defineEmits([
           <span class="d-text">在独立窗口打开</span>
         </div>
 
-        <div class="dropdown-item" @click="emit('open-system-browser')">
+        <div class="dropdown-item" @click="emit('open-system-browser'); emit('close-more-menu')">
           <span class="d-icon">
             <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10" />

@@ -136,3 +136,21 @@ func TestWebBrowserDarkModeInjection(t *testing.T) {
 		t.Errorf("expected tb-dark-style to be injected when dark=1, got: %s", string(body2))
 	}
 }
+
+func TestWebBrowserBlocksSelfProxyLoop(t *testing.T) {
+	tool := New()
+	defer tool.stopServer()
+
+	status := tool.getStatus()
+	selfTarget := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=https://example.com", status.Port)
+	proxyReqURL := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=%s", status.Port, selfTarget)
+	resp, err := http.Get(proxyReqURL)
+	if err != nil {
+		t.Fatalf("request failed: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("expected 400 Bad Request for self-proxy loop, got %d", resp.StatusCode)
+	}
+}

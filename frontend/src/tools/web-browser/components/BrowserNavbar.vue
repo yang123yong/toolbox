@@ -31,6 +31,7 @@ const emit = defineEmits([
     <div class="nav-btn-group">
       <button
         class="txt-btn nav-icon-btn"
+        :disabled="navState.historyIndex <= 0"
         title="后退到上一页"
         @click="emit('back')"
       >

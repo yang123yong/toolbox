@@ -1,9 +1,12 @@
 // useBrowserProxy.js 提供内嵌浏览器的后端代理连接、状态同步及 iframe URL 组装
 import { computed, nextTick, reactive } from 'vue'
+import { loadWebBrowserPrefs, saveWebBrowserPrefs } from '../utils/webBrowserPrefs.js'
 
 export function useBrowserProxy({ silentRun, navState, modeState }) {
+  const prefs = loadWebBrowserPrefs()
+
   const proxyState = reactive({
-    useProxy: true,
+    useProxy: prefs.useProxy,
     proxyRunning: false,
     proxyPort: 0,
     proxyBaseUrl: '',
@@ -31,27 +34,25 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
 
   function toggleProxy() {
     proxyState.useProxy = !proxyState.useProxy
+    saveWebBrowserPrefs({ useProxy: proxyState.useProxy })
     refreshCurrent()
   }
 
   async function initProxy() {
-    try {
-      const res = await silentRun({ action: 'status' })
-      if (res) {
-        proxyState.proxyRunning = res.running
-        proxyState.proxyPort = res.port
-        proxyState.proxyBaseUrl = res.proxyUrl || (res.port ? `http://127.0.0.1:${res.port}/proxy?url=` : '')
+    const res = await silentRun({ action: 'status' })
+    if (res) {
+      proxyState.proxyRunning = res.running
+      proxyState.proxyPort = res.port
+      proxyState.proxyBaseUrl = res.proxyUrl || (res.port ? `http://127.0.0.1:${res.port}/proxy?url=` : '')
+    }
+    if (!proxyState.proxyRunning) {
+      const startRes = await silentRun({ action: 'start' })
+      if (startRes) {
+        proxyState.proxyRunning = startRes.running
+        proxyState.proxyPort = startRes.port
+        proxyState.proxyBaseUrl =
+          startRes.proxyUrl || (startRes.port ? `http://127.0.0.1:${startRes.port}/proxy?url=` : '')
       }
-      if (!proxyState.proxyRunning) {
-        const startRes = await silentRun({ action: 'start' })
-        if (startRes) {
-          proxyState.proxyRunning = startRes.running
-          proxyState.proxyPort = startRes.port
-          proxyState.proxyBaseUrl = startRes.proxyUrl || (startRes.port ? `http://127.0.0.1:${startRes.port}/proxy?url=` : '')
-        }
-      }
-    } catch (err) {
-      console.error('初始化本地网页代理服务失败:', err)
     }
   }
 

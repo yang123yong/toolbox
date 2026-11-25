@@ -5,11 +5,13 @@ import (
 	"compress/gzip"
 	"context"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -93,13 +95,30 @@ func (t *Tool) handleProxy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 智能补充协议
-	if !strings.HasPrefix(rawTarget, "http://") && !strings.HasPrefix(rawTarget, "https://") {
+	lowerRaw := strings.ToLower(rawTarget)
+	if !strings.HasPrefix(lowerRaw, "http://") && !strings.HasPrefix(lowerRaw, "https://") {
 		rawTarget = "https://" + rawTarget
 	}
 
 	targetURL, err := url.Parse(rawTarget)
 	if err != nil || targetURL.Scheme == "" || targetURL.Host == "" {
 		http.Error(w, "无效的目标网址", http.StatusBadRequest)
+		return
+	}
+	schemeLower := strings.ToLower(targetURL.Scheme)
+	if schemeLower != "http" && schemeLower != "https" {
+		http.Error(w, "仅支持 http:// 与 https:// 协议", http.StatusBadRequest)
+		return
+	}
+
+	t.mu.RLock()
+	currentPort := t.port
+	t.mu.RUnlock()
+
+	hostLower := strings.ToLower(targetURL.Hostname())
+	if (hostLower == "127.0.0.1" || hostLower == "localhost" || hostLower == "::1") &&
+		currentPort > 0 && targetURL.Port() == strconv.Itoa(currentPort) {
+		http.Error(w, "禁止代理访问本地代理自身端口", http.StatusBadRequest)
 		return
 	}
 
@@ -136,8 +155,11 @@ func (t *Tool) handleProxy(w http.ResponseWriter, r *http.Request) {
 	// 发起请求
 	resp, err := t.httpClient.Do(outReq)
 	if err != nil {
+		safeErr := html.EscapeString(err.Error())
+		safeURL := html.EscapeString(targetURL.String())
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusBadGateway)
-		_, _ = fmt.Fprintf(w, "<html><body style='font-family:sans-serif;padding:2rem;color:#e11d48;background:#fff1f2;'><h3>代理请求失败</h3><p>%v</p><p><a href='%s' target='_blank'>尝试使用系统浏览器直接打开</a></p></body></html>", err, rawTarget)
+		_, _ = fmt.Fprintf(w, "<html><body style='font-family:sans-serif;padding:2rem;color:#e11d48;background:#fff1f2;'><h3>代理请求失败</h3><p>%s</p><p><a href='%s' target='_blank' rel='noopener noreferrer'>尝试使用系统浏览器直接打开</a></p></body></html>", safeErr, safeURL)
 		return
 	}
 	defer resp.Body.Close()
@@ -219,16 +241,13 @@ func (t *Tool) handleProxy(w http.ResponseWriter, r *http.Request) {
 		darkStyleTag = `<style id="tb-dark-style">` + DarkThemeCSS + `</style>`
 	}
 
-	t.mu.RLock()
-	currentPort := t.port
-	t.mu.RUnlock()
 	proxyBase := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=", currentPort)
 
 	injection := t.buildProxyInjection(baseURL, darkStyleTag, proxyBase, mobileFlag, darkFlag, finalURL.String())
 
 	htmlContent := string(bodyBytes)
-	if headTagRegex.MatchString(htmlContent) {
-		htmlContent = headTagRegex.ReplaceAllString(htmlContent, "$0"+injection)
+	if loc := headTagRegex.FindStringIndex(htmlContent); loc != nil {
+		htmlContent = htmlContent[:loc[1]] + injection + htmlContent[loc[1]:]
 	} else {
 		htmlContent = injection + htmlContent
 	}

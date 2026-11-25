@@ -1,18 +1,26 @@
 import { writeStorage } from '../../../utils/storage.js'
 // useBrowserNavigation.js 提供内嵌浏览器的地址栏导航、前进/后退历史栈及搜索引擎处理
-import { nextTick, reactive, ref } from 'vue'
+import { reactive, watch } from 'vue'
+import { loadWebBrowserPrefs, saveWebBrowserPrefs } from '../utils/webBrowserPrefs.js'
 
 export const STORAGE_KEY_LAST_URL = 'toolbox_webbrowser_last_url'
 
 export function useBrowserNavigation() {
+  const prefs = loadWebBrowserPrefs()
+
   const state = reactive({
     inputUrl: 'https://cn.bing.com/',
     currentUrl: 'https://cn.bing.com/',
     loading: false,
     historyStack: [],
     historyIndex: -1,
-    searchEngine: 'bing', // 'bing' | 'baidu' | 'google'
+    searchEngine: prefs.searchEngine, // 'bing' | 'baidu' | 'google'
   })
+
+  watch(
+    () => state.searchEngine,
+    (val) => saveWebBrowserPrefs({ searchEngine: val })
+  )
 
   let isNavigatingHistory = false
 
@@ -85,7 +93,6 @@ export function useBrowserNavigation() {
           iframeRef.value.contentWindow.history.back()
         }
       } catch (e) {}
-      goHome(onAfterBack)
     }
   }
 
