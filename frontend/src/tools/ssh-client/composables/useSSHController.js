@@ -141,7 +141,12 @@ export function useSSHController({ sessions, activeSessionId, activeSession, sen
     EventsOff('ssh:confirm_host_key')
     EventsOn('ssh:confirm_host_key', data => { hostKeyConfirmRequest.value = data })
   })
-  onUnmounted(() => EventsOff('ssh:confirm_host_key'))
+  onUnmounted(() => {
+    EventsOff('ssh:confirm_host_key')
+    if (hostKeyConfirmRequest.value?.requestId) {
+      handleConfirmHostKey(false)
+    }
+  })
   async function handleConfirmHostKey(trust) {
     const req = hostKeyConfirmRequest.value
     hostKeyConfirmRequest.value = null

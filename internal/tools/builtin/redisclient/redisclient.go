@@ -23,10 +23,17 @@ const ToolID = "redis-client"
 
 // Tool 实现 tools.Tool 接口
 type Tool struct {
-	mu        sync.RWMutex
-	client    *redis.Client
-	connOpts  ConnectOptions
-	currentDB int
+	lifecycleMu sync.Mutex
+	mu          sync.RWMutex
+	client      *redis.Client
+	connOpts    ConnectOptions
+	currentDB   int
+}
+
+// Close 在应用退出时断开并释放当前活跃的 Redis 连接池。
+func (t *Tool) Close() error {
+	_, err := t.handleDisconnect()
+	return err
 }
 
 // New 创建 Tool 实例

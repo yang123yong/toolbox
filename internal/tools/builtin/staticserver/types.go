@@ -60,6 +60,7 @@ type ServerStatus struct {
 
 // Tool 实现 tools.Tool 接口。
 type Tool struct {
+	lifecycleMu   sync.Mutex
 	mu            sync.RWMutex
 	server        *http.Server
 	listener      net.Listener

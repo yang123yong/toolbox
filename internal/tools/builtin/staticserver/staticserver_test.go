@@ -139,3 +139,29 @@ func TestStaticServerValidationAndSpaLogs(t *testing.T) {
 		t.Fatalf("日志应保留原始 SPA 路由 /users/profile，实际: %+v", logs)
 	}
 }
+
+func TestStaticServerCloseStopsListener(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "staticserver_close_test_*")
+	if err != nil {
+		t.Fatalf("创建临时目录失败: %v", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	tool := New()
+	startRes, err := tool.Run(context.Background(), `{"action":"start","dir":"`+filepath.ToSlash(tmpDir)+`","port":0}`)
+	if err != nil {
+		t.Fatalf("start 失败: %v", err)
+	}
+	st := startRes.(ServerStatus)
+	if !st.Running {
+		t.Fatal("expected server running before Close")
+	}
+
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close returned error: %v", err)
+	}
+	statusAfter, _ := tool.Run(context.Background(), `{"action":"status"}`)
+	if statusAfter.(ServerStatus).Running {
+		t.Fatal("expected server stopped after Close")
+	}
+}

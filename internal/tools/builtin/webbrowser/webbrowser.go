@@ -16,12 +16,22 @@ import (
 
 // Tool 实现 tools.Tool 接口。
 type Tool struct {
-	mu         sync.RWMutex
-	server     *http.Server
-	listener   net.Listener
-	running    bool
-	port       int
-	httpClient *http.Client
+	lifecycleMu sync.Mutex
+	mu          sync.RWMutex
+	server      *http.Server
+	listener    net.Listener
+	running     bool
+	port        int
+	httpClient  *http.Client
+}
+
+// Close 在应用退出时停止本地穿透代理服务并释放空闲连接。
+func (t *Tool) Close() error {
+	t.stopServer()
+	if t.httpClient != nil {
+		t.httpClient.CloseIdleConnections()
+	}
+	return nil
 }
 
 // New 创建「内嵌网页浏览器」工具实例。

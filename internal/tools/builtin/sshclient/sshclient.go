@@ -16,6 +16,7 @@ type Tool struct {
 	sessions      map[string]*SSHSession
 	ctx           context.Context
 	uploadCancels map[string]context.CancelFunc
+	closed        bool
 
 	pendingConfirmMu sync.Mutex
 	pendingConfirms  map[string]chan bool

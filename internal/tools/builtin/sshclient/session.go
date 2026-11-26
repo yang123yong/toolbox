@@ -183,6 +183,13 @@ func (t *Tool) connectSession(ctx context.Context, p *RequestPayload) (map[strin
 	}
 
 	t.mu.Lock()
+	if t.closed {
+		t.mu.Unlock()
+		_ = stdin.Close()
+		_ = session.Close()
+		_ = client.Close()
+		return nil, errors.New("SSH 工具已关闭")
+	}
 	t.sessions[sessionID] = sshSess
 	t.mu.Unlock()
 
@@ -215,7 +222,15 @@ func (t *Tool) closeSession(sessionID string) (map[string]any, error) {
 	t.mu.Lock()
 	sess, ok := t.sessions[sessionID]
 	delete(t.sessions, sessionID)
+	cancel, hasUpload := t.uploadCancels[sessionID]
+	if hasUpload {
+		delete(t.uploadCancels, sessionID)
+	}
 	t.mu.Unlock()
+
+	if hasUpload && cancel != nil {
+		cancel()
+	}
 
 	if !ok || sess == nil {
 		return map[string]any{"success": true}, nil
@@ -244,4 +259,40 @@ func (t *Tool) closeSession(sessionID string) (map[string]any, error) {
 	}
 
 	return map[string]any{"success": true}, nil
+}
+
+// Close 在应用退出时取消所有挂起的指纹确认、SFTP 上传并关闭全部 SSH 会话。
+func (t *Tool) Close() error {
+	t.pendingConfirmMu.Lock()
+	for reqID, ch := range t.pendingConfirms {
+		select {
+		case ch <- false:
+		default:
+		}
+		delete(t.pendingConfirms, reqID)
+	}
+	t.pendingConfirmMu.Unlock()
+
+	t.mu.Lock()
+	t.closed = true
+	cancels := make([]context.CancelFunc, 0, len(t.uploadCancels))
+	for id, cancel := range t.uploadCancels {
+		if cancel != nil {
+			cancels = append(cancels, cancel)
+		}
+		delete(t.uploadCancels, id)
+	}
+	sessionIDs := make([]string, 0, len(t.sessions))
+	for id := range t.sessions {
+		sessionIDs = append(sessionIDs, id)
+	}
+	t.mu.Unlock()
+
+	for _, cancel := range cancels {
+		cancel()
+	}
+	for _, id := range sessionIDs {
+		_, _ = t.closeSession(id)
+	}
+	return nil
 }

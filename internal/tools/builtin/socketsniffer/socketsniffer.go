@@ -296,6 +296,12 @@ func (t *Tool) stop() Status {
 	return t.getStatusLocked()
 }
 
+// Close 在应用退出时停止网卡抓包并释放底层 Raw Socket。
+func (t *Tool) Close() error {
+	_ = t.stop()
+	return nil
+}
+
 func (t *Tool) clear() {
 	t.mu.Lock()
 	defer t.mu.Unlock()

@@ -246,3 +246,23 @@ func TestMaxPacketsRingAndStopGuard(t *testing.T) {
 		t.Fatal("已停止/过期会话回调不应写入缓冲区")
 	}
 }
+
+func TestToolCloseStopsCapture(t *testing.T) {
+	tool := New()
+	stopped := false
+	tool.mu.Lock()
+	tool.running = true
+	tool.captureID = 7
+	tool.stopSniffer = func() { stopped = true }
+	tool.mu.Unlock()
+
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close returned error: %v", err)
+	}
+	if !stopped {
+		t.Fatal("expected Close to invoke stopSniffer")
+	}
+	if tool.getStatus().Running {
+		t.Fatal("expected running=false after Close")
+	}
+}

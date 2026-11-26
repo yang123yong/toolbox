@@ -113,3 +113,40 @@ func TestBuildSSHClientConfigAndRemotePath(t *testing.T) {
 		t.Fatalf("normalizeRemotePath blank got %q, want empty", got)
 	}
 }
+
+func TestToolCloseReleasesResources(t *testing.T) {
+	tool := New()
+
+	uploadCancelled := false
+	confirmCh := make(chan bool, 1)
+	tool.pendingConfirmMu.Lock()
+	tool.pendingConfirms["req_close_1"] = confirmCh
+	tool.pendingConfirmMu.Unlock()
+
+	tool.mu.Lock()
+	tool.uploadCancels["sess_1"] = func() { uploadCancelled = true }
+	tool.sessions["sess_1"] = &SSHSession{ID: "sess_1"}
+	tool.mu.Unlock()
+
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close returned error: %v", err)
+	}
+	if !uploadCancelled {
+		t.Fatal("expected Close to cancel active upload")
+	}
+	select {
+	case approved := <-confirmCh:
+		if approved {
+			t.Fatal("expected pending host key confirm to resolve false on Close")
+		}
+	default:
+		t.Fatal("expected pending host key confirm channel to unblock on Close")
+	}
+	tool.mu.RLock()
+	closed := tool.closed
+	sessCount := len(tool.sessions)
+	tool.mu.RUnlock()
+	if !closed || sessCount != 0 {
+		t.Fatalf("expected tool closed with 0 sessions, got closed=%v sessions=%d", closed, sessCount)
+	}
+}

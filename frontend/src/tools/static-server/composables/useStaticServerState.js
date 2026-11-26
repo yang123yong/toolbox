@@ -48,6 +48,18 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
   })
 
   let pollTimer = null
+  let isUnmounted = false
+  let isStarting = false
+
+  function cleanupOnClose() {
+    isUnmounted = true
+    stopPolling()
+    if ((state.running || isStarting) && typeof silentRun === 'function') {
+      state.running = false
+      state.urls = []
+      silentRun({ action: 'stop' }).catch(() => {})
+    }
+  }
 
   function startPolling() {
     if (pollTimer) return
@@ -125,19 +137,32 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
     }
 
     state.loading = true
+    isStarting = true
     const wasRunning = state.running
-    const res = await run(
-      {
-        action: 'start',
-        dir: state.dir,
-        port: portNum,
-        enableCors: state.enableCors,
-        enableDirList: state.enableDirList,
-        enableSpa: state.enableSpa,
-      },
-      wasRunning ? '已重启静态文件服务器' : '启动静态文件服务器'
-    )
-    state.loading = false
+    let res = null
+    try {
+      res = await run(
+        {
+          action: 'start',
+          dir: state.dir,
+          port: portNum,
+          enableCors: state.enableCors,
+          enableDirList: state.enableDirList,
+          enableSpa: state.enableSpa,
+        },
+        wasRunning ? '已重启静态文件服务器' : '启动静态文件服务器'
+      )
+    } finally {
+      isStarting = false
+      state.loading = false
+    }
+
+    if (isUnmounted) {
+      if (res?.running && typeof silentRun === 'function') {
+        silentRun({ action: 'stop' }).catch(() => {})
+      }
+      return
+    }
 
     if (res) {
       state.running = res.running
@@ -183,6 +208,9 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
   })
 
   onMounted(async () => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
     await fetchStatus(false)
     if (state.running && isActive.value) {
       startPolling()
@@ -190,7 +218,10 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
   })
 
   onUnmounted(() => {
-    stopPolling()
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
+    cleanupOnClose()
   })
 
   return {

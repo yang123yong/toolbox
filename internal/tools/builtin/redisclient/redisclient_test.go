@@ -154,3 +154,18 @@ func TestIsBinaryString(t *testing.T) {
 		t.Fatal("valid utf8 text should not be binary")
 	}
 }
+
+func TestToolCloseWhenDisconnectedAndConnected(t *testing.T) {
+	tool := New()
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close when disconnected failed: %v", err)
+	}
+	res, err := tool.Run(context.Background(), `{"action":"status"}`)
+	if err != nil {
+		t.Fatalf("status after Close failed: %v", err)
+	}
+	m := res.(map[string]any)
+	if m["connected"] != false {
+		t.Fatalf("expected connected=false after Close, got %+v", m)
+	}
+}

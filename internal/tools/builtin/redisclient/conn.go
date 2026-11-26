@@ -99,6 +99,9 @@ func (t *Tool) handleStatus(ctx context.Context) (any, error) {
 
 // handleConnect 建立 Redis 连接
 func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, error) {
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
+
 	normOpts, timeout, rOpts, err := buildRedisOptions(opts)
 	if err != nil {
 		return nil, err
@@ -167,6 +170,9 @@ func (t *Tool) handleTestConnect(ctx context.Context, opts ConnectOptions) (any,
 
 // handleDisconnect 断开连接
 func (t *Tool) handleDisconnect() (any, error) {
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
+
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
@@ -199,6 +205,9 @@ func (t *Tool) handleListDBs(ctx context.Context) (any, error) {
 
 // handleSelectDB 切换 DB
 func (t *Tool) handleSelectDB(ctx context.Context, db int) (any, error) {
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
+
 	t.mu.RLock()
 	hasClient := t.client != nil
 	opts := t.connOpts

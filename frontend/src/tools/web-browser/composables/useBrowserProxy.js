@@ -12,6 +12,8 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
     proxyBaseUrl: '',
     actualIframeSrc: '',
   })
+  let isUnmounted = false
+  let isStartingProxy = false
 
   const computedIframeSrc = computed(() => {
     if (!navState.currentUrl) return ''
@@ -39,20 +41,41 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
   }
 
   async function initProxy() {
+    isUnmounted = false
     const res = await silentRun({ action: 'status' })
+    if (isUnmounted) return
     if (res) {
       proxyState.proxyRunning = res.running
       proxyState.proxyPort = res.port
       proxyState.proxyBaseUrl = res.proxyUrl || (res.port ? `http://127.0.0.1:${res.port}/proxy?url=` : '')
     }
     if (!proxyState.proxyRunning) {
-      const startRes = await silentRun({ action: 'start' })
-      if (startRes) {
-        proxyState.proxyRunning = startRes.running
-        proxyState.proxyPort = startRes.port
-        proxyState.proxyBaseUrl =
-          startRes.proxyUrl || (startRes.port ? `http://127.0.0.1:${startRes.port}/proxy?url=` : '')
+      isStartingProxy = true
+      try {
+        const startRes = await silentRun({ action: 'start' })
+        if (isUnmounted) {
+          if (startRes?.running) {
+            silentRun({ action: 'stop' }).catch(() => {})
+          }
+          return
+        }
+        if (startRes) {
+          proxyState.proxyRunning = startRes.running
+          proxyState.proxyPort = startRes.port
+          proxyState.proxyBaseUrl =
+            startRes.proxyUrl || (startRes.port ? `http://127.0.0.1:${startRes.port}/proxy?url=` : '')
+        }
+      } finally {
+        isStartingProxy = false
       }
+    }
+  }
+
+  function stopProxy() {
+    isUnmounted = true
+    if (proxyState.proxyRunning || isStartingProxy) {
+      proxyState.proxyRunning = false
+      silentRun({ action: 'stop' }).catch(() => {})
     }
   }
 
@@ -73,6 +96,7 @@ export function useBrowserProxy({ silentRun, navState, modeState }) {
     refreshCurrent,
     toggleProxy,
     initProxy,
+    stopProxy,
     syncDarkModeToIframe,
   }
 }

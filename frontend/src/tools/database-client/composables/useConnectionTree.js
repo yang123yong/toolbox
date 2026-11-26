@@ -7,6 +7,7 @@ import { loadDatabaseClientPrefs, saveDatabaseClientPrefs } from '../utils/datab
 
 export function useConnectionTree({ silentRun, showToast, openTabs }) {
 let loaded = false
+let isUnmounted = false
 const feedback = useToolFeedback('database-client')
 const STORAGE_KEY = 'toolbox_database_bookmarks'
 const initialPrefs = loadDatabaseClientPrefs()
@@ -147,6 +148,12 @@ async function connectConn(conn) {
     }, {throwOnError: true})
 
     const isOk = res && (res.ok === true || res.connected === true)
+    if (isUnmounted) {
+      if (isOk) {
+        silentRun({ action: 'disconnect', connId: conn.id }).catch(() => {})
+      }
+      return
+    }
     if (isOk) {
       state.isConnected = true
       state.expanded = true
@@ -414,6 +421,16 @@ function getConnectionById(connId) {
   return connections.value.find(c => c.id === connId) || null
 }
 
+function cleanupAllConnections() {
+  isUnmounted = true
+  connections.value.forEach((c) => {
+    if (connStates[c.id]?.isConnected) {
+      connStates[c.id].isConnected = false
+      silentRun({ action: 'disconnect', connId: c.id }).catch(() => {})
+    }
+  })
+}
+
   return {
     STORAGE_KEY,
     connections,
@@ -441,5 +458,6 @@ function getConnectionById(connId) {
     refreshDatabaseTables,
     toggleConnExpand,
     filteredConnections,
+    cleanupAllConnections,
   }
 }

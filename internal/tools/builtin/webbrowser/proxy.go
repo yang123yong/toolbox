@@ -20,6 +20,9 @@ var headTagRegex = regexp.MustCompile(`(?i)<head(\s*[^>]*)>`)
 
 // startServer 启动本地穿透代理服务。
 func (t *Tool) startServer() error {
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
+
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
@@ -65,25 +68,30 @@ func (t *Tool) startServer() error {
 
 // stopServer 停止本地代理服务。
 func (t *Tool) stopServer() {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
 
-	if !t.running {
+	t.mu.Lock()
+	if !t.running && t.server == nil && t.listener == nil {
+		t.mu.Unlock()
 		return
 	}
-
 	t.running = false
-	if t.server != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = t.server.Shutdown(ctx)
-	}
-	if t.listener != nil {
-		_ = t.listener.Close()
-	}
+	srv := t.server
+	lis := t.listener
 	t.server = nil
 	t.listener = nil
 	t.port = 0
+	t.mu.Unlock()
+
+	if srv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}
+	if lis != nil {
+		_ = lis.Close()
+	}
 }
 
 // handleProxy 处理反向代理请求，负责拉取目标内容并剥离防内嵌安全头。

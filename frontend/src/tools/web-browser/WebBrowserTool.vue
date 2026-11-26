@@ -59,6 +59,7 @@ const {
   refreshCurrent,
   toggleProxy,
   initProxy,
+  stopProxy,
   syncDarkModeToIframe,
 } = useBrowserProxy({
   silentRun,
@@ -135,6 +136,7 @@ function handleWindowMessage(e) {
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('message', handleWindowMessage)
+  window.addEventListener('beforeunload', stopProxy)
   document.addEventListener('click', handleDocumentClick)
 
   await initProxy()
@@ -150,7 +152,9 @@ onMounted(async () => {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('message', handleWindowMessage)
+  window.removeEventListener('beforeunload', stopProxy)
   document.removeEventListener('click', handleDocumentClick)
+  stopProxy()
 })
 </script>
 

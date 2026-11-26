@@ -111,6 +111,7 @@ export function useDatabaseClientController(props) {
     refreshDatabaseTables,
     toggleConnExpand,
     filteredConnections,
+    cleanupAllConnections,
   } = useConnectionTree({
     silentRun,
     showToast,
@@ -444,6 +445,7 @@ export function useDatabaseClientController(props) {
     window.addEventListener('click', handleGlobalPointerDown)
     window.addEventListener('contextmenu', handleGlobalPointerDown)
     window.addEventListener('keydown', handleTableKeyDown, true)
+    window.addEventListener('beforeunload', cleanupAllConnections)
   })
 
   onUnmounted(() => {
@@ -452,11 +454,8 @@ export function useDatabaseClientController(props) {
     window.removeEventListener('click', handleGlobalPointerDown)
     window.removeEventListener('contextmenu', handleGlobalPointerDown)
     window.removeEventListener('keydown', handleTableKeyDown, true)
-    connections.value.forEach((c) => {
-      if (connStates[c.id]?.isConnected) {
-        silentRun({ action: 'disconnect', connId: c.id }).catch(() => {})
-      }
-    })
+    window.removeEventListener('beforeunload', cleanupAllConnections)
+    cleanupAllConnections()
   })
 
   const workspaceContentProps = computed(() => ({

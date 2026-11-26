@@ -27,6 +27,7 @@ export function useRedisConnections({
   // 当前活跃连接与状态
   const isConnected = ref(false)
   const isConnecting = ref(false)
+  let isUnmounted = false
   const connectingConnId = ref('')
   const failedConnId = ref('')
   const lastAttemptedConn = ref(null)
@@ -115,6 +116,13 @@ export function useRedisConnections({
         dbList.value = []
         return
       }
+      if (isUnmounted) {
+        if (res && res.connected) {
+          silentRun({ action: 'disconnect' }).catch(() => {})
+        }
+        return
+      }
+
       if (res && res.connected) {
         isConnected.value = true
         currentDB.value = res.currentDb || 0
@@ -157,6 +165,13 @@ export function useRedisConnections({
           timeout: c.timeout || 3000,
         },
       }, '连接 Redis 成功')
+
+      if (isUnmounted) {
+        if (res && res.connected) {
+          silentRun({ action: 'disconnect' }).catch(() => {})
+        }
+        return
+      }
 
       if (res && res.connected) {
         isConnected.value = true
@@ -455,6 +470,15 @@ export function useRedisConnections({
     }
   }
 
+  function cleanupOnClose() {
+    isUnmounted = true
+    stopAutoRefresh()
+    if (isConnected.value || isConnecting.value) {
+      isConnected.value = false
+      silentRun({ action: 'disconnect' }).catch(() => {})
+    }
+  }
+
   return {
     BOOKMARKS_STORAGE_KEY,
     connections,
@@ -502,5 +526,6 @@ export function useRedisConnections({
     triggerAutoRefresh,
     startAutoRefresh,
     stopAutoRefresh,
+    cleanupOnClose,
   }
 }

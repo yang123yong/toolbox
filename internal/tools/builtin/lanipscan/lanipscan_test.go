@@ -156,3 +156,23 @@ func TestCIDRHostIPs(t *testing.T) {
 		t.Fatal("超范围 /16 CIDR 应被拒绝")
 	}
 }
+
+func TestLanIPScanCloseStopsManagers(t *testing.T) {
+	tool := New()
+	globalScanner.mu.Lock()
+	globalScanner.scanning = true
+	globalScanner.mu.Unlock()
+	globalPortScanner.mu.Lock()
+	globalPortScanner.scanning = true
+	globalPortScanner.mu.Unlock()
+
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close returned error: %v", err)
+	}
+
+	prog, _ := globalScanner.GetProgress()
+	portProg, _ := globalPortScanner.GetPortProgress()
+	if prog.Scanning || portProg.Scanning {
+		t.Fatalf("expected both scanners stopped after Close, got ip=%v port=%v", prog.Scanning, portProg.Scanning)
+	}
+}

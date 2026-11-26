@@ -158,13 +158,15 @@ onMounted(async () => {
   }, 1000)
   window.addEventListener('pointerdown', handleGlobalPointerDown)
   window.addEventListener('contextmenu', handleGlobalPointerDown)
+  window.addEventListener('beforeunload', connections.cleanupOnClose)
 })
 
 onUnmounted(() => {
   if (ttlTicker) clearInterval(ttlTicker)
-  connections.stopAutoRefresh()
+  connections.cleanupOnClose()
   window.removeEventListener('pointerdown', handleGlobalPointerDown)
   window.removeEventListener('contextmenu', handleGlobalPointerDown)
+  window.removeEventListener('beforeunload', connections.cleanupOnClose)
 })
 
 watch(

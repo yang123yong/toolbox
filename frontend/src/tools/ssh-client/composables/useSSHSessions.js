@@ -1,5 +1,5 @@
 // useSSHSessions.js: 管理多会话并发连接、终端输入输出与 Wails 事件绑定
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {useToolFeedback, errorMessage, recordToolError} from '../../../composables/toolFeedback.js'
 import { RunTool } from '@wailsjs/go/main/App'
 import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
@@ -8,6 +8,7 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
   const sessions = ref([])
   const activeSessionId = ref('')
   const feedback = useToolFeedback('ssh-client')
+  let isUnmounted = false
   watch(sessions, () => {
     const connected = sessions.value.filter(s => s.status === 'connected').length
     const connecting = sessions.value.some(s => s.status === 'connecting')
@@ -91,6 +92,16 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
       }
       const realSessionId = data?.sessionId || res?.sessionId
       if (!realSessionId) throw new Error(data?.error || '服务器未返回有效会话，连接未建立')
+
+      if (isUnmounted) {
+        RunTool('ssh-client', JSON.stringify({ action: 'close_session', sessionId: realSessionId })).catch(() => {})
+        const targetSession = sessions.value.find((s) => s.id === tempSessionId)
+        if (targetSession) {
+          targetSession.id = realSessionId
+          targetSession.status = 'disconnected'
+        }
+        return realSessionId
+      }
 
       // 同步更新真实 session ID 到响应式状态
       const targetSession = sessions.value.find((s) => s.id === tempSessionId)
@@ -242,10 +253,28 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
     }
   }
 
-  onUnmounted(() => {
+  function cleanupOnClose() {
+    isUnmounted = true
     sessions.value.forEach((sess) => {
-      disconnectSession(sess.id)
+      if (sess.id && !String(sess.id).startsWith('temp_')) {
+        disconnectSession(sess.id)
+      } else {
+        sess.status = 'disconnected'
+      }
     })
+  }
+
+  onMounted(() => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
+  })
+
+  onUnmounted(() => {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
+    cleanupOnClose()
   })
 
   return {

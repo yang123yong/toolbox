@@ -21,6 +21,13 @@ func New() *Tool {
 	return &Tool{}
 }
 
+// Close 在应用退出时停止后台局域网 IP 扫描与端口探测任务。
+func (t *Tool) Close() error {
+	globalScanner.StopScan()
+	globalPortScanner.StopPortScan()
+	return nil
+}
+
 func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          ToolID,

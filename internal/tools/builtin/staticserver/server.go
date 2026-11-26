@@ -16,12 +16,18 @@ import (
 
 // startServer 启动静态文件服务器。
 func (t *Tool) startServer(targetDir string, targetPort int, cors bool, dirList bool, spa bool) (ServerStatus, error) {
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
+
+	t.mu.RLock()
+	wasRunning := t.running
+	t.mu.RUnlock()
+	if wasRunning {
+		_ = t.stopServerUnlocked()
+	}
+
 	t.mu.Lock()
 	defer t.mu.Unlock()
-
-	if t.running {
-		_ = t.stopServerLocked()
-	}
 
 	if targetPort == 0 {
 		targetPort = 8080
@@ -110,10 +116,13 @@ func (t *Tool) startServer(targetDir string, targetPort int, cors bool, dirList 
 
 // stopServer 停止服务器。
 func (t *Tool) stopServer() (ServerStatus, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
 
-	err := t.stopServerLocked()
+	err := t.stopServerUnlocked()
+
+	t.mu.RLock()
+	defer t.mu.RUnlock()
 	urls := make([]string, 0)
 	logsCopy := make([]LogEntry, len(t.logs))
 	copy(logsCopy, t.logs)
@@ -131,23 +140,34 @@ func (t *Tool) stopServer() (ServerStatus, error) {
 	}, err
 }
 
-func (t *Tool) stopServerLocked() error {
-	if !t.running {
+// Close 在应用退出时停止静态文件 HTTP 服务器并释放监听端口。
+func (t *Tool) Close() error {
+	_, err := t.stopServer()
+	return err
+}
+
+func (t *Tool) stopServerUnlocked() error {
+	t.mu.Lock()
+	if !t.running && t.server == nil && t.listener == nil {
+		t.mu.Unlock()
 		return nil
 	}
 	t.running = false
-
-	if t.server != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		_ = t.server.Shutdown(ctx)
-	}
-	if t.listener != nil {
-		_ = t.listener.Close()
-	}
-
+	srv := t.server
+	lis := t.listener
 	t.server = nil
 	t.listener = nil
+	t.mu.Unlock()
+
+	// 在锁外执行优雅关闭，避免请求收尾写入访问日志时与 t.mu 死锁
+	if srv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}
+	if lis != nil {
+		_ = lis.Close()
+	}
 	return nil
 }
 

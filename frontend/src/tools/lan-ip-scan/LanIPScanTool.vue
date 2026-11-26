@@ -76,6 +76,7 @@ const {
   updateGridPrefix,
   startSingleScan,
   toggleRealtimeMonitor,
+  stopScan,
   exportData,
   clearPoll,
   contextMenu,
@@ -103,24 +104,33 @@ function onWindowContextMenu(e) {
   }
 }
 
+function cleanupOnClose() {
+  clearPoll()
+  clearPortScanPoll()
+  if (scanState.isScanning || scanState.isMonitoring) {
+    stopScan()
+  }
+  if (portScanModal.isScanning) {
+    stopPortScan()
+  }
+}
+
 onMounted(() => {
   loadInterfaces()
   window.addEventListener('click', closeContextMenu)
   window.addEventListener('contextmenu', onWindowContextMenu)
+  window.addEventListener('beforeunload', cleanupOnClose)
 })
 
 onUnmounted(() => {
-  clearPoll()
-  clearPortScanPoll()
-  if (portScanModal.isScanning) {
-    stopPortScan()
-  }
+  cleanupOnClose()
   if (copyResetTimer) {
     clearTimeout(copyResetTimer)
     copyResetTimer = null
   }
   window.removeEventListener('click', closeContextMenu)
   window.removeEventListener('contextmenu', onWindowContextMenu)
+  window.removeEventListener('beforeunload', cleanupOnClose)
 })
 </script>
 

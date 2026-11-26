@@ -154,3 +154,16 @@ func TestWebBrowserBlocksSelfProxyLoop(t *testing.T) {
 		t.Errorf("expected 400 Bad Request for self-proxy loop, got %d", resp.StatusCode)
 	}
 }
+
+func TestWebBrowserCloseStopsProxy(t *testing.T) {
+	tool := New()
+	if !tool.getStatus().Running {
+		t.Fatal("expected proxy server running initially")
+	}
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close returned error: %v", err)
+	}
+	if tool.getStatus().Running {
+		t.Fatal("expected proxy server stopped after Close")
+	}
+}

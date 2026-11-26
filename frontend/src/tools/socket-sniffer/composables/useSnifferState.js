@@ -23,6 +23,16 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
   let pollTimer = null
   let pollToken = 0
   let unmounted = false
+  let isStarting = false
+
+  function cleanupOnClose() {
+    unmounted = true
+    stopPolling()
+    if ((status.running || isStarting) && typeof silentRun === 'function') {
+      status.running = false
+      silentRun({ action: 'stop' }).catch(() => {})
+    }
+  }
 
   watch(chosenNicIP, (ip) => {
     saveSocketSnifferPrefs({ chosenNicIP: ip || '' })
@@ -146,6 +156,9 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
   }
 
   onMounted(async () => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
     await fetchStatus()
     if (status.running && (!isActive || isActive.value)) {
       startPolling()
@@ -153,13 +166,16 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
   })
 
   onUnmounted(() => {
-    unmounted = true
-    stopPolling()
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
+    cleanupOnClose()
   })
 
   // 启动抓包
   async function handleStart(filterConfig) {
     status.errorMessage = ''
+    isStarting = true
     try {
       let nicName = ''
       if (chosenNicIP.value) {
@@ -176,7 +192,13 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
       }
 
       const res = await silentRun(payload)
-      if (res && !unmounted) {
+      if (unmounted) {
+        if (res?.running && typeof silentRun === 'function') {
+          silentRun({ action: 'stop' }).catch(() => {})
+        }
+        return
+      }
+      if (res) {
         applyStatusPayload(res)
         if (res.errorMessage && typeof showToast === 'function') {
           showToast(res.errorMessage, 'error')
@@ -187,6 +209,8 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
       }
     } catch (err) {
       status.errorMessage = String(err?.message || err)
+    } finally {
+      isStarting = false
     }
   }
 
