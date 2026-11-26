@@ -3,6 +3,7 @@ package petcare
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"toolbox/internal/pet"
 	"toolbox/internal/tools"
@@ -26,7 +27,7 @@ func (*Tool) Run(_ context.Context, payload string) (any, error) {
 	var request struct {
 		Action string `json:"action"`
 	}
-	if payload != "" {
+	if strings.TrimSpace(payload) != "" {
 		if err := json.Unmarshal([]byte(payload), &request); err != nil {
 			return nil, err
 		}
