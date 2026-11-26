@@ -48,11 +48,21 @@ func validateAndNormalizeConfig(cfg Config) (Config, string, string, error) {
 	return cfg, tcpAddr, wsAddr, nil
 }
 
-// startServer 启动 MQTT 服务端（锁外探测端口，锁内安全挂载实例）
+// startServer 启动 MQTT 服务端（通过 lifecycleMu 串行化启停，失败时回滚已绑定监听）
 func (t *Tool) startServer(rawCfg Config) error {
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
+
 	cfg, tcpAddr, wsAddr, err := validateAndNormalizeConfig(rawCfg)
 	if err != nil {
 		return err
+	}
+
+	t.mu.RLock()
+	alreadyRunning := t.running
+	t.mu.RUnlock()
+	if alreadyRunning {
+		return errors.New("MQTT 服务端已处于运行状态")
 	}
 
 	// 0. 启动前在锁外做端口占用预检
@@ -69,13 +79,6 @@ func (t *Tool) startServer(rawCfg Config) error {
 		}
 	}
 
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	if t.running {
-		return errors.New("MQTT 服务端已处于运行状态")
-	}
-
 	// 1. 初始化 Broker 实例（开启 InlineClient 供服务端主动发布，静音默认日志）
 	server := mqtt.New(&mqtt.Options{
 		InlineClient: true,
@@ -85,6 +88,7 @@ func (t *Tool) startServer(rawCfg Config) error {
 	// 2. 挂载自定义事件与鉴权 Hook
 	hook := newServerHook(t)
 	if err := server.AddHook(hook, nil); err != nil {
+		_ = server.Close()
 		return fmt.Errorf("挂载事件处理器失败: %w", err)
 	}
 
@@ -94,6 +98,7 @@ func (t *Tool) startServer(rawCfg Config) error {
 		Address: tcpAddr,
 	})
 	if err := server.AddListener(tcpListener); err != nil {
+		_ = server.Close()
 		return fmt.Errorf("添加 TCP 监听失败 (%s): %w", tcpAddr, err)
 	}
 
@@ -104,14 +109,19 @@ func (t *Tool) startServer(rawCfg Config) error {
 			Address: wsAddr,
 		})
 		if err := server.AddListener(wsListener); err != nil {
+			// 若前面已成功绑定 tcpListener，必须关闭 server 以释放 TCP 端口
+			_ = server.Close()
 			return fmt.Errorf("添加 WebSocket 监听失败 (%s): %w", wsAddr, err)
 		}
 	}
 
-	// 5. 异步运行 Broker 事件循环
-	go func() {
-		_ = server.Serve()
-	}()
+	// 5. 写入状态并异步运行 Broker 事件循环
+	t.mu.Lock()
+	if t.running {
+		t.mu.Unlock()
+		_ = server.Close()
+		return errors.New("MQTT 服务端已处于运行状态")
+	}
 
 	t.server = server
 	t.running = true
@@ -134,14 +144,24 @@ func (t *Tool) startServer(rawCfg Config) error {
 		IsServer: true,
 		Detail:   fmt.Sprintf("MQTT Broker 已启动在 %s (TCP: %d%s，%s)", cfg.Host, cfg.Port, wsDesc, modeDesc),
 	})
+	t.mu.Unlock()
+
+	go func() {
+		_ = server.Serve()
+	}()
 
 	return nil
 }
 
-// stopServer 停止 MQTT 服务端（锁内摘除引用，锁外关闭连接避免与 OnDisconnect 死锁）
+// stopServer 停止 MQTT 服务端（串行启停保护 + 锁外限时关闭所有连接，防止死锁或僵尸连接卡住界面）
 func (t *Tool) stopServer() error {
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
+
 	t.mu.Lock()
 	if !t.running || t.server == nil {
+		t.running = false
+		t.server = nil
 		t.mu.Unlock()
 		return nil
 	}
@@ -161,15 +181,28 @@ func (t *Tool) stopServer() error {
 
 	if srv.Clients != nil {
 		for _, cl := range srv.Clients.GetAll() {
-			_ = srv.DisconnectClient(cl, packets.ErrServerShuttingDown)
-			if cl.Net.Conn != nil {
+			// 先设定极短写超时并关闭底层连接，再通知 Stop，避免失效 TCP/WS 发送缓冲阻塞 DisconnectClient
+			if !cl.Net.Inline && cl.Net.Conn != nil {
+				_ = cl.Net.Conn.SetWriteDeadline(time.Now().Add(150 * time.Millisecond))
+				_ = srv.DisconnectClient(cl, packets.ErrServerShuttingDown)
 				_ = cl.Net.Conn.Close()
 			}
 			cl.Stop(packets.ErrServerShuttingDown)
 		}
 	}
 
-	return srv.Close()
+	// srv.Close() 内部会关闭监听套接字并等待 ClientsWg，加上超时兜底以防异常半开连接无限期阻塞 UI
+	closeDone := make(chan error, 1)
+	go func() {
+		closeDone <- srv.Close()
+	}()
+
+	select {
+	case err := <-closeDone:
+		return err
+	case <-time.After(2 * time.Second):
+		return nil
+	}
 }
 
 // kickClient 强制断开指定客户端（锁内移除追踪，锁外执行关闭避免与 OnDisconnect 互锁）
@@ -197,9 +230,12 @@ func (t *Tool) kickClient(clientID string) error {
 	})
 	t.mu.Unlock()
 
-	_ = srv.DisconnectClient(rawClient, packets.CodeDisconnect)
 	if rawClient.Net.Conn != nil {
+		_ = rawClient.Net.Conn.SetWriteDeadline(time.Now().Add(150 * time.Millisecond))
+		_ = srv.DisconnectClient(rawClient, packets.CodeDisconnect)
 		_ = rawClient.Net.Conn.Close()
+	} else {
+		_ = srv.DisconnectClient(rawClient, packets.CodeDisconnect)
 	}
 	rawClient.Stop(errors.New("kicked by administrator"))
 

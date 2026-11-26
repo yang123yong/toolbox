@@ -4,7 +4,13 @@ package mqttclient
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
+	"net"
 	"testing"
+	"time"
+
+	"toolbox/internal/tools/builtin/mqttserver"
 )
 
 func TestMQTTClient_Info(t *testing.T) {
@@ -110,4 +116,70 @@ func TestMQTTClient_ValidationAndBrokerURL(t *testing.T) {
 	if _, err := tool.Run(context.Background(), `{"action":"publish","topic":"test/a","qos":3,"payload":"hi"}`); err == nil {
 		t.Error("expected invalid publish QoS error")
 	}
+}
+
+// TestMQTTClient_DisconnectAndClose 验证客户端连接后断开、服务端关闭期间带自动重连的断开以及 Close() 均不阻塞且状态清零。
+func TestMQTTClient_DisconnectAndClose(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc port failed: %v", err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+
+	srv := mqttserver.New()
+	ctx := context.Background()
+	srvCfg, _ := json.Marshal(map[string]any{
+		"action": "start",
+		"config": map[string]any{
+			"host":           "127.0.0.1",
+			"port":           port,
+			"enableWs":       false,
+			"allowAnonymous": true,
+		},
+	})
+	if _, err := srv.Run(ctx, string(srvCfg)); err != nil {
+		t.Fatalf("start local broker failed: %v", err)
+	}
+	defer srv.Close()
+
+	clientTool := New()
+	defer clientTool.Close()
+
+	connPayload, _ := json.Marshal(ActionRequest{
+		Action: ActionConnect,
+		ConnConfig: &ConnConfig{
+			Broker:         "127.0.0.1",
+			Port:           port,
+			Protocol:       "tcp",
+			ClientID:       "test-close-client",
+			AutoReconnect:  true,
+			CleanSession:   true,
+			ConnectTimeout: 3,
+		},
+	})
+	res, err := clientTool.Run(ctx, string(connPayload))
+	if err != nil {
+		t.Fatalf("connect failed: %v", err)
+	}
+	if !res.(OverallStatus).Connected {
+		t.Fatal("expected connected=true")
+	}
+
+	// 停止服务端，模拟服务端先行关闭导致客户端进入自动重连等待期
+	_, _ = srv.Run(ctx, `{"action":"stop"}`)
+	time.Sleep(100 * time.Millisecond)
+
+	// 在自动重连期间调用 disconnect，必须立即清理并不再重连
+	res, err = clientTool.Run(ctx, `{"action":"disconnect"}`)
+	if err != nil {
+		t.Fatalf("disconnect during reconnect failed: %v", err)
+	}
+	if res.(OverallStatus).Connected {
+		t.Fatal("expected connected=false after disconnect")
+	}
+	if err := clientTool.Close(); err != nil {
+		t.Fatalf("Close() failed: %v", err)
+	}
+	_ = fmt.Sprintf("verified port %d", port)
 }

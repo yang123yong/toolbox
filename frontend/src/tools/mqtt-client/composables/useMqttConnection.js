@@ -87,6 +87,7 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
   let isFetching = false
   let refreshTimer = null
   let manualToastTimer = null
+  let isUnmounted = false
 
   // 客户端随机 Client ID 生成
   function generateRandomClientId() {
@@ -240,15 +241,34 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
     })
   }
 
+  function cleanupOnClose() {
+    stopPolling()
+    if (typeof onDisconnectCleanup === 'function') {
+      onDisconnectCleanup()
+    }
+    if (isConnected.value || isConnecting.value) {
+      isConnected.value = false
+      isConnecting.value = false
+      silentRun({ action: 'disconnect' }).catch(() => {})
+    }
+  }
+
   onMounted(async () => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
     await fetchStatus()
-    if (!isActive || isActive.value) {
+    if (!isUnmounted && (!isActive || isActive.value)) {
       startPolling()
     }
   })
 
   onUnmounted(() => {
-    stopPolling()
+    isUnmounted = true
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
+    cleanupOnClose()
   })
 
   // 建立连接
@@ -290,6 +310,13 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
           connectTimeout: 8,
         },
       }, '成功连接至 MQTT Broker')
+
+      if (isUnmounted) {
+        if (res) {
+          silentRun({ action: 'disconnect' }).catch(() => {})
+        }
+        return false
+      }
 
       if (!res) {
         await fetchStatus()

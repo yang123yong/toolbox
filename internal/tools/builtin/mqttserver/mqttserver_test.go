@@ -223,3 +223,83 @@ func TestMQTTServer_ValidationAndHex(t *testing.T) {
 		t.Error("expected invalid publish QoS error")
 	}
 }
+
+// TestMQTTServer_StopWhileConnectedAndRestart 验证有 TCP + WebSocket 客户端在线时停止服务端不卡死，且可立即同端口重启。
+func TestMQTTServer_StopWhileConnectedAndRestart(t *testing.T) {
+	tool := New()
+	defer tool.Close()
+
+	// 分配两个空闲端口
+	ln1, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc tcp port failed: %v", err)
+	}
+	tcpPort := ln1.Addr().(*net.TCPAddr).Port
+	_ = ln1.Close()
+
+	ln2, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc ws port failed: %v", err)
+	}
+	wsPort := ln2.Addr().(*net.TCPAddr).Port
+	_ = ln2.Close()
+
+	ctx := context.Background()
+	startReq, _ := json.Marshal(RequestPayload{
+		Action: ActionStart,
+		Config: Config{
+			Host:           "127.0.0.1",
+			Port:           tcpPort,
+			WsPort:         wsPort,
+			EnableWs:       true,
+			AllowAnonymous: true,
+		},
+	})
+
+	for round := 1; round <= 3; round++ {
+		if _, err := tool.Run(ctx, string(startReq)); err != nil {
+			t.Fatalf("round %d start failed: %v", round, err)
+		}
+
+		// 同时连入 TCP 和 WebSocket 客户端（开启 AutoReconnect 模拟真实前端场景）
+		tcpOpts := paho.NewClientOptions().
+			AddBroker(fmt.Sprintf("tcp://127.0.0.1:%d", tcpPort)).
+			SetClientID(fmt.Sprintf("restart-tcp-%d", round)).
+			SetAutoReconnect(true).
+			SetConnectTimeout(2 * time.Second)
+		tcpClient := paho.NewClient(tcpOpts)
+		if tok := tcpClient.Connect(); !tok.WaitTimeout(2*time.Second) || tok.Error() != nil {
+			t.Fatalf("round %d tcp connect failed: %v", round, tok.Error())
+		}
+
+		wsOpts := paho.NewClientOptions().
+			AddBroker(fmt.Sprintf("ws://127.0.0.1:%d/mqtt", wsPort)).
+			SetClientID(fmt.Sprintf("restart-ws-%d", round)).
+			SetAutoReconnect(true).
+			SetConnectTimeout(2 * time.Second)
+		wsClient := paho.NewClient(wsOpts)
+		if tok := wsClient.Connect(); !tok.WaitTimeout(2*time.Second) || tok.Error() != nil {
+			tcpClient.Disconnect(50)
+			t.Fatalf("round %d ws connect failed: %v", round, tok.Error())
+		}
+
+		// 在客户端不断开的情况下直接停止服务端，验证在 3 秒内返回（绝不死锁或长期阻塞）
+		stopStart := time.Now()
+		res, err := tool.Run(ctx, `{"action":"stop"}`)
+		elapsed := time.Since(stopStart)
+
+		tcpClient.Disconnect(50)
+		wsClient.Disconnect(50)
+
+		if err != nil {
+			t.Fatalf("round %d stop failed: %v", round, err)
+		}
+		if elapsed > 3*time.Second {
+			t.Fatalf("round %d stop took too long (%v)", round, elapsed)
+		}
+		st := res.(ServerStatus)
+		if st.Running {
+			t.Fatalf("round %d expected running=false after stop", round)
+		}
+	}
+}

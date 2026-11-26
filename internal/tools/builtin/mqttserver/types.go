@@ -123,6 +123,7 @@ type trackedClient struct {
 // Tool 工具核心实现
 type Tool struct {
 	mu           sync.RWMutex
+	lifecycleMu  sync.Mutex // 串行化 startServer / stopServer，防止停止过程中立即重启引发竞态（绝不与 Hook 回调共锁）
 	server       *mqtt.Server
 	running      bool
 	startTime    time.Time
@@ -133,4 +134,9 @@ type Tool struct {
 	logIDCounter int64
 	totalRx      int64
 	totalTx      int64
+}
+
+// Close 在应用或窗口退出时停止内嵌 MQTT Broker，释放监听端口。
+func (t *Tool) Close() error {
+	return t.stopServer()
 }

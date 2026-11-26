@@ -37,7 +37,14 @@ type Tool struct {
 	txBytes     atomic.Int64
 	msgIDSeq    atomic.Int64
 	clientSeq   atomic.Int64
+	connectSeq  atomic.Int64
 	lastError   string
+}
+
+// Close 在应用/窗口关闭时优雅断开活跃的 MQTT 客户端连接。
+func (t *Tool) Close() error {
+	t.disconnect("应用退出")
+	return nil
 }
 
 // New 创建 MQTT 调试工具实例

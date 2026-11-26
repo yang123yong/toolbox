@@ -68,20 +68,18 @@ func (t *Tool) connect(cfg ConnConfig) error {
 	}
 
 	t.mu.Lock()
-	if t.client != nil {
-		if t.client.IsConnected() {
-			sameTarget := t.config.Broker == host && t.config.Port == port && t.config.Protocol == proto && t.config.ClientID == clientID
-			if sameTarget {
-				t.connected = true
-				t.lastError = ""
-				t.mu.Unlock()
-				return nil
-			}
-		}
-		// 若连接参数发生变化或旧客户端已断开，主动清理旧客户端避免残留协程干扰
-		t.disconnectLocked("重建新连接前清理旧客户端")
+	oldClient := t.client
+	t.client = nil
+	t.connected = false
+	if oldClient != nil {
+		t.appendSysLogLocked("MQTT 连接已断开 (重建新连接前清理旧客户端)")
 	}
+	myConnectSeq := t.connectSeq.Add(1)
 	t.mu.Unlock()
+
+	if oldClient != nil {
+		oldClient.Disconnect(50)
+	}
 
 	opts := mqtt.NewClientOptions()
 	opts.AddBroker(brokerURL)
@@ -182,6 +180,12 @@ func (t *Tool) connect(cfg ConnConfig) error {
 	}
 
 	t.mu.Lock()
+	// 若连接等待期间用户发起了断开或发起了更新的 connect，立即销毁本次建立的孤立客户端
+	if t.connectSeq.Load() != myConnectSeq {
+		t.mu.Unlock()
+		client.Disconnect(50)
+		return fmt.Errorf("连接已被取消")
+	}
 	t.client = client
 	t.config = cfg
 	t.config.Broker = host
@@ -196,20 +200,22 @@ func (t *Tool) connect(cfg ConnConfig) error {
 	return nil
 }
 
-// disconnect 断开当前连接
+// disconnect 断开当前连接（在锁外执行 paho Disconnect，避免与 ConnectionLostHandler 死锁，并终止后台重连循环）
 func (t *Tool) disconnect(reason string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.disconnectLocked(reason)
-}
+	t.connectSeq.Add(1)
 
-func (t *Tool) disconnectLocked(reason string) {
-	if t.client != nil {
-		if t.client.IsConnected() {
-			t.client.Disconnect(250)
-		}
-		t.client = nil
-	}
+	t.mu.Lock()
+	cl := t.client
+	wasActive := cl != nil || t.connected
+	t.client = nil
 	t.connected = false
-	t.appendSysLogLocked(fmt.Sprintf("MQTT 连接已断开 (%s)", reason))
+	if wasActive {
+		t.appendSysLogLocked(fmt.Sprintf("MQTT 连接已断开 (%s)", reason))
+	}
+	t.mu.Unlock()
+
+	if cl != nil {
+		// 即使当前处于重连过渡期 (!IsConnected)，也必须显式调用 Disconnect 以停止 paho 自动重连协程
+		cl.Disconnect(50)
+	}
 }

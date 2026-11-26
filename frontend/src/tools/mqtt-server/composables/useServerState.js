@@ -150,6 +150,12 @@ export function useServerState({ runner, run, silentRun, isActive, showToast, on
         },
         '启动 MQTT Broker'
       )
+      if (isUnmounted) {
+        if (res) {
+          silentRun({ action: 'stop' }).catch(() => {})
+        }
+        return
+      }
       if (res) {
         applyStatus(res, { syncConfig: true })
         showToast('MQTT Broker 服务已成功启动！', 'success')
@@ -249,14 +255,28 @@ export function useServerState({ runner, run, silentRun, isActive, showToast, on
     }
   })
 
+  function cleanupOnClose() {
+    pollToken++
+    stopPolling()
+    if (state.running || state.loading) {
+      state.running = false
+      silentRun({ action: 'stop' }).catch(() => {})
+    }
+  }
+
   onMounted(() => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
     fetchStatus()
   })
 
   onUnmounted(() => {
     isUnmounted = true
-    pollToken++
-    stopPolling()
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
+    cleanupOnClose()
   })
 
   return {

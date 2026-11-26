@@ -131,3 +131,19 @@ func (r *Registry) Run(ctx context.Context, id, payload string) (any, error) {
 	}
 	return t.Run(ctx, payload)
 }
+
+// CloseAll 依次优雅关闭所有实现了 Close() error 的工具模块，释放端口与网络连接。
+func (r *Registry) CloseAll() {
+	r.mu.RLock()
+	list := make([]Tool, 0, len(r.items))
+	for _, t := range r.items {
+		list = append(list, t)
+	}
+	r.mu.RUnlock()
+
+	for _, t := range list {
+		if closer, ok := t.(interface{ Close() error }); ok {
+			_ = closer.Close()
+		}
+	}
+}

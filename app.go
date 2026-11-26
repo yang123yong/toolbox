@@ -76,8 +76,11 @@ func (a *App) startup(ctx context.Context) {
 	}
 }
 
-// shutdown flushes and closes the local SQLite configuration store gracefully.
+// shutdown flushes and closes active tools and the local SQLite configuration store gracefully.
 func (a *App) shutdown(ctx context.Context) {
+	if a.registry != nil {
+		a.registry.CloseAll()
+	}
 	_ = userstore.CloseDB()
 }
 
