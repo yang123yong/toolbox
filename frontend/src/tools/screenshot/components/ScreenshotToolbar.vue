@@ -35,8 +35,8 @@ defineEmits([
         title="冻结桌面并使用鼠标拖拽框选区域截图"
         @click="$emit('capture-region')"
       >
-        <IconBase name="crop" :size="15" />
-        <span>{{ countdown > 0 ? `准备框选 (${countdown}s)` : '框选截屏' }}</span>
+        <IconBase name="crop" :size="13" />
+        <span>{{ countdown > 0 ? `框选 (${countdown}s)` : '框选截屏' }}</span>
       </button>
 
       <button
@@ -46,8 +46,8 @@ defineEmits([
         title="捕获全部显示器桌面"
         @click="$emit('capture-fullscreen', -1)"
       >
-        <IconBase name="monitor" :size="15" />
-        <span>全屏截屏</span>
+        <IconBase name="monitor" :size="13" />
+        <span>全屏</span>
       </button>
 
       <template v-if="displays.length > 1">
@@ -70,14 +70,14 @@ defineEmits([
         class="shot-btn danger"
         @click="$emit('cancel-capture')"
       >
-        <IconBase name="close" :size="13" />
-        <span>取消倒计时</span>
+        <IconBase name="close" :size="12" />
+        <span>取消</span>
       </button>
     </div>
 
     <div class="shot-toolbar-right">
       <label class="shot-select-wrap" title="延迟截屏秒数">
-        <IconBase name="clock" :size="13" />
+        <IconBase name="clock" :size="12" />
         <select
           :value="delaySec"
           class="shot-select"
@@ -85,9 +85,9 @@ defineEmits([
           @change="$emit('update:delaySec', Number($event.target.value))"
         >
           <option :value="0">立即</option>
-          <option :value="1">延迟 1s</option>
-          <option :value="3">延迟 3s</option>
-          <option :value="5">延迟 5s</option>
+          <option :value="1">1s</option>
+          <option :value="3">3s</option>
+          <option :value="5">5s</option>
         </select>
       </label>
 
@@ -98,7 +98,7 @@ defineEmits([
           :disabled="capturing"
           @change="$emit('update:hideWindow', $event.target.checked)"
         />
-        <span>隐藏主窗口</span>
+        <span>隐藏窗口</span>
       </label>
 
       <label class="shot-check-pill" :class="{ active: autoCopy }" title="截图完成时自动写入系统剪贴板，可直接 Ctrl+V 粘贴">
@@ -118,17 +118,17 @@ defineEmits([
           :disabled="capturing"
           @change="$emit('update:autoConfirm', $event.target.checked)"
         />
-        <span>松手即完成</span>
+        <span>松手完成</span>
       </label>
 
       <button
         v-if="hasCapture"
         type="button"
-        class="shot-btn ghost"
+        class="shot-btn icon-only"
         title="清空当前截图记录"
         @click="$emit('clear-history')"
       >
-        <IconBase name="trash" :size="14" />
+        <IconBase name="trash" :size="13" />
       </button>
     </div>
   </div>

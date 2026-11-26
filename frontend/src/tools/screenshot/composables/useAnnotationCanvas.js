@@ -1,6 +1,10 @@
-// useAnnotationCanvas.js: 无损矢量/马赛克标注画板引擎，支持 Undo/Redo 与 1:1 原始像素导出
+// useAnnotationCanvas.js: 无损矢量/马赛克/可重编辑文字标注引擎，支持 Undo/Redo 与 1:1 原始像素导出
 import { computed, ref, watch } from 'vue'
 import { computeArrowHead, loadScreenshotPrefs, normalizeRectCoords, saveScreenshotPrefs } from '../utils/screenshotPrefs.js'
+
+export function getTextFontSize(strokeWidth) {
+  return Math.max(15, (Number(strokeWidth) || 4) * 3 + 6)
+}
 
 export function useAnnotationCanvas() {
   const prefs = loadScreenshotPrefs()
@@ -8,13 +12,14 @@ export function useAnnotationCanvas() {
   const activeTool = ref('rect') // 'select' | 'rect' | 'ellipse' | 'arrow' | 'pen' | 'mosaic' | 'text'
   const strokeColor = ref(prefs.color)
   const strokeWidth = ref(prefs.strokeWidth)
-  const zoom = ref(1) // 'fit' 模式用 fitToScreen 控制，zoom 为显示比例
+  const zoom = ref(1)
 
   const shapes = ref([])
   const redoStack = ref([])
   const draftShape = ref(null)
   const textEditor = ref({
     visible: false,
+    editingIndex: -1,
     canvasX: 0,
     canvasY: 0,
     cssX: 0,
@@ -41,6 +46,8 @@ export function useAnnotationCanvas() {
     redoStack.value = []
     draftShape.value = null
     textEditor.value.visible = false
+    textEditor.value.editingIndex = -1
+    textEditor.value.value = ''
 
     if (!dataUrl) {
       loadedImage = null
@@ -74,10 +81,51 @@ export function useAnnotationCanvas() {
     ctx.clearRect(0, 0, canvasEl.width, canvasEl.height)
     ctx.drawImage(loadedImage, 0, 0)
 
-    const allShapes = draftShape.value ? [...shapes.value, draftShape.value] : shapes.value
-    for (const shape of allShapes) {
-      drawShape(ctx, shape, canvasEl.width, canvasEl.height)
+    const hiddenIdx = textEditor.value.visible ? textEditor.value.editingIndex : -1
+    for (let i = 0; i < shapes.value.length; i++) {
+      if (i === hiddenIdx) continue
+      drawShape(ctx, shapes.value[i], canvasEl.width, canvasEl.height)
     }
+    if (draftShape.value) {
+      drawShape(ctx, draftShape.value, canvasEl.width, canvasEl.height)
+    }
+  }
+
+  function measureTextShapeBox(ctx, shape) {
+    const fontSize = getTextFontSize(shape.width)
+    const lineHeight = Math.round(fontSize * 1.3)
+    const lines = String(shape.text || '').split('\n')
+    ctx.save()
+    ctx.font = `600 ${fontSize}px "Segoe UI", "Microsoft YaHei", sans-serif`
+    let maxW = 24
+    for (const line of lines) {
+      const m = ctx.measureText(line || ' ')
+      if (m.width > maxW) maxW = m.width
+    }
+    ctx.restore()
+    return {
+      x: shape.x1 - 4,
+      y: shape.y1 - 2,
+      width: Math.ceil(maxW) + 12,
+      height: Math.max(lineHeight, lines.length * lineHeight) + 6,
+      fontSize,
+      lineHeight,
+    }
+  }
+
+  function findTextShapeAt(canvasEl, x, y) {
+    if (!canvasEl) return -1
+    const ctx = canvasEl.getContext('2d')
+    if (!ctx) return -1
+    for (let i = shapes.value.length - 1; i >= 0; i--) {
+      const s = shapes.value[i]
+      if (s.type !== 'text' || !s.text) continue
+      const box = measureTextShapeBox(ctx, s)
+      if (x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) {
+        return i
+      }
+    }
+    return -1
   }
 
   function drawShape(ctx, shape, maxW, maxH) {
@@ -146,12 +194,16 @@ export function useAnnotationCanvas() {
         ctx.putImageData(imgData, r.x, r.y)
       }
     } else if (shape.type === 'text' && shape.text) {
-      const fontSize = Math.max(16, shape.width * 4 + 8)
+      const fontSize = getTextFontSize(shape.width)
+      const lineHeight = Math.round(fontSize * 1.3)
       ctx.font = `600 ${fontSize}px "Segoe UI", "Microsoft YaHei", sans-serif`
       ctx.textBaseline = 'top'
       ctx.shadowColor = 'rgba(0,0,0,0.45)'
       ctx.shadowBlur = 3
-      ctx.fillText(shape.text, shape.x1, shape.y1)
+      const lines = String(shape.text).split('\n')
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, shape.x1, shape.y1 + idx * lineHeight)
+      })
     }
 
     ctx.restore()
@@ -172,6 +224,8 @@ export function useAnnotationCanvas() {
   }
 
   function clearAnnotations(canvasEl) {
+    textEditor.value.visible = false
+    textEditor.value.editingIndex = -1
     if (shapes.value.length === 0) return
     shapes.value = []
     redoStack.value = []
@@ -181,6 +235,25 @@ export function useAnnotationCanvas() {
   function commitShape(shape, canvasEl) {
     shapes.value.push(shape)
     redoStack.value = []
+    renderCanvas(canvasEl)
+  }
+
+  function replaceShapeAt(index, nextShape, canvasEl) {
+    if (index < 0 || index >= shapes.value.length) return
+    if (!nextShape) {
+      shapes.value.splice(index, 1)
+    } else {
+      shapes.value[index] = nextShape
+    }
+    redoStack.value = []
+    renderCanvas(canvasEl)
+  }
+
+  function moveTextShape(index, x, y, canvasEl) {
+    const s = shapes.value[index]
+    if (!s || s.type !== 'text') return
+    s.x1 = x
+    s.y1 = y
     renderCanvas(canvasEl)
   }
 
@@ -205,10 +278,13 @@ export function useAnnotationCanvas() {
     baseHeight: () => baseCanvasHeight,
     loadBaseImage,
     renderCanvas,
+    findTextShapeAt,
     undo,
     redo,
     clearAnnotations,
     commitShape,
+    replaceShapeAt,
+    moveTextShape,
     exportAnnotatedDataUrl,
   }
 }

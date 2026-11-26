@@ -1,4 +1,4 @@
-<!-- CaptureHistoryStrip.vue: 最近截图缩略图历史条，支持快速回切与删除 -->
+<!-- CaptureHistoryStrip.vue: 紧凑最近截图历史条，支持快速切换与移除 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
 
@@ -21,17 +21,15 @@ defineEmits(['select', 'remove'])
       @click="$emit('select', item.id)"
     >
       <img :src="item.dataUrl" :alt="`${item.width}x${item.height}`" />
-      <div class="thumb-meta">
-        <span>{{ item.width }}×{{ item.height }}</span>
-        <button
-          type="button"
-          class="thumb-close"
-          title="移除"
-          @click.stop="$emit('remove', item.id)"
-        >
-          <IconBase name="close" :size="10" />
-        </button>
-      </div>
+      <span class="thumb-size">{{ item.width }}×{{ item.height }}</span>
+      <button
+        type="button"
+        class="thumb-close"
+        title="移除"
+        @click.stop="$emit('remove', item.id)"
+      >
+        <IconBase name="close" :size="10" />
+      </button>
     </div>
   </div>
 </template>

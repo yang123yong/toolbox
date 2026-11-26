@@ -157,6 +157,9 @@ const ICONS = {
     // circle: 椭圆/圆形标注图形
     circle: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z'],
 
+    // rect: 线框矩形标注图形
+    rect: ['M4 5h16v14H4z'],
+
     // arrow-up-right: 箭头标注工具
     'arrow-up-right': ['M7 17L17 7', 'M7 7h10v10'],
 

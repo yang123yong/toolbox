@@ -47,6 +47,7 @@ function getCanvasEl() {
 }
 
 function getAnnotatedOutput(format = 'png') {
+  canvasCompRef.value?.commitTextBox?.()
   const el = getCanvasEl()
   if (el && annotation.shapes.value.length > 0) {
     return annotation.exportAnnotatedDataUrl(el, format)

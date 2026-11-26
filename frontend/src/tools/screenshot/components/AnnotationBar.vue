@@ -29,12 +29,12 @@ defineEmits([
 
 const TOOLS = [
   { id: 'select', label: '查看', icon: 'mouse-pointer' },
-  { id: 'rect', label: '矩形', icon: 'square' },
+  { id: 'rect', label: '矩形', icon: 'rect' },
   { id: 'ellipse', label: '椭圆', icon: 'circle' },
   { id: 'arrow', label: '箭头', icon: 'arrow-up-right' },
   { id: 'pen', label: '画笔', icon: 'edit' },
   { id: 'mosaic', label: '马赛克', icon: 'grid' },
-  { id: 'text', label: '文字', icon: 'text' },
+  { id: 'text', label: '文字', icon: 'type' },
 ]
 
 const WIDTHS = [2, 4, 6]
@@ -53,23 +53,24 @@ const WIDTHS = [2, 4, 6]
         :title="t.label"
         @click="$emit('update:activeTool', t.id)"
       >
-        <IconBase :name="t.icon" :size="14" />
+        <IconBase :name="t.icon" :size="13" />
         <span>{{ t.label }}</span>
       </button>
     </div>
 
     <div class="anno-divider"></div>
 
-    <!-- 颜色与粗细 -->
-    <div class="anno-group">
+    <!-- 颜色与粗细（mousedown.prevent 保持文字输入焦点不断开） -->
+    <div class="anno-group colors">
       <button
         v-for="c in ANNOTATION_COLORS"
         :key="c"
         type="button"
         class="color-swatch"
-        :class="{ active: strokeColor === c }"
+        :class="{ active: strokeColor === c, 'is-light': c.toLowerCase() === '#ffffff' }"
         :style="{ backgroundColor: c }"
         :title="`颜色 ${c}`"
+        @mousedown.prevent
         @click="$emit('update:strokeColor', c)"
       />
     </div>
@@ -81,25 +82,26 @@ const WIDTHS = [2, 4, 6]
         type="button"
         class="width-dot-btn"
         :class="{ active: strokeWidth === w }"
-        :title="`线宽 ${w}px`"
+        :title="`线宽 / 字号档位 ${w}`"
+        @mousedown.prevent
         @click="$emit('update:strokeWidth', w)"
       >
-        <i :style="{ width: `${w + 4}px`, height: `${w + 4}px` }"></i>
+        <i :style="{ width: `${w + 3}px`, height: `${w + 3}px` }"></i>
       </button>
     </div>
 
     <div class="anno-divider"></div>
 
     <!-- 撤销 / 重做 / 清空标注 -->
-    <div class="anno-group">
+    <div class="anno-group actions">
       <button type="button" class="anno-icon-btn" :disabled="!canUndo" title="撤销 (Ctrl+Z)" @click="$emit('undo')">
-        <IconBase name="undo" :size="14" />
+        <IconBase name="undo" :size="13" />
       </button>
       <button type="button" class="anno-icon-btn" :disabled="!canRedo" title="重做 (Ctrl+Y)" @click="$emit('redo')">
-        <IconBase name="redo" :size="14" />
+        <IconBase name="redo" :size="13" />
       </button>
       <button type="button" class="anno-icon-btn" :disabled="!hasAnnotations" title="清空所有标注" @click="$emit('clear-annotations')">
-        <IconBase name="trash" :size="14" />
+        <IconBase name="trash" :size="13" />
       </button>
     </div>
 
@@ -116,18 +118,18 @@ const WIDTHS = [2, 4, 6]
       </select>
 
       <button type="button" class="shot-btn primary" title="将带标注的当前画面写入系统剪贴板" @click="$emit('copy-image')">
-        <IconBase name="copy" :size="14" />
-        <span>复制图片</span>
+        <IconBase name="copy" :size="13" />
+        <span>复制</span>
       </button>
 
       <button type="button" class="shot-btn" title="另存为本地图片文件" @click="$emit('save-image')">
-        <IconBase name="download" :size="14" />
+        <IconBase name="download" :size="13" />
         <span>保存</span>
       </button>
 
       <button type="button" class="shot-btn subtle" title="发送到「图片 Base64 编码」工具" @click="$emit('send-base64')">
-        <IconBase name="image" :size="14" />
-        <span>转 Base64</span>
+        <IconBase name="image" :size="13" />
+        <span>Base64</span>
       </button>
     </div>
   </div>
