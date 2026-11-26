@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -181,6 +182,16 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 			TxBytes:     atomic.LoadInt64(&c.txBytes),
 		})
 	}
+	// 按连接时间与客户端序号稳定排序，避免遍历 map 导致前端客户端列表每次轮询随机跳位
+	sort.Slice(clients, func(i, j int) bool {
+		if clients[i].ConnectedAt != clients[j].ConnectedAt {
+			return clients[i].ConnectedAt < clients[j].ConnectedAt
+		}
+		if len(clients[i].ID) != len(clients[j].ID) {
+			return len(clients[i].ID) < len(clients[j].ID)
+		}
+		return clients[i].ID < clients[j].ID
+	})
 
 	serverStat := ServerStatus{
 		Running:     t.serverRunning,

@@ -180,4 +180,18 @@ func TestWebSocketDebugger_ValidationAndHex(t *testing.T) {
 	if _, err := tool.Run(ctx, string(badSrv)); err == nil {
 		t.Fatalf("expected invalid port error")
 	}
+
+	// 验证服务端在线客户端列表排序稳定，不随 Go map 遍历顺序随机抖动
+	tool.mu.Lock()
+	tool.serverClients["ws_10"] = &internalServerClient{id: "ws_10", remoteAddr: "127.0.0.1:10010", connectedAt: "2026-11-26 14:00:01"}
+	tool.serverClients["ws_2"] = &internalServerClient{id: "ws_2", remoteAddr: "127.0.0.1:10002", connectedAt: "2026-11-26 14:00:01"}
+	tool.serverClients["ws_1"] = &internalServerClient{id: "ws_1", remoteAddr: "127.0.0.1:10001", connectedAt: "2026-11-26 14:00:00"}
+	tool.mu.Unlock()
+
+	for i := 0; i < 10; i++ {
+		st := tool.getOverallStatus().Server
+		if len(st.Clients) != 3 || st.Clients[0].ID != "ws_1" || st.Clients[1].ID != "ws_2" || st.Clients[2].ID != "ws_10" {
+			t.Fatalf("round %d client order unstable: %+v", i, st.Clients)
+		}
+	}
 }
