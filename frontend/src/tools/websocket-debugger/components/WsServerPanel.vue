@@ -32,44 +32,46 @@ function handleKeydown(e) {
   <div class="ws-server-panel">
     <!-- 服务端配置卡片 -->
     <div class="ws-conn-card">
-      <div class="conn-main-row">
+      <div class="server-fields-row">
         <!-- 监听 Host -->
         <div class="field-item host-field">
-          <span class="field-prefix">主机:</span>
+          <span class="field-prefix">主机</span>
           <input
             v-model="config.host"
             :disabled="server.running"
-            class="ws-input mini-input"
+            class="ws-input"
             placeholder="0.0.0.0"
           />
         </div>
 
         <!-- 监听 端口 -->
         <div class="field-item port-field">
-          <span class="field-prefix">端口:</span>
+          <span class="field-prefix">端口</span>
           <input
             v-model.number="config.port"
             :disabled="server.running"
             type="number"
             min="1"
             max="65535"
-            class="ws-input mini-input"
+            class="ws-input"
             placeholder="8080"
           />
         </div>
 
         <!-- 挂载路径 -->
         <div class="field-item path-field">
-          <span class="field-prefix">路径:</span>
+          <span class="field-prefix">路径</span>
           <input
             v-model="config.path"
             :disabled="server.running"
-            class="ws-input mini-input"
+            class="ws-input"
             placeholder="/ws"
           />
         </div>
+      </div>
 
-        <!-- 启动 / 停止 控制按钮 -->
+      <!-- 启动 / 停止 满宽对齐操作栏（对齐 TcpServerPanel 视觉规范） -->
+      <div class="server-action-row">
         <button
           v-if="!server.running"
           class="ws-btn-primary start-btn"
@@ -78,7 +80,7 @@ function handleKeydown(e) {
           @click="emit('start')"
         >
           <IconBase :name="isStarting ? 'refresh' : 'play'" :size="15" :class="{ spinning: isStarting }" />
-          <span>{{ isStarting ? '启动中...' : '启动服务' }}</span>
+          <span>{{ isStarting ? '启动中...' : '启动 WebSocket 服务' }}</span>
         </button>
 
         <button
@@ -88,7 +90,7 @@ function handleKeydown(e) {
           @click="emit('stop')"
         >
           <IconBase name="square" :size="15" />
-          <span>停止服务</span>
+          <span>停止 WebSocket 服务</span>
         </button>
       </div>
 

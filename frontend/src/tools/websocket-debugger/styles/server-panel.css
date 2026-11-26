@@ -9,8 +9,12 @@
   overflow: hidden;
 }
 
-.ws-server-panel .conn-main-row {
-  align-items: center;
+.ws-server-panel .server-fields-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr) minmax(0, 0.85fr);
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .ws-server-panel .field-item {
@@ -18,7 +22,7 @@
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .ws-server-panel .field-prefix {
@@ -29,24 +33,24 @@
   line-height: 32px;
 }
 
-.ws-server-panel .mini-input {
-  width: 78px;
+.ws-server-panel .field-item .ws-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
   height: 32px;
+  padding: 5px 8px;
 }
 
-.ws-server-panel .host-field .mini-input {
-  width: 100px;
-}
-
-.ws-server-panel .path-field .mini-input {
-  width: 74px;
+.ws-server-panel .server-action-row {
+  display: flex;
+  width: 100%;
 }
 
 .ws-server-panel .start-btn,
 .ws-server-panel .stop-btn {
-  height: 32px;
+  width: 100%;
+  height: 34px;
   box-sizing: border-box;
-  margin-left: auto;
 }
 
 .ws-server-panel .target-select {

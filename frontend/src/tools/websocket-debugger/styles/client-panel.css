@@ -39,6 +39,11 @@
   min-width: 0;
 }
 
+.ws-client-panel .connect-btn,
+.ws-client-panel .disconnect-btn {
+  flex: 1 0 auto;
+}
+
 .ws-select,
 .ws-input {
   width: 100%;
