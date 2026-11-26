@@ -1,5 +1,5 @@
 // useSerialConnection.js: 串口连接参数配置、端口扫描、打开/关闭与硬件流控引脚管理。
-import { reactive, ref, watch } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { loadSerialDebuggerPrefs, saveSerialDebuggerPrefs } from '../utils/serialDebuggerPrefs.js'
 
 export const baudRateOptions = [
@@ -33,6 +33,31 @@ export function useSerialConnection(runner) {
   let pollToken = 0
   let isPollingInFlight = false
   let refreshSpinTimer = null
+  let isOpening = false
+  let isUnmounted = false
+
+  function cleanupOnClose() {
+    stopPolling()
+    if (serialState.connected || isOpening) {
+      serialState.connected = false
+      isOpening = false
+      silentRun({ action: 'close' }).catch(() => {})
+    }
+  }
+
+  onMounted(() => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
+  })
+
+  onUnmounted(() => {
+    isUnmounted = true
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
+    cleanupOnClose()
+  })
 
   watch(
     () => [serialState.port, serialState.baudRate, serialState.dataBits, serialState.stopBits, serialState.parity],
@@ -137,6 +162,7 @@ export function useSerialConnection(runner) {
           portError.value = '请选择要打开的 COM 端口'
           return
         }
+        isOpening = true
         const res = await run({
           action: 'open',
           port: serialState.port,
@@ -147,6 +173,13 @@ export function useSerialConnection(runner) {
           dtr: Boolean(serialState.dtr),
           rts: Boolean(serialState.rts),
         }, `串口 ${serialState.port} 打开成功`)
+        isOpening = false
+        if (isUnmounted) {
+          if (res) {
+            silentRun({ action: 'close' }).catch(() => {})
+          }
+          return
+        }
         if (!res) {
           portError.value = runnerState.error || `打开串口 ${serialState.port} 失败`
           return
@@ -157,6 +190,7 @@ export function useSerialConnection(runner) {
         }
       }
     } finally {
+      isOpening = false
       actionLoading.value = false
     }
   }

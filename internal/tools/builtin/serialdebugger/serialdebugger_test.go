@@ -165,3 +165,17 @@ func TestSerialDebugger_AppendLogRingBuffer(t *testing.T) {
 		t.Fatalf("expected Format 'text', got %q", lastFmt)
 	}
 }
+
+func TestSerialDebugger_CloseIdempotent(t *testing.T) {
+	tool := New()
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close() when disconnected should succeed, got %v", err)
+	}
+	res, err := tool.Run(context.Background(), `{"action":"close"}`)
+	if err != nil {
+		t.Fatalf("ActionClose when disconnected failed: %v", err)
+	}
+	if res.(StatusResult).Connected {
+		t.Fatal("expected connected=false after close")
+	}
+}

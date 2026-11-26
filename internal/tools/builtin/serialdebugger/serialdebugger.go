@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"toolbox/internal/tools"
 
@@ -15,13 +16,15 @@ import (
 
 // Tool 串口调试工具实现
 type Tool struct {
-	mu        sync.RWMutex
-	port      serial.Port
-	connected bool
-	dtr       bool
-	rts       bool
-	config    PortConfig
-	stopChan  chan struct{}
+	mu              sync.RWMutex
+	portLifecycleMu sync.Mutex // 串行化串口 open / close，避免关闭过程中并发打开泄漏句柄
+	openSeq         atomic.Int64
+	port            serial.Port
+	connected       bool
+	dtr             bool
+	rts             bool
+	config          PortConfig
+	stopChan        chan struct{}
 
 	rxBytes int64
 	txBytes int64
@@ -42,6 +45,12 @@ func New() *Tool {
 		},
 		logs: make([]LogMsg, 0, 500),
 	}
+}
+
+// Close 在应用或窗口退出时关闭已打开的串口句柄，释放系统 COM 口资源。
+func (t *Tool) Close() error {
+	_, err := t.handleClose()
+	return err
 }
 
 // Info 返回串口调试工具的元数据

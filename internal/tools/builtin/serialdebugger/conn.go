@@ -87,6 +87,9 @@ func parsePortMode(req RequestPayload) (string, *serial.Mode, PortConfig, error)
 
 // handleOpen 打开指定串口并配置通信参数
 func (t *Tool) handleOpen(req RequestPayload) (any, error) {
+	t.portLifecycleMu.Lock()
+	defer t.portLifecycleMu.Unlock()
+
 	targetPort, mode, cfg, err := parsePortMode(req)
 	if err != nil {
 		return nil, err
@@ -95,6 +98,7 @@ func (t *Tool) handleOpen(req RequestPayload) (any, error) {
 	// 先在锁保护下关闭旧端口，避免与 readLoop/其他操作并发竞态
 	t.mu.Lock()
 	t.closePortLocked()
+	myOpenSeq := t.openSeq.Add(1)
 	t.mu.Unlock()
 
 	// 打开新端口（不阻塞锁）
@@ -109,6 +113,11 @@ func (t *Tool) handleOpen(req RequestPayload) (any, error) {
 	_ = p.SetRTS(req.RTS)
 
 	t.mu.Lock()
+	if t.openSeq.Load() != myOpenSeq {
+		t.mu.Unlock()
+		_ = p.Close()
+		return nil, fmt.Errorf("打开串口操作已取消")
+	}
 	// 防止并发打开导致前一个句柄泄漏
 	t.closePortLocked()
 	t.port = p
@@ -129,8 +138,13 @@ func (t *Tool) handleOpen(req RequestPayload) (any, error) {
 
 // handleClose 关闭当前已打开的串口连接
 func (t *Tool) handleClose() (any, error) {
+	t.portLifecycleMu.Lock()
+	defer t.portLifecycleMu.Unlock()
+
+	t.openSeq.Add(1)
+
 	t.mu.Lock()
-	if !t.connected {
+	if !t.connected && t.port == nil {
 		t.mu.Unlock()
 		return t.getOverallStatus(), nil
 	}
