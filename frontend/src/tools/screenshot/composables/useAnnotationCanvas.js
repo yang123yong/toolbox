@@ -17,6 +17,7 @@ export function useAnnotationCanvas() {
   const shapes = ref([])
   const redoStack = ref([])
   const draftShape = ref(null)
+  const hoveredTextIndex = ref(-1)
   const textEditor = ref({
     visible: false,
     editingIndex: -1,
@@ -45,6 +46,7 @@ export function useAnnotationCanvas() {
     shapes.value = []
     redoStack.value = []
     draftShape.value = null
+    hoveredTextIndex.value = -1
     textEditor.value.visible = false
     textEditor.value.editingIndex = -1
     textEditor.value.value = ''
@@ -73,7 +75,7 @@ export function useAnnotationCanvas() {
     img.src = dataUrl
   }
 
-  function renderCanvas(canvasEl) {
+  function renderCanvas(canvasEl, options = {}) {
     if (!canvasEl || !loadedImage) return
     const ctx = canvasEl.getContext('2d')
     if (!ctx) return
@@ -82,9 +84,19 @@ export function useAnnotationCanvas() {
     ctx.drawImage(loadedImage, 0, 0)
 
     const hiddenIdx = textEditor.value.visible ? textEditor.value.editingIndex : -1
+    const hoverIdx = options.forExport ? -1 : hoveredTextIndex.value
     for (let i = 0; i < shapes.value.length; i++) {
       if (i === hiddenIdx) continue
       drawShape(ctx, shapes.value[i], canvasEl.width, canvasEl.height)
+      if (i === hoverIdx && shapes.value[i]?.type === 'text') {
+        const box = measureTextShapeBox(ctx, shapes.value[i])
+        ctx.save()
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)'
+        ctx.lineWidth = 1.5
+        ctx.setLineDash([4, 3])
+        ctx.strokeRect(box.x, box.y, box.width, box.height)
+        ctx.restore()
+      }
     }
     if (draftShape.value) {
       drawShape(ctx, draftShape.value, canvasEl.width, canvasEl.height)
@@ -259,9 +271,11 @@ export function useAnnotationCanvas() {
 
   function exportAnnotatedDataUrl(canvasEl, format = 'png') {
     if (!canvasEl || !loadedImage) return ''
-    renderCanvas(canvasEl)
+    renderCanvas(canvasEl, { forExport: true })
     const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png'
-    return canvasEl.toDataURL(mime, 0.94)
+    const url = canvasEl.toDataURL(mime, 0.94)
+    renderCanvas(canvasEl)
+    return url
   }
 
   return {
@@ -271,6 +285,7 @@ export function useAnnotationCanvas() {
     zoom,
     shapes,
     draftShape,
+    hoveredTextIndex,
     textEditor,
     canUndo,
     canRedo,

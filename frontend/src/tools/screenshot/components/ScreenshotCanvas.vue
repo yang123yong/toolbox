@@ -112,6 +112,11 @@ watch(
     if (nextTool !== 'text' && props.annotation.textEditor.value.visible) {
       commitTextBox()
     }
+    if (nextTool !== 'text' && nextTool !== 'select' && props.annotation.hoveredTextIndex.value !== -1) {
+      props.annotation.hoveredTextIndex.value = -1
+      hoverTextCursor.value = false
+      props.annotation.renderCanvas(canvasRef.value)
+    }
   }
 )
 
@@ -248,13 +253,25 @@ function handlePointerDown(e) {
   const pt = toCanvasPoint(e)
 
   if (tool === 'text') {
-    // 阻止默认 pointerdown 抢回焦点，避免刚打开的输入框被 blur 掉
+    const hitIdx = props.annotation.findTextShapeAt(canvasRef.value, pt.x, pt.y)
+    if (hitIdx >= 0) {
+      // 鼠标移入已有文字时：单击按住可拖动移动位置，双击触发重新编辑
+      if (props.annotation.textEditor.value.visible) {
+        commitTextBox()
+      }
+      const s = props.annotation.shapes.value[hitIdx]
+      dragTextIndex = hitIdx
+      dragTextOffset = { x: pt.x - s.x1, y: pt.y - s.y1 }
+      canvasRef.value.setPointerCapture?.(e.pointerId)
+      return
+    }
+
+    // 空白区域点击：阻止默认 pointerdown 抢回焦点，新建文字输入框
     e.preventDefault()
     if (props.annotation.textEditor.value.visible) {
       commitTextBox()
     }
-    const hitIdx = props.annotation.findTextShapeAt(canvasRef.value, pt.x, pt.y)
-    openTextEditorAt(pt.x, pt.y, hitIdx)
+    openTextEditorAt(pt.x, pt.y, -1)
     return
   }
 
@@ -301,16 +318,28 @@ function handlePointerMove(e) {
   const pt = toCanvasPoint(e)
 
   if (dragTextIndex >= 0) {
-    props.annotation.moveTextShape(dragTextIndex, pt.x - dragTextOffset.x, pt.y - dragTextOffset.y, canvasRef.value)
+    const nextX = Math.max(0, Math.min(canvasRef.value.width - 20, pt.x - dragTextOffset.x))
+    const nextY = Math.max(0, Math.min(canvasRef.value.height - 16, pt.y - dragTextOffset.y))
+    props.annotation.hoveredTextIndex.value = dragTextIndex
+    props.annotation.moveTextShape(dragTextIndex, nextX, nextY, canvasRef.value)
     return
   }
 
   if (!isDrawing) {
     const tool = props.annotation.activeTool.value
     if (tool === 'select' || tool === 'text') {
-      hoverTextCursor.value = props.annotation.findTextShapeAt(canvasRef.value, pt.x, pt.y) >= 0
+      const hitIdx = props.annotation.findTextShapeAt(canvasRef.value, pt.x, pt.y)
+      hoverTextCursor.value = hitIdx >= 0
+      if (props.annotation.hoveredTextIndex.value !== hitIdx) {
+        props.annotation.hoveredTextIndex.value = hitIdx
+        props.annotation.renderCanvas(canvasRef.value)
+      }
     } else {
       hoverTextCursor.value = false
+      if (props.annotation.hoveredTextIndex.value !== -1) {
+        props.annotation.hoveredTextIndex.value = -1
+        props.annotation.renderCanvas(canvasRef.value)
+      }
     }
     return
   }
@@ -325,6 +354,15 @@ function handlePointerMove(e) {
     draft.y2 = pt.y
   }
   props.annotation.renderCanvas(canvasRef.value)
+}
+
+function handlePointerLeave() {
+  if (dragTextIndex >= 0 || isDrawing) return
+  if (hoverTextCursor.value || props.annotation.hoveredTextIndex.value !== -1) {
+    hoverTextCursor.value = false
+    props.annotation.hoveredTextIndex.value = -1
+    props.annotation.renderCanvas(canvasRef.value)
+  }
 }
 
 function handlePointerUp(e) {
@@ -434,7 +472,7 @@ defineExpose({
           :class="{
             'is-drawing': annotation.activeTool.value !== 'select' && annotation.activeTool.value !== 'text',
             'is-text-mode': annotation.activeTool.value === 'text',
-            'is-text-hover': hoverTextCursor && annotation.activeTool.value === 'select',
+            'is-text-hover': hoverTextCursor && (annotation.activeTool.value === 'text' || annotation.activeTool.value === 'select'),
           }"
         >
           <canvas
@@ -445,6 +483,7 @@ defineExpose({
             @pointermove="handlePointerMove"
             @pointerup="handlePointerUp"
             @pointercancel="handlePointerUp"
+            @pointerleave="handlePointerLeave"
             @dblclick="handleDoubleClick"
           />
 
@@ -499,7 +538,7 @@ defineExpose({
         <span>尺寸: <b>{{ capture.width }}×{{ capture.height }}</b> px</span>
         <span>起点: ({{ capture.x }}, {{ capture.y }})</span>
         <span>比例: <b>{{ scalePercent }}%</b></span>
-        <span class="shot-meta-tip">双击文字可重新编辑 · 查看模式下可拖动文字位置</span>
+        <span class="shot-meta-tip">文字工具：移至文字可拖动，双击可编辑，空白处继续输入</span>
         <button type="button" class="shot-link-btn" @click="fitMode = !fitMode">
           {{ fitMode ? '100% 原始尺寸' : '适应窗口' }}
         </button>
