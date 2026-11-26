@@ -4,24 +4,28 @@ package tcpdebugger
 import (
 	"fmt"
 	"net"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"time"
 )
 
 // connectClient 连接远程 TCP 服务端
 func (t *Tool) connectClient(host string, port int) (OverallStatus, error) {
-	t.mu.Lock()
-	if t.clientConnected {
-		t.disconnectClientLocked()
-	}
-	t.mu.Unlock()
-
+	host = strings.TrimSpace(host)
 	if host == "" {
 		host = "127.0.0.1"
 	}
 	if port <= 0 || port > 65535 {
-		port = 8080
+		return t.getOverallStatus(), fmt.Errorf("无效端口号 %d（有效范围 1-65535）", port)
 	}
-	addr := fmt.Sprintf("%s:%d", host, port)
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
+
+	t.mu.Lock()
+	if t.clientConnected || t.clientConn != nil {
+		t.disconnectClientLocked()
+	}
+	t.mu.Unlock()
 
 	// 拨号操作放在锁外执行，绝不阻塞后台并发与状态轮询
 	conn, err := net.DialTimeout("tcp", addr, 2*time.Second)
@@ -34,6 +38,9 @@ func (t *Tool) connectClient(host string, port int) (OverallStatus, error) {
 	}
 
 	t.mu.Lock()
+	if t.clientConnected || t.clientConn != nil {
+		t.disconnectClientLocked()
+	}
 	t.clientConn = conn
 	t.clientConnected = true
 	t.clientHost = host
@@ -71,8 +78,9 @@ func (t *Tool) clientReadLoop(conn net.Conn, addr string) {
 			data := make([]byte, n)
 			copy(data, buf[:n])
 
+			atomic.AddInt64(&t.clientRxBytes, int64(n))
+
 			t.mu.Lock()
-			t.clientRxBytes += int64(n)
 			t.addLogLocked("rx", addr, "client", "hex/text", string(data), data)
 			t.mu.Unlock()
 		}
@@ -103,26 +111,38 @@ func (t *Tool) disconnectClientLocked() {
 
 // sendClientData 客户端模式发送数据
 func (t *Tool) sendClientData(raw string, dataType string, appendCRLF bool) (OverallStatus, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	if !t.clientConnected || t.clientConn == nil {
-		return t.getOverallStatusLocked(), fmt.Errorf("客户端未连接")
-	}
-
 	bytesToSend, err := prepareBytes(raw, dataType, appendCRLF)
 	if err != nil {
-		return t.getOverallStatusLocked(), err
+		return t.getOverallStatus(), err
 	}
 
-	n, err := t.clientConn.Write(bytesToSend)
-	if err != nil {
-		t.disconnectClientLocked()
-		return t.getOverallStatusLocked(), fmt.Errorf("数据发送失败: %w", err)
+	t.mu.RLock()
+	connected := t.clientConnected
+	conn := t.clientConn
+	targetAddr := t.clientTargetAddr
+	t.mu.RUnlock()
+
+	if !connected || conn == nil {
+		return t.getOverallStatus(), fmt.Errorf("客户端未连接")
 	}
 
-	t.clientTxBytes += int64(n)
-	t.addLogLocked("tx", t.clientTargetAddr, "client", dataType, string(bytesToSend), bytesToSend)
+	n, writeErr := conn.Write(bytesToSend)
+	if writeErr != nil {
+		t.mu.Lock()
+		if t.clientConn == conn {
+			t.disconnectClientLocked()
+		}
+		res := t.getOverallStatusLocked()
+		t.mu.Unlock()
+		return res, fmt.Errorf("数据发送失败: %w", writeErr)
+	}
 
-	return t.getOverallStatusLocked(), nil
+	atomic.AddInt64(&t.clientTxBytes, int64(n))
+
+	t.mu.Lock()
+	t.addLogLocked("tx", targetAddr, "client", dataType, string(bytesToSend), bytesToSend)
+	res := t.getOverallStatusLocked()
+	t.mu.Unlock()
+
+	return res, nil
 }

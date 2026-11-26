@@ -117,6 +117,7 @@
   font-size: 11px;
 }
 
+.tcp-debugger-layout .export-log-btn,
 .tcp-debugger-layout .clear-log-btn {
   display: inline-flex;
   align-items: center;
@@ -129,6 +130,16 @@
   font-size: 11px;
   cursor: pointer;
   transition: all 0.15s;
+}
+
+.tcp-debugger-layout .export-log-btn:hover:not(:disabled) {
+  border-color: var(--accent, #5aa9ff);
+  color: var(--accent, #5aa9ff);
+}
+
+.tcp-debugger-layout .export-log-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .tcp-debugger-layout .clear-log-btn:hover {

@@ -1,6 +1,7 @@
 package tcpdebugger
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net"
@@ -88,10 +89,17 @@ func TestTCPDebuggerTool(t *testing.T) {
 
 	time.Sleep(150 * time.Millisecond)
 
-	// 7. 测试剔除客户端
+	// 7. 测试剔除客户端（修正原 %q 双重引号问题并校验客户端确已清空）
 	clientID := status.Server.Clients[0].ID
-	kickPayload := fmt.Sprintf(`{"action":"server-kick", "clientId":"%q"}`, clientID)
-	_, _ = tool.Run(context.Background(), kickPayload)
+	kickPayload := fmt.Sprintf(`{"action":"server-kick", "clientId":%q}`, clientID)
+	kickRes, kickErr := tool.Run(context.Background(), kickPayload)
+	if kickErr != nil {
+		t.Fatalf("剔除客户端失败: %v", kickErr)
+	}
+	kickStatus := kickRes.(OverallStatus)
+	if len(kickStatus.Server.Clients) != 0 {
+		t.Fatalf("剔除客户端后仍残留 %d 个在线客户端", len(kickStatus.Server.Clients))
+	}
 
 	// 8. 测试停止服务端
 	stopRes, err := tool.Run(context.Background(), `{"action":"server-stop"}`)
@@ -102,6 +110,63 @@ func TestTCPDebuggerTool(t *testing.T) {
 	if status.Server.Running {
 		t.Fatalf("停止服务后 Running 状态未置为 false")
 	}
+}
+
+func TestTCPDebugger_CodecAndValidation(t *testing.T) {
+	// 1. HEX 解析应支持多种分隔符与 0x 前缀
+	got, err := prepareBytes("0x48, 0x65\t6C;6C\r\n6F", "hex", false)
+	if err != nil {
+		t.Fatalf("prepareBytes valid failed: %v", err)
+	}
+	if !bytes.Equal(got, []byte("Hello")) {
+		t.Fatalf("prepareBytes got %X, want %X", got, []byte("Hello"))
+	}
+
+	// 空内容、奇数长度或非法 HEX 必须报错
+	for _, tc := range []struct {
+		raw      string
+		dataType string
+	}{
+		{"", "text"},
+		{"   ", "hex"},
+		{"48 6", "hex"},
+		{"48 ZZ", "hex"},
+	} {
+		if _, err := prepareBytes(tc.raw, tc.dataType, false); err == nil {
+			t.Errorf("expected prepareBytes(%q, %q) error", tc.raw, tc.dataType)
+		}
+	}
+
+	// 2. 空 JSON payload 兼容默认查 status
+	tool := New()
+	if res, err := tool.Run(context.Background(), ""); err != nil {
+		t.Fatalf("Run empty payload failed: %v", err)
+	} else if _, ok := res.(OverallStatus); !ok {
+		t.Fatalf("expected OverallStatus, got %T", res)
+	}
+
+	// 3. 非法端口必须拒绝而不是静默修改
+	for _, p := range []string{
+		`{"action":"client-connect","host":"127.0.0.1","port":0}`,
+		`{"action":"client-connect","host":"::1","port":70000}`,
+		`{"action":"server-start","host":"127.0.0.1","port":-1}`,
+		`{"action":"server-start","host":"::1","port":65536}`,
+	} {
+		if _, err := tool.Run(context.Background(), p); err == nil {
+			t.Errorf("expected port validation error for %s", p)
+		}
+	}
+
+	// 4. 验证 addLogLocked 环形上限
+	tool.mu.Lock()
+	for i := 1; i <= tool.maxLogs+5; i++ {
+		tool.addLogLocked("sys", "127.0.0.1:0", "client", "text", fmt.Sprintf("entry-%d", i), nil)
+	}
+	if len(tool.logs) != tool.maxLogs || tool.logs[0].Text != "entry-6" {
+		tool.mu.Unlock()
+		t.Fatalf("unexpected ring buffer state: len=%d first=%q", len(tool.logs), tool.logs[0].Text)
+	}
+	tool.mu.Unlock()
 }
 
 // 确保测试引入 net

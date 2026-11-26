@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -34,6 +35,7 @@ type Tool struct {
 	serverPort     int
 	serverAddr     string
 	serverClients  map[string]*internalClient
+	serverClientSeq int64
 	serverRxBytes  int64
 	serverTxBytes  int64
 
@@ -51,7 +53,7 @@ func New() *Tool {
 		serverHost:    "0.0.0.0",
 		serverPort:    9000,
 		serverClients: make(map[string]*internalClient),
-		logs:          make([]LogMsg, 0),
+		logs:          make([]LogMsg, 0, 300),
 		maxLogs:       300,
 	}
 }
@@ -81,11 +83,18 @@ func (t *Tool) Info() tools.Info {
 // Run 处理前端 Action 请求
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	var p Payload
-	if err := json.Unmarshal([]byte(payload), &p); err != nil {
-		return nil, fmt.Errorf("参数解析失败: %w", err)
+	if strings.TrimSpace(payload) != "" {
+		if err := json.Unmarshal([]byte(payload), &p); err != nil {
+			return nil, fmt.Errorf("参数解析失败: %w", err)
+		}
 	}
 
-	switch p.Action {
+	action := strings.TrimSpace(p.Action)
+	if action == "" {
+		action = ActionStatus
+	}
+
+	switch action {
 	case ActionStatus:
 		return t.getOverallStatus(), nil
 
@@ -146,8 +155,8 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 		Port:       t.clientPort,
 		TargetAddr: t.clientTargetAddr,
 		LocalAddr:  t.clientLocalAddr,
-		RxBytes:    t.clientRxBytes,
-		TxBytes:    t.clientTxBytes,
+		RxBytes:    atomic.LoadInt64(&t.clientRxBytes),
+		TxBytes:    atomic.LoadInt64(&t.clientTxBytes),
 	}
 
 	clientInfos := make([]ClientInfo, 0, len(t.serverClients))
@@ -167,8 +176,8 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 		Port:      t.serverPort,
 		LocalAddr: t.serverAddr,
 		Clients:   clientInfos,
-		RxBytes:   t.serverRxBytes,
-		TxBytes:   t.serverTxBytes,
+		RxBytes:   atomic.LoadInt64(&t.serverRxBytes),
+		TxBytes:   atomic.LoadInt64(&t.serverTxBytes),
 	}
 
 	logsCopy := make([]LogMsg, len(t.logs))
@@ -204,8 +213,10 @@ func (t *Tool) addLogLocked(dir string, remote string, mode string, format strin
 		Size:      len(rawBytes),
 	}
 
-	t.logs = append(t.logs, entry)
-	if len(t.logs) > t.maxLogs {
-		t.logs = t.logs[len(t.logs)-t.maxLogs:]
+	if len(t.logs) >= t.maxLogs {
+		copy(t.logs, t.logs[1:])
+		t.logs[len(t.logs)-1] = entry
+		return
 	}
+	t.logs = append(t.logs, entry)
 }

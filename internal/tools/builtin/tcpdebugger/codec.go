@@ -12,15 +12,23 @@ func prepareBytes(raw string, dataType string, appendCRLF bool) ([]byte, error) 
 	var b []byte
 	var err error
 
-	if dataType == "hex" {
-		// 转换 HEX 字符串（自动过滤空格与换行，例如 "48 65 6C 6C 6F"）
-		cleanHex := strings.ReplaceAll(raw, " ", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\n", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\r", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\t", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "0x", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "0X", "")
-
+	if strings.ToLower(strings.TrimSpace(dataType)) == "hex" {
+		tokens := strings.FieldsFunc(raw, func(r rune) bool {
+			return r == ' ' || r == '\t' || r == '\r' || r == '\n' || r == ',' || r == ';'
+		})
+		var cleaned strings.Builder
+		for _, tok := range tokens {
+			if strings.HasPrefix(tok, "0x") || strings.HasPrefix(tok, "0X") {
+				tok = tok[2:]
+			}
+			if tok != "" {
+				cleaned.WriteString(tok)
+			}
+		}
+		cleanHex := cleaned.String()
+		if cleanHex == "" {
+			return nil, fmt.Errorf("发送内容不能为空")
+		}
 		if len(cleanHex)%2 != 0 {
 			return nil, fmt.Errorf("HEX 字符串长度必须为偶数（当前有效字符数: %d）", len(cleanHex))
 		}
@@ -35,6 +43,10 @@ func prepareBytes(raw string, dataType string, appendCRLF bool) ([]byte, error) 
 
 	if appendCRLF {
 		b = append(b, []byte("\r\n")...)
+	}
+
+	if len(b) == 0 {
+		return nil, fmt.Errorf("发送内容不能为空")
 	}
 
 	return b, nil

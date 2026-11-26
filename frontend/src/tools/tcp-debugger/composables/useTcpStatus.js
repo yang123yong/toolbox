@@ -1,10 +1,13 @@
 // useTcpStatus.js: TCP 调试工具后端自适应高频轮询监控、状态双向即时同步与数据格式化工具方法
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
+import { extractPortFromAddr } from '../utils/tcpHelpers.js'
 
 export function useTcpStatus({ tool, runner, silentRun, client, server, logs, autoScroll, scrollToBottom }) {
   let pollTimer = null
+  let pollToken = 0
   let isFetching = false
   let isActiveRef = null
+  const quickSyncTimers = new Set()
 
   const isBusy = computed(() => client.connected || server.running)
 
@@ -17,16 +20,11 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
       client.rxBytes = res.client.rxBytes
       client.txBytes = res.client.txBytes
       if (res.client.connected) {
+        const parsedPort = extractPortFromAddr(res.client.targetAddr)
         if (res.client.port && Number(res.client.port) > 0) {
           client.port = Number(res.client.port)
-        } else if (res.client.targetAddr) {
-          const lastColon = res.client.targetAddr.lastIndexOf(':')
-          if (lastColon !== -1) {
-            const parsed = parseInt(res.client.targetAddr.slice(lastColon + 1), 10)
-            if (!isNaN(parsed) && parsed > 0) {
-              client.port = parsed
-            }
-          }
+        } else if (parsedPort > 0) {
+          client.port = parsedPort
         }
         if (res.client.host) {
           client.host = res.client.host
@@ -37,16 +35,11 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
       server.running = res.server.running
       server.localAddr = res.server.localAddr
       if (res.server.running) {
+        const parsedPort = extractPortFromAddr(res.server.localAddr)
         if (res.server.port && Number(res.server.port) > 0) {
           server.port = Number(res.server.port)
-        } else if (res.server.localAddr) {
-          const lastColon = res.server.localAddr.lastIndexOf(':')
-          if (lastColon !== -1) {
-            const parsed = parseInt(res.server.localAddr.slice(lastColon + 1), 10)
-            if (!isNaN(parsed) && parsed > 0) {
-              server.port = parsed
-            }
-          }
+        } else if (parsedPort > 0) {
+          server.port = parsedPort
         }
         if (res.server.host) {
           server.host = res.server.host
@@ -67,7 +60,7 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
         const prevCount = logs.value.length
         logs.value = newLogs
         if (autoScroll.value && newLogs.length > prevCount) {
-          scrollToBottom()
+          scrollToBottom?.()
         }
       }
     }
@@ -87,42 +80,58 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
     }
   }
 
-  function scheduleNextPoll() {
+  function scheduleNextPoll(expectedToken = pollToken) {
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null
     }
 
     const isCurrentActive = isActiveRef ? isActiveRef.value : true
-    if (!isCurrentActive) return
+    if (!isCurrentActive || expectedToken !== pollToken) return
 
     // 活跃状态（连接建立中或服务开启中）采用 200ms 高频感知，闲置待机采用 600ms 温和心跳，避免遗漏对端操作
     const delay = isBusy.value ? 200 : 600
 
     pollTimer = setTimeout(async () => {
+      pollTimer = null
+      if (expectedToken !== pollToken || (isActiveRef && !isActiveRef.value)) return
       await fetchStatus()
-      scheduleNextPoll()
+      scheduleNextPoll(expectedToken)
     }, delay)
   }
 
   function startPolling(isActive) {
     isActiveRef = isActive
-    scheduleNextPoll()
+    const token = ++pollToken
+    scheduleNextPoll(token)
   }
 
   function stopPolling() {
+    pollToken++
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null
     }
+    for (const timer of quickSyncTimers) {
+      clearTimeout(timer)
+    }
+    quickSyncTimers.clear()
   }
 
   // 关键操作完成后的即时补偿双向同步（0ms, 60ms, 180ms）
   function triggerQuickSync() {
+    if (isActiveRef && !isActiveRef.value) return
+    const token = pollToken
     fetchStatus()
-    setTimeout(() => fetchStatus(), 60)
-    setTimeout(() => fetchStatus(), 180)
-    scheduleNextPoll()
+    for (const delay of [60, 180]) {
+      const t = setTimeout(() => {
+        quickSyncTimers.delete(t)
+        if (token !== pollToken || (isActiveRef && !isActiveRef.value)) return
+        fetchStatus()
+      }, delay)
+      quickSyncTimers.add(t)
+    }
+    scheduleNextPoll(token)
   }
 
   function formatBytes(bytes) {

@@ -43,6 +43,7 @@ const emit = defineEmits([
   'update:directionFilter',
   'update:autoScroll',
   'clear-logs',
+  'export-logs',
   'copy-log',
 ])
 
@@ -166,6 +167,17 @@ defineExpose({
             @change="handleAutoScrollChange"
           /> 滚动
         </label>
+
+        <button
+          type="button"
+          class="export-log-btn"
+          title="导出当前筛选结果到文本文件"
+          :disabled="logs.length === 0"
+          @click="$emit('export-logs')"
+        >
+          <IconBase name="file" :size="12" />
+          <span>导出</span>
+        </button>
 
         <button
           type="button"

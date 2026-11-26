@@ -169,7 +169,7 @@ defineEmits([
         </label>
       </div>
 
-      <label class="checkbox-label">
+      <label v-if="server.dataType !== 'hex'" class="checkbox-label">
         <input v-model="server.appendCrlf" type="checkbox" /> 追加 \r\n
       </label>
     </div>

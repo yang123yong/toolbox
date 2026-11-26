@@ -11,6 +11,7 @@ import { useTcpStatus } from './composables/useTcpStatus.js'
 import { useTcpClient } from './composables/useTcpClient.js'
 import { useTcpServer } from './composables/useTcpServer.js'
 import { useTcpLogs } from './composables/useTcpLogs.js'
+import { loadTcpDebuggerPrefs, saveTcpDebuggerPrefs } from './utils/tcpDebuggerPrefs.js'
 
 import TcpModeHeader from './components/TcpModeHeader.vue'
 import TcpClientPanel from './components/TcpClientPanel.vue'
@@ -35,8 +36,9 @@ const activeTabId = inject('activeTabId', ref(''))
 const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'tcp-debugger'))
 
 // 视图切换: 'client' (客户端) | 'server' (服务端)
-const activeMode = ref('client')
+const activeMode = ref(loadTcpDebuggerPrefs().activeMode)
 const showModeTabs = computed(() => !subMode.value)
+const logsStreamRef = ref(null)
 
 watch(
   subMode,
@@ -47,6 +49,12 @@ watch(
   },
   { immediate: true }
 )
+
+watch(activeMode, (mode) => {
+  if (!subMode.value && (mode === 'client' || mode === 'server')) {
+    saveTcpDebuggerPrefs({ activeMode: mode })
+  }
+})
 
 const { isLaunching, launchTool } = useStandaloneLauncher()
 
@@ -104,9 +112,8 @@ const {
   displayFormat,
   directionFilter,
   autoScroll,
-  logsContainerEl,
-  scrollToBottom,
   clearLogs,
+  exportLogs,
   getLogText,
   getLogHex,
   copyLog,
@@ -128,7 +135,7 @@ const statusManager = useTcpStatus({
   server,
   logs,
   autoScroll,
-  scrollToBottom,
+  scrollToBottom: () => logsStreamRef.value?.scrollToBottom?.(),
 })
 
 watch(isActive, (active) => {
@@ -230,6 +237,7 @@ onUnmounted(() => {
         <!-- 右侧日志与流数据通信记录面板 -->
         <div class="logs-panel">
           <TcpLogsStream
+            ref="logsStreamRef"
             v-model:display-format="displayFormat"
             v-model:direction-filter="directionFilter"
             v-model:auto-scroll="autoScroll"
@@ -239,6 +247,7 @@ onUnmounted(() => {
             :get-log-text="getLogText"
             :get-log-hex="getLogHex"
             @clear-logs="clearLogs"
+            @export-logs="exportLogs"
             @copy-log="copyLog"
           />
         </div>

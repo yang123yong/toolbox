@@ -1,94 +1,85 @@
 // useTcpClient.js: TCP 客户端响应式状态、连接/断开网络操作、数据发送与定时循环发送器
 import { reactive, ref, watch, onUnmounted } from 'vue'
-import { writeStorage } from '../../../utils/storage.js'
-
-const STORAGE_KEY_CLIENT_HOST = 'toolbox_tcp_client_host'
-const STORAGE_KEY_CLIENT_PORT = 'toolbox_tcp_client_port'
-
-function getInitialClientPort() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY_CLIENT_PORT)
-    if (saved) {
-      const p = parseInt(saved, 10)
-      if (p > 0 && p <= 65535) return p
-    }
-  } catch (e) {}
-  return 8080
-}
-
-function getInitialClientHost() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY_CLIENT_HOST)
-    if (saved) return saved
-  } catch (e) {}
-  return '127.0.0.1'
-}
+import { loadTcpDebuggerPrefs, saveTcpDebuggerPrefs } from '../utils/tcpDebuggerPrefs.js'
+import { parseTcpHexInput, validateTcpPort } from '../utils/tcpHelpers.js'
 
 export function useTcpClient({ run, runner, applyStatus, triggerQuickSync }) {
+  const prefs = loadTcpDebuggerPrefs().client
+
   const client = reactive({
-    host: getInitialClientHost(),
-    port: getInitialClientPort(),
+    host: prefs.host,
+    port: prefs.port,
     connected: false,
     targetAddr: '',
     localAddr: '',
     rxBytes: 0,
     txBytes: 0,
-    dataType: 'text', // 'text' 或 'hex'
-    sendText: 'Hello TCP Server!',
-    appendCrlf: true,
+    dataType: prefs.dataType, // 'text' 或 'hex'
+    sendText: prefs.sendText,
+    appendCrlf: prefs.appendCrlf,
     autoSend: false,
-    autoSendInterval: 1000,
+    autoSendInterval: prefs.autoSendInterval,
   })
-
-  watch(
-    () => client.port,
-    (val) => {
-      const p = Number(val)
-      if (p > 0 && p <= 65535) {
-        try {
-          writeStorage('tcp-debugger', STORAGE_KEY_CLIENT_PORT, String(p))
-        } catch (e) {}
-      }
-    }
-  )
-
-  watch(
-    () => client.host,
-    (val) => {
-      if (val) {
-        try {
-          writeStorage('tcp-debugger', STORAGE_KEY_CLIENT_HOST, String(val))
-        } catch (e) {}
-      }
-    }
-  )
 
   const clientError = ref('')
   const actionType = ref('')
   let autoSendTimer = null
+  let autoSendToken = 0
+  let isSending = false
+  let saveTextTimer = null
+
+  watch(
+    () => [client.host, client.port, client.dataType, client.appendCrlf, client.autoSendInterval],
+    ([host, port, dataType, appendCrlf, autoSendInterval]) => {
+      saveTcpDebuggerPrefs({
+        client: {
+          host,
+          port,
+          dataType,
+          appendCrlf,
+          autoSendInterval,
+        },
+      })
+    }
+  )
+
+  watch(
+    () => client.sendText,
+    (sendText) => {
+      if (saveTextTimer) clearTimeout(saveTextTimer)
+      saveTextTimer = setTimeout(() => {
+        saveTcpDebuggerPrefs({ client: { sendText } })
+        saveTextTimer = null
+      }, 250)
+    }
+  )
 
   async function connectClient() {
     clientError.value = ''
+    const targetHost = String(client.host || '').trim() || '127.0.0.1'
+    const portCheck = validateTcpPort(client.port)
+    if (!portCheck.ok) {
+      clientError.value = portCheck.error
+      return false
+    }
+
     actionType.value = 'connect'
     try {
-      const targetHost = client.host || '127.0.0.1'
-      const targetPort = Number(client.port) || 8080
       const res = await run(
         {
           action: 'client-connect',
           host: targetHost,
-          port: targetPort,
+          port: portCheck.port,
         },
         '连接建立成功'
       )
-      if (res) {
-        applyStatus(res)
-        triggerQuickSync?.()
-      } else if (runner.error) {
-        clientError.value = runner.error
+      if (!res) {
+        clientError.value = runner.error || `连接 ${targetHost}:${portCheck.port} 失败`
+        return false
       }
-    } catch (err) {
-      clientError.value = String(err?.message || err)
+      applyStatus(res)
+      triggerQuickSync?.()
+      return true
     } finally {
       actionType.value = ''
       triggerQuickSync?.()
@@ -101,10 +92,13 @@ export function useTcpClient({ run, runner, applyStatus, triggerQuickSync }) {
     actionType.value = 'disconnect'
     try {
       const res = await run({ action: 'client-disconnect' }, '已断开连接')
-      if (res) {
-        applyStatus(res)
-        triggerQuickSync?.()
+      if (!res) {
+        clientError.value = runner.error || '断开连接失败'
+        return false
       }
+      applyStatus(res)
+      triggerQuickSync?.()
+      return true
     } finally {
       actionType.value = ''
       triggerQuickSync?.()
@@ -112,53 +106,114 @@ export function useTcpClient({ run, runner, applyStatus, triggerQuickSync }) {
   }
 
   async function sendClientData() {
-    if (!client.sendText) return
+    if (isSending) return false
     clientError.value = ''
-    const res = await run(
-      {
-        action: 'client-send',
-        data: client.sendText,
-        dataType: client.dataType,
-        appendCrlf: client.appendCrlf,
-      },
-      '数据发送成功'
-    )
-    if (res) {
+    if (!client.connected) {
+      clientError.value = '客户端未连接，请先建立连接'
+      return false
+    }
+    if (!client.sendText) {
+      clientError.value = '发送内容不能为空'
+      return false
+    }
+    if (client.dataType === 'hex') {
+      const hexCheck = parseTcpHexInput(client.sendText)
+      if (!hexCheck.ok) {
+        clientError.value = hexCheck.error
+        return false
+      }
+    }
+
+    saveTcpDebuggerPrefs({ client: { sendText: client.sendText } })
+    isSending = true
+    try {
+      const res = await run(
+        {
+          action: 'client-send',
+          data: client.sendText,
+          dataType: client.dataType,
+          appendCrlf: client.dataType === 'hex' ? false : client.appendCrlf,
+        },
+        '数据发送成功'
+      )
+      if (!res) {
+        clientError.value = runner.error || '数据发送失败'
+        return false
+      }
       applyStatus(res)
       triggerQuickSync?.()
-    } else if (runner.error) {
-      clientError.value = runner.error
+      return true
+    } finally {
+      isSending = false
     }
   }
 
-  function toggleAutoSend() {
-    if (client.autoSend) {
-      stopAutoSend()
-      client.autoSend = false
-    } else {
-      client.autoSend = true
-      const interval = Math.max(100, client.autoSendInterval || 1000)
-      autoSendTimer = setInterval(() => {
-        if (client.connected) {
-          sendClientData()
+  function startAutoSend() {
+    stopAutoSend()
+    if (!client.connected) {
+      clientError.value = '客户端未连接，无法开启定时发送'
+      return
+    }
+    const interval = Math.min(3600000, Math.max(100, Number(client.autoSendInterval) || 1000))
+    client.autoSendInterval = interval
+    client.autoSend = true
+    const token = ++autoSendToken
+
+    const scheduleNext = () => {
+      if (token !== autoSendToken || !client.connected || !client.autoSend) {
+        if (token === autoSendToken) stopAutoSend()
+        return
+      }
+      autoSendTimer = setTimeout(async () => {
+        autoSendTimer = null
+        if (token !== autoSendToken || !client.connected || !client.autoSend) {
+          if (token === autoSendToken) stopAutoSend()
+          return
+        }
+        const ok = await sendClientData()
+        if (token !== autoSendToken) return
+        if (!ok && (!client.connected || client.dataType === 'hex')) {
+          stopAutoSend()
+          return
+        }
+        if (client.autoSend && client.connected) {
+          scheduleNext()
         } else {
           stopAutoSend()
         }
       }, interval)
     }
+
+    scheduleNext()
+  }
+
+  function toggleAutoSend() {
+    if (client.autoSend) {
+      stopAutoSend()
+    } else {
+      startAutoSend()
+    }
   }
 
   function stopAutoSend() {
+    autoSendToken++
     if (autoSendTimer) {
-      clearInterval(autoSendTimer)
+      clearTimeout(autoSendTimer)
       autoSendTimer = null
+    }
+    if (saveTextTimer) {
+      clearTimeout(saveTextTimer)
+      saveTextTimer = null
+      saveTcpDebuggerPrefs({ client: { sendText: client.sendText } })
     }
     client.autoSend = false
   }
 
   function loadTemplate(type, text) {
+    clientError.value = ''
     client.dataType = type
     client.sendText = text
+    client.appendCrlf = type === 'text'
   }
 
   onUnmounted(() => {
