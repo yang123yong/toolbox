@@ -35,7 +35,7 @@ const props = defineProps({
 
 const emit = defineEmits(['back', 'open-doc'])
 
-const { run, silentRun } = useToolRunner('redis-client')
+const { state: runner, run, silentRun } = useToolRunner('redis-client')
 const { copy } = useClipboard()
 const { showToast } = useToast()
 
@@ -59,6 +59,7 @@ const {
 
 // 2. 领域服务与业务逻辑组合式函数
 const connections = useRedisConnections({
+  runner,
   run,
   silentRun,
   showToast,
@@ -81,12 +82,14 @@ const connections = useRedisConnections({
 })
 
 const keyBrowser = useKeyBrowser({
+  runner,
   silentRun,
   showToast,
   isConnected: connections.isConnected,
 })
 
 const keyDetail = useKeyDetail({
+  runner,
   run,
   silentRun,
   showToast,
@@ -106,11 +109,13 @@ const keyDetail = useKeyDetail({
 })
 
 const cliConsole = useCliConsole({
+  runner,
   silentRun,
   isConnected: connections.isConnected,
 })
 
 const diagnostics = useDiagnostics({
+  runner,
   run,
   silentRun,
   showToast,
@@ -143,6 +148,7 @@ onMounted(async () => {
   await connections.fetchStatus()
   ttlTicker = setInterval(() => {
     if (
+      connections.isConnected.value &&
       keyDetail.activeKeyDetail.value &&
       typeof keyDetail.activeKeyDetail.value.ttl === 'number' &&
       keyDetail.activeKeyDetail.value.ttl > 0
@@ -185,7 +191,14 @@ watch(
 </script>
 
 <template>
-  <ToolLayout :tool="props.tool" @back="emit('back')" @open-doc="emit('open-doc', $event)">
+  <ToolLayout
+    :tool="props.tool"
+    :status="runner.statusText"
+    :status-level="runner.status"
+    :elapsed="runner.elapsed"
+    @back="emit('back')"
+    @open-doc="emit('open-doc', $event)"
+  >
     <div class="ardm-container">
       <!-- 1. 左侧边栏 (多连接列表、DB 切换、键浏览器) -->
       <SidebarConnections

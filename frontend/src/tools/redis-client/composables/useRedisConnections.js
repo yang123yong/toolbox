@@ -1,8 +1,11 @@
 import { readProfiles, saveProfiles } from '../../../utils/secureProfiles.js'
+import { loadRedisClientPrefs, saveRedisClientPrefs } from '../utils/redisClientPrefs.js'
+import { parseRedisUri } from '../utils/redisHelpers.js'
 // Redis 连接管理与生命周期 Composable：负责多连接存储、连接断开重连、DB 列表与统计、自动刷新调度
 import { computed, reactive, ref, watch, getCurrentScope, onScopeDispose } from 'vue'
 
 export function useRedisConnections({
+  runner,
   run,
   silentRun,
   showToast,
@@ -15,6 +18,7 @@ export function useRedisConnections({
   refreshKeys,
 }) {
   const BOOKMARKS_STORAGE_KEY = 'toolbox_redis_bookmarks'
+  const initialPrefs = loadRedisClientPrefs()
   let loaded = false
   const connections = ref([])
   const activeConnId = ref('')
@@ -55,9 +59,13 @@ export function useRedisConnections({
 
   // 自动刷新开关与定时器
   const autoRefreshServer = ref(false)
-  const autoRefreshInterval = ref(3) // 默认 3 秒刷新一次
+  const autoRefreshInterval = ref(initialPrefs.autoRefreshInterval) // 默认 3 秒刷新一次
   const isAutoRefreshing = ref(false)
   let autoRefreshTimer = null
+
+  watch(autoRefreshInterval, (sec) => {
+    saveRedisClientPrefs({ autoRefreshInterval: sec })
+  })
 
   // 读取与保存连接列表
   async function loadConnections() {
@@ -163,7 +171,7 @@ export function useRedisConnections({
         showToast(`已成功连接 Redis (${c.name || `${c.host}:${c.port}`})`, 'success')
         if (refreshKeys) await refreshKeys(true)
       } else {
-        const err = res?.error || '无法建立连接，请确认 Redis 服务是否已启动且网络通畅'
+        const err = res?.error || runner?.error || '无法建立连接，请确认 Redis 服务是否已启动且网络通畅'
         failedConnId.value = c.id
         isConnected.value = false
         connectionError.value = `连接失败 (${c.name || `${c.host}:${c.port}`}): ${err}`
@@ -251,7 +259,11 @@ export function useRedisConnections({
   // 断开连接
   async function handleDisconnect() {
     try {
-      if (!await run({ action: 'disconnect' }, '已断开连接')) return
+      const res = await run({ action: 'disconnect' }, '已断开连接')
+      if (!res) {
+        showToast(`断开连接失败: ${runner?.error || '未知错误'}`, 'error')
+        return
+      }
       isConnected.value = false
       openTabs.value = []
       activeRightTabId.value = ''
@@ -278,7 +290,11 @@ export function useRedisConnections({
   async function selectDatabase(dbIndex) {
     if (dbIndex === currentDB.value && isConnected.value) return
     try {
-      if (!await run({ action: 'select-db', db: dbIndex }, `已切换至 DB ${dbIndex}`)) return
+      const res = await run({ action: 'select-db', db: dbIndex }, `已切换至 DB ${dbIndex}`)
+      if (!res) {
+        showToast(`切换数据库失败: ${runner?.error || '未知错误'}`, 'error')
+        return
+      }
       currentDB.value = dbIndex
       // 切换 DB 后，关闭之前 DB 的 Key 单例 Tab
       const keyTab = openTabs.value.find(t => t.type === 'key' && t.connId === activeConnId.value)
@@ -307,11 +323,11 @@ export function useRedisConnections({
           useTls: Boolean(connForm.useTls), skipTlsVerify: Boolean(connForm.skipTlsVerify),
           timeout: connForm.timeout || 3000,
         },
-      })
+      }, '连接测试成功')
       if (res && res.success) {
         showToast('连接测试成功: PING PONG 响应正常', 'success')
       } else {
-        const err = res?.error || '连接失败，无法连接到目标 Redis'
+        const err = res?.error || runner?.error || '连接失败，无法连接到目标 Redis'
         showToast(`连接测试失败: ${err}`, 'error')
       }
     } catch (err) {
@@ -380,48 +396,19 @@ export function useRedisConnections({
     })
   }
 
-  // 快速 URI 解析
+  // 快速 URI 解析（支持含 @/: 的密码与 IPv6 [::1]:port）
   function parseAndApplyUri() {
     const uri = rawUriInput.value.trim()
     if (!uri) return
     try {
-      let clean = uri
-      const useTls = clean.startsWith('rediss://')
-      clean = clean.replace(/^redis(s)?:\/\//, '')
-      let user = ''
-      let pass = ''
-      if (clean.includes('@')) {
-        const atParts = clean.split('@')
-        const authPart = atParts[0]
-        clean = atParts[1]
-        if (authPart.includes(':')) {
-          const authParts = authPart.split(':')
-          user = decodeURIComponent(authParts[0])
-          pass = decodeURIComponent(authParts[1])
-        } else {
-          pass = decodeURIComponent(authPart)
-        }
-      }
-      let host = clean
-      let port = 6379
-      let db = 0
-      if (host.includes('/')) {
-        const slashParts = host.split('/')
-        host = slashParts[0]
-        db = parseInt(slashParts[1], 10) || 0
-      }
-      if (host.includes(':')) {
-        const colonParts = host.split(':')
-        host = colonParts[0]
-        port = parseInt(colonParts[1], 10) || 6379
-      }
-      connForm.host = host || '127.0.0.1'
-      connForm.port = port
-      connForm.username = user
-      connForm.password = pass
-      connForm.useTls = useTls
-      connForm.db = db
-      connForm.name = `${host}@${port}`
+      const parsed = parseRedisUri(uri)
+      connForm.host = parsed.host
+      connForm.port = parsed.port
+      connForm.username = parsed.username
+      connForm.password = parsed.password
+      connForm.useTls = parsed.useTls
+      connForm.db = parsed.db
+      connForm.name = `${parsed.host}@${parsed.port}`
       rawUriInput.value = ''
       showToast(`解析成功: ${connForm.host}:${connForm.port}`, 'success')
     } catch (e) {

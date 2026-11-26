@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 
 export function useDiagnostics({
+  runner,
   run,
   silentRun,
   showToast,
@@ -21,7 +22,11 @@ export function useDiagnostics({
     isLoadingSlowlog.value = true
     try {
       const res = await silentRun({ action: 'slowlog-get', count: 50 })
-      if (res && res.logs) slowlogList.value = res.logs
+      if (res && res.logs) {
+        slowlogList.value = res.logs
+      } else if (!res && runner?.error) {
+        showToast(`获取慢日志失败: ${runner.error}`, 'error')
+      }
     } catch (err) {
       showToast(`获取慢日志失败: ${err?.message || err}`, 'error')
     } finally {
@@ -37,7 +42,11 @@ export function useDiagnostics({
       type: 'danger',
       onConfirm: async () => {
         try {
-          await run({ action: 'slowlog-reset' }, '慢日志已清空')
+          const res = await run({ action: 'slowlog-reset' }, '慢日志已清空')
+          if (!res) {
+            showToast(`清空失败: ${runner?.error || '操作未生效'}`, 'error')
+            return
+          }
           showToast('已清空慢查询记录', 'success')
           slowlogList.value = []
         } catch (err) {
@@ -53,7 +62,11 @@ export function useDiagnostics({
     isLoadingClients.value = true
     try {
       const res = await silentRun({ action: 'client-list' })
-      if (res && res.clients) clientList.value = res.clients
+      if (res && res.clients) {
+        clientList.value = res.clients
+      } else if (!res && runner?.error) {
+        showToast(`获取客户端列表失败: ${runner.error}`, 'error')
+      }
     } catch (err) {
       showToast(`获取客户端列表失败: ${err?.message || err}`, 'error')
     } finally {

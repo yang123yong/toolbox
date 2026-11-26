@@ -1,7 +1,10 @@
 // Redis 键详情与数据结构编辑 Composable：支持 6 大数据类型读写、TTL 倒计时控制、数据转换 (JSON/Hex/Base64) 与防丢失保护
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
+import { loadRedisClientPrefs, saveRedisClientPrefs } from '../utils/redisClientPrefs.js'
+import { stringToUtf8Hex, utf8HexToString } from '../utils/redisHelpers.js'
 
 export function useKeyDetail({
+  runner,
   run,
   silentRun,
   showToast,
@@ -16,6 +19,7 @@ export function useKeyDetail({
   refreshDBs,
   keyList,
 }) {
+  const initialPrefs = loadRedisClientPrefs()
   // 当前选中的 Key 数据与编辑器状态
   const activeKeyName = ref('')
   const activeKeyDetail = ref(null)
@@ -29,8 +33,12 @@ export function useKeyDetail({
   // String 编辑器格式与视图 (Text | JSON | Hex | Base64)
   const stringFormat = ref('Text')
   const stringEditValue = ref('')
-  const jsonViewMode = ref('tree') // 'tree' | 'code'
+  const jsonViewMode = ref(initialPrefs.jsonViewMode) // 'tree' | 'code'
   const jsonCollapsedPaths = reactive(new Set())
+
+  watch(jsonViewMode, (mode) => {
+    saveRedisClientPrefs({ jsonViewMode: mode })
+  })
 
   // 其它数据结构编辑状态
   const hashFilter = ref('')
@@ -52,24 +60,13 @@ export function useKeyDetail({
   const showFlushModal = ref(false)
   const flushConfirmInput = ref('')
 
-  // 编码转换辅助
+  // 编码转换辅助（基于 UTF-8 字节编码，避免中文/多字节字符 Hex 失真）
   function stringToHex(str) {
-    let res = ''
-    for (let i = 0; i < str.length; i++) {
-      const hex = str.charCodeAt(i).toString(16).padStart(2, '0')
-      res += hex + ' '
-    }
-    return res.trim().toUpperCase()
+    return stringToUtf8Hex(str)
   }
 
   function hexToString(hex) {
-    const clean = hex.replace(/[\s\r\n]+/g, '')
-    let res = ''
-    for (let i = 0; i < clean.length; i += 2) {
-      const code = parseInt(clean.substr(i, 2), 16)
-      if (!isNaN(code)) res += String.fromCharCode(code)
-    }
-    return res
+    return utf8HexToString(hex)
   }
 
   function stringToBase64(str) {
@@ -283,6 +280,14 @@ export function useKeyDetail({
   }
 
   const isReloading = ref(false)
+  let reloadTimer = null
+
+  onUnmounted(() => {
+    if (reloadTimer) {
+      clearTimeout(reloadTimer)
+      reloadTimer = null
+    }
+  })
 
   // 刷新当前正在查看的 Key 数据 (提供旋转动效与明确 Toast 反馈)
   async function refreshActiveKey(keyName) {
@@ -292,6 +297,10 @@ export function useKeyDetail({
 
     try {
       const res = await silentRun({ action: 'get-key', key: kName })
+      if (!res && runner?.error) {
+        showToast(`重新加载失败: ${runner.error}`, 'error')
+        return
+      }
       if (res && res.exists) {
         activeKeyDetail.value = res
         editTtlVal.value = res.ttl
@@ -343,8 +352,10 @@ export function useKeyDetail({
     } catch (err) {
       showToast(`重新加载失败: ${err?.message || err}`, 'error')
     } finally {
-      setTimeout(() => {
+      if (reloadTimer) clearTimeout(reloadTimer)
+      reloadTimer = setTimeout(() => {
         isReloading.value = false
+        reloadTimer = null
       }, 400)
     }
   }
@@ -396,7 +407,7 @@ export function useKeyDetail({
         action: 'set-key',
         key: activeKeyName.value,
         type: kType,
-        ttl: Number(editTtlVal.value) ?? -1,
+        ttl: Number.isFinite(Number(editTtlVal.value)) ? Number(editTtlVal.value) : -1,
         value: payloadValue,
         force: isForce,
       }, 'Key 保存成功')
@@ -405,7 +416,7 @@ export function useKeyDetail({
         showToast('Key 数据已成功保存', 'success')
         await selectKey(activeKeyName.value)
       } else {
-        const err = res?.error || '保存未生效，请检查网络或后端日志'
+        const err = res?.error || runner?.error || '保存未生效，请检查网络或后端日志'
         showToast(`保存失败: ${err}`, 'error')
       }
     } catch (err) {
@@ -418,10 +429,19 @@ export function useKeyDetail({
   // 更新 TTL
   async function updateTtl(val) {
     if (!activeKeyName.value) return
+    const nextTtl = Number(val)
+    if (!Number.isFinite(nextTtl)) {
+      showToast('请输入有效的 TTL 数值', 'warn')
+      return
+    }
     try {
-      await run({ action: 'set-ttl', key: activeKeyName.value, ttl: Number(val) }, 'TTL 设置成功')
-      if (activeKeyDetail.value) activeKeyDetail.value.ttl = Number(val)
-      showToast(`TTL 已更新为: ${val === -1 ? '永久' : `${val}s`}`, 'success')
+      const res = await run({ action: 'set-ttl', key: activeKeyName.value, ttl: nextTtl }, 'TTL 设置成功')
+      if (!res) {
+        showToast(`设置 TTL 失败: ${runner?.error || '未知错误'}`, 'error')
+        return
+      }
+      if (activeKeyDetail.value) activeKeyDetail.value.ttl = nextTtl
+      showToast(`TTL 已更新为: ${nextTtl < 0 ? '永久' : `${nextTtl}s`}`, 'success')
     } catch (err) {
       showToast(`设置 TTL 失败: ${err?.message || err}`, 'error')
     }
@@ -434,7 +454,11 @@ export function useKeyDetail({
     if (!newName || newName === oldName) return
 
     try {
-      await run({ action: 'rename-key', key: oldName, newKey: newName }, `已重命名为「${newName}」`)
+      const res = await run({ action: 'rename-key', key: oldName, newKey: newName }, `已重命名为「${newName}」`)
+      if (!res) {
+        showToast(`重命名失败: ${runner?.error || '未知错误'}`, 'error')
+        return
+      }
       showToast(`Key 已重命名为: ${newName}`, 'success')
       if (refreshKeys) await refreshKeys(true)
       await selectKey(newName)
@@ -453,7 +477,11 @@ export function useKeyDetail({
       type: 'danger',
       onConfirm: async () => {
         try {
-          await run({ action: 'del-keys', keys: [keyName] }, '删除成功')
+          const res = await run({ action: 'del-keys', keys: [keyName] }, '删除成功')
+          if (!res) {
+            showToast(`删除 Key 失败: ${runner?.error || '未知错误'}`, 'error')
+            return
+          }
           showToast(`已成功删除 Key: ${keyName}`, 'success')
           const keyTab = openTabs.value.find(t => t.type === 'key' && t.connId === activeConnId.value)
           if (keyTab) closeTab(keyTab.id)
@@ -484,7 +512,7 @@ export function useKeyDetail({
         action: 'set-key',
         key: k,
         type: newKeyForm.type,
-        ttl: Number(newKeyForm.ttl) || -1,
+        ttl: Number.isFinite(Number(newKeyForm.ttl)) ? Number(newKeyForm.ttl) : -1,
         value: val,
       }, '新建 Key 成功')
 
@@ -497,7 +525,7 @@ export function useKeyDetail({
         if (refreshKeys) await refreshKeys(true)
         await selectKey(k)
       } else {
-        const err = res?.error || '创建失败'
+        const err = res?.error || runner?.error || '创建失败'
         showToast(`创建失败: ${err}`, 'error')
       }
     } catch (err) {
@@ -513,7 +541,11 @@ export function useKeyDetail({
     }
 
     try {
-      await run({ action: 'flush-db' }, `DB${currentDB.value} 已清空`)
+      const res = await run({ action: 'flush-db' }, `DB${currentDB.value} 已清空`)
+      if (!res) {
+        showToast(`清空失败: ${runner?.error || '未知错误'}`, 'error')
+        return
+      }
       showToast(`已清空 DB${currentDB.value} 全部数据`, 'success')
       showFlushModal.value = false
       flushConfirmInput.value = ''

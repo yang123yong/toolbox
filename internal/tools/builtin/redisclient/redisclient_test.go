@@ -24,12 +24,16 @@ func TestParseCommandLine(t *testing.T) {
 	}{
 		{"PING", []string{"PING"}},
 		{"SET user:1 \"hello world\"", []string{"SET", "user:1", "hello world"}},
+		{`SET user:2 "hello \"quoted\" world"`, []string{"SET", "user:2", `hello "quoted" world`}},
 		{"HSET myhash key1 'val 123' key2 val2", []string{"HSET", "myhash", "key1", "val 123", "key2", "val2"}},
 		{"  INFO   MEMORY  ", []string{"INFO", "MEMORY"}},
 	}
 
 	for _, c := range cases {
-		res := parseCommandLine(c.input)
+		res, err := parseCommandLine(c.input)
+		if err != nil {
+			t.Fatalf("for %q unexpected error: %v", c.input, err)
+		}
 		if len(res) != len(c.expected) {
 			t.Fatalf("for %q, expected len %d, got %d: %v", c.input, len(c.expected), len(res), res)
 		}
@@ -38,6 +42,30 @@ func TestParseCommandLine(t *testing.T) {
 				t.Fatalf("for %q at %d, expected %s, got %s", c.input, i, c.expected[i], res[i])
 			}
 		}
+	}
+
+	if _, err := parseCommandLine(`SET key "unclosed`); err == nil {
+		t.Fatal("expected error for unclosed quote")
+	}
+	if _, err := parseCommandLine(`SET key trailing\`); err == nil {
+		t.Fatal("expected error for trailing backslash")
+	}
+}
+
+func TestBuildRedisOptions(t *testing.T) {
+	norm, timeout, rOpts, err := buildRedisOptions(ConnectOptions{Host: "[::1]", Port: 6380, Timeout: 5000})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if norm.Host != "::1" || rOpts.Addr != "[::1]:6380" || timeout.Milliseconds() != 5000 {
+		t.Fatalf("unexpected normalized opts: %+v / %s / %v", norm, rOpts.Addr, timeout)
+	}
+
+	if _, _, _, err := buildRedisOptions(ConnectOptions{Host: "127.0.0.1", Port: 70000}); err == nil {
+		t.Fatal("expected error for out-of-range port")
+	}
+	if _, _, _, err := buildRedisOptions(ConnectOptions{Host: "127.0.0.1", DB: -1}); err == nil {
+		t.Fatal("expected error for negative DB")
 	}
 }
 
@@ -118,5 +146,11 @@ func TestIsBinaryString(t *testing.T) {
 	}
 	if !isBinaryString("abc\x00def") {
 		t.Fatal("string with null byte should be binary")
+	}
+	if !isBinaryString(string([]byte{0xff, 0xfe, 0x01})) {
+		t.Fatal("invalid utf8 byte sequence should be binary")
+	}
+	if isBinaryString("你好 Redis 🚀") {
+		t.Fatal("valid utf8 text should not be binary")
 	}
 }

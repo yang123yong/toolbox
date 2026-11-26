@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -22,7 +22,6 @@ func (t *Tool) handleGetKey(ctx context.Context, key string) (any, error) {
 		return nil, errors.New("Redis 尚未连接")
 	}
 
-	key = strings.TrimSpace(key)
 	if key == "" {
 		return nil, errors.New("请指定待查询的 Key")
 	}
@@ -173,7 +172,7 @@ func (t *Tool) handleSetKey(ctx context.Context, req RequestPayload) (any, error
 		return nil, errors.New("Redis 尚未连接")
 	}
 
-	key := strings.TrimSpace(req.Key)
+	key := req.Key
 	if key == "" {
 		return nil, errors.New("Key 不能为空")
 	}
@@ -356,7 +355,6 @@ func (t *Tool) handleSetTTL(ctx context.Context, key string, ttl int64) (any, er
 		return nil, errors.New("Redis 尚未连接")
 	}
 
-	key = strings.TrimSpace(key)
 	if key == "" {
 		return nil, errors.New("Key 不能为空")
 	}
@@ -386,8 +384,6 @@ func (t *Tool) handleRenameKey(ctx context.Context, oldKey, newKey string) (any,
 	if client == nil {
 		return nil, errors.New("Redis 尚未连接")
 	}
-	oldKey = strings.TrimSpace(oldKey)
-	newKey = strings.TrimSpace(newKey)
 	if oldKey == "" || newKey == "" {
 		return nil, errors.New("原 Key 与新 Key 均不能为空")
 	}
@@ -398,11 +394,13 @@ func (t *Tool) handleRenameKey(ctx context.Context, oldKey, newKey string) (any,
 	return map[string]any{"success": true, "key": newKey}, nil
 }
 
-// isBinaryString 探测字符串是否包含不可见二进制控制字符或空字节
+// isBinaryString 探测字符串是否包含非法 UTF-8 或二进制控制字符
 func isBinaryString(s string) bool {
-	for i := 0; i < len(s); i++ {
-		b := s[i]
-		if b == 0 {
+	if !utf8.ValidString(s) {
+		return true
+	}
+	for _, r := range s {
+		if r == 0 || (r < 32 && r != '\t' && r != '\n' && r != '\r') {
 			return true
 		}
 	}

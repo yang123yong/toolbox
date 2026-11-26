@@ -1,31 +1,41 @@
 // Redis CLI 终端交互 Composable：执行 Redis 原始命令行指令、历史记录上下键切换与终端日志回显
 import { nextTick, ref } from 'vue'
+import { loadRedisClientPrefs, MAX_CLI_HISTORY, saveRedisClientPrefs } from '../utils/redisClientPrefs.js'
 
 export function useCliConsole({
+  runner,
   silentRun,
   isConnected,
 }) {
+  const initialPrefs = loadRedisClientPrefs()
   const cliInput = ref('')
-  const cliHistory = ref([])
-  const cliHistoryIndex = ref(-1)
+  const cliHistory = ref([...initialPrefs.cliHistory])
+  const cliHistoryIndex = ref(cliHistory.value.length)
   const cliLogs = ref([])
   const cliOutputRef = ref(null)
+  const isExecuting = ref(false)
 
   async function executeCliCmd() {
     const cmd = cliInput.value.trim()
-    if (!cmd || !isConnected.value) return
+    if (!cmd || !isConnected.value || isExecuting.value) return
 
     cliHistory.value.push(cmd)
+    if (cliHistory.value.length > MAX_CLI_HISTORY) {
+      cliHistory.value.shift()
+    }
     cliHistoryIndex.value = cliHistory.value.length
     cliInput.value = ''
+    saveRedisClientPrefs({ cliHistory: cliHistory.value })
 
+    isExecuting.value = true
     try {
       const res = await silentRun({ action: 'exec-cmd', command: cmd })
+      const errMsg = res?.error || runner?.error || '执行出错'
       const item = {
         time: new Date().toLocaleTimeString(),
         cmd,
         success: res?.success ?? false,
-        result: res?.success ? res.result : (res?.error || '执行出错'),
+        result: res?.success ? res.result : errMsg,
         durationMs: res?.durationMs || 0,
       }
       cliLogs.value.push(item)
@@ -43,6 +53,8 @@ export function useCliConsole({
         result: err?.message || String(err),
         durationMs: 0,
       })
+    } finally {
+      isExecuting.value = false
     }
   }
 

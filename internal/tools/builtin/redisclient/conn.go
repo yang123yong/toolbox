@@ -6,25 +6,83 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 )
 
+func buildRedisOptions(opts ConnectOptions) (ConnectOptions, time.Duration, *redis.Options, error) {
+	host := strings.TrimSpace(opts.Host)
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if host == "" {
+		return ConnectOptions{}, 0, nil, errors.New("Redis 主机地址不能为空")
+	}
+
+	port := opts.Port
+	if port == 0 {
+		port = 6379
+	}
+	if port < 1 || port > 65535 {
+		return ConnectOptions{}, 0, nil, fmt.Errorf("无效端口号：%d（须为 1-65535）", port)
+	}
+	if opts.DB < 0 {
+		return ConnectOptions{}, 0, nil, fmt.Errorf("无效数据库编号：%d", opts.DB)
+	}
+
+	timeout := time.Duration(opts.Timeout) * time.Millisecond
+	if timeout <= 0 {
+		timeout = 3 * time.Second
+	}
+
+	normalized := opts
+	normalized.Host = host
+	normalized.Port = port
+	if normalized.Timeout <= 0 {
+		normalized.Timeout = int(timeout / time.Millisecond)
+	}
+
+	rOpts := &redis.Options{
+		Addr:         net.JoinHostPort(host, strconv.Itoa(port)),
+		Username:     normalized.Username,
+		Password:     normalized.Password,
+		DB:           normalized.DB,
+		DialTimeout:  timeout,
+		ReadTimeout:  timeout,
+		WriteTimeout: timeout,
+	}
+	if normalized.UseTLS {
+		rOpts.TLSConfig = &tls.Config{
+			MinVersion:         tls.VersionTLS12,
+			InsecureSkipVerify: normalized.SkipTLSVerify,
+		}
+	}
+	return normalized, timeout, rOpts, nil
+}
+
 // handleStatus 获取当前连接状态
 func (t *Tool) handleStatus(ctx context.Context) (any, error) {
 	t.mu.RLock()
-	defer t.mu.RUnlock()
+	client := t.client
+	connOpts := t.connOpts
+	currentDB := t.currentDB
+	t.mu.RUnlock()
 
-	connected := t.client != nil
+	connected := client != nil
 	infoMap := make(map[string]string)
 	var dbs []DBInfo
 	if connected {
 		infoCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
-		if _, err := t.client.Ping(infoCtx).Result(); err != nil { return nil, fmt.Errorf("Redis 连接状态检查失败: %w", err) }
-		if infoStr, err := t.client.Info(infoCtx).Result(); err == nil {
+		if _, err := client.Ping(infoCtx).Result(); err != nil {
+			return nil, fmt.Errorf("Redis 连接状态检查失败: %w", err)
+		}
+		if infoStr, err := client.Info(infoCtx).Result(); err == nil {
 			infoMap = parseInfoString(infoStr)
 			dbs = parseKeyspace(infoMap)
 		}
@@ -32,8 +90,8 @@ func (t *Tool) handleStatus(ctx context.Context) (any, error) {
 
 	return map[string]any{
 		"connected": connected,
-		"options":   t.connOpts,
-		"currentDb": t.currentDB,
+		"options":   connOpts,
+		"currentDb": currentDB,
 		"info":      infoMap,
 		"dbs":       dbs,
 	}, nil
@@ -41,43 +99,9 @@ func (t *Tool) handleStatus(ctx context.Context) (any, error) {
 
 // handleConnect 建立 Redis 连接
 func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
-	// 先关闭已有连接
-	if t.client != nil {
-		_ = t.client.Close()
-		t.client = nil
-	}
-
-	host := strings.TrimSpace(opts.Host)
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	port := opts.Port
-	if port <= 0 {
-		port = 6379
-	}
-	timeout := time.Duration(opts.Timeout) * time.Millisecond
-	if timeout <= 0 {
-		timeout = 3 * time.Second
-	}
-
-	rOpts := &redis.Options{
-		Addr:         fmt.Sprintf("%s:%d", host, port),
-		Username:     opts.Username,
-		Password:     opts.Password,
-		DB:           opts.DB,
-		DialTimeout:  timeout,
-		ReadTimeout:  timeout,
-		WriteTimeout: timeout,
-	}
-
-	if opts.UseTLS {
-		rOpts.TLSConfig = &tls.Config{
-			MinVersion: tls.VersionTLS12,
-			InsecureSkipVerify: opts.SkipTLSVerify,
-		}
+	normOpts, timeout, rOpts, err := buildRedisOptions(opts)
+	if err != nil {
+		return nil, err
 	}
 
 	client := redis.NewClient(rOpts)
@@ -88,27 +112,31 @@ func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, err
 
 	if _, err := client.Ping(pingCtx).Result(); err != nil {
 		_ = client.Close()
-		return nil, fmt.Errorf("连接 Redis 失败 (%s:%d): %w", host, port, err)
+		return nil, fmt.Errorf("连接 Redis 失败 (%s:%d): %w", normOpts.Host, normOpts.Port, err)
 	}
 
-	t.client = client
-	opts.Host = host
-	opts.Port = port
-	t.connOpts = opts
-	t.currentDB = opts.DB
-
-	// 获取服务器全量信息
+	// 获取服务器全量信息（使用有界超时上下文）
+	infoCtx, infoCancel := context.WithTimeout(ctx, timeout)
+	defer infoCancel()
 	infoMap := make(map[string]string)
-	if infoStr, err := client.Info(ctx).Result(); err == nil {
+	if infoStr, err := client.Info(infoCtx).Result(); err == nil {
 		infoMap = parseInfoString(infoStr)
 	}
-
 	dbs := parseKeyspace(infoMap)
+
+	t.mu.Lock()
+	if t.client != nil {
+		_ = t.client.Close()
+	}
+	t.client = client
+	t.connOpts = normOpts
+	t.currentDB = normOpts.DB
+	t.mu.Unlock()
 
 	return map[string]any{
 		"connected": true,
-		"options":   t.connOpts,
-		"currentDb": t.currentDB,
+		"options":   normOpts,
+		"currentDb": normOpts.DB,
 		"info":      infoMap,
 		"dbs":       dbs,
 	}, nil
@@ -116,30 +144,9 @@ func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, err
 
 // handleTestConnect 独立测试 Redis 连接可用性（不影响当前会话）
 func (t *Tool) handleTestConnect(ctx context.Context, opts ConnectOptions) (any, error) {
-	host := strings.TrimSpace(opts.Host)
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	port := opts.Port
-	if port <= 0 {
-		port = 6379
-	}
-	timeout := time.Duration(opts.Timeout) * time.Millisecond
-	if timeout <= 0 {
-		timeout = 3 * time.Second
-	}
-
-	rOpts := &redis.Options{
-		Addr:         fmt.Sprintf("%s:%d", host, port),
-		Username:     opts.Username,
-		Password:     opts.Password,
-		DB:           opts.DB,
-		DialTimeout:  timeout,
-		ReadTimeout:  timeout,
-		WriteTimeout: timeout,
-	}
-	if opts.UseTLS {
-		rOpts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: opts.SkipTLSVerify}
+	normOpts, timeout, rOpts, err := buildRedisOptions(opts)
+	if err != nil {
+		return nil, err
 	}
 
 	testClient := redis.NewClient(rOpts)
@@ -149,12 +156,12 @@ func (t *Tool) handleTestConnect(ctx context.Context, opts ConnectOptions) (any,
 	defer cancel()
 
 	if _, err := testClient.Ping(pingCtx).Result(); err != nil {
-		return nil, fmt.Errorf("测试连接失败 (%s:%d): %w", host, port, err)
+		return nil, fmt.Errorf("测试连接失败 (%s:%d): %w", normOpts.Host, normOpts.Port, err)
 	}
 
 	return map[string]any{
 		"success": true,
-		"message": fmt.Sprintf("连接成功 (%s:%d)", host, port),
+		"message": fmt.Sprintf("连接成功 (%s:%d)", normOpts.Host, normOpts.Port),
 	}, nil
 }
 
@@ -192,40 +199,37 @@ func (t *Tool) handleListDBs(ctx context.Context) (any, error) {
 
 // handleSelectDB 切换 DB
 func (t *Tool) handleSelectDB(ctx context.Context, db int) (any, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.mu.RLock()
+	hasClient := t.client != nil
+	opts := t.connOpts
+	t.mu.RUnlock()
 
-	if t.client == nil {
+	if !hasClient {
 		return nil, errors.New("Redis 尚未连接")
 	}
 
-	// 重新构建配置并创建当前库的连接
-	opts := t.connOpts
 	opts.DB = db
-
-	rOpts := &redis.Options{
-		Addr:         fmt.Sprintf("%s:%d", opts.Host, opts.Port),
-		Username:     opts.Username,
-		Password:     opts.Password,
-		DB:           db,
-		DialTimeout:  3 * time.Second,
-		ReadTimeout:  3 * time.Second,
-		WriteTimeout: 3 * time.Second,
-	}
-	if opts.UseTLS {
-		rOpts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: opts.SkipTLSVerify}
+	normOpts, timeout, rOpts, err := buildRedisOptions(opts)
+	if err != nil {
+		return nil, err
 	}
 
 	newClient := redis.NewClient(rOpts)
-	if _, err := newClient.Ping(ctx).Result(); err != nil {
+	pingCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	if _, err := newClient.Ping(pingCtx).Result(); err != nil {
 		_ = newClient.Close()
 		return nil, fmt.Errorf("切换至 DB %d 失败: %w", db, err)
 	}
 
-	_ = t.client.Close()
+	t.mu.Lock()
+	if t.client != nil {
+		_ = t.client.Close()
+	}
 	t.client = newClient
-	t.connOpts = opts
+	t.connOpts = normOpts
 	t.currentDB = db
+	t.mu.Unlock()
 
 	return map[string]any{
 		"currentDb": db,

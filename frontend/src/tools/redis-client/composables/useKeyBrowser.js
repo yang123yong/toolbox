@@ -1,20 +1,31 @@
 // Redis 键浏览器 Composable：负责 SCAN 游标分页、按命名空间解析树结构、平铺过滤与键列表管理
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { loadRedisClientPrefs, saveRedisClientPrefs } from '../utils/redisClientPrefs.js'
 
 export function useKeyBrowser({
+  runner,
   silentRun,
   showToast,
   isConnected,
 }) {
+  const initialPrefs = loadRedisClientPrefs()
   const keyFilter = ref('')
-  const scanPattern = ref('*')
-  const scanCount = ref(200)
+  const scanPattern = ref(initialPrefs.scanPattern)
+  const scanCount = ref(initialPrefs.scanCount)
   const currentCursor = ref(0)
   const hasMoreKeys = ref(false)
   const isLoadingKeys = ref(false)
   const keyList = ref([]) // [{ key, type, ttl }]
-  const isTreeView = ref(true) // 复选框: true 树状模式, false 平铺模式
+  const isTreeView = ref(initialPrefs.isTreeView) // 复选框: true 树状模式, false 平铺模式
   const expandedNodes = reactive(new Set())
+
+  watch([scanPattern, scanCount, isTreeView], ([pattern, count, tree]) => {
+    saveRedisClientPrefs({
+      scanPattern: pattern,
+      scanCount: count,
+      isTreeView: tree,
+    })
+  })
 
   // 过滤后的 Key 集合
   const filteredKeyList = computed(() => {
@@ -92,6 +103,8 @@ export function useKeyBrowser({
             }
           }
         }
+      } else if (runner?.error) {
+        showToast(`检索 Key 失败: ${runner.error}`, 'error')
       }
     } catch (err) {
       showToast(`检索 Key 失败: ${err?.message || err}`, 'error')
