@@ -44,7 +44,13 @@ export const DEFAULT_WS_DEBUGGER_PREFS = {
     dataType: 'text',
     autoClearOnSend: false,
   },
-  logsConfig: {
+  clientLogConfig: {
+    filterDir: 'all',
+    filterType: 'all',
+    searchQuery: '',
+    autoScroll: true,
+  },
+  serverLogConfig: {
     filterDir: 'all',
     filterType: 'all',
     searchQuery: '',
@@ -71,6 +77,16 @@ function normalizeHistory(raw) {
     .map((item) => item.slice(0, MAX_SAVED_WS_DATA_LEN))
 }
 
+function normalizeLogConfig(raw, fallback) {
+  if (!raw || typeof raw !== 'object') return { ...fallback }
+  return {
+    filterDir: VALID_FILTER_DIRS.has(raw.filterDir) ? raw.filterDir : fallback.filterDir,
+    filterType: VALID_FILTER_TYPES.has(raw.filterType) ? raw.filterType : fallback.filterType,
+    searchQuery: typeof raw.searchQuery === 'string' ? raw.searchQuery.slice(0, 512) : '',
+    autoScroll: typeof raw.autoScroll === 'boolean' ? raw.autoScroll : fallback.autoScroll,
+  }
+}
+
 export function normalizeWebSocketDebuggerPrefs(parsed) {
   if (!parsed || typeof parsed !== 'object') {
     return structuredClone(DEFAULT_WS_DEBUGGER_PREFS)
@@ -80,7 +96,9 @@ export function normalizeWebSocketDebuggerPrefs(parsed) {
   const cs = parsed.clientSend && typeof parsed.clientSend === 'object' ? parsed.clientSend : {}
   const sc = parsed.serverConfig && typeof parsed.serverConfig === 'object' ? parsed.serverConfig : {}
   const ss = parsed.serverSend && typeof parsed.serverSend === 'object' ? parsed.serverSend : {}
-  const lc = parsed.logsConfig && typeof parsed.logsConfig === 'object' ? parsed.logsConfig : {}
+  const legacyLc = parsed.logsConfig && typeof parsed.logsConfig === 'object' ? parsed.logsConfig : null
+  const rawClientLc = parsed.clientLogConfig && typeof parsed.clientLogConfig === 'object' ? parsed.clientLogConfig : legacyLc
+  const rawServerLc = parsed.serverLogConfig && typeof parsed.serverLogConfig === 'object' ? parsed.serverLogConfig : legacyLc
 
   const hbInterval = Number(cc.heartbeatInterval)
   const serverPort = Number(sc.port)
@@ -136,12 +154,8 @@ export function normalizeWebSocketDebuggerPrefs(parsed) {
         ? ss.autoClearOnSend
         : DEFAULT_WS_DEBUGGER_PREFS.serverSend.autoClearOnSend,
     },
-    logsConfig: {
-      filterDir: VALID_FILTER_DIRS.has(lc.filterDir) ? lc.filterDir : DEFAULT_WS_DEBUGGER_PREFS.logsConfig.filterDir,
-      filterType: VALID_FILTER_TYPES.has(lc.filterType) ? lc.filterType : DEFAULT_WS_DEBUGGER_PREFS.logsConfig.filterType,
-      searchQuery: typeof lc.searchQuery === 'string' ? lc.searchQuery.slice(0, 512) : '',
-      autoScroll: typeof lc.autoScroll === 'boolean' ? lc.autoScroll : DEFAULT_WS_DEBUGGER_PREFS.logsConfig.autoScroll,
-    },
+    clientLogConfig: normalizeLogConfig(rawClientLc, DEFAULT_WS_DEBUGGER_PREFS.clientLogConfig),
+    serverLogConfig: normalizeLogConfig(rawServerLc, DEFAULT_WS_DEBUGGER_PREFS.serverLogConfig),
   }
 }
 
@@ -165,7 +179,12 @@ export function saveWebSocketDebuggerPrefs(patch) {
     clientSend: patch.clientSend ? { ...current.clientSend, ...patch.clientSend } : current.clientSend,
     serverConfig: patch.serverConfig ? { ...current.serverConfig, ...patch.serverConfig } : current.serverConfig,
     serverSend: patch.serverSend ? { ...current.serverSend, ...patch.serverSend } : current.serverSend,
-    logsConfig: patch.logsConfig ? { ...current.logsConfig, ...patch.logsConfig } : current.logsConfig,
+    clientLogConfig: patch.clientLogConfig
+      ? { ...current.clientLogConfig, ...patch.clientLogConfig }
+      : current.clientLogConfig,
+    serverLogConfig: patch.serverLogConfig
+      ? { ...current.serverLogConfig, ...patch.serverLogConfig }
+      : current.serverLogConfig,
   }
   const next = normalizeWebSocketDebuggerPrefs(merged)
   writeStorage('websocket-debugger', WS_DEBUGGER_PREFS_STORAGE_KEY, JSON.stringify(next))

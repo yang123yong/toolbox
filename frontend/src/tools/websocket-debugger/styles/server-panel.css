@@ -9,8 +9,13 @@
   overflow: hidden;
 }
 
+.ws-server-panel .conn-main-row {
+  align-items: center;
+}
+
 .ws-server-panel .field-item {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
@@ -21,10 +26,12 @@
   color: var(--text-secondary, #94a3b8);
   white-space: nowrap;
   flex-shrink: 0;
+  line-height: 32px;
 }
 
 .ws-server-panel .mini-input {
   width: 78px;
+  height: 32px;
 }
 
 .ws-server-panel .host-field .mini-input {
@@ -33,6 +40,13 @@
 
 .ws-server-panel .path-field .mini-input {
   width: 74px;
+}
+
+.ws-server-panel .start-btn,
+.ws-server-panel .stop-btn {
+  height: 32px;
+  box-sizing: border-box;
+  margin-left: auto;
 }
 
 .ws-server-panel .target-select {

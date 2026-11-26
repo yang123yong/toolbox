@@ -1,29 +1,68 @@
-// useWsLogs.js: WebSocket 消息日志过滤、搜索、详情弹窗、偏好持久化与导出
-import { ref, watch } from 'vue'
+// useWsLogs.js: WebSocket 消息日志过滤（客户端与服务端各自独立记忆）、搜索、详情弹窗与导出
+import { computed, reactive, ref, watch } from 'vue'
 import { useToast } from '@/composables/useToast.js'
 import { loadWebSocketDebuggerPrefs, saveWebSocketDebuggerPrefs } from '../utils/websocketDebuggerPrefs.js'
 import { formatWsLogsForExport } from '../utils/wsHelpers.js'
 
-export function useWsLogs({ run, runner, onAfterAction }) {
+export function useWsLogs({ activeMode, run, runner, onAfterAction }) {
   const { showToast } = useToast()
-  const prefs = loadWebSocketDebuggerPrefs().logsConfig
+  const prefs = loadWebSocketDebuggerPrefs()
 
   const logs = ref([])
-  const filterDir = ref(prefs.filterDir) // 'all' | 'rx' | 'tx' | 'sys'
-  const filterType = ref(prefs.filterType) // 'all' | 'text' | 'binary' | 'ping'
-  const searchQuery = ref(prefs.searchQuery)
-  const autoScroll = ref(prefs.autoScroll)
   const activeDetailMsg = ref(null)
 
-  watch([filterDir, filterType, searchQuery, autoScroll], ([dir, typ, q, scroll]) => {
-    saveWebSocketDebuggerPrefs({
-      logsConfig: {
-        filterDir: dir,
-        filterType: typ,
-        searchQuery: q,
-        autoScroll: scroll,
-      },
-    })
+  // 客户端与服务端各自独立的日志过滤配置（方向、类型、搜索关键词、自动滚动）
+  const clientConfig = reactive({ ...prefs.clientLogConfig })
+  const serverConfig = reactive({ ...prefs.serverLogConfig })
+
+  watch(
+    () => [clientConfig.filterDir, clientConfig.filterType, clientConfig.searchQuery, clientConfig.autoScroll],
+    ([filterDir, filterType, searchQuery, autoScroll]) => {
+      saveWebSocketDebuggerPrefs({
+        clientLogConfig: { filterDir, filterType, searchQuery, autoScroll },
+      })
+    }
+  )
+
+  watch(
+    () => [serverConfig.filterDir, serverConfig.filterType, serverConfig.searchQuery, serverConfig.autoScroll],
+    ([filterDir, filterType, searchQuery, autoScroll]) => {
+      saveWebSocketDebuggerPrefs({
+        serverLogConfig: { filterDir, filterType, searchQuery, autoScroll },
+      })
+    }
+  )
+
+  const currentConfig = computed(() => {
+    return (activeMode ? activeMode.value : 'client') === 'server' ? serverConfig : clientConfig
+  })
+
+  const filterDir = computed({
+    get: () => currentConfig.value.filterDir,
+    set: (val) => {
+      currentConfig.value.filterDir = val
+    },
+  })
+
+  const filterType = computed({
+    get: () => currentConfig.value.filterType,
+    set: (val) => {
+      currentConfig.value.filterType = val
+    },
+  })
+
+  const searchQuery = computed({
+    get: () => currentConfig.value.searchQuery,
+    set: (val) => {
+      currentConfig.value.searchQuery = val
+    },
+  })
+
+  const autoScroll = computed({
+    get: () => currentConfig.value.autoScroll,
+    set: (val) => {
+      currentConfig.value.autoScroll = val
+    },
   })
 
   // 格式化数据大小
@@ -35,15 +74,17 @@ export function useWsLogs({ run, runner, onAfterAction }) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
   }
 
-  // 根据当前主模式 (client/server) 和各过滤条件筛选
+  // 根据当前主模式 (client/server) 和对应模式的独立过滤条件筛选
   function getFilteredLogs(currentMode) {
-    const q = searchQuery.value.trim().toLowerCase()
-    const dir = filterDir.value
-    const typ = filterType.value
+    const mode = currentMode || (activeMode ? activeMode.value : 'client')
+    const cfg = mode === 'server' ? serverConfig : clientConfig
+    const q = (cfg.searchQuery || '').trim().toLowerCase()
+    const dir = cfg.filterDir
+    const typ = cfg.filterType
 
     return logs.value.filter((item) => {
       // 1. 模式过滤
-      if (item.mode !== currentMode) return false
+      if (item.mode !== mode) return false
 
       // 2. 方向过滤
       if (dir !== 'all' && item.direction !== dir) return false

@@ -204,7 +204,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 10px;
   border-radius: 6px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   background: var(--bg-card, #223047);
@@ -227,7 +229,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 14px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 14px;
   border-radius: 6px;
   border: none;
   background: var(--accent, #3b82f6);
@@ -254,7 +258,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 14px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 14px;
   border-radius: 6px;
   border: none;
   background: var(--danger, #ef4444);

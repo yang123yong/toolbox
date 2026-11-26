@@ -87,8 +87,9 @@ function scrollToBottom() {
   }
 }
 
-// 1. 初始化日志管理
+// 1. 初始化日志管理（客户端与服务端各自独立记录方向与内容类型过滤偏好）
 const logsMgr = useWsLogs({
+  activeMode,
   run,
   runner,
   onAfterAction: (res) => statusMgr.applyStatus(res),
