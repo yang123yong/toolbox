@@ -1,10 +1,12 @@
 // composables/useSSHController.js: SSH 客户端 UI 控制器（侧边栏、主机管理、终端引用、指令分发、主机密钥确认）
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
 import { RunTool } from '@wailsjs/go/main/App'
-import { writeStorage } from '../../../utils/storage.js'
+import { loadSshClientPrefs, saveSshClientPrefs } from '../utils/sshClientPrefs.js'
 
 export function useSSHController({ sessions, activeSessionId, activeSession, sendInput, connectHost, selectedHostId, saveHost, deleteHost, hosts, showToast, terminalRefs }) {
+  const prefs = loadSshClientPrefs()
+
   // 终端实例引用表（接受外部共享 Map，避免初始化顺序问题）
   function setTerminalRef(sessionId, el) {
     if (el) terminalRefs.set(sessionId, el)
@@ -12,13 +14,21 @@ export function useSSHController({ sessions, activeSessionId, activeSession, sen
   }
 
   // 侧边栏拖拽调宽（默认 280px，220px ~ 480px）
-  const sidebarWidth = ref(Number(localStorage.getItem('toolbox.ssh.sidebar_width')) || 280)
+  const sidebarWidth = ref(prefs.sidebarWidth)
   const isResizing = ref(false)
-  const isSidebarCollapsed = ref(localStorage.getItem('toolbox.ssh.sidebar_collapsed') === 'true')
+  const isSidebarCollapsed = ref(prefs.sidebarCollapsed)
+
+  watch(isSidebarCollapsed, (collapsed) => {
+    saveSshClientPrefs({ sidebarCollapsed: collapsed })
+  })
 
   function toggleSidebarCollapse() {
     isSidebarCollapsed.value = !isSidebarCollapsed.value
-    try { writeStorage('ssh-client', 'toolbox.ssh.sidebar_collapsed', String(isSidebarCollapsed.value)) } catch {}
+  }
+
+  function resetSidebarWidth() {
+    sidebarWidth.value = 280
+    saveSshClientPrefs({ sidebarWidth: 280 })
   }
 
   function startResizeSidebar(e) {
@@ -33,7 +43,7 @@ export function useSSHController({ sessions, activeSessionId, activeSession, sen
       isResizing.value = false
       window.removeEventListener('mousemove', onMouseMove)
       window.removeEventListener('mouseup', onMouseUp)
-      try { writeStorage('ssh-client', 'toolbox.ssh.sidebar_width', String(sidebarWidth.value)) } catch {}
+      saveSshClientPrefs({ sidebarWidth: sidebarWidth.value })
     }
     window.addEventListener('mousemove', onMouseMove)
     window.addEventListener('mouseup', onMouseUp)
@@ -55,7 +65,14 @@ export function useSSHController({ sessions, activeSessionId, activeSession, sen
     if (savingHost) return
     savingHost = true
     let saved
-    try { saved = await saveHost(hostData) } catch { return } finally { savingHost = false }
+    try {
+      saved = await saveHost(hostData)
+    } catch (err) {
+      showToast?.(`保存主机失败: ${err?.message || err}`, 'error')
+      return
+    } finally {
+      savingHost = false
+    }
     hostModalVisible.value = false
     showToast(`主机「${saved.name}」已保存`, 'success')
   }
@@ -71,7 +88,12 @@ export function useSSHController({ sessions, activeSessionId, activeSession, sen
     if (!deleteHostTarget.value) return
     const targetId = deleteHostTarget.value.id
     deleteHostTarget.value = null
-    try { await deleteHost(targetId); showToast('主机已删除', 'info') } catch {}
+    try {
+      await deleteHost(targetId)
+      showToast('主机已删除', 'info')
+    } catch (err) {
+      showToast?.(`删除主机失败: ${err?.message || err}`, 'error')
+    }
   }
 
   // 主机连接
@@ -115,7 +137,10 @@ export function useSSHController({ sessions, activeSessionId, activeSession, sen
 
   // 主机公钥指纹确认
   const hostKeyConfirmRequest = ref(null)
-  onMounted(() => EventsOn('ssh:confirm_host_key', data => { hostKeyConfirmRequest.value = data }))
+  onMounted(() => {
+    EventsOff('ssh:confirm_host_key')
+    EventsOn('ssh:confirm_host_key', data => { hostKeyConfirmRequest.value = data })
+  })
   onUnmounted(() => EventsOff('ssh:confirm_host_key'))
   async function handleConfirmHostKey(trust) {
     const req = hostKeyConfirmRequest.value
@@ -123,12 +148,14 @@ export function useSSHController({ sessions, activeSessionId, activeSession, sen
     if (!req?.requestId) return
     try {
       await RunTool('ssh-client', JSON.stringify({ action: 'confirm_host_key', requestId: req.requestId, trust: Boolean(trust) }))
-    } catch (err) { console.error('响应主机指纹确认失败:', err) }
+    } catch (err) {
+      showToast?.(`主机指纹确认失败: ${err?.message || err}`, 'error')
+    }
   }
 
   return {
     setTerminalRef,
-    sidebarWidth, isResizing, isSidebarCollapsed, toggleSidebarCollapse, startResizeSidebar,
+    sidebarWidth, isResizing, isSidebarCollapsed, toggleSidebarCollapse, startResizeSidebar, resetSidebarWidth,
     hostModalVisible, editingHost, openAddHostModal, openEditHostModal, handleSaveHost,
     deleteHostTarget, handleDeleteHost, confirmDeleteHost,
     handleConnect, handlePasteCommand, handleRunCommand, handleClearTerminal,

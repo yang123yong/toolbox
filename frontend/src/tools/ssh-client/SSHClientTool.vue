@@ -1,6 +1,6 @@
 <!-- SSHClientTool.vue: SSH 远程终端与 SFTP 文件管理主入口页面 -->
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useToast } from '@/composables/useToast.js'
 
 import { useSSHHosts } from './composables/useSSHHosts.js'
@@ -30,6 +30,8 @@ import './styles/monitor.css'
 const { showToast } = useToast()
 const props = defineProps({ tool: { type: Object, required: true } })
 const emit = defineEmits(['back', 'open-doc'])
+const activeTabId = inject('activeTabId', ref(''))
+const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'ssh-client'))
 
 // 主机凭据管理
 const { hosts, selectedHostId, searchQuery, selectedGroup, groups, filteredHosts, saveHost, deleteHost, duplicateHost, updateLastConnected } = useSSHHosts()
@@ -39,7 +41,7 @@ const sessionLogger = useSSHSessionLogger({ showToast })
 const terminalRefs = new Map()
 
 // SSH 会话管理
-const { sessions, activeSessionId, activeSession, connectHost, sendInput, resizeTerminal, disconnectSession, reconnectSession, closeTab, toggleSftp } = useSSHSessions({
+const { sessions, activeSessionId, activeSession, feedback, connectHost, sendInput, resizeTerminal, disconnectSession, reconnectSession, closeTab, toggleSftp } = useSSHSessions({
   onTerminalOutput: (sessionId, text) => {
     terminalRefs.get(sessionId)?.write?.(text)
     sessionLogger.appendLog(sessionId, text)
@@ -56,6 +58,7 @@ const {
   isSidebarCollapsed,
   toggleSidebarCollapse,
   startResizeSidebar,
+  resetSidebarWidth,
   hostModalVisible,
   editingHost,
   openAddHostModal,
@@ -99,8 +102,8 @@ function handleOpenParamModal(snippet) { paramModalSnippet.value = snippet; para
 
 // 实时监控与联动
 const monitor = useSSHMonitor({ showToast })
-watch([activeSessionId, () => monitor.isDrawerOpen.value, () => activeSession.value?.status], ([sessionId, isOpen, status]) => {
-  if (isOpen && sessionId && status === 'connected') monitor.startPolling(sessionId)
+watch([isActive, activeSessionId, () => monitor.isDrawerOpen.value, () => activeSession.value?.status], ([active, sessionId, isOpen, status]) => {
+  if (active && isOpen && sessionId && status === 'connected') monitor.startPolling(sessionId)
   else monitor.stopPolling()
 }, { immediate: true })
 
@@ -111,6 +114,8 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
 <template>
   <ToolLayout
     :tool="props.tool"
+    :status="feedback.statusText"
+    :status-level="feedback.status"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"
     title="SSH 终端与 SFTP"
@@ -147,7 +152,7 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
         class="sidebar-drag-handle"
         title="按住左右拖拽调整侧边栏宽度，双击恢复默认"
         @mousedown="startResizeSidebar"
-        @dblclick="sidebarWidth = 280"
+        @dblclick="resetSidebarWidth"
       ></div>
 
       <!-- 2. 右侧主工作区 -->

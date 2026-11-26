@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,9 +17,16 @@ import (
 
 // buildSSHClientConfig 构建 SSH 客户端配置
 func (t *Tool) buildSSHClientConfig(p *RequestPayload) (*ssh.ClientConfig, error) {
-	if p.Port <= 0 {
-		p.Port = 22
+	p.Host = strings.TrimSpace(p.Host)
+	if p.Host == "" {
+		return nil, errors.New("主机地址不能为空")
 	}
+	if p.Port == 0 {
+		p.Port = 22
+	} else if p.Port < 1 || p.Port > 65535 {
+		return nil, fmt.Errorf("无效端口号 %d（有效范围 1-65535）", p.Port)
+	}
+	p.Username = strings.TrimSpace(p.Username)
 	if p.Username == "" {
 		p.Username = "root"
 	}
@@ -185,9 +193,12 @@ func (t *Tool) connectSession(ctx context.Context, p *RequestPayload) (map[strin
 	// 会话结束监听协程
 	go func() {
 		_ = session.Wait()
-		t.closeSession(sessionID)
-		if t.ctx != nil {
-			wailsRuntime.EventsEmit(t.ctx, "ssh:close:"+sessionID, "会话已关闭")
+		_, _ = t.closeSession(sessionID)
+		t.mu.RLock()
+		currentCtx := t.ctx
+		t.mu.RUnlock()
+		if currentCtx != nil {
+			wailsRuntime.EventsEmit(currentCtx, "ssh:close:"+sessionID, "会话已关闭")
 		}
 	}()
 

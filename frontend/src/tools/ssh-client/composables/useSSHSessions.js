@@ -126,6 +126,8 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
       EventsOn(`ssh:close:${realSessionId}`, () => {
         const session = sessions.value.find(s => s.id === realSessionId)
         if (session) session.status = 'disconnected'
+        EventsOff(`ssh:output:${realSessionId}`)
+        EventsOff(`ssh:close:${realSessionId}`)
         showToast?.(`主机 ${newSession.title} 连接已断开`, 'warn')
       })
 
@@ -147,6 +149,8 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
   // 发送击键与输入到后端终端
   async function sendInput(sessionId, text) {
     if (!sessionId || !text) return
+    const sess = sessions.value.find((s) => s.id === sessionId)
+    if (sess && sess.status !== 'connected') return
     try {
       await RunTool(
         'ssh-client',
@@ -157,13 +161,15 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
         })
       )
     } catch (err) {
-      console.error('发送终端输入异常:', err)
+      showToast?.(`发送终端输入失败: ${errorMessage(err)}`, 'error')
     }
   }
 
   // 动态同步调整终端视口尺寸
   async function resizeTerminal(sessionId, cols, rows) {
     if (!sessionId || cols <= 0 || rows <= 0) return
+    const sess = sessions.value.find((s) => s.id === sessionId)
+    if (!sess || sess.status !== 'connected') return
     try {
       await RunTool(
         'ssh-client',
@@ -246,6 +252,7 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
     sessions,
     activeSessionId,
     activeSession,
+    feedback,
     connectHost,
     sendInput,
     resizeTerminal,

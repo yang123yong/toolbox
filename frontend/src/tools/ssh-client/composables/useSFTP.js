@@ -1,15 +1,30 @@
 // useSFTP.js: 管理远程 SFTP 文件浏览、上传下载、目录跳转与在线编辑
-import { computed, ref, reactive } from 'vue'
+import { computed, ref, reactive, watch } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
+import { loadSshClientPrefs, saveSshClientPrefs } from '../utils/sshClientPrefs.js'
+
+function joinRemotePath(dir, name) {
+  const cleanDir = String(dir || '/').replace(/\\/g, '/').replace(/\/+$/, '') || '/'
+  const cleanName = String(name || '').replace(/\\/g, '/').replace(/^\/+/, '')
+  if (!cleanName) return cleanDir
+  return cleanDir === '/' ? `/${cleanName}` : `${cleanDir}/${cleanName}`
+}
 
 export function useSFTP({ showToast }) {
+  const prefs = loadSshClientPrefs()
+
   const currentPath = ref('')
   const files = ref([])
   const loading = ref(false)
   const searchQuery = ref('')
-  const sortBy = ref('name') // 'name' | 'size' | 'time'
-  const sortAsc = ref(true)
+  const sortBy = ref(prefs.sftpSortBy) // 'name' | 'size' | 'time'
+  const sortAsc = ref(prefs.sftpSortAsc)
+  let dirLoadToken = 0
+
+  watch([sortBy, sortAsc], ([by, asc]) => {
+    saveSshClientPrefs({ sftpSortBy: by, sftpSortAsc: asc })
+  })
 
   // 文件就地编辑模态框状态
   const editorModal = ref({
@@ -19,6 +34,7 @@ export function useSFTP({ showToast }) {
     filename: '',
     content: '',
     isBinary: false,
+    truncated: false,
     saving: false,
   })
 
@@ -108,6 +124,7 @@ export function useSFTP({ showToast }) {
   // 加载指定远程目录
   async function loadDir(sessionId, path = '') {
     if (!sessionId) return
+    const token = ++dirLoadToken
     loading.value = true
     try {
       const res = await RunTool(
@@ -118,6 +135,7 @@ export function useSFTP({ showToast }) {
           path: path || currentPath.value || '.',
         })
       )
+      if (token !== dirLoadToken) return
       let data = res
       if (typeof res === 'string') {
         try {
@@ -127,9 +145,12 @@ export function useSFTP({ showToast }) {
       currentPath.value = data?.currentPath || '/'
       files.value = data?.entries || []
     } catch (err) {
+      if (token !== dirLoadToken) return
       showToast?.(`读取目录失败: ${err?.message || err}`, 'error')
     } finally {
-      loading.value = false
+      if (token === dirLoadToken) {
+        loading.value = false
+      }
     }
   }
 
@@ -165,6 +186,7 @@ export function useSFTP({ showToast }) {
       filename: filename || filePath.split('/').pop(),
       content: '正在加载内容...',
       isBinary: false,
+      truncated: false,
       saving: false,
     }
 
@@ -184,12 +206,16 @@ export function useSFTP({ showToast }) {
           data = JSON.parse(res)
         } catch {}
       }
+      editorModal.value.truncated = Boolean(data?.truncated)
       if (data?.isBinary) {
         editorModal.value.isBinary = true
         editorModal.value.content = '[ 二进制文件暂不支持在线文本编辑，请下载到本地查看 ]'
       } else {
         editorModal.value.isBinary = false
         editorModal.value.content = data?.content || ''
+        if (editorModal.value.truncated) {
+          showToast?.('文件超过 3MB 仅预览前段内容，已禁用在线覆盖保存以免截断丢失', 'warn')
+        }
       }
     } catch (err) {
       editorModal.value.content = `加载文件失败: ${err?.message || err}`
@@ -201,6 +227,10 @@ export function useSFTP({ showToast }) {
   async function saveFileEditor() {
     if (editorModal.value.isBinary) {
       showToast?.('二进制文件无法直接保存', 'warn')
+      return
+    }
+    if (editorModal.value.truncated) {
+      showToast?.('该文件因超过 3MB 仅加载了部分内容，不允许直接覆盖保存，请下载编辑后上传', 'warn')
       return
     }
 
@@ -423,7 +453,7 @@ export function useSFTP({ showToast }) {
   // 新建远程目录
   async function createFolder(sessionId, folderName) {
     if (!folderName || !folderName.trim()) return
-    const targetPath = `${currentPath.value.replace(/\/+$/, '')}/${folderName.trim()}`
+    const targetPath = joinRemotePath(currentPath.value, folderName.trim())
     try {
       await RunTool(
         'ssh-client',

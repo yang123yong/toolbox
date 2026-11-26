@@ -42,6 +42,14 @@ func (t *Tool) getSFTPClient(sessionID string) (*sftp.Client, error) {
 	return sftpClient, nil
 }
 
+func normalizeRemotePath(p string) string {
+	cleaned := strings.TrimSpace(strings.ReplaceAll(p, "\\", "/"))
+	if cleaned == "" {
+		return ""
+	}
+	return posixpath.Clean(cleaned)
+}
+
 // sftpList 列出远程路径文件
 func (t *Tool) sftpList(sessionID string, targetPath string) (map[string]any, error) {
 	client, err := t.getSFTPClient(sessionID)
@@ -49,6 +57,7 @@ func (t *Tool) sftpList(sessionID string, targetPath string) (map[string]any, er
 		return nil, err
 	}
 
+	targetPath = normalizeRemotePath(targetPath)
 	if targetPath == "" || targetPath == "~" {
 		targetPath = "."
 	}
@@ -67,7 +76,7 @@ func (t *Tool) sftpList(sessionID string, targetPath string) (map[string]any, er
 	entries := make([]FileEntry, 0, len(rawEntries))
 	for _, f := range rawEntries {
 		name := f.Name()
-		entryPath := filepath.ToSlash(filepath.Join(realPath, name))
+		entryPath := posixpath.Join(realPath, name)
 		isSymlink := (f.Mode() & os.ModeSymlink) != 0
 
 		entries = append(entries, FileEntry{
@@ -78,7 +87,7 @@ func (t *Tool) sftpList(sessionID string, targetPath string) (map[string]any, er
 			IsDir:     f.IsDir(),
 			IsSymlink: isSymlink,
 			ModTime:   f.ModTime().Format("2006-01-02 15:04:05"),
-			Ext:       stringsToLower(filepath.Ext(name)),
+			Ext:       stringsToLower(posixpath.Ext(name)),
 			Readable:  true,
 		})
 	}
@@ -96,11 +105,16 @@ func (t *Tool) sftpRead(sessionID string, path string, maxBytes int64) (map[stri
 		return nil, err
 	}
 
+	cleanPath := normalizeRemotePath(path)
+	if cleanPath == "" {
+		return nil, errors.New("文件路径不能为空")
+	}
+
 	if maxBytes <= 0 {
 		maxBytes = 2 * 1024 * 1024 // 默认最大 2MB 预览
 	}
 
-	stat, err := client.Stat(path)
+	stat, err := client.Stat(cleanPath)
 	if err != nil {
 		return nil, fmt.Errorf("获取文件属性失败: %w", err)
 	}
@@ -109,19 +123,22 @@ func (t *Tool) sftpRead(sessionID string, path string, maxBytes int64) (map[stri
 		return nil, errors.New("目标是目录而非文件")
 	}
 
-	file, err := client.Open(path)
+	file, err := client.Open(cleanPath)
 	if err != nil {
 		return nil, fmt.Errorf("打开远程文件失败: %w", err)
 	}
 	defer file.Close()
 
-	buf := make([]byte, maxBytes)
-	n, err := file.Read(buf)
-	if err != nil && err != io.EOF {
+	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
+	if err != nil {
 		return nil, fmt.Errorf("读取文件内容失败: %w", err)
 	}
 
-	data := buf[:n]
+	truncated := int64(len(data)) > maxBytes || stat.Size() > maxBytes
+	if int64(len(data)) > maxBytes {
+		data = data[:maxBytes]
+	}
+
 	isBinary := isBinaryData(data)
 	var content string
 	if isBinary {
@@ -131,11 +148,11 @@ func (t *Tool) sftpRead(sessionID string, path string, maxBytes int64) (map[stri
 	}
 
 	return map[string]any{
-		"path":      path,
+		"path":      cleanPath,
 		"size":      stat.Size(),
 		"isBinary":  isBinary,
 		"content":   content,
-		"truncated": stat.Size() > int64(n),
+		"truncated": truncated,
 	}, nil
 }
 
@@ -229,7 +246,13 @@ func (t *Tool) sftpRename(sessionID string, oldPath, newPath string) (map[string
 		return nil, err
 	}
 
-	if err := client.Rename(oldPath, newPath); err != nil {
+	cleanOld := normalizeRemotePath(oldPath)
+	cleanNew := normalizeRemotePath(newPath)
+	if cleanOld == "" || cleanNew == "" {
+		return nil, errors.New("原路径与新路径均不能为空")
+	}
+
+	if err := client.Rename(cleanOld, cleanNew); err != nil {
 		return nil, fmt.Errorf("重命名失败: %w", err)
 	}
 
@@ -243,7 +266,12 @@ func (t *Tool) sftpDownload(sessionID string, path string) (map[string]any, erro
 		return nil, err
 	}
 
-	file, err := client.Open(path)
+	cleanPath := normalizeRemotePath(path)
+	if cleanPath == "" {
+		return nil, errors.New("文件路径不能为空")
+	}
+
+	file, err := client.Open(cleanPath)
 	if err != nil {
 		return nil, fmt.Errorf("打开远程文件失败: %w", err)
 	}

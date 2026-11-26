@@ -1,23 +1,31 @@
-import { writeStorage } from '../../../utils/storage.js'
 // useSSHMonitor.js: Linux 服务器实时性能监控数据采集与轮询状态管理
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
+import { loadSshClientPrefs, saveSshClientPrefs } from '../utils/sshClientPrefs.js'
 
 export function useSSHMonitor({ showToast }) {
+  const prefs = loadSshClientPrefs()
+
   // 监控面板展开状态 (本地持久化记忆)
-  const isDrawerOpen = ref(
-    localStorage.getItem('toolbox.ssh.monitor_drawer_open') === 'true'
-  )
+  const isDrawerOpen = ref(prefs.monitorDrawerOpen)
 
   const loading = ref(false)
   const error = ref('')
   const monitorData = ref(null)
 
   // 当前选中的网卡名称 ('all' | 'eth0' | 'lo' 等)
-  const selectedIface = ref('all')
+  const selectedIface = ref(prefs.monitorSelectedIface)
 
   // 进程列表排序依据 ('cpu' | 'mem')
-  const processSortBy = ref('cpu')
+  const processSortBy = ref(prefs.monitorProcessSortBy)
+
+  watch([isDrawerOpen, selectedIface, processSortBy], ([open, iface, sort]) => {
+    saveSshClientPrefs({
+      monitorDrawerOpen: open,
+      monitorSelectedIface: iface,
+      monitorProcessSortBy: sort,
+    })
+  })
 
   // 系统硬件详情模态框可见性
   const isSysInfoModalOpen = ref(false)
@@ -30,6 +38,7 @@ export function useSSHMonitor({ showToast }) {
 
   // 轮询定时器句柄与请求防并发锁
   let pollTimer = null
+  let pollToken = 0
   let currentPollingSessionId = ''
   let isFetching = false
   let consecutiveFailures = 0
@@ -37,15 +46,11 @@ export function useSSHMonitor({ showToast }) {
   // 切换监控抽屉展开/折叠
   function toggleDrawer() {
     isDrawerOpen.value = !isDrawerOpen.value
-    try {
-      writeStorage('ssh-client', 'toolbox.ssh.monitor_drawer_open', String(isDrawerOpen.value))
-    } catch {}
   }
 
-  // 手动拉取一次指标数据 (带防重入锁与通道防爆锁)
-  async function fetchMonitorData(sessionId) {
+  // 手动拉取一次指标数据 (带防重入锁与 Token 防过期污染)
+  async function fetchMonitorData(sessionId, expectedToken = pollToken) {
     if (!sessionId) return
-    // 若当前会话已有采集请求处于等待或执行阶段，跳过本次触发，严防请求堆叠阻塞 SSH 会话
     if (isFetching) {
       return
     }
@@ -60,6 +65,15 @@ export function useSSHMonitor({ showToast }) {
         })
       )
 
+      // 若在异步采集过程中已切换会话、关闭抽屉或停止轮询，丢弃过期结果
+      if (
+        expectedToken !== pollToken ||
+        currentPollingSessionId !== sessionId ||
+        !isDrawerOpen.value
+      ) {
+        return
+      }
+
       const data = typeof respStr === 'string' ? JSON.parse(respStr) : respStr
       monitorData.value = data
       error.value = ''
@@ -72,6 +86,9 @@ export function useSSHMonitor({ showToast }) {
       // 更新选中网卡的收发速率并入队
       updateTrafficSample(data)
     } catch (err) {
+      if (expectedToken !== pollToken || currentPollingSessionId !== sessionId) {
+        return
+      }
       const errMsg = (err?.message || String(err)).replace(/^错误:\s*/, '')
       // 如果只是防重入跳过提示，不污染主错误显示
       if (errMsg.includes('仍在进行中') || errMsg.includes('已自动跳过')) {
@@ -122,26 +139,30 @@ export function useSSHMonitor({ showToast }) {
     trafficHistory.value = next
   }
 
-  // 启动轮询
+  // 启动轮询（串行 setTimeout 防重入重叠）
   function startPolling(sessionId) {
     stopPolling()
     if (!sessionId || !isDrawerOpen.value) return
 
+    const token = ++pollToken
     currentPollingSessionId = sessionId
     loading.value = !monitorData.value
-    fetchMonitorData(sessionId)
 
-    pollTimer = setInterval(() => {
-      if (currentPollingSessionId && isDrawerOpen.value) {
-        fetchMonitorData(currentPollingSessionId)
-      }
-    }, 2000)
+    const runCycle = async () => {
+      if (token !== pollToken || currentPollingSessionId !== sessionId || !isDrawerOpen.value) return
+      await fetchMonitorData(sessionId, token)
+      if (token !== pollToken || currentPollingSessionId !== sessionId || !isDrawerOpen.value) return
+      pollTimer = setTimeout(runCycle, 2000)
+    }
+
+    runCycle()
   }
 
   // 停止轮询
   function stopPolling() {
+    pollToken++
     if (pollTimer) {
-      clearInterval(pollTimer)
+      clearTimeout(pollTimer)
       pollTimer = null
     }
     currentPollingSessionId = ''

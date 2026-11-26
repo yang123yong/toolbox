@@ -1,7 +1,8 @@
 import { readProfiles, saveProfiles } from '../../../utils/secureProfiles.js'
 import { useToast } from '../../../composables/useToast.js'
+import { loadSshClientPrefs, saveSshClientPrefs } from '../utils/sshClientPrefs.js'
 // useSSHHosts.js: 本地保存与管理 SSH 远程主机凭据
-import { computed, ref, onScopeDispose, getCurrentScope } from 'vue'
+import { computed, ref, watch, onScopeDispose, getCurrentScope } from 'vue'
 
 const STORAGE_KEY = 'toolbox.ssh.hosts_v1'
 
@@ -23,10 +24,14 @@ const DEFAULT_HOSTS = [
 ]
 
 export function useSSHHosts() {
+  const prefs = loadSshClientPrefs()
   const hosts = ref([])
   const selectedHostId = ref('')
   const searchQuery = ref('')
-  const selectedGroup = ref('all')
+  const selectedGroup = ref(prefs.selectedGroup)
+  watch(selectedGroup, (group) => {
+    saveSshClientPrefs({ selectedGroup: group })
+  })
   let loaded = false
   async function loadHosts() {
     try {
@@ -79,6 +84,15 @@ export function useSSHHosts() {
   })
 
   async function saveHost(form) {
+    const trimmedHost = typeof form.host === 'string' ? form.host.trim() : ''
+    if (!trimmedHost) {
+      throw new Error('主机地址不能为空')
+    }
+    const rawPort = form.port === undefined || form.port === null || form.port === '' ? 22 : Number(form.port)
+    if (!Number.isInteger(rawPort) || rawPort < 1 || rawPort > 65535) {
+      throw new Error('端口号必须为 1-65535 之间的整数')
+    }
+
     const now = Date.now()
     if (form.id) {
       const idx = hosts.value.findIndex((h) => h.id === form.id)
@@ -87,7 +101,8 @@ export function useSSHHosts() {
         candidate[idx] = {
           ...hosts.value[idx],
           ...form,
-          port: Number(form.port) || 22,
+          host: trimmedHost,
+          port: rawPort,
           group: form.group ? form.group.trim() : '未分组',
         }
         await persist(candidate)
@@ -98,8 +113,9 @@ export function useSSHHosts() {
 
     const newHost = {
       ...form,
+      host: trimmedHost,
       id: `host_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      port: Number(form.port) || 22,
+      port: rawPort,
       group: form.group ? form.group.trim() : '未分组',
       createdAt: now,
       lastConnectedAt: null,
@@ -120,7 +136,7 @@ export function useSSHHosts() {
     }
   }
 
-  function duplicateHost(id) {
+  async function duplicateHost(id) {
     const target = hosts.value.find((h) => h.id === id)
     if (!target) return
     const duplicated = {
@@ -130,9 +146,15 @@ export function useSSHHosts() {
       createdAt: Date.now(),
       lastConnectedAt: null,
     }
-    hosts.value.unshift(duplicated)
-    selectedHostId.value = duplicated.id
-    persist().catch(() => {})
+    const candidate = [duplicated, ...hosts.value]
+    try {
+      await persist(candidate)
+      hosts.value = candidate
+      selectedHostId.value = duplicated.id
+      useToast().showToast(`已复制主机「${target.name}」`, 'success')
+    } catch (err) {
+      useToast().showToast(`复制主机失败: ${err?.message || err}`, 'error')
+    }
   }
 
   function updateLastConnected(id) {

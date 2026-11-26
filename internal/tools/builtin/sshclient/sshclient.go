@@ -105,10 +105,10 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return t.sftpUpload(p.SessionID, p.Path, p.Content, p.IsBase64)
 
 	case ActionSFTPUploadDir:
-		return t.sftpUploadDir(t.ctx, p.SessionID, p.Path)
+		return t.sftpUploadDir(ctx, p.SessionID, p.Path)
 
 	case ActionSFTPUploadFiles:
-		return t.sftpUploadFiles(t.ctx, p.SessionID, p.Path)
+		return t.sftpUploadFiles(ctx, p.SessionID, p.Path)
 
 	case ActionSFTPCancelUpload:
 		return t.sftpCancelUpload(p.SessionID)

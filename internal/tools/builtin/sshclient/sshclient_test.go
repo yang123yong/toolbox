@@ -74,3 +74,42 @@ func TestToolConfirmHostKey(t *testing.T) {
 		t.Error("expected value sent to channel")
 	}
 }
+
+func TestBuildSSHClientConfigAndRemotePath(t *testing.T) {
+	tool := New()
+
+	// 空主机必须拒绝
+	if _, err := tool.buildSSHClientConfig(&RequestPayload{Host: "   ", Port: 22}); err == nil {
+		t.Error("expected error for empty host")
+	}
+
+	// 非法端口必须拒绝
+	for _, port := range []int{-1, 65536} {
+		if _, err := tool.buildSSHClientConfig(&RequestPayload{Host: "127.0.0.1", Port: port}); err == nil {
+			t.Errorf("expected error for invalid port %d", port)
+		}
+	}
+
+	// 端口 0 自动回退 22，空用户名回退 root
+	req := &RequestPayload{Host: " 127.0.0.1 ", Port: 0, Password: "secret"}
+	cfg, err := tool.buildSSHClientConfig(req)
+	if err != nil {
+		t.Fatalf("buildSSHClientConfig valid failed: %v", err)
+	}
+	if req.Port != 22 || req.Host != "127.0.0.1" || cfg.User != "root" {
+		t.Fatalf("unexpected normalized config: host=%q port=%d user=%q", req.Host, req.Port, cfg.User)
+	}
+
+	// 空私钥拒绝
+	if _, err := tool.buildSSHClientConfig(&RequestPayload{Host: "127.0.0.1", Port: 22, AuthType: "key"}); err == nil {
+		t.Error("expected error for empty privateKey")
+	}
+
+	// POSIX 路径规范化验证
+	if got := normalizeRemotePath(` \var\log\syslog `); got != "/var/log/syslog" {
+		t.Fatalf("normalizeRemotePath got %q, want /var/log/syslog", got)
+	}
+	if got := normalizeRemotePath("   "); got != "" {
+		t.Fatalf("normalizeRemotePath blank got %q, want empty", got)
+	}
+}
