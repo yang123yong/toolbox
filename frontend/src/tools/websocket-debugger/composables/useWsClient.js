@@ -1,10 +1,10 @@
 // useWsClient.js: WebSocket 客户端连接配置、收发调度与快捷预设
-import { onUnmounted, reactive, ref, watch } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useToast } from '@/composables/useToast.js'
 import { loadWebSocketDebuggerPrefs, saveWebSocketDebuggerPrefs } from '../utils/websocketDebuggerPrefs.js'
 import { parseWsHexInput, validateWsUrl } from '../utils/wsHelpers.js'
 
-export function useWsClient({ run, runner, onAfterAction }) {
+export function useWsClient({ run, silentRun, runner, subMode, onAfterAction }) {
   const { showToast } = useToast()
   const prefs = loadWebSocketDebuggerPrefs()
 
@@ -42,6 +42,22 @@ export function useWsClient({ run, runner, onAfterAction }) {
   const isConnecting = ref(false)
   const isSending = ref(false)
   let saveDataTimer = null
+  let isUnmounted = false
+
+  function cleanupOnClose() {
+    if (subMode?.value === 'server') return
+    if ((client.connected || isConnecting.value) && typeof silentRun === 'function') {
+      client.connected = false
+      isConnecting.value = false
+      silentRun({ action: 'client_disconnect' }).catch(() => {})
+    }
+  }
+
+  onMounted(() => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
+  })
 
   watch(
     config,
@@ -81,11 +97,16 @@ export function useWsClient({ run, runner, onAfterAction }) {
   )
 
   onUnmounted(() => {
+    isUnmounted = true
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
     if (saveDataTimer) {
       clearTimeout(saveDataTimer)
       saveDataTimer = null
       saveWebSocketDebuggerPrefs({ clientSend: { data: sendState.data } })
     }
+    cleanupOnClose()
   })
 
   // 常用 WebSocket 测试预设
@@ -159,6 +180,13 @@ export function useWsClient({ run, runner, onAfterAction }) {
         heartbeatText: config.heartbeatText || 'ping',
         autoReconnect: config.autoReconnect,
       }, 'WebSocket 连接成功')
+
+      if (isUnmounted) {
+        if (res && typeof silentRun === 'function') {
+          silentRun({ action: 'client_disconnect' }).catch(() => {})
+        }
+        return false
+      }
 
       if (!res) {
         const msg = runner?.error || 'WebSocket 连接失败'

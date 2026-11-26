@@ -42,6 +42,7 @@ func (t *Tool) connectClient(p Payload) (OverallStatus, error) {
 	t.closeClientLocked()
 	t.clientManualClose = false
 	t.clientLastConfig = p
+	myConnectSeq := t.clientConnectSeq.Add(1)
 	t.mu.Unlock()
 
 	// 构造拨号器
@@ -86,6 +87,12 @@ func (t *Tool) connectClient(p Payload) (OverallStatus, error) {
 
 	stopChan := make(chan struct{})
 	t.mu.Lock()
+	// 若拨号阻塞期间用户主动断开或发起更新连接，立即销毁新建连接防止残留
+	if t.clientConnectSeq.Load() != myConnectSeq || t.clientManualClose {
+		t.mu.Unlock()
+		_ = conn.Close()
+		return t.getOverallStatus(), fmt.Errorf("连接已被取消")
+	}
 	t.closeClientLocked()
 	t.clientConn = conn
 	t.clientConnected = true
@@ -117,22 +124,27 @@ func (t *Tool) connectClient(p Payload) (OverallStatus, error) {
 
 // disconnectClient 断开 WebSocket 客户端
 func (t *Tool) disconnectClient() (OverallStatus, error) {
+	t.clientConnectSeq.Add(1)
+
 	t.mu.Lock()
 	t.clientManualClose = true
 	conn := t.clientConn
 	stopChan := t.clientStopChan
+	hadActive := conn != nil || t.clientConnected
 	t.clientStopChan = nil
 	t.clientConn = nil
 	t.clientConnected = false
 	if stopChan != nil {
 		close(stopChan)
 	}
-	t.appendLogLocked(LogMsg{
-		Mode:      "client",
-		Direction: DirSys,
-		Type:      TypeMsgClose,
-		Data:      "客户端连接已手动关闭",
-	})
+	if hadActive {
+		t.appendLogLocked(LogMsg{
+			Mode:      "client",
+			Direction: DirSys,
+			Type:      TypeMsgClose,
+			Data:      "客户端连接已手动关闭",
+		})
+	}
 	t.mu.Unlock()
 
 	if conn != nil {
@@ -398,6 +410,7 @@ func (t *Tool) clientHeartbeatPump(conn *websocket.Conn, stopChan chan struct{},
 
 // clientAutoReconnect 异常断开自动重连
 func (t *Tool) clientAutoReconnect(cfg Payload) {
+	mySeq := t.clientConnectSeq.Load()
 	delays := []time.Duration{1 * time.Second, 2 * time.Second, 3 * time.Second, 5 * time.Second, 5 * time.Second}
 	for i, delay := range delays {
 		t.mu.RLock()
@@ -405,11 +418,19 @@ func (t *Tool) clientAutoReconnect(cfg Payload) {
 		connected := t.clientConnected
 		t.mu.RUnlock()
 
-		if manual || connected {
+		if manual || connected || t.clientConnectSeq.Load() != mySeq {
 			return
 		}
 
 		time.Sleep(delay)
+
+		t.mu.RLock()
+		manual = t.clientManualClose
+		connected = t.clientConnected
+		t.mu.RUnlock()
+		if manual || connected || t.clientConnectSeq.Load() != mySeq {
+			return
+		}
 
 		t.mu.Lock()
 		t.appendLogLocked(LogMsg{
@@ -423,6 +444,14 @@ func (t *Tool) clientAutoReconnect(cfg Payload) {
 		if _, err := t.connectClient(cfg); err == nil {
 			return
 		}
+		mySeq = t.clientConnectSeq.Load()
+	}
+
+	t.mu.RLock()
+	manual := t.clientManualClose
+	t.mu.RUnlock()
+	if manual {
+		return
 	}
 
 	t.mu.Lock()

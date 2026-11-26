@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"testing"
 	"time"
 )
@@ -194,4 +195,49 @@ func TestWebSocketDebugger_ValidationAndHex(t *testing.T) {
 			t.Fatalf("round %d client order unstable: %+v", i, st.Clients)
 		}
 	}
+}
+
+func TestWebSocketDebugger_CloseCleanupAndRestart(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc free port failed: %v", err)
+	}
+	portNum := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+
+	// 先启动服务端并连入内置客户端，再验证 Close() 可同时断开双方并支持同端口立刻重启
+	startPayload, _ := json.Marshal(Payload{Action: ActionServerStart, Host: "127.0.0.1", Port: portNum, Path: "/ws"})
+	resStart, err := tool.Run(ctx, string(startPayload))
+	if err != nil {
+		t.Fatalf("start server failed: %v", err)
+	}
+	addr := resStart.(OverallStatus).Server.ListenAddr
+
+	connPayload, _ := json.Marshal(Payload{
+		Action:        ActionClientConnect,
+		URL:           fmt.Sprintf("ws://%s/ws", addr),
+		HeartbeatType: "none",
+		AutoReconnect: true,
+	})
+	if _, err := tool.Run(ctx, string(connPayload)); err != nil {
+		t.Fatalf("connect client failed: %v", err)
+	}
+
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close() failed: %v", err)
+	}
+	st := tool.getOverallStatus()
+	if st.Client.Connected || st.Server.Running {
+		t.Fatalf("expected client and server closed after Close(): client=%v server=%v", st.Client.Connected, st.Server.Running)
+	}
+
+	// 验证端口已释放，可立即同端口重启
+	reStartPayload, _ := json.Marshal(Payload{Action: ActionServerStart, Host: "127.0.0.1", Port: portNum, Path: "/ws"})
+	if _, err := tool.Run(ctx, string(reStartPayload)); err != nil {
+		t.Fatalf("restart on same port %d failed after Close(): %v", portNum, err)
+	}
+	_ = tool.Close()
 }

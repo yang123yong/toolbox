@@ -42,6 +42,9 @@ func (c *internalServerClient) closeWithNotice(reason string) {
 
 // startServer 启动本地 WebSocket Mock 服务
 func (t *Tool) startServer(host string, port int, path string) (OverallStatus, error) {
+	t.serverLifecycleMu.Lock()
+	defer t.serverLifecycleMu.Unlock()
+
 	host = strings.TrimSpace(host)
 	if host == "" {
 		host = "0.0.0.0"
@@ -129,6 +132,9 @@ func (t *Tool) startServer(host string, port int, path string) (OverallStatus, e
 
 // stopServer 停止 WebSocket 服务端
 func (t *Tool) stopServer() (OverallStatus, error) {
+	t.serverLifecycleMu.Lock()
+	defer t.serverLifecycleMu.Unlock()
+
 	t.mu.Lock()
 	if !t.serverRunning {
 		t.mu.Unlock()

@@ -98,14 +98,18 @@ const logsMgr = useWsLogs({
 // 2. 初始化客户端控制器
 const clientMgr = useWsClient({
   run,
+  silentRun,
   runner,
+  subMode,
   onAfterAction: (res) => statusMgr.applyStatus(res),
 })
 
 // 3. 初始化服务端控制器
 const serverMgr = useWsServer({
   run,
+  silentRun,
   runner,
+  subMode,
   onAfterAction: (res) => statusMgr.applyStatus(res),
 })
 

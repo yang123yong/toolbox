@@ -20,8 +20,9 @@ import (
 
 // Tool 实现 tools.Tool 接口
 type Tool struct {
-	mu            sync.RWMutex
-	clientWriteMu sync.Mutex
+	mu                sync.RWMutex
+	clientWriteMu     sync.Mutex
+	serverLifecycleMu sync.Mutex // 串行化服务端 start/stop，避免停止过程中重启引发竞态
 
 	// 客户端相关
 	clientConn         *websocket.Conn
@@ -37,6 +38,7 @@ type Tool struct {
 	clientTxCount      int64
 	clientStopChan     chan struct{}
 	clientManualClose  bool
+	clientConnectSeq   atomic.Int64
 	clientLastConfig   Payload
 
 	// 服务端相关
@@ -66,6 +68,13 @@ func New() *Tool {
 		logs:          make([]LogMsg, 0, 500),
 		maxLogs:       500,
 	}
+}
+
+// Close 在应用或独立窗口退出时优雅断开 WebSocket 客户端并停止 Mock 服务端。
+func (t *Tool) Close() error {
+	_, _ = t.disconnectClient()
+	_, err := t.stopServer()
+	return err
 }
 
 // Info 返回工具元信息

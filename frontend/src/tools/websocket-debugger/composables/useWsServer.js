@@ -1,10 +1,10 @@
 // useWsServer.js: WebSocket Mock 服务端控制、客户端连接池管理与广播调度
-import { onUnmounted, reactive, ref, watch } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useToast } from '@/composables/useToast.js'
 import { loadWebSocketDebuggerPrefs, saveWebSocketDebuggerPrefs } from '../utils/websocketDebuggerPrefs.js'
 import { parseWsHexInput, validateWsPort } from '../utils/wsHelpers.js'
 
-export function useWsServer({ run, runner, onAfterAction }) {
+export function useWsServer({ run, silentRun, runner, subMode, onAfterAction }) {
   const { showToast } = useToast()
   const prefs = loadWebSocketDebuggerPrefs()
 
@@ -37,6 +37,22 @@ export function useWsServer({ run, runner, onAfterAction }) {
   const isStarting = ref(false)
   const isSending = ref(false)
   let saveDataTimer = null
+  let isUnmounted = false
+
+  function cleanupOnClose() {
+    if (subMode?.value === 'client') return
+    if ((server.running || isStarting.value) && typeof silentRun === 'function') {
+      server.running = false
+      isStarting.value = false
+      silentRun({ action: 'server_stop' }).catch(() => {})
+    }
+  }
+
+  onMounted(() => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
+  })
 
   watch(
     () => [config.host, config.port, config.path],
@@ -64,11 +80,16 @@ export function useWsServer({ run, runner, onAfterAction }) {
   )
 
   onUnmounted(() => {
+    isUnmounted = true
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
     if (saveDataTimer) {
       clearTimeout(saveDataTimer)
       saveDataTimer = null
       saveWebSocketDebuggerPrefs({ serverSend: { data: sendState.data } })
     }
+    cleanupOnClose()
   })
 
   // 格式化 JSON
@@ -110,6 +131,12 @@ export function useWsServer({ run, runner, onAfterAction }) {
         port: portCheck.port,
         path: config.path.trim() || '/ws',
       }, 'Mock 服务端启动成功')
+      if (isUnmounted) {
+        if (res && typeof silentRun === 'function') {
+          silentRun({ action: 'server_stop' }).catch(() => {})
+        }
+        return false
+      }
       if (!res) {
         const msg = runner?.error || '启动服务端失败'
         server.lastError = msg
