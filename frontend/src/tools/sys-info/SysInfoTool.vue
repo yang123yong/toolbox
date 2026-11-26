@@ -1,6 +1,7 @@
 <!-- 系统硬件、运行状态与网卡磁盘信息查看工具主入口 -->
 <script setup>
 import ToolLayout from '@/components/ToolLayout.vue'
+import IconBase from '@/components/IconBase.vue'
 import { useSysInfo } from './composables/useSysInfo.js'
 import SysInfoToolbar from './components/SysInfoToolbar.vue'
 import MetricsOverview from './components/MetricsOverview.vue'
@@ -22,9 +23,13 @@ const {
   runner,
   sysData,
   activeTab,
+  autoRefresh,
+  errorMsg,
   fetchSysInfo,
   getMemoryStatusColor,
   copyReport,
+  copyJson,
+  copyFieldValue,
 } = useSysInfo()
 </script>
 
@@ -43,8 +48,10 @@ const {
         :runner="runner"
         :sys-data="sysData"
         v-model:active-tab="activeTab"
+        v-model:auto-refresh="autoRefresh"
         @refresh="fetchSysInfo"
         @copy-report="copyReport"
+        @copy-json="copyJson"
       />
     </template>
 
@@ -52,6 +59,12 @@ const {
       <div v-if="!sysData && runner.running" class="loading-state">
         <div class="spinner"></div>
         <span>正在读取本地硬件及系统配置...</span>
+      </div>
+
+      <div v-else-if="!sysData && errorMsg" class="sys-error-state">
+        <IconBase name="alert-circle" :size="24" />
+        <span>{{ errorMsg }}</span>
+        <button class="btn-refresh" type="button" @click="fetchSysInfo()">重新采集</button>
       </div>
 
       <template v-else-if="sysData">
@@ -65,6 +78,7 @@ const {
         <HardwareSection
           v-if="activeTab === 'overview'"
           :sys-data="sysData"
+          @copy-value="copyFieldValue"
         />
 
         <!-- TAB 2: 磁盘存储 -->
@@ -78,6 +92,7 @@ const {
         <NetworkSection
           v-else-if="activeTab === 'net'"
           :net-ifs="sysData.netIfs"
+          @copy-value="copyFieldValue"
         />
       </template>
     </div>

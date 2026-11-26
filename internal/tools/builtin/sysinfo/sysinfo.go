@@ -15,6 +15,8 @@ import (
 	"net"
 	"os"
 	"runtime"
+	"sort"
+	"strings"
 	"time"
 
 	"toolbox/internal/tools"
@@ -90,6 +92,8 @@ type MemoryData struct {
 
 type DiskData struct {
 	Drive       string  `json:"drive"`
+	Label       string  `json:"label,omitempty"`
+	DriveType   string  `json:"driveType,omitempty"`
 	TotalBytes  uint64  `json:"totalBytes"`
 	FreeBytes   uint64  `json:"freeBytes"`
 	UsedBytes   uint64  `json:"usedBytes"`
@@ -105,6 +109,7 @@ type NetIfData struct {
 	IPv4   []string `json:"ipv4"`
 	IPv6   []string `json:"ipv6"`
 	Status string   `json:"status"`
+	IsUp   bool     `json:"isUp"`
 }
 
 type EnvData struct {
@@ -114,9 +119,15 @@ type EnvData struct {
 }
 
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
+	_ = ctx
 	var p Payload
-	if payload != "" {
-		_ = json.Unmarshal([]byte(payload), &p)
+	if strings.TrimSpace(payload) != "" {
+		if err := json.Unmarshal([]byte(payload), &p); err != nil {
+			return nil, fmt.Errorf("参数格式错误: %w", err)
+		}
+	}
+	if p.Action != "" && p.Action != ActionGetSysInfo {
+		return nil, fmt.Errorf("不支持的操作: %s", p.Action)
 	}
 
 	return collectSystemInfo()
@@ -197,13 +208,20 @@ func getNetIfsData() []NetIfData {
 		if len(v4s) > 0 || len(v6s) > 0 {
 			list = append(list, NetIfData{
 				Name:   iface.Name,
-				MAC:    iface.HardwareAddr.String(),
+				MAC:    strings.ToUpper(iface.HardwareAddr.String()),
 				IPv4:   v4s,
 				IPv6:   v6s,
 				Status: iface.Flags.String(),
+				IsUp:   iface.Flags&net.FlagUp != 0,
 			})
 		}
 	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].IsUp != list[j].IsUp {
+			return list[i].IsUp
+		}
+		return list[i].Name < list[j].Name
+	})
 	return list
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -18,7 +19,18 @@ var (
 	procGlobalMemoryStatusEx    = modkernel32.NewProc("GlobalMemoryStatusEx")
 	procGetLogicalDriveStringsW = modkernel32.NewProc("GetLogicalDriveStringsW")
 	procGetDiskFreeSpaceExW     = modkernel32.NewProc("GetDiskFreeSpaceExW")
+	procGetDriveTypeW           = modkernel32.NewProc("GetDriveTypeW")
 	procGetTickCount64          = modkernel32.NewProc("GetTickCount64")
+)
+
+const (
+	driveUnknown   = 0
+	driveNoRootDir = 1
+	driveRemovable = 2
+	driveFixed     = 3
+	driveRemote    = 4
+	driveCDROM     = 5
+	driveRamDisk   = 6
 )
 
 type MEMORYSTATUSEX struct {
@@ -33,6 +45,14 @@ type MEMORYSTATUSEX struct {
 	ullAvailExtendedVirtual uint64
 }
 
+func normalizeWindowsProductName(prodName, buildStr string) string {
+	buildNum, err := strconv.Atoi(strings.TrimSpace(buildStr))
+	if err == nil && buildNum >= 22000 && strings.Contains(prodName, "Windows 10") {
+		return strings.Replace(prodName, "Windows 10", "Windows 11", 1)
+	}
+	return prodName
+}
+
 func getOSCaption() string {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, registry.QUERY_VALUE)
 	if err == nil {
@@ -40,6 +60,7 @@ func getOSCaption() string {
 		prodName, _, _ := k.GetStringValue("ProductName")
 		displayVer, _, _ := k.GetStringValue("DisplayVersion")
 		build, _, _ := k.GetStringValue("CurrentBuild")
+		prodName = normalizeWindowsProductName(prodName, build)
 		if prodName != "" {
 			if displayVer != "" {
 				return fmt.Sprintf("%s (%s Build %s)", prodName, displayVer, build)
@@ -72,7 +93,10 @@ func getMemoryData() MemoryData {
 
 	total := ms.ullTotalPhys
 	avail := ms.ullAvailPhys
-	used := total - avail
+	var used uint64
+	if total >= avail {
+		used = total - avail
+	}
 	var pct float64
 	if total > 0 {
 		pct = math.Round(float64(used)/float64(total)*1000) / 10
@@ -87,6 +111,19 @@ func getMemoryData() MemoryData {
 		TotalMB:     total / mb,
 		UsedMB:      used / mb,
 		AvailMB:     avail / mb,
+	}
+}
+
+func driveTypeLabel(dt uint32) string {
+	switch dt {
+	case driveFixed:
+		return "本地固定磁盘"
+	case driveRemovable:
+		return "可移动磁盘"
+	case driveRamDisk:
+		return "RAM 磁盘"
+	default:
+		return "本地磁盘"
 	}
 }
 
@@ -118,6 +155,10 @@ func getDisksData() []DiskData {
 		if err != nil {
 			continue
 		}
+		dt, _, _ := procGetDriveTypeW.Call(uintptr(unsafe.Pointer(dPtr)))
+		if uint32(dt) == driveCDROM || uint32(dt) == driveRemote || uint32(dt) == driveUnknown || uint32(dt) == driveNoRootDir {
+			continue
+		}
 		res, _, _ := procGetDiskFreeSpaceExW.Call(
 			uintptr(unsafe.Pointer(dPtr)),
 			uintptr(unsafe.Pointer(&freeBytes)),
@@ -125,10 +166,14 @@ func getDisksData() []DiskData {
 			uintptr(unsafe.Pointer(&totalFreeBytes)),
 		)
 		if res != 0 && totalBytes > 0 {
-			used := totalBytes - freeBytes
+			var used uint64
+			if totalBytes >= freeBytes {
+				used = totalBytes - freeBytes
+			}
 			pct := math.Round(float64(used)/float64(totalBytes)*1000) / 10
 			list = append(list, DiskData{
 				Drive:       d,
+				DriveType:   driveTypeLabel(uint32(dt)),
 				TotalBytes:  totalBytes,
 				FreeBytes:   freeBytes,
 				UsedBytes:   used,

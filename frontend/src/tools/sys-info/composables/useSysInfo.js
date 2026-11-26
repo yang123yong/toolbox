@@ -1,36 +1,76 @@
 // 系统信息采集与硬件指标状态管理 Composable
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import {
+  buildSystemTextReport,
+  loadSysInfoPrefs,
+  saveSysInfoPrefs,
+} from '../utils/sysInfoPrefs.js'
 
 export function useSysInfo() {
-  const { state: runner, run } = useToolRunner('sys-info')
+  const { state: runner, run, silentRun } = useToolRunner('sys-info')
   const { copied, copy } = useClipboard()
+  const initialPrefs = loadSysInfoPrefs()
 
   const sysData = ref(null)
-  const activeTab = ref('overview') // 'overview' | 'disks' | 'net'
+  const activeTab = ref(initialPrefs.activeTab) // 'overview' | 'disks' | 'net'
+  const autoRefresh = ref(initialPrefs.autoRefresh)
+  const errorMsg = ref('')
 
-  async function fetchSysInfo() {
-    runner.running = true
-    runner.status = 'running'
-    runner.statusText = '正在采集本地系统硬件与运行信息...'
+  let fetchSeq = 0
+  let refreshTimer = null
+  let unmounted = false
+
+  watch(activeTab, (tab) => {
+    saveSysInfoPrefs({ activeTab: tab })
+  })
+
+  watch(autoRefresh, (enabled) => {
+    saveSysInfoPrefs({ autoRefresh: enabled })
+    syncAutoRefreshTimer()
+  })
+
+  function stopAutoRefreshTimer() {
+    if (refreshTimer) {
+      clearInterval(refreshTimer)
+      refreshTimer = null
+    }
+  }
+
+  function syncAutoRefreshTimer() {
+    stopAutoRefreshTimer()
+    if (autoRefresh.value && !unmounted) {
+      refreshTimer = setInterval(() => {
+        fetchSysInfo({ silent: true })
+      }, 5000)
+    }
+  }
+
+  async function fetchSysInfo({ silent = false } = {}) {
+    const seq = ++fetchSeq
+    if (!silent) {
+      errorMsg.value = ''
+    }
 
     try {
-      const res = await run({ action: 'get-sys-info' })
+      const res = silent
+        ? await silentRun({ action: 'get-sys-info' }, { throwOnError: true })
+        : await run({ action: 'get-sys-info' })
+      if (unmounted || seq !== fetchSeq) return
+
       if (res && res.os) {
         sysData.value = res
-        runner.running = false
-        runner.status = 'ok'
+        errorMsg.value = ''
         runner.statusText = `系统信息已更新 · ${res.timeNow}`
-      } else {
-        runner.running = false
-        runner.status = 'error'
-        runner.statusText = '采集系统信息失败'
+      } else if (!silent) {
+        errorMsg.value = runner.error || '采集系统信息失败'
       }
     } catch (e) {
-      runner.running = false
-      runner.status = 'error'
-      runner.statusText = `采集异常: ${e?.message || e}`
+      if (unmounted || seq !== fetchSeq) return
+      if (!silent) {
+        errorMsg.value = e?.message || String(e)
+      }
     }
   }
 
@@ -42,39 +82,31 @@ export function useSysInfo() {
 
   async function copyReport() {
     if (!sysData.value) return
-    const d = sysData.value
-    const diskLines = d.disks
-      ? d.disks.map(disk => `  - ${disk.drive} 总计 ${disk.totalGB} GB / 已用 ${disk.usedGB} GB (${disk.usedPercent}%)`).join('\n')
-      : '无'
-
-    const netLines = d.netIfs
-      ? d.netIfs.map(ni => `  - ${ni.name}: MAC [${ni.mac}] IPv4 [${ni.ipv4 ? ni.ipv4.join(', ') : '无'}]`).join('\n')
-      : '无'
-
-    const report = `================ 系统报告 ================
-采集时间: ${d.timeNow}
-操作系统: ${d.os.caption} (${d.os.goarch})
-主机名称: ${d.os.hostname}
-登录用户: ${d.os.username}
-开机时间: ${d.os.bootTimeText}
-持续运行: ${d.os.uptimeText}
-
-[ 处理器 & 内存 ]
-CPU 型号: ${d.cpu.model} (${d.cpu.logicalCores} 逻辑核心)
-RAM 内存: ${d.memory.totalMB} MB (已用 ${d.memory.usedMB} MB / ${d.memory.usedPercent}%)
-
-[ 磁盘挂载 ]
-${diskLines}
-
-[ 网络网卡 ]
-${netLines}
-==========================================`
-
+    const report = buildSystemTextReport(sysData.value)
     await copy(report, '系统报告已成功复制到剪贴板！')
   }
 
+  async function copyJson() {
+    if (!sysData.value) return
+    await copy(JSON.stringify(sysData.value, null, 2), '系统 JSON 数据已复制到剪贴板！')
+  }
+
+  async function copyFieldValue(val, label = '内容') {
+    const text = String(val ?? '').trim()
+    if (!text || text === '-') return
+    await copy(text, `已复制 ${label}: ${text}`)
+  }
+
   onMounted(() => {
+    unmounted = false
     fetchSysInfo()
+    syncAutoRefreshTimer()
+  })
+
+  onUnmounted(() => {
+    unmounted = true
+    fetchSeq += 1
+    stopAutoRefreshTimer()
   })
 
   return {
@@ -82,8 +114,12 @@ ${netLines}
     copied,
     sysData,
     activeTab,
+    autoRefresh,
+    errorMsg,
     fetchSysInfo,
     getMemoryStatusColor,
     copyReport,
+    copyJson,
+    copyFieldValue,
   }
 }

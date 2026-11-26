@@ -93,35 +93,74 @@ func getMemoryData() MemoryData {
 	}
 }
 
-func getDisksData() []DiskData {
+func statMountDisk(mountPath, fsType string) (DiskData, bool) {
 	var stat syscall.Statfs_t
-	if err := syscall.Statfs("/", &stat); err != nil {
-		return nil
+	if err := syscall.Statfs(mountPath, &stat); err != nil {
+		return DiskData{}, false
 	}
 
 	bsize := uint64(stat.Bsize)
 	totalBytes := stat.Blocks * bsize
 	freeBytes := stat.Bavail * bsize
 	if totalBytes == 0 {
-		return nil
+		return DiskData{}, false
 	}
 
-	usedBytes := totalBytes - freeBytes
+	var usedBytes uint64
+	if totalBytes >= stat.Bfree*bsize {
+		usedBytes = totalBytes - stat.Bfree*bsize
+	}
 	pct := math.Round(float64(usedBytes)/float64(totalBytes)*1000) / 10
 	const gb = 1024 * 1024 * 1024
 
-	return []DiskData{
-		{
-			Drive:       "/",
-			TotalBytes:  totalBytes,
-			FreeBytes:   freeBytes,
-			UsedBytes:   usedBytes,
-			UsedPercent: pct,
-			TotalGB:     math.Round(float64(totalBytes)/float64(gb)*10) / 10,
-			FreeGB:      math.Round(float64(freeBytes)/float64(gb)*10) / 10,
-			UsedGB:      math.Round(float64(usedBytes)/float64(gb)*10) / 10,
-		},
+	return DiskData{
+		Drive:       mountPath,
+		DriveType:   fsType,
+		TotalBytes:  totalBytes,
+		FreeBytes:   freeBytes,
+		UsedBytes:   usedBytes,
+		UsedPercent: pct,
+		TotalGB:     math.Round(float64(totalBytes)/float64(gb)*10) / 10,
+		FreeGB:      math.Round(float64(freeBytes)/float64(gb)*10) / 10,
+		UsedGB:      math.Round(float64(usedBytes)/float64(gb)*10) / 10,
+	}, true
+}
+
+func getDisksData() []DiskData {
+	allowedFS := map[string]bool{
+		"ext2": true, "ext3": true, "ext4": true, "xfs": true, "btrfs": true,
+		"zfs": true, "apfs": true, "vfat": true, "exfat": true, "ntfs": true, "fuseblk": true,
 	}
+
+	var list []DiskData
+	seen := make(map[string]bool)
+
+	if f, err := os.Open("/proc/mounts"); err == nil {
+		defer f.Close()
+		scanner := bufio.NewScanner(f)
+		for scanner.Scan() {
+			fields := strings.Fields(scanner.Text())
+			if len(fields) < 3 {
+				continue
+			}
+			mountPath := fields[1]
+			fsType := fields[2]
+			if !allowedFS[fsType] || seen[mountPath] {
+				continue
+			}
+			seen[mountPath] = true
+			if d, ok := statMountDisk(mountPath, fsType); ok {
+				list = append(list, d)
+			}
+		}
+	}
+
+	if len(list) == 0 {
+		if d, ok := statMountDisk("/", "rootfs"); ok {
+			list = append(list, d)
+		}
+	}
+	return list
 }
 
 func getUptimeSec() uint64 {

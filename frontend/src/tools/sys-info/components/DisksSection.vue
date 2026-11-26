@@ -23,7 +23,7 @@ defineProps({
             <span class="disk-icon">
               <IconBase name="server" :size="16" />
             </span>
-            <span>本地磁盘 ({{ disk.drive }})</span>
+            <span>{{ disk.driveType || '本地磁盘' }} ({{ disk.drive }})</span>
           </div>
           <span
             class="disk-percent-tag"

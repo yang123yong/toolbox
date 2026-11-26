@@ -15,9 +15,13 @@ defineProps({
     type: String,
     required: true,
   },
+  autoRefresh: {
+    type: Boolean,
+    default: false,
+  },
 })
 
-const emit = defineEmits(['refresh', 'copy-report', 'update:activeTab'])
+const emit = defineEmits(['refresh', 'copy-report', 'copy-json', 'update:activeTab', 'update:autoRefresh'])
 </script>
 
 <template>
@@ -38,12 +42,31 @@ const emit = defineEmits(['refresh', 'copy-report', 'update:activeTab'])
       </button>
       <button
         class="ghost small"
+        :class="{ 'auto-refresh-active': autoRefresh }"
+        type="button"
+        title="每 5 秒自动采集内存、运行时间与网卡状态"
+        @click="emit('update:autoRefresh', !autoRefresh)"
+      >
+        <IconBase name="clock" :size="13" />
+        <span>{{ autoRefresh ? '自动刷新: 开 (5s)' : '自动刷新: 关' }}</span>
+      </button>
+      <button
+        class="ghost small"
         type="button"
         :disabled="!sysData"
         @click="emit('copy-report')"
       >
         <IconBase name="copy" :size="13" />
-        <span>复制系统报告</span>
+        <span>复制报告</span>
+      </button>
+      <button
+        class="ghost small"
+        type="button"
+        :disabled="!sysData"
+        @click="emit('copy-json')"
+      >
+        <IconBase name="braces" :size="13" />
+        <span>复制 JSON</span>
       </button>
     </div>
 
