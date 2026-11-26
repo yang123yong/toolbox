@@ -47,7 +47,7 @@ func (t *Tool) handleGetTableData(ctx context.Context, req RequestPayload) (any,
 	} else {
 		columnComments = make(map[string]string)
 		if dbType == "sqlite" || dbType == "sqlite3" {
-			colRows, _ := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", req.Table))
+			colRows, _ := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", escapeIdent(req.Table)))
 			if colRows != nil {
 				for colRows.Next() {
 					var cid, notnull, pk int
@@ -191,6 +191,55 @@ func (t *Tool) handleGetTableData(ctx context.Context, req RequestPayload) (any,
 	}, nil
 }
 
+func stripLeadingSQLComments(sqlText string) string {
+	s := strings.TrimSpace(sqlText)
+	for s != "" {
+		if strings.HasPrefix(s, "--") || strings.HasPrefix(s, "#") {
+			if nl := strings.IndexByte(s, '\n'); nl >= 0 {
+				s = strings.TrimSpace(s[nl+1:])
+				continue
+			}
+			return ""
+		}
+		if strings.HasPrefix(s, "/*") {
+			if end := strings.Index(s[2:], "*/"); end >= 0 {
+				s = strings.TrimSpace(s[end+4:])
+				continue
+			}
+			return ""
+		}
+		break
+	}
+	return s
+}
+
+func hasLeadingKeyword(upperSQL, kw string) bool {
+	if !strings.HasPrefix(upperSQL, kw) {
+		return false
+	}
+	if len(upperSQL) == len(kw) {
+		return true
+	}
+	next := upperSQL[len(kw)]
+	return next == ' ' || next == '\t' || next == '\r' || next == '\n' || next == '(' || next == ';'
+}
+
+func isReadQuerySQL(sqlText string) bool {
+	clean := strings.ToUpper(stripLeadingSQLComments(sqlText))
+	if clean == "" {
+		return false
+	}
+	if strings.HasPrefix(clean, "(") {
+		return true
+	}
+	for _, kw := range []string{"SELECT", "WITH", "SHOW", "EXPLAIN", "DESCRIBE", "DESC", "PRAGMA", "VALUES"} {
+		if hasLeadingKeyword(clean, kw) {
+			return true
+		}
+	}
+	return false
+}
+
 // handleExecSQL 执行任意自定义单条或组合 SQL 语句（自动识别 Query 与 Exec）
 func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText string) (any, error) {
 	c, err := t.getConn(connID)
@@ -203,20 +252,14 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 		return nil, errors.New("SQL 语句不能为空")
 	}
 
-	if c.dbType == "mysql" && database != "" {
-		_, _ = c.db.ExecContext(ctx, fmt.Sprintf("USE `%s`;", database))
+	if !isSQLiteType(c.dbType) && database != "" {
+		_, _ = c.db.ExecContext(ctx, fmt.Sprintf("USE `%s`;", escapeIdent(database)))
 	}
 
 	start := time.Now()
-	trimmedUpper := strings.ToUpper(sqlText)
 
-	// 判断是否为查询类语句 (SELECT / SHOW / EXPLAIN / DESC / PRAGMA)
-	isQuery := strings.HasPrefix(trimmedUpper, "SELECT") ||
-		strings.HasPrefix(trimmedUpper, "SHOW") ||
-		strings.HasPrefix(trimmedUpper, "EXPLAIN") ||
-		strings.HasPrefix(trimmedUpper, "DESCRIBE") ||
-		strings.HasPrefix(trimmedUpper, "DESC ") ||
-		strings.HasPrefix(trimmedUpper, "PRAGMA")
+	// 判断是否为查询类语句（兼容前导注释与 CTE WITH 语句）
+	isQuery := isReadQuerySQL(sqlText)
 
 	const maxSQLConsoleRows = 2000
 
@@ -280,8 +323,8 @@ func (t *Tool) getTableColumnDataTypes(ctx context.Context, c *activeConnection,
 	}
 
 	colTypes := make(map[string]string)
-	if c.dbType == "sqlite" {
-		rows, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", table))
+	if isSQLiteType(c.dbType) {
+		rows, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", escapeIdent(table)))
 		if err == nil {
 			defer rows.Close()
 			for rows.Next() {

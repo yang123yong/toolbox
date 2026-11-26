@@ -18,6 +18,7 @@ const props = defineProps({
 const emit = defineEmits(['back', 'open-doc'])
 
 const {
+  runner,
   tabsBarRef,
   dbModalsRef,
   workspaceContentProps,
@@ -66,6 +67,9 @@ const {
 <template>
   <ToolLayout
     :tool="props.tool"
+    :status="runner.statusText"
+    :status-level="runner.status"
+    :elapsed="runner.elapsed"
     class="db-client-root"
     @back="emit('back')"
     @open-doc="emit('open-doc', $event)"

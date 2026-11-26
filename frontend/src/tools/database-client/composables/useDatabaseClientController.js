@@ -12,7 +12,7 @@ import { useSqlConsole } from './useSqlConsole.js'
 import { useTableActions } from './useTableActions.js'
 
 export function useDatabaseClientController(props) {
-  const { silentRun } = useToolRunner('database-client')
+  const { state: runner, silentRun } = useToolRunner('database-client')
   const { copy } = useClipboard()
   const { showToast } = useToast()
 
@@ -267,6 +267,7 @@ export function useDatabaseClientController(props) {
     exportQueryResult,
     getExplainDiagnostic,
   } = useSqlConsole({
+    runner,
     silentRun,
     showToast,
     copy,
@@ -629,6 +630,7 @@ export function useDatabaseClientController(props) {
 
   return {
     // 基础工具与状态
+    runner,
     silentRun,
     copy,
     showToast,

@@ -11,6 +11,10 @@ import (
 
 // splitSQLStatements 将一段可能包含多条语句、行内注释 (--/#)、块级注释 (/* */) 与各类型引号字符串 ('/"/`) 的 SQL 脚本文本智能切分为独立的单句 SQL 切片
 func splitSQLStatements(script string) []string {
+	return splitSQLStatementsDialect(script, true)
+}
+
+func splitSQLStatementsDialect(script string, allowBackslashEscape bool) []string {
 	var statements []string
 	var current strings.Builder
 	inSingleQuote := false
@@ -45,10 +49,13 @@ func splitSQLStatements(script string) []string {
 			continue
 		}
 
-		// 单引号字符串内部（支持反斜杠转义）
+		// 单引号字符串内部（同时支持 SQL 标准 '' 转义与可选反斜杠转义）
 		if inSingleQuote {
 			current.WriteRune(r)
-			if r == '\\' && i+1 < n {
+			if r == '\'' && next == '\'' {
+				i++
+				current.WriteRune(next)
+			} else if allowBackslashEscape && r == '\\' && i+1 < n {
 				i++
 				current.WriteRune(runes[i])
 			} else if r == '\'' {
@@ -57,10 +64,13 @@ func splitSQLStatements(script string) []string {
 			continue
 		}
 
-		// 双引号字符串内部
+		// 双引号字符串/标识符内部
 		if inDoubleQuote {
 			current.WriteRune(r)
-			if r == '\\' && i+1 < n {
+			if r == '"' && next == '"' {
+				i++
+				current.WriteRune(next)
+			} else if allowBackslashEscape && r == '\\' && i+1 < n {
 				i++
 				current.WriteRune(runes[i])
 			} else if r == '"' {
@@ -69,10 +79,13 @@ func splitSQLStatements(script string) []string {
 			continue
 		}
 
-		// 反引号标示符内部
+		// 反引号标识符内部（支持 `` 转义）
 		if inBacktick {
 			current.WriteRune(r)
-			if r == '`' {
+			if r == '`' && next == '`' {
+				i++
+				current.WriteRune(next)
+			} else if r == '`' {
 				inBacktick = false
 			}
 			continue
@@ -140,11 +153,11 @@ func (t *Tool) handleExecSQLScript(ctx context.Context, connID, database, script
 	if err != nil {
 		return nil, err
 	}
-	if c.dbType == "mysql" && database != "" {
-		_, _ = c.db.ExecContext(ctx, fmt.Sprintf("USE `%s`;", database))
+	if !isSQLiteType(c.dbType) && database != "" {
+		_, _ = c.db.ExecContext(ctx, fmt.Sprintf("USE `%s`;", escapeIdent(database)))
 	}
 
-	statements := splitSQLStatements(scriptText)
+	statements := splitSQLStatementsDialect(scriptText, !isSQLiteType(c.dbType))
 	if len(statements) == 0 {
 		return nil, errors.New("未检测到有效的 SQL 语句")
 	}

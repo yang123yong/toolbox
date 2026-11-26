@@ -6,8 +6,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +17,11 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 	_ "modernc.org/sqlite"
 )
+
+func isSQLiteType(dbType string) bool {
+	t := strings.ToLower(strings.TrimSpace(dbType))
+	return t == "sqlite" || t == "sqlite3"
+}
 
 const tableMetaCacheTTL = 60 * time.Second
 
@@ -152,9 +159,13 @@ func openDB(opts ConnectOptions) (*sql.DB, error) {
 		if host == "" {
 			host = "127.0.0.1"
 		}
+		host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 		port := opts.Port
-		if port <= 0 {
+		if port == 0 {
 			port = 3306
+		}
+		if port < 1 || port > 65535 {
+			return nil, fmt.Errorf("MySQL 端口必须在 1-65535 之间（当前为 %d）", port)
 		}
 		user := strings.TrimSpace(opts.Username)
 		if user == "" {
@@ -169,7 +180,7 @@ func openDB(opts ConnectOptions) (*sql.DB, error) {
 		} else {
 			auth = user
 		}
-		addr := fmt.Sprintf("tcp(%s:%d)", host, port)
+		addr := fmt.Sprintf("tcp(%s)", net.JoinHostPort(host, strconv.Itoa(port)))
 		dsn := fmt.Sprintf("%s@%s/%s?charset=utf8mb4&allowNativePasswords=true&checkConnLiveness=false&multiStatements=true&timeout=%ds&readTimeout=%ds&writeTimeout=%ds&parseTime=true",
 			auth, addr, dbName, timeoutSec, timeoutSec*2, timeoutSec*2)
 
@@ -197,7 +208,11 @@ func (t *Tool) handleTestConnect(ctx context.Context, opts ConnectOptions) (any,
 	}
 	defer db.Close()
 
-	timeoutCtx, cancel := context.WithTimeout(ctx, time.Duration(opts.Timeout+1000)*time.Millisecond)
+	timeoutMs := opts.Timeout
+	if timeoutMs <= 0 {
+		timeoutMs = 5000
+	}
+	timeoutCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMs+1000)*time.Millisecond)
 	defer cancel()
 
 	if err := db.PingContext(timeoutCtx); err != nil {

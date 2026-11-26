@@ -3,16 +3,22 @@ import { readProfiles, saveProfiles } from '../../../utils/secureProfiles.js'
 import { useToolFeedback } from '../../../composables/toolFeedback.js'
 import { ref, reactive, computed, watch, getCurrentScope, onScopeDispose } from 'vue'
 import { fuzzyMatch } from '../../../utils/fuzzyMatch.js'
+import { loadDatabaseClientPrefs, saveDatabaseClientPrefs } from '../utils/databaseClientPrefs.js'
 
 export function useConnectionTree({ silentRun, showToast, openTabs }) {
 let loaded = false
 const feedback = useToolFeedback('database-client')
 const STORAGE_KEY = 'toolbox_database_bookmarks'
+const initialPrefs = loadDatabaseClientPrefs()
 const connections = ref([])
 const activeConnId = ref('')
-const connectionFilter = ref('')
+const connectionFilter = ref(initialPrefs.connectionFilter)
 const connectingConnId = ref('')
 const isTestingConn = ref(false)
+
+watch(connectionFilter, (kw) => {
+  saveDatabaseClientPrefs({ connectionFilter: kw || '' })
+})
 
 
 // 连接运行时状态字典: { [connId]: { isConnected, databases: [], tablesMap: { [db]: [] }, expandedDbs: { [db]: bool }, expanded: true } }

@@ -3,8 +3,9 @@ import { buildHistoryRows, parseHistoryPage } from '../../../utils/sqliteStore.j
 // 业务逻辑组合式函数：负责 SQL 脚本执行与中断调度、执行历史本地管理、词法单句解析切分与 EXPLAIN 性能诊断
 import { ref, reactive, computed, markRaw, getCurrentInstance, onMounted, onUnmounted } from 'vue'
 import { formatSqlDateTimeString } from './useTableData.js'
+import { loadDatabaseClientPrefs, saveDatabaseClientPrefs } from '../utils/databaseClientPrefs.js'
 
-export function useSqlConsole({ silentRun, showToast, copy, getConnectionById, currentTab, exportDataAs }) {
+export function useSqlConsole({ runner, silentRun, showToast, copy, getConnectionById, currentTab, exportDataAs }) {
 // 智能词法拆分，获取光标所在单条 SQL
 function findStatementAtCursor(sqlText, cursorPos) {
   if (!sqlText) return ''
@@ -34,16 +35,19 @@ function findStatementAtCursor(sqlText, cursorPos) {
       continue
     }
     if (inSingleQuote) {
+      if (ch === "'" && next === "'") { i++; continue }
       if (ch === '\\') { i++; continue }
       if (ch === "'") inSingleQuote = false
       continue
     }
     if (inDoubleQuote) {
+      if (ch === '"' && next === '"') { i++; continue }
       if (ch === '\\') { i++; continue }
       if (ch === '"') inDoubleQuote = false
       continue
     }
     if (inBacktick) {
+      if (ch === '`' && next === '`') { i++; continue }
       if (ch === '`') inBacktick = false
       continue
     }
@@ -314,7 +318,8 @@ function prettifySql(tab) {
 // ------------------------------------------
 // 3. 数据表格列宽自由拖拽 (Resizable Columns)
 // ------------------------------------------
-const tableColWidths = reactive({})
+const initialPrefs = loadDatabaseClientPrefs()
+const tableColWidths = reactive({ ...initialPrefs.tableColWidths })
 let isResizingCol = false
 
 function startColResize(e, tab, col) {
@@ -354,6 +359,7 @@ function startColResize(e, tab, col) {
       const delta = upEvent.clientX - startX
       tableColWidths[widthKey] = Math.max(60, Math.round(startW + delta))
     }
+    saveDatabaseClientPrefs({ tableColWidths: { ...tableColWidths } })
     window.removeEventListener('mousemove', onMouseMove)
     window.removeEventListener('mouseup', onMouseUp)
   }
@@ -364,6 +370,7 @@ function startColResize(e, tab, col) {
 
 function resetColWidth(tab, col) {
   delete tableColWidths[`${tab.id}_${col}`]
+  saveDatabaseClientPrefs({ tableColWidths: { ...tableColWidths } })
   showToast(`已重置列「${col}」的宽度`, 'info')
 }
 
@@ -422,6 +429,7 @@ function hideAllOptionalColumns(tab) {
 
 // 执行 SQL（支持划选局部执行与全局执行）
 async function executeSql(tab) {
+  if (!tab || tab.loading) return
   const el = sqlEditorRefs.value[tab.id]
   let sqlToRun = tab.sqlText.trim()
   let isSelectedPart = false
@@ -449,8 +457,9 @@ async function executeSql(tab) {
       sql: sqlToRun,
     })
     if (!res) {
-      tab.result = { error: '执行未返回有效结果或服务连接断开' }
-      showToast('SQL 执行未响应或已超时', 'error')
+      const errMsg = runner?.error || '执行未返回有效结果或服务连接断开'
+      tab.result = { error: errMsg }
+      showToast(errMsg, 'error')
       return
     }
     if (Array.isArray(res.rows)) {
@@ -579,8 +588,12 @@ function exportQueryResult(tab, format = 'csv', includePk = true) {
         let val = r[c]
         if (val === null || val === undefined) return ''
         val = formatSqlDateTimeString(val)
-        val = String(val).replace(/"/g, '""')
-        return `"${val}"`
+        let strVal = String(val)
+        const trimmedVal = strVal.trim()
+        if (trimmedVal && trimmedVal !== '-' && /^[=+\-@\t\r]/.test(trimmedVal)) {
+          strVal = `'${strVal}`
+        }
+        return `"${strVal.replace(/"/g, '""')}"`
       }).join(',')
     })
     const csvContent = '\uFEFF' + [headers, ...lines].join('\r\n')

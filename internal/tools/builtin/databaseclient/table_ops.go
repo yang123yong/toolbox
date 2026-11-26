@@ -8,6 +8,18 @@ import (
 	"strings"
 )
 
+func isSafeIdentifierToken(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
 // handleRenameTable 重命名现有数据表 (ALTER TABLE ... RENAME TO 或 RENAME TABLE)
 func (t *Tool) handleRenameTable(ctx context.Context, connID, database, oldTable, newTable string) (any, error) {
 	c, err := t.getConn(connID)
@@ -21,13 +33,13 @@ func (t *Tool) handleRenameTable(ctx context.Context, connID, database, oldTable
 	}
 
 	var sqlText string
-	if c.dbType == "sqlite" || c.dbType == "sqlite3" {
-		sqlText = fmt.Sprintf("ALTER TABLE `%s` RENAME TO `%s`;", oldTable, newTable)
+	if isSQLiteType(c.dbType) {
+		sqlText = fmt.Sprintf("ALTER TABLE `%s` RENAME TO `%s`;", escapeIdent(oldTable), escapeIdent(newTable))
 	} else {
 		if database != "" {
-			sqlText = fmt.Sprintf("RENAME TABLE `%s`.`%s` TO `%s`.`%s`;", database, oldTable, database, newTable)
+			sqlText = fmt.Sprintf("RENAME TABLE `%s`.`%s` TO `%s`.`%s`;", escapeIdent(database), escapeIdent(oldTable), escapeIdent(database), escapeIdent(newTable))
 		} else {
-			sqlText = fmt.Sprintf("RENAME TABLE `%s` TO `%s`;", oldTable, newTable)
+			sqlText = fmt.Sprintf("RENAME TABLE `%s` TO `%s`;", escapeIdent(oldTable), escapeIdent(newTable))
 		}
 	}
 
@@ -51,31 +63,33 @@ func (t *Tool) handleCopyTable(ctx context.Context, connID, database, sourceTabl
 		return nil, errors.New("源表名与目标表名均不能为空")
 	}
 
-	if c.dbType == "sqlite" || c.dbType == "sqlite3" {
+	if isSQLiteType(c.dbType) {
 		var ddl string
 		err := c.db.QueryRowContext(ctx, "SELECT sql FROM sqlite_master WHERE type='table' AND name=?;", sourceTable).Scan(&ddl)
 		if err != nil {
 			return nil, fmt.Errorf("读取源表建表语句失败: %w", err)
 		}
-		newDDL := strings.Replace(ddl, fmt.Sprintf("`%s`", sourceTable), fmt.Sprintf("`%s`", targetTable), 1)
+		quotedTarget := fmt.Sprintf("`%s`", escapeIdent(targetTable))
+		newDDL := strings.Replace(ddl, fmt.Sprintf("`%s`", sourceTable), quotedTarget, 1)
 		if newDDL == ddl {
-			newDDL = strings.Replace(ddl, sourceTable, targetTable, 1)
+			newDDL = strings.Replace(ddl, sourceTable, escapeIdent(targetTable), 1)
 		}
 		if _, err := c.db.ExecContext(ctx, newDDL); err != nil {
 			return nil, fmt.Errorf("创建副本表失败: %w", err)
 		}
 		if withData {
-			copySQL := fmt.Sprintf("INSERT INTO `%s` SELECT * FROM `%s`;", targetTable, sourceTable)
+			copySQL := fmt.Sprintf("INSERT INTO `%s` SELECT * FROM `%s`;", escapeIdent(targetTable), escapeIdent(sourceTable))
 			_, _ = c.db.ExecContext(ctx, copySQL)
 		}
 	} else {
 		var createSQL, insertSQL string
 		if database != "" {
-			createSQL = fmt.Sprintf("CREATE TABLE `%s`.`%s` LIKE `%s`.`%s`;", database, targetTable, database, sourceTable)
-			insertSQL = fmt.Sprintf("INSERT INTO `%s`.`%s` SELECT * FROM `%s`.`%s`;", database, targetTable, database, sourceTable)
+			safeDB := escapeIdent(database)
+			createSQL = fmt.Sprintf("CREATE TABLE `%s`.`%s` LIKE `%s`.`%s`;", safeDB, escapeIdent(targetTable), safeDB, escapeIdent(sourceTable))
+			insertSQL = fmt.Sprintf("INSERT INTO `%s`.`%s` SELECT * FROM `%s`.`%s`;", safeDB, escapeIdent(targetTable), safeDB, escapeIdent(sourceTable))
 		} else {
-			createSQL = fmt.Sprintf("CREATE TABLE `%s` LIKE `%s`;", targetTable, sourceTable)
-			insertSQL = fmt.Sprintf("INSERT INTO `%s` SELECT * FROM `%s`;", targetTable, sourceTable)
+			createSQL = fmt.Sprintf("CREATE TABLE `%s` LIKE `%s`;", escapeIdent(targetTable), escapeIdent(sourceTable))
+			insertSQL = fmt.Sprintf("INSERT INTO `%s` SELECT * FROM `%s`;", escapeIdent(targetTable), escapeIdent(sourceTable))
 		}
 
 		if _, err := c.db.ExecContext(ctx, createSQL); err != nil {
@@ -102,18 +116,18 @@ func (t *Tool) handleTruncateTable(ctx context.Context, connID, database, table 
 		return nil, errors.New("表名不能为空")
 	}
 
-	if c.dbType == "sqlite" || c.dbType == "sqlite3" {
-		_, err := c.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM `%s`;", table))
+	if isSQLiteType(c.dbType) {
+		_, err := c.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM `%s`;", escapeIdent(table)))
 		if err != nil {
 			return nil, fmt.Errorf("清空表失败: %w", err)
 		}
-		_, _ = c.db.ExecContext(ctx, fmt.Sprintf("DELETE FROM sqlite_sequence WHERE name = '%s';", table))
+		_, _ = c.db.ExecContext(ctx, "DELETE FROM sqlite_sequence WHERE name = ?;", table)
 	} else {
 		var sqlText string
 		if database != "" {
-			sqlText = fmt.Sprintf("TRUNCATE TABLE `%s`.`%s`;", database, table)
+			sqlText = fmt.Sprintf("TRUNCATE TABLE `%s`.`%s`;", escapeIdent(database), escapeIdent(table))
 		} else {
-			sqlText = fmt.Sprintf("TRUNCATE TABLE `%s`;", table)
+			sqlText = fmt.Sprintf("TRUNCATE TABLE `%s`;", escapeIdent(table))
 		}
 		if _, err := c.db.ExecContext(ctx, sqlText); err != nil {
 			return nil, fmt.Errorf("清空表失败: %w", err)
@@ -135,13 +149,13 @@ func (t *Tool) handleDropTable(ctx context.Context, connID, database, table stri
 	}
 
 	var sqlText string
-	if c.dbType == "sqlite" || c.dbType == "sqlite3" {
-		sqlText = fmt.Sprintf("DROP TABLE IF EXISTS `%s`;", table)
+	if isSQLiteType(c.dbType) {
+		sqlText = fmt.Sprintf("DROP TABLE IF EXISTS `%s`;", escapeIdent(table))
 	} else {
 		if database != "" {
-			sqlText = fmt.Sprintf("DROP TABLE IF EXISTS `%s`.`%s`;", database, table)
+			sqlText = fmt.Sprintf("DROP TABLE IF EXISTS `%s`.`%s`;", escapeIdent(database), escapeIdent(table))
 		} else {
-			sqlText = fmt.Sprintf("DROP TABLE IF EXISTS `%s`;", table)
+			sqlText = fmt.Sprintf("DROP TABLE IF EXISTS `%s`;", escapeIdent(table))
 		}
 	}
 
@@ -158,7 +172,7 @@ func (t *Tool) handleCreateDatabase(ctx context.Context, connID, database, chars
 	if err != nil {
 		return nil, err
 	}
-	if c.dbType == "sqlite" || c.dbType == "sqlite3" {
+	if isSQLiteType(c.dbType) {
 		return nil, errors.New("SQLite 数据库为单文件存储，不支持创建独立数据库")
 	}
 	database = strings.TrimSpace(database)
@@ -173,8 +187,11 @@ func (t *Tool) handleCreateDatabase(ctx context.Context, connID, database, chars
 	if collation == "" {
 		collation = "utf8mb4_general_ci"
 	}
+	if !isSafeIdentifierToken(charset) || !isSafeIdentifierToken(collation) {
+		return nil, errors.New("字符集或排序规则格式非法")
+	}
 
-	sqlText := fmt.Sprintf("CREATE DATABASE `%s` CHARACTER SET %s COLLATE %s;", strings.ReplaceAll(database, "`", "``"), charset, collation)
+	sqlText := fmt.Sprintf("CREATE DATABASE `%s` CHARACTER SET %s COLLATE %s;", escapeIdent(database), charset, collation)
 	if _, err := c.db.ExecContext(ctx, sqlText); err != nil {
 		return nil, fmt.Errorf("创建数据库失败: %w", err)
 	}
@@ -187,7 +204,7 @@ func (t *Tool) handleDropDatabase(ctx context.Context, connID, database string) 
 	if err != nil {
 		return nil, err
 	}
-	if c.dbType == "sqlite" || c.dbType == "sqlite3" {
+	if isSQLiteType(c.dbType) {
 		return nil, errors.New("SQLite 数据库不支持删除数据库操作")
 	}
 	database = strings.TrimSpace(database)
@@ -199,7 +216,7 @@ func (t *Tool) handleDropDatabase(ctx context.Context, connID, database string) 
 		return nil, fmt.Errorf("禁止删除系统内置保护数据库: %s", database)
 	}
 
-	sqlText := fmt.Sprintf("DROP DATABASE `%s`;", strings.ReplaceAll(database, "`", "``"))
+	sqlText := fmt.Sprintf("DROP DATABASE `%s`;", escapeIdent(database))
 	if _, err := c.db.ExecContext(ctx, sqlText); err != nil {
 		return nil, fmt.Errorf("删除数据库失败: %w", err)
 	}

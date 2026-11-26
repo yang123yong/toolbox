@@ -476,3 +476,34 @@ func TestDatabaseClient_StreamDumpToFile(t *testing.T) {
 		t.Fatalf("dumped file missing expected SQL content: %s", content)
 	}
 }
+
+func TestIsReadQuerySQLAndScriptSplit(t *testing.T) {
+	readQueries := []string{
+		"-- 头部注释\n/* 块注释 */\nWITH cte AS (SELECT 1 AS n) SELECT * FROM cte;",
+		"  (SELECT 1) ",
+		"PRAGMA table_info(`users`);",
+		"VALUES (1, 2);",
+	}
+	for _, sql := range readQueries {
+		if !isReadQuerySQL(sql) {
+			t.Fatalf("期望识别为查询语句：%q", sql)
+		}
+	}
+	for _, sql := range []string{"WITHDRAWAL FROM x;", "UPDATE users SET a=1;", "-- only comment"} {
+		if isReadQuerySQL(sql) {
+			t.Fatalf("不应误判为查询语句：%q", sql)
+		}
+	}
+
+	// SQLite 脚本反斜杠结尾路径不会吞并闭合单引号
+	sqliteScript := `INSERT INTO logs (msg) VALUES ('C:\temp\'); INSERT INTO logs (msg) VALUES ('it''s;ok');`
+	stmts := splitSQLStatementsDialect(sqliteScript, false)
+	if len(stmts) != 2 {
+		t.Fatalf("期望拆分为 2 句 SQL，实际 %d：%v", len(stmts), stmts)
+	}
+
+	// 端口范围校验
+	if _, err := openDB(ConnectOptions{Type: "mysql", Host: "127.0.0.1", Port: 70000}); err == nil {
+		t.Fatal("超范围 MySQL 端口应报错")
+	}
+}
