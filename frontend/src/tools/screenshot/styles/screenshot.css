@@ -169,12 +169,14 @@
   cursor: pointer;
 }
 
-.anno-tool-btn:hover:not(:disabled) {
+.anno-tool-btn:hover:not(:disabled):not(.active) {
   background: var(--bg-card);
   border-color: var(--border);
+  color: var(--text);
 }
 
-.anno-tool-btn.active {
+.anno-tool-btn.active,
+.anno-tool-btn.active:hover:not(:disabled) {
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
@@ -543,14 +545,20 @@ html[data-theme="light"] .anno-icon-btn {
   color: #1e293b;
 }
 
-html[data-theme="light"] .shot-btn.primary {
+html[data-theme="light"] .shot-btn.primary,
+html[data-theme="light"] .shot-btn.primary:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
-html[data-theme="light"] .anno-tool-btn {
+html[data-theme="light"] .anno-tool-btn:not(.active) {
   color: #334155;
 }
 
-html[data-theme="light"] .anno-tool-btn.active {
+html[data-theme="light"] .anno-tool-btn.active,
+html[data-theme="light"] .anno-tool-btn.active:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
