@@ -1,5 +1,5 @@
 // useJsonFormatter.js: JSON 格式化与交互状态管理，提供实时解析校验、树形折叠、属性过滤跳转、Key 排序与宽松修复
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useToast } from '@/composables/useToast.js'
 import {
@@ -171,6 +171,15 @@ export function useJsonFormatter() {
     return searchMatches.value[idx] || ''
   })
 
+  let jumpTimer = null
+
+  onUnmounted(() => {
+    if (jumpTimer) {
+      clearTimeout(jumpTimer)
+      jumpTimer = null
+    }
+  })
+
   // 自动展开目标节点的父层并平滑滚动定位
   function jumpToActiveMatch() {
     const target = activeMatchPath.value
@@ -194,7 +203,9 @@ export function useJsonFormatter() {
 
     // 2. 在 DOM 更新后自动平滑滚动并居中聚焦
     nextTick(() => {
-      setTimeout(() => {
+      if (jumpTimer) clearTimeout(jumpTimer)
+      jumpTimer = setTimeout(() => {
+        jumpTimer = null
         try {
           const el = document.querySelector(`[data-node-path="${CSS.escape(target)}"]`)
           if (el) {

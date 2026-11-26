@@ -96,3 +96,11 @@ func TestRunRepairLooseJSON(t *testing.T) {
 		t.Fatalf("修复字段值不符合预期: %#v", check)
 	}
 }
+
+func TestRunInvalidMode(t *testing.T) {
+	tool := New()
+	payload, _ := json.Marshal(Payload{Input: `{"a":1}`, Mode: "invalid-mode"})
+	if _, err := tool.Run(context.Background(), string(payload)); err == nil {
+		t.Fatal("未知 mode 应当返回错误")
+	}
+}

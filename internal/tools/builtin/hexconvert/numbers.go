@@ -71,6 +71,7 @@ func handleHexToNum(rawHex, endian string) (HexToNumResult, error) {
 		res.UInt32 = u32
 		res.Int32 = int32(u32)
 		res.Float32 = math.Float32frombits(u32)
+		res.Float32Text = formatFloatText(float64(res.Float32), 32)
 		res.Bin32 = fmt.Sprintf("%032b", u32)
 	}
 
@@ -85,10 +86,24 @@ func handleHexToNum(rawHex, endian string) (HexToNumResult, error) {
 		res.UInt64 = u64
 		res.Int64 = int64(u64)
 		res.Float64 = math.Float64frombits(u64)
+		res.Float64Text = formatFloatText(res.Float64, 64)
 		res.Bin64 = fmt.Sprintf("%064b", u64)
 	}
 
 	return res, nil
+}
+
+func formatFloatText(v float64, bitSize int) string {
+	switch {
+	case math.IsNaN(v):
+		return "NaN"
+	case math.IsInf(v, 1):
+		return "+Inf"
+	case math.IsInf(v, -1):
+		return "-Inf"
+	default:
+		return strconv.FormatFloat(v, 'g', -1, bitSize)
+	}
 }
 
 // handleNumToHex 数值转 16 进制（大小端）

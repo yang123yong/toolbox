@@ -1,5 +1,5 @@
 // 图片与 Base64 编解码互转业务状态管理与文件读取 Composable
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import {
@@ -49,7 +49,18 @@ export function useImageBase64() {
   const decodedInfo = ref(null)
   const decodeError = ref('')
 
+  let fileSeq = 0
+  let decodeSeq = 0
+  let isMounted = true
+
+  onUnmounted(() => {
+    isMounted = false
+    fileSeq++
+    decodeSeq++
+  })
+
   function processImageFile(file) {
+    const seq = ++fileSeq
     imgError.value = ''
     imgFileSizeWarning.value = ''
 
@@ -77,6 +88,7 @@ export function useImageBase64() {
 
     const reader = new FileReader()
     reader.onload = (evt) => {
+      if (!isMounted || seq !== fileSeq) return
       const rawDataUrl = normalizeDataUrlMime(evt.target.result, resolvedMime)
       dataUrl.value = rawDataUrl
       imgPreview.value = rawDataUrl
@@ -90,6 +102,7 @@ export function useImageBase64() {
 
       const tempImg = new Image()
       tempImg.onload = () => {
+        if (!isMounted || seq !== fileSeq) return
         imgDimensions.value = `${tempImg.naturalWidth} × ${tempImg.naturalHeight} px`
       }
       tempImg.src = rawDataUrl
@@ -98,6 +111,7 @@ export function useImageBase64() {
       runner.statusText = `图片已转换为 Base64 (大小: ${imgFileSizeText.value})`
     }
     reader.onerror = () => {
+      if (!isMounted || seq !== fileSeq) return
       imgError.value = '读取本地图片文件失败，请重试'
       runner.status = 'error'
       runner.statusText = imgError.value
@@ -160,6 +174,7 @@ export function useImageBase64() {
   }
 
   async function parseB64ToImg() {
+    const seq = ++decodeSeq
     decodeError.value = ''
     decodedPreview.value = ''
     decodedInfo.value = null
@@ -177,6 +192,7 @@ export function useImageBase64() {
       base64: raw,
     })
 
+    if (!isMounted || seq !== decodeSeq) return
     if (!res) {
       decodeError.value = runner.error || 'Base64 解析失败'
       return
@@ -188,11 +204,13 @@ export function useImageBase64() {
 
       const tempImg = new Image()
       tempImg.onload = () => {
+        if (!isMounted || seq !== decodeSeq) return
         if (decodedInfo.value) {
           decodedInfo.value.dimensions = `${tempImg.naturalWidth} × ${tempImg.naturalHeight} px`
         }
       }
       tempImg.onerror = () => {
+        if (!isMounted || seq !== decodeSeq) return
         decodeError.value = '浏览器无法渲染该图片数据，请检查编码内容是否完整'
       }
       tempImg.src = res.dataUrl

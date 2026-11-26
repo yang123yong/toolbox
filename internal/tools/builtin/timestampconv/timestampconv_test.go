@@ -75,4 +75,19 @@ func TestTimestampConvTool(t *testing.T) {
 	if resCompact.(*ConvertResult).ISO8601 != "2026-01-15T08:00:00+08:00" {
 		t.Errorf("紧凑日期解析异常: %s", resCompact.(*ConvertResult).ISO8601)
 	}
+
+	// 6. 测试未知 action / 未知 unit 报错及带偏移量的日期时间转换
+	if _, err := tool.Run(context.Background(), `{"action":"bad-action"}`); err == nil {
+		t.Errorf("未知 action 应当返回错误")
+	}
+	if _, err := tool.Run(context.Background(), `{"action":"timestamp-to-date","timestamp":"1700000000","unit":"bad"}`); err == nil {
+		t.Errorf("未知 unit 应当返回错误")
+	}
+	resOffset, err := tool.Run(context.Background(), `{"action":"date-to-timestamp","dateStr":"2026-01-15 08:00:00+08:00","timezone":"UTC"}`)
+	if err != nil {
+		t.Fatalf("带时区偏移量的空格日期解析失败: %v", err)
+	}
+	if resOffset.(*ConvertResult).ISO8601 != "2026-01-15T00:00:00Z" {
+		t.Errorf("时区换算结果异常: %s", resOffset.(*ConvertResult).ISO8601)
+	}
 }

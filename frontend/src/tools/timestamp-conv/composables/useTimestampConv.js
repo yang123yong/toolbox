@@ -15,6 +15,9 @@ export function useTimestampConv() {
 
   const isLiveTicking = ref(true)
   let liveTimer = null
+  let tsReqSeq = 0
+  let dateReqSeq = 0
+  let isMounted = true
 
   const nowState = reactive({
     sec: 0,
@@ -72,6 +75,7 @@ export function useTimestampConv() {
       return
     }
 
+    const seq = ++tsReqSeq
     const res = await run({
       action: 'timestamp-to-date',
       timestamp: tsState.input.trim(),
@@ -79,6 +83,7 @@ export function useTimestampConv() {
       timezone: tsState.timezone,
     }, '时间戳转换完成')
 
+    if (!isMounted || seq !== tsReqSeq) return
     if (res && res.formatted) {
       tsState.result = res
     } else {
@@ -94,12 +99,14 @@ export function useTimestampConv() {
       return
     }
 
+    const seq = ++dateReqSeq
     const res = await run({
       action: 'date-to-timestamp',
       dateStr: dateState.input.trim(),
       timezone: dateState.timezone,
     }, '日期时间转换完成')
 
+    if (!isMounted || seq !== dateReqSeq) return
     if (res && (res.timestampSecStr !== undefined || res.timestampSec !== undefined)) {
       dateState.result = res
     } else {
@@ -168,6 +175,9 @@ export function useTimestampConv() {
   })
 
   onUnmounted(() => {
+    isMounted = false
+    tsReqSeq++
+    dateReqSeq++
     if (liveTimer) {
       clearInterval(liveTimer)
       liveTimer = null

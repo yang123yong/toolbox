@@ -78,21 +78,21 @@ type ConvertResult struct {
 
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	var p Payload
-	if payload != "" {
+	if strings.TrimSpace(payload) != "" {
 		if err := json.Unmarshal([]byte(payload), &p); err != nil {
 			return nil, fmt.Errorf("参数解析失败: %w", err)
 		}
 	}
 
 	switch p.Action {
-	case ActionNow:
+	case "", ActionNow:
 		return getNowResult(p.Timezone)
 	case ActionTimestampToDate:
 		return convertTimestampToDate(p.Timestamp, p.Unit, p.Timezone)
 	case ActionDateToTimestamp:
 		return convertDateToTimestamp(p.DateStr, p.Timezone)
 	default:
-		return getNowResult(p.Timezone)
+		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
 	}
 }
 
@@ -232,7 +232,7 @@ func convertTimestampToDate(tsStr, unit, tz string) (*ConvertResult, error) {
 	case "ns":
 		tm = time.Unix(0, val)
 	default:
-		tm = time.Unix(val, 0)
+		return nil, fmt.Errorf("不支持的时间戳单位: %q (支持 s/ms/us/ns/auto)", unit)
 	}
 
 	loc, err := parseLocation(tz)
@@ -255,8 +255,11 @@ func convertDateToTimestamp(dateStr, tz string) (*ConvertResult, error) {
 		return nil, err
 	}
 
-	// 支持的常见日期格式（含无时区 T 分隔、毫秒、紧凑数字日期等）
+	// 支持的常见日期格式（含无时区 T 分隔、毫秒、带时区偏移、紧凑数字日期等）
 	formats := []string{
+		"2006-01-02 15:04:05.999999999Z07:00",
+		"2006-01-02 15:04:05Z07:00",
+		"2006-01-02 15:04:05 -0700",
 		"2006-01-02 15:04:05.999999999",
 		"2006-01-02 15:04:05",
 		"2006-01-02 15:04",
@@ -280,7 +283,7 @@ func convertDateToTimestamp(dateStr, tz string) (*ConvertResult, error) {
 	var parseErr error
 
 	for _, fmtStr := range formats {
-		if strings.Contains(fmtStr, "Z07:00") || strings.Contains(fmtStr, "MST") {
+		if strings.Contains(fmtStr, "Z07:00") || strings.Contains(fmtStr, "MST") || strings.Contains(fmtStr, "-0700") {
 			// 包含时区信息
 			if t, err := time.Parse(fmtStr, dateStr); err == nil {
 				parsedTime = t.In(loc)

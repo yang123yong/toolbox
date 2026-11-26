@@ -62,17 +62,18 @@ type ParseResult struct {
 
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	var p Payload
-	if payload != "" {
+	if strings.TrimSpace(payload) != "" {
 		if err := json.Unmarshal([]byte(payload), &p); err != nil {
 			return nil, fmt.Errorf("参数解析失败: %w", err)
 		}
 	}
 
-	if p.Action == ActionParseBase64 {
+	switch p.Action {
+	case "", ActionParseBase64:
 		return parseBase64Data(p.Base64), nil
+	default:
+		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
 	}
-
-	return parseBase64Data(p.Base64), nil
 }
 
 func parseBase64Data(rawInput string) *ParseResult {
@@ -84,12 +85,16 @@ func parseBase64Data(rawInput string) *ParseResult {
 	var mimeType string
 	var payloadB64 string
 
-	// 1. 判断是否包含 data:...;base64, 前缀（不区分大小写）
+	// 1. 判断是否包含 data:...;base64, 前缀（不区分大小写），剔除附带参数如 ;charset=utf-8
 	if len(cleanedInput) >= 5 && strings.EqualFold(cleanedInput[:5], "data:") {
 		lower := strings.ToLower(cleanedInput)
 		idx := strings.Index(lower, ";base64,")
 		if idx != -1 {
-			mimeType = strings.ToLower(strings.TrimSpace(cleanedInput[5:idx]))
+			rawMime := strings.ToLower(strings.TrimSpace(cleanedInput[5:idx]))
+			if semi := strings.IndexByte(rawMime, ';'); semi != -1 {
+				rawMime = strings.TrimSpace(rawMime[:semi])
+			}
+			mimeType = rawMime
 			payloadB64 = cleanedInput[idx+8:]
 		} else {
 			payloadB64 = cleanedInput

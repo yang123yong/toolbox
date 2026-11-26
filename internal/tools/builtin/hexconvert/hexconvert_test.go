@@ -52,6 +52,32 @@ func TestHexConvert_HexToNum(t *testing.T) {
 	if math.Abs(float64(rLit.Float32-1.0)) > 1e-6 {
 		t.Fatalf("expected Float32 1.0, got %f", rLit.Float32)
 	}
+
+	// 3. 测试 IEEE-754 NaN / +Inf JSON 序列化安全性
+	for _, tc := range []struct {
+		hexHex string
+		want32 string
+	}{
+		{"7F C0 00 00", "NaN"},
+		{"7F 80 00 00 00 00 00 00", "+Inf"},
+	} {
+		pNaN, _ := json.Marshal(RequestPayload{
+			Action: ActionHexToNum,
+			Hex:    tc.hexHex,
+			Endian: "big",
+		})
+		resNaN, err := tool.Run(ctx, string(pNaN))
+		if err != nil {
+			t.Fatalf("HexToNum(%s) error: %v", tc.hexHex, err)
+		}
+		numRes := resNaN.(HexToNumResult)
+		if numRes.Float32Text != tc.want32 {
+			t.Fatalf("HexToNum(%s) Float32Text=%q, want %q", tc.hexHex, numRes.Float32Text, tc.want32)
+		}
+		if _, err := json.Marshal(numRes); err != nil {
+			t.Fatalf("json.Marshal failed for %s: %v", tc.hexHex, err)
+		}
+	}
 }
 
 func TestHexConvert_NumToHex(t *testing.T) {

@@ -72,12 +72,20 @@ func (t *Tool) Info() tools.Info {
 
 // Run 执行格式化、压缩、宽松修复或 Key 排序。
 func (t *Tool) Run(_ context.Context, payload string) (any, error) {
+	if strings.TrimSpace(payload) == "" {
+		return nil, errors.New("参数不能为空")
+	}
 	var p Payload
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		return nil, fmt.Errorf("参数解析失败: %w", err)
 	}
 	if strings.TrimSpace(p.Input) == "" {
 		return nil, errors.New("请输入待处理的 JSON 文本")
+	}
+	switch p.Mode {
+	case "", ModeFormat, ModeCompact, ModeRepair:
+	default:
+		return nil, fmt.Errorf("不支持的格式化模式: %q", p.Mode)
 	}
 
 	indent := p.Indent
