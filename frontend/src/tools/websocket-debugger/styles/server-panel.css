@@ -88,14 +88,15 @@
 
 .client-cards-scroll {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 132px;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .client-cards-scroll::-webkit-scrollbar {
-  height: 4px;
+  width: 4px;
 }
 
 .client-cards-scroll::-webkit-scrollbar-thumb {
@@ -106,30 +107,51 @@
 .client-card {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 4px 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
   background: var(--bg-input, #16202e);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   border-radius: 6px;
-  font-size: 11px;
-  white-space: nowrap;
+  font-size: 12px;
   flex-shrink: 0;
+}
+
+.client-card-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
 }
 
 .client-id-badge {
   background: rgba(59, 130, 246, 0.2);
   color: var(--accent, #60a5fa);
-  padding: 1px 5px;
-  border-radius: 3px;
+  padding: 1px 6px;
+  border-radius: 4px;
   font-weight: 600;
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .client-addr {
   color: var(--text, #eaf0f7);
+  font-family: var(--font-mono, Consolas, Monaco, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .client-time {
   color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .kick-btn {

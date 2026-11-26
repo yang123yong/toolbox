@@ -136,8 +136,8 @@ function handleKeydown(e) {
         <div v-for="c in server.clients" :key="c.id" class="client-card">
           <div class="client-card-info">
             <span class="client-id-badge">{{ c.id }}</span>
-            <span class="client-addr">{{ c.remoteAddr }}</span>
-            <span class="client-time">连入: {{ c.connectedAt.split(' ')[1] }}</span>
+            <span class="client-addr" :title="c.remoteAddr">{{ c.remoteAddr }}</span>
+            <span class="client-time">连入 {{ (c.connectedAt || '').split(' ')[1] || c.connectedAt }}</span>
           </div>
           <button
             class="ws-btn-icon-square kick-btn"
