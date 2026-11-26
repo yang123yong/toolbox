@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,38 +16,64 @@ import (
 	"github.com/mochi-mqtt/server/v2/packets"
 )
 
-// startServerLocked 启动 MQTT 服务端（调用前必须持有写锁）
-func (t *Tool) startServerLocked(cfg Config) error {
-	if t.running {
-		return errors.New("MQTT 服务端已处于运行状态")
-	}
-
-	if cfg.Port <= 0 || cfg.Port > 65535 {
-		cfg.Port = 1883
-	}
+func validateAndNormalizeConfig(cfg Config) (Config, string, string, error) {
+	cfg.Host = strings.TrimSpace(cfg.Host)
 	if cfg.Host == "" {
 		cfg.Host = "0.0.0.0"
 	}
-	if cfg.EnableWs && (cfg.WsPort <= 0 || cfg.WsPort > 65535) {
-		cfg.WsPort = 8083
+	if cfg.Port == 0 {
+		cfg.Port = 1883
+	} else if cfg.Port < 1 || cfg.Port > 65535 {
+		return cfg, "", "", fmt.Errorf("无效的 TCP 端口号 %d（有效范围 1-65535）", cfg.Port)
 	}
 
-	// 0. 启动前端口占用预检，防止后台监听静默崩溃
-	tcpAddr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
+	var wsAddr string
+	if cfg.EnableWs {
+		if cfg.WsPort == 0 {
+			cfg.WsPort = 8083
+		} else if cfg.WsPort < 1 || cfg.WsPort > 65535 {
+			return cfg, "", "", fmt.Errorf("无效的 WebSocket 端口号 %d（有效范围 1-65535）", cfg.WsPort)
+		}
+		if cfg.WsPort == cfg.Port {
+			return cfg, "", "", fmt.Errorf("WebSocket 端口 (%d) 不能与 TCP 端口 (%d) 相同", cfg.WsPort, cfg.Port)
+		}
+		wsAddr = net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.WsPort))
+	}
+
+	if !cfg.AllowAnonymous && strings.TrimSpace(cfg.AuthUser) == "" {
+		return cfg, "", "", errors.New("关闭匿名访问时，认证用户名不能为空")
+	}
+
+	tcpAddr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
+	return cfg, tcpAddr, wsAddr, nil
+}
+
+// startServer 启动 MQTT 服务端（锁外探测端口，锁内安全挂载实例）
+func (t *Tool) startServer(rawCfg Config) error {
+	cfg, tcpAddr, wsAddr, err := validateAndNormalizeConfig(rawCfg)
+	if err != nil {
+		return err
+	}
+
+	// 0. 启动前在锁外做端口占用预检
 	if ln, err := net.Listen("tcp", tcpAddr); err != nil {
 		return fmt.Errorf("TCP 监听端口 %d 已被占用或无权限监听: %w", cfg.Port, err)
 	} else {
 		_ = ln.Close()
 	}
-
-	var wsAddr string
 	if cfg.EnableWs {
-		wsAddr = fmt.Sprintf("%s:%d", cfg.Host, cfg.WsPort)
 		if ln, err := net.Listen("tcp", wsAddr); err != nil {
 			return fmt.Errorf("WebSocket 端口 %d 已被占用 (如后台 EMQX/WSL 等服务)，请更换其他端口 (如 8085 或 18084): %w", cfg.WsPort, err)
 		} else {
 			_ = ln.Close()
 		}
+	}
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if t.running {
+		return errors.New("MQTT 服务端已处于运行状态")
 	}
 
 	// 1. 初始化 Broker 实例（开启 InlineClient 供服务端主动发布，静音默认日志）
@@ -111,24 +138,15 @@ func (t *Tool) startServerLocked(cfg Config) error {
 	return nil
 }
 
-// stopServerLocked 停止 MQTT 服务端（调用前必须持有写锁）
-func (t *Tool) stopServerLocked() error {
+// stopServer 停止 MQTT 服务端（锁内摘除引用，锁外关闭连接避免与 OnDisconnect 死锁）
+func (t *Tool) stopServer() error {
+	t.mu.Lock()
 	if !t.running || t.server == nil {
+		t.mu.Unlock()
 		return nil
 	}
 
-	// 主动断开并关闭所有已连接客户端连接，避免 Close 阶段等待 WaitGroup 阻塞
-	if t.server.Clients != nil {
-		for _, cl := range t.server.Clients.GetAll() {
-			_ = t.server.DisconnectClient(cl, packets.ErrServerShuttingDown)
-			if cl.Net.Conn != nil {
-				_ = cl.Net.Conn.Close()
-			}
-			cl.Stop(packets.ErrServerShuttingDown)
-		}
-	}
-
-	err := t.server.Close()
+	srv := t.server
 	t.running = false
 	t.server = nil
 	t.clients = make(map[string]*trackedClient)
@@ -139,30 +157,37 @@ func (t *Tool) stopServerLocked() error {
 		IsServer: true,
 		Detail:   "MQTT Broker 已停止服务",
 	})
+	t.mu.Unlock()
 
-	return err
+	if srv.Clients != nil {
+		for _, cl := range srv.Clients.GetAll() {
+			_ = srv.DisconnectClient(cl, packets.ErrServerShuttingDown)
+			if cl.Net.Conn != nil {
+				_ = cl.Net.Conn.Close()
+			}
+			cl.Stop(packets.ErrServerShuttingDown)
+		}
+	}
+
+	return srv.Close()
 }
 
-// kickClient 强制断开指定客户端
+// kickClient 强制断开指定客户端（锁内移除追踪，锁外执行关闭避免与 OnDisconnect 互锁）
 func (t *Tool) kickClient(clientID string) error {
 	t.mu.Lock()
-	defer t.mu.Unlock()
-
 	if !t.running || t.server == nil {
+		t.mu.Unlock()
 		return errors.New("MQTT 服务端未运行")
 	}
 
 	tc, ok := t.clients[clientID]
 	if !ok || tc.rawClient == nil {
+		t.mu.Unlock()
 		return fmt.Errorf("未找到客户端 %q 或该客户端已离线", clientID)
 	}
 
-	// 断开连接并清理追踪
-	_ = t.server.DisconnectClient(tc.rawClient, packets.CodeDisconnect)
-	if tc.rawClient.Net.Conn != nil {
-		_ = tc.rawClient.Net.Conn.Close()
-	}
-	tc.rawClient.Stop(errors.New("kicked by administrator"))
+	srv := t.server
+	rawClient := tc.rawClient
 	delete(t.clients, clientID)
 
 	t.appendLogLocked(LogMsg{
@@ -170,6 +195,13 @@ func (t *Tool) kickClient(clientID string) error {
 		ClientID: clientID,
 		Detail:   "已被管理员强制断开连接",
 	})
+	t.mu.Unlock()
+
+	_ = srv.DisconnectClient(rawClient, packets.CodeDisconnect)
+	if rawClient.Net.Conn != nil {
+		_ = rawClient.Net.Conn.Close()
+	}
+	rawClient.Stop(errors.New("kicked by administrator"))
 
 	return nil
 }
@@ -186,7 +218,7 @@ func (t *Tool) publishMessage(topic string, qos byte, retain bool, payload []byt
 	}
 
 	if qos > 2 {
-		qos = 0
+		return fmt.Errorf("无效的 QoS 级别 %d（仅支持 0/1/2）", qos)
 	}
 
 	// 发布到 Broker 核心（如果 retain=true，mochi-mqtt 会自动将其保存在 Topics.Retained 中）
@@ -235,11 +267,12 @@ func (t *Tool) appendLogLocked(msg LogMsg) {
 		msg.Time = time.Now().Format("15:04:05.000")
 	}
 
-	t.logs = append(t.logs, msg)
-	if len(t.logs) > t.maxLogs {
-		// 丢弃过多的历史日志，保留最新的 maxLogs 条
-		t.logs = t.logs[len(t.logs)-t.maxLogs:]
+	if len(t.logs) >= t.maxLogs {
+		copy(t.logs, t.logs[1:])
+		t.logs[len(t.logs)-1] = msg
+		return
 	}
+	t.logs = append(t.logs, msg)
 }
 
 // getStatus 组装当前服务端的汇总快照
@@ -259,6 +292,9 @@ func (t *Tool) getStatus() ServerStatus {
 		for topic, qos := range tc.subscriptions {
 			subs = append(subs, SubTopic{Topic: topic, QoS: qos})
 		}
+		sort.Slice(subs, func(i, j int) bool {
+			return subs[i].Topic < subs[j].Topic
+		})
 
 		protoName := "v3.1.1"
 		if tc.protocol == 5 {
@@ -282,6 +318,9 @@ func (t *Tool) getStatus() ServerStatus {
 			TxMessages:    tc.txMessages,
 		})
 	}
+	sort.Slice(clients, func(i, j int) bool {
+		return clients[i].ID < clients[j].ID
+	})
 
 	// 提取当前 Broker 中所有生效的保留消息（过滤掉空 payload 的已清除项）
 	retainedList := make([]RetainedMsg, 0)

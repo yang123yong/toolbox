@@ -1,19 +1,27 @@
-// useServerMessages.js: 实时抓包日志过滤、格式化显示与滚动同步
-import { computed, nextTick, ref } from 'vue'
+// useServerMessages.js: 实时抓包日志过滤、格式化显示与偏好持久化
+import { ref, watch } from 'vue'
+import { loadMqttServerPrefs, saveMqttServerPrefs } from '../utils/mqttServerPrefs.js'
 
 export function useServerMessages({ copy, showToast }) {
-  const searchQuery = ref('')
-  const typeFilter = ref('all') // all | publish | lifecycle | sub
-  const formatMode = ref('utf8') // utf8 | json | hex
-  const autoScroll = ref(true)
-  const listContainerEl = ref(null)
+  const initialPrefs = loadMqttServerPrefs()
+  const searchQuery = ref(initialPrefs.messages.searchQuery)
+  const typeFilter = ref(initialPrefs.messages.typeFilter) // all | publish | lifecycle | sub
+  const formatMode = ref(initialPrefs.messages.formatMode) // utf8 | json | hex
+  const autoScroll = ref(initialPrefs.messages.autoScroll)
 
-  function scrollToBottom() {
-    if (!autoScroll.value || !listContainerEl.value) return
-    nextTick(() => {
-      listContainerEl.value.scrollTop = listContainerEl.value.scrollHeight
-    })
-  }
+  watch(
+    [searchQuery, typeFilter, formatMode, autoScroll],
+    ([sq, tf, fm, as]) => {
+      saveMqttServerPrefs({
+        messages: {
+          searchQuery: sq,
+          typeFilter: tf,
+          formatMode: fm,
+          autoScroll: as,
+        },
+      })
+    }
+  )
 
   function getFilteredLogs(logs) {
     if (!logs || !Array.isArray(logs)) return []
@@ -69,8 +77,6 @@ export function useServerMessages({ copy, showToast }) {
     typeFilter,
     formatMode,
     autoScroll,
-    listContainerEl,
-    scrollToBottom,
     getFilteredLogs,
     formatPayload,
     copyPayload,

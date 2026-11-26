@@ -87,9 +87,9 @@ function scrollToBottom() {
   }
 }
 
-// 核心：当日志条数增加且 autoScroll 为 true 时，自动滚到底部
+// 核心：当日志条数或末尾 ID 变化且 autoScroll 为 true 时，自动滚到底部（兼容 maxLogs 滑窗滚动）
 watch(
-  () => props.logs.length,
+  [() => props.logs.length, () => props.logs[props.logs.length - 1]?.id],
   () => {
     if (activeTab.value === 'stream' && props.autoScroll) {
       nextTick(() => {
@@ -99,6 +99,10 @@ watch(
   },
   { flush: 'post' }
 )
+
+defineExpose({
+  scrollToBottom,
+})
 
 // 当用户重新点击开启 autoScroll 时，立即滚到底部
 watch(

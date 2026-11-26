@@ -1,7 +1,11 @@
 // useServerState.js: MQTT 服务端生命周期、参数配置与后台轮询
 import { onMounted, onUnmounted, reactive, watch } from 'vue'
+import { validateMqttServerConfig } from '../utils/mqttServerHelpers.js'
+import { loadMqttServerPrefs, saveMqttServerPrefs } from '../utils/mqttServerPrefs.js'
 
-export function useServerState({ run, silentRun, isActive, showToast, onNewLogs }) {
+export function useServerState({ runner, run, silentRun, isActive, showToast, onNewLogs }) {
+  const initialPrefs = loadMqttServerPrefs()
+
   const state = reactive({
     running: false,
     uptime: 0,
@@ -9,12 +13,8 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
     totalRx: 0,
     totalTx: 0,
     config: {
-      host: '0.0.0.0',
-      port: 1883,
-      enableWs: true,
-      wsPort: 8083,
-      allowAnonymous: true,
-      authUser: 'admin',
+      ...initialPrefs.serverConfig,
+      // 认证密码仅保留于当前会话内存，不持久化明文
       authPass: 'public',
     },
     clients: [],
@@ -25,21 +25,32 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
   })
 
   let pollTimer = null
+  let pollToken = 0
+  let isFetching = false
+  let isUnmounted = false
+
+  function scheduleNextPoll(delay = 1000) {
+    stopPolling()
+    if (isUnmounted || !state.running || !isActive.value) return
+    const currentToken = pollToken
+    pollTimer = setTimeout(async () => {
+      pollTimer = null
+      if (currentToken !== pollToken || isUnmounted || !state.running || !isActive.value) return
+      await fetchStatus()
+      if (currentToken === pollToken && !isUnmounted && state.running && isActive.value) {
+        scheduleNextPoll(1000)
+      }
+    }, delay)
+  }
 
   function startPolling() {
-    if (pollTimer) return
-    pollTimer = setInterval(() => {
-      if (state.running && isActive.value) {
-        fetchStatus()
-      } else if (!state.running) {
-        stopPolling()
-      }
-    }, 1000)
+    if (pollTimer || isUnmounted || !state.running || !isActive.value) return
+    scheduleNextPoll(1000)
   }
 
   function stopPolling() {
     if (pollTimer) {
-      clearInterval(pollTimer)
+      clearTimeout(pollTimer)
       pollTimer = null
     }
   }
@@ -55,26 +66,34 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
     return `${s}s`
   }
 
-  async function fetchStatus() {
-    const res = await silentRun({ action: 'status' })
-    if (res) {
-      state.running = res.running
-      state.uptime = res.uptime || 0
-      state.clientsCount = res.clientsCount || 0
-      state.totalRx = res.totalRx || 0
-      state.totalTx = res.totalTx || 0
+  function applyStatus(res, { syncConfig = false } = {}) {
+    if (!res) return
+    state.running = Boolean(res.running)
+    state.uptime = res.uptime || 0
+    state.clientsCount = res.clientsCount || 0
+    state.totalRx = res.totalRx || 0
+    state.totalTx = res.totalTx || 0
 
-      if (res.config) {
-        // 仅在未运行时从服务端恢复已保存配置，防止覆盖用户正在输入的草稿
-        if (!state.running && !state.config.port) {
-          Object.assign(state.config, res.config)
-        }
+    if (syncConfig && res.config && state.running) {
+      // 运行中同步当前生效监听参数（不包含被服务端脱敏/省略的密码）
+      state.config.host = res.config.host || state.config.host
+      state.config.port = Number(res.config.port) || state.config.port
+      state.config.enableWs = Boolean(res.config.enableWs)
+      state.config.wsPort = Number(res.config.wsPort) || state.config.wsPort
+      state.config.allowAnonymous = Boolean(res.config.allowAnonymous)
+      if (typeof res.config.authUser === 'string' && res.config.authUser) {
+        state.config.authUser = res.config.authUser
       }
+    }
 
-      state.clients = res.clients || []
-      state.retainedMessages = res.retainedMessages || []
-
-      const newLogs = res.logs || []
+    if (Array.isArray(res.clients)) {
+      state.clients = res.clients
+    }
+    if (Array.isArray(res.retainedMessages)) {
+      state.retainedMessages = res.retainedMessages
+    }
+    if (Array.isArray(res.logs)) {
+      const newLogs = res.logs
       const lastOldId = state.logs.length > 0 ? state.logs[state.logs.length - 1].id : null
       const lastNewId = newLogs.length > 0 ? newLogs[newLogs.length - 1].id : null
 
@@ -85,24 +104,43 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
           onNewLogs()
         }
       }
+    }
+  }
 
-      if (state.running && isActive.value) {
-        startPolling()
-      } else if (!state.running) {
-        stopPolling()
+  async function fetchStatus() {
+    if (isFetching || isUnmounted) return
+    isFetching = true
+    try {
+      const res = await silentRun({ action: 'status' })
+      if (res && !isUnmounted) {
+        applyStatus(res, { syncConfig: true })
+        if (state.running && isActive.value) {
+          startPolling()
+        } else {
+          pollToken++
+          stopPolling()
+        }
       }
+    } finally {
+      isFetching = false
     }
   }
 
   async function startServer() {
+    const check = validateMqttServerConfig(state.config)
+    if (!check.ok) {
+      showToast(check.error, 'warning')
+      return
+    }
+
     state.loading = true
     try {
       const res = await run(
         {
           action: 'start',
           config: {
-            host: state.config.host || '0.0.0.0',
-            port: Number(state.config.port) || 1883,
+            host: check.host,
+            port: check.port,
             enableWs: Boolean(state.config.enableWs),
             wsPort: Number(state.config.wsPort) || 8083,
             allowAnonymous: Boolean(state.config.allowAnonymous),
@@ -113,15 +151,14 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
         '启动 MQTT Broker'
       )
       if (res) {
-        state.running = res.running
-        state.uptime = res.uptime || 0
-        state.clients = res.clients || []
-        state.logs = res.logs || []
-        state.retainedMessages = res.retainedMessages || []
+        applyStatus(res, { syncConfig: true })
         showToast('MQTT Broker 服务已成功启动！', 'success')
         if (state.running && isActive.value) {
+          pollToken++
           startPolling()
         }
+      } else {
+        showToast(runner?.error || '启动 MQTT 服务端失败', 'error')
       }
     } catch (err) {
       showToast(err?.message || '启动 MQTT 服务端失败', 'error')
@@ -133,14 +170,14 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
   async function stopServer() {
     state.loading = true
     try {
+      pollToken++
+      stopPolling()
       const res = await run({ action: 'stop' }, '停止 MQTT 服务端')
       if (res) {
-        state.running = res.running
-        state.clients = res.clients || []
-        state.logs = res.logs || []
-        state.retainedMessages = res.retainedMessages || []
-        stopPolling()
+        applyStatus(res)
         showToast('MQTT 服务端已停止', 'info')
+      } else {
+        showToast(runner?.error || '停止 MQTT 服务端失败', 'error')
       }
     } catch (err) {
       showToast(err?.message || '停止 MQTT 服务端失败', 'error')
@@ -150,10 +187,16 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
   }
 
   async function clearLogs() {
-    const res = await run({ action: 'clear-logs' })
-    if (res) {
-      state.logs = []
-      showToast('日志已清空', 'info')
+    try {
+      const res = await run({ action: 'clear-logs' }, '清空抓包日志')
+      if (res) {
+        state.logs = []
+        showToast('日志已清空', 'info')
+      } else {
+        showToast(runner?.error || '清空日志失败', 'error')
+      }
+    } catch (err) {
+      showToast(err?.message || '清空日志失败', 'error')
     }
   }
 
@@ -162,19 +205,46 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
     try {
       const res = await run({ action: 'clear-retained', topic }, `清除保留消息 ${topic}`)
       if (res) {
-        state.retainedMessages = res.retainedMessages || []
+        applyStatus(res)
         showToast(`已成功清除主题 [${topic}] 的保留消息`, 'success')
+      } else {
+        showToast(runner?.error || '清除保留消息失败', 'error')
       }
     } catch (err) {
       showToast(err?.message || '清除保留消息失败', 'error')
     }
   }
 
+  watch(
+    () => [
+      state.config.host,
+      state.config.port,
+      state.config.enableWs,
+      state.config.wsPort,
+      state.config.allowAnonymous,
+      state.config.authUser,
+    ],
+    ([host, port, enableWs, wsPort, allowAnonymous, authUser]) => {
+      saveMqttServerPrefs({
+        serverConfig: {
+          host,
+          port,
+          enableWs,
+          wsPort,
+          allowAnonymous,
+          authUser,
+        },
+      })
+    }
+  )
+
   watch(isActive, (active) => {
     if (active && state.running) {
+      pollToken++
       fetchStatus()
       startPolling()
     } else {
+      pollToken++
       stopPolling()
     }
   })
@@ -184,11 +254,14 @@ export function useServerState({ run, silentRun, isActive, showToast, onNewLogs 
   })
 
   onUnmounted(() => {
+    isUnmounted = true
+    pollToken++
     stopPolling()
   })
 
   return {
     state,
+    applyStatus,
     fetchStatus,
     startServer,
     stopServer,

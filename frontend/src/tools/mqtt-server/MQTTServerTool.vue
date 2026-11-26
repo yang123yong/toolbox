@@ -51,6 +51,8 @@ async function handleOpenClient() {
   }
 }
 
+const messageStreamRef = ref(null)
+
 // 1. 消息流水与抓包
 const msgs = useServerMessages({
   copy,
@@ -59,30 +61,35 @@ const msgs = useServerMessages({
 
 // 2. 核心状态与生命周期
 const serverState = useServerState({
+  runner,
   run,
   silentRun,
   isActive,
   showToast,
   onNewLogs: () => {
-    msgs.scrollToBottom()
+    if (msgs.autoScroll.value) {
+      messageStreamRef.value?.scrollToBottom?.()
+    }
   },
 })
 
 // 3. 客户端管理
 const clients = useServerClients({
+  runner,
   run,
   showToast,
-  onStatusApply: () => {
-    serverState.fetchStatus()
+  onStatusApply: (res) => {
+    serverState.applyStatus(res)
   },
 })
 
 // 4. 服务端模拟发布
 const publisher = useServerPublish({
+  runner,
   run,
   showToast,
-  onStatusApply: () => {
-    serverState.fetchStatus()
+  onStatusApply: (res) => {
+    serverState.applyStatus(res)
   },
 })
 </script>
@@ -120,6 +127,7 @@ const publisher = useServerPublish({
 
         <!-- 右侧消息抓包流卡片 -->
         <ServerMessageStream
+          ref="messageStreamRef"
           :logs="msgs.getFilteredLogs(serverState.state.logs)"
           :retained-messages="serverState.state.retainedMessages"
           :search-query="msgs.searchQuery.value"

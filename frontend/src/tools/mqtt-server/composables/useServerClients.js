@@ -1,9 +1,15 @@
 // useServerClients.js: 在线客户端管理、关键字过滤与踢出控制
-import { computed, ref } from 'vue'
+import { ref, watch } from 'vue'
+import { loadMqttServerPrefs, saveMqttServerPrefs } from '../utils/mqttServerPrefs.js'
 
-export function useServerClients({ run, showToast, onStatusApply }) {
-  const searchQuery = ref('')
+export function useServerClients({ runner, run, showToast, onStatusApply }) {
+  const initialPrefs = loadMqttServerPrefs()
+  const searchQuery = ref(initialPrefs.clientsSearch)
   const selectedClientId = ref('')
+
+  watch(searchQuery, (val) => {
+    saveMqttServerPrefs({ clientsSearch: val })
+  })
 
   // 根据搜索关键字过滤客户端
   function getFilteredClients(clients) {
@@ -30,6 +36,8 @@ export function useServerClients({ run, showToast, onStatusApply }) {
         if (onStatusApply) {
           onStatusApply(res)
         }
+      } else {
+        showToast(runner?.error || '踢出客户端失败', 'error')
       }
     } catch (err) {
       showToast(err?.message || '踢出客户端失败', 'error')

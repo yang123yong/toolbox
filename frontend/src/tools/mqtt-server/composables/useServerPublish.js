@@ -1,16 +1,58 @@
 // useServerPublish.js: 服务端主动发布消息与模拟下发
-import { reactive, ref } from 'vue'
+import { onUnmounted, reactive, ref, watch } from 'vue'
+import { parseMqttServerHex } from '../utils/mqttServerHelpers.js'
+import { loadMqttServerPrefs, saveMqttServerPrefs } from '../utils/mqttServerPrefs.js'
 
-export function useServerPublish({ run, showToast, onStatusApply }) {
+export function useServerPublish({ runner, run, showToast, onStatusApply }) {
+  const initialPrefs = loadMqttServerPrefs()
   const showModal = ref(false)
   const isPublishing = ref(false)
 
   const form = reactive({
-    topic: 'test/topic',
-    qos: 0,
-    retained: false,
-    format: 'text', // text | json | hex
-    payload: '{"msg": "hello from server", "timestamp": ' + Date.now() + '}',
+    topic: initialPrefs.publish.topic,
+    qos: initialPrefs.publish.qos,
+    retained: initialPrefs.publish.retained,
+    format: initialPrefs.publish.format, // text | json | hex
+    payload: initialPrefs.publish.payload,
+  })
+
+  let payloadSaveTimer = null
+  function savePublishDraft() {
+    saveMqttServerPrefs({
+      publish: {
+        topic: form.topic,
+        qos: form.qos,
+        retained: form.retained,
+        format: form.format,
+        payload: form.payload,
+      },
+    })
+  }
+
+  watch(
+    () => [form.topic, form.qos, form.retained, form.format],
+    () => {
+      savePublishDraft()
+    }
+  )
+
+  watch(
+    () => form.payload,
+    () => {
+      if (payloadSaveTimer) clearTimeout(payloadSaveTimer)
+      payloadSaveTimer = setTimeout(() => {
+        payloadSaveTimer = null
+        savePublishDraft()
+      }, 250)
+    }
+  )
+
+  onUnmounted(() => {
+    if (payloadSaveTimer) {
+      clearTimeout(payloadSaveTimer)
+      payloadSaveTimer = null
+      savePublishDraft()
+    }
   })
 
   // 快捷预设模板
@@ -50,9 +92,20 @@ export function useServerPublish({ run, showToast, onStatusApply }) {
   }
 
   async function publishMessage() {
-    if (!form.topic.trim()) {
+    const trimmedTopic = form.topic.trim()
+    if (!trimmedTopic) {
       showToast('发布主题不能为空', 'warning')
       return
+    }
+
+    let finalPayload = form.payload
+    if (form.format === 'hex') {
+      const hexCheck = parseMqttServerHex(form.payload)
+      if (!hexCheck.ok) {
+        showToast(hexCheck.error, 'warning')
+        return
+      }
+      finalPayload = hexCheck.normalized
     }
 
     isPublishing.value = true
@@ -60,20 +113,22 @@ export function useServerPublish({ run, showToast, onStatusApply }) {
       const res = await run(
         {
           action: 'publish',
-          topic: form.topic.trim(),
+          topic: trimmedTopic,
           qos: Number(form.qos),
           retained: Boolean(form.retained),
-          payload: form.payload,
+          payload: finalPayload,
           format: form.format,
         },
         '发布消息'
       )
       if (res) {
-        showToast(`已向主题 ${form.topic} 发送消息`, 'success')
+        showToast(`已向主题 ${trimmedTopic} 发送消息`, 'success')
         showModal.value = false
         if (onStatusApply) {
           onStatusApply(res)
         }
+      } else {
+        showToast(runner?.error || '发布消息失败', 'error')
       }
     } catch (err) {
       showToast(err?.message || '发布消息失败', 'error')

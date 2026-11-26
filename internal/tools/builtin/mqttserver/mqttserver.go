@@ -51,6 +51,34 @@ func (t *Tool) Info() tools.Info {
 	}
 }
 
+// parseServerHexPayload 解析常见的 HEX 负载格式（支持空格、换行、制表符、逗号、分号与 0x 前缀）。
+func parseServerHexPayload(raw string) ([]byte, error) {
+	tokens := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\r' || r == '\n' || r == ',' || r == ';'
+	})
+	var b strings.Builder
+	for _, tok := range tokens {
+		if strings.HasPrefix(tok, "0x") || strings.HasPrefix(tok, "0X") {
+			tok = tok[2:]
+		}
+		if tok != "" {
+			b.WriteString(tok)
+		}
+	}
+	cleanHex := b.String()
+	if cleanHex == "" {
+		return nil, fmt.Errorf("HEX 负载不能为空")
+	}
+	if len(cleanHex)%2 != 0 {
+		return nil, fmt.Errorf("HEX 负载长度必须为偶数（当前有效字符数 %d）", len(cleanHex))
+	}
+	decoded, err := hex.DecodeString(cleanHex)
+	if err != nil {
+		return nil, fmt.Errorf("HEX 负载解析失败: %w", err)
+	}
+	return decoded, nil
+}
+
 // Run 执行前端调用的 Action 操作
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	var req RequestPayload
@@ -65,19 +93,13 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return t.getStatus(), nil
 
 	case ActionStart:
-		t.mu.Lock()
-		err := t.startServerLocked(req.Config)
-		t.mu.Unlock()
-		if err != nil {
+		if err := t.startServer(req.Config); err != nil {
 			return nil, err
 		}
 		return t.getStatus(), nil
 
 	case ActionStop:
-		t.mu.Lock()
-		err := t.stopServerLocked()
-		t.mu.Unlock()
-		if err != nil {
+		if err := t.stopServer(); err != nil {
 			return nil, err
 		}
 		return t.getStatus(), nil
@@ -86,14 +108,16 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		if strings.TrimSpace(req.Topic) == "" {
 			return nil, fmt.Errorf("发布主题不能为空")
 		}
+		if req.QoS > 2 {
+			return nil, fmt.Errorf("无效的 QoS 级别 %d（仅支持 0/1/2）", req.QoS)
+		}
 
 		var payloadBytes []byte
-		switch strings.ToLower(req.Format) {
+		switch strings.ToLower(strings.TrimSpace(req.Format)) {
 		case "hex":
-			cleanHex := strings.ReplaceAll(strings.ReplaceAll(req.Payload, " ", ""), "\n", "")
-			decoded, err := hex.DecodeString(cleanHex)
+			decoded, err := parseServerHexPayload(req.Payload)
 			if err != nil {
-				return nil, fmt.Errorf("HEX 负载解析失败: %w", err)
+				return nil, err
 			}
 			payloadBytes = decoded
 		default:
@@ -116,7 +140,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	case ActionClearLogs:
 		t.mu.Lock()
-		t.logs = make([]LogMsg, 0, 100)
+		t.logs = make([]LogMsg, 0, t.maxLogs)
 		t.mu.Unlock()
 		return t.getStatus(), nil
 

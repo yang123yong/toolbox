@@ -1,9 +1,11 @@
 package mqttserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"testing"
 	"time"
 
@@ -165,21 +167,59 @@ func TestMQTTServerLifecycle(t *testing.T) {
 		t.Fatalf("停止服务失败: %v", err)
 	}
 	status = rawRes.(ServerStatus)
-	// 10. 验证端口占用预检拦截：若尝试绑定已被占用的 TCP 端口（如刚才的 testPort 在未释放或已占用的场景）
+	// 10. 使用测试进程内占用的确定性端口验证端口冲突拦截
+	busyLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("创建占用监听失败: %v", err)
+	}
+	defer busyLn.Close()
+	busyPort := busyLn.Addr().(*net.TCPAddr).Port
+
 	conflictPayload, _ := json.Marshal(RequestPayload{
 		Action: ActionStart,
 		Config: Config{
 			Host:           "127.0.0.1",
 			Port:           testPort,
-			WsPort:         8083, // 8083 在本机已被占用
+			WsPort:         busyPort,
 			EnableWs:       true,
 			AllowAnonymous: true,
 		},
 	})
-	_, conflictErr := tool.Run(ctx, string(conflictPayload))
-	if conflictErr == nil {
-		t.Log("端口 8083 未被占用（环境允许）")
-	} else {
-		t.Logf("预期捕获端口冲突错误: %v", conflictErr)
+	if _, conflictErr := tool.Run(ctx, string(conflictPayload)); conflictErr == nil {
+		t.Fatalf("期望端口冲突 (%d) 时报错，但实际成功", busyPort)
+	}
+}
+
+func TestMQTTServer_ValidationAndHex(t *testing.T) {
+	// 1. 校验端口、同端口冲突与匿名用户名要求
+	if _, _, _, err := validateAndNormalizeConfig(Config{Port: 70000}); err == nil {
+		t.Error("expected out-of-range TCP port error")
+	}
+	if _, _, _, err := validateAndNormalizeConfig(Config{Port: 1883, EnableWs: true, WsPort: 1883}); err == nil {
+		t.Error("expected TCP/WS equal port conflict error")
+	}
+	if _, _, _, err := validateAndNormalizeConfig(Config{AllowAnonymous: false, AuthUser: "   "}); err == nil {
+		t.Error("expected empty authUser error when allowAnonymous is false")
+	}
+	cfg, tcpAddr, wsAddr, err := validateAndNormalizeConfig(Config{Host: "::1", Port: 1883, EnableWs: true, WsPort: 8083, AllowAnonymous: true})
+	if err != nil || cfg.Host != "::1" || tcpAddr != "[::1]:1883" || wsAddr != "[::1]:8083" {
+		t.Fatalf("unexpected IPv6 config result: tcp=%q ws=%q err=%v", tcpAddr, wsAddr, err)
+	}
+
+	// 2. HEX 解析校验
+	got, err := parseServerHexPayload("0x01, 0x03\t00;FF")
+	if err != nil || !bytes.Equal(got, []byte{0x01, 0x03, 0x00, 0xFF}) {
+		t.Fatalf("parseServerHexPayload valid got %X err=%v", got, err)
+	}
+	for _, invalid := range []string{"   ", "A", "01 ZZ"} {
+		if _, err := parseServerHexPayload(invalid); err == nil {
+			t.Errorf("expected parseServerHexPayload(%q) error", invalid)
+		}
+	}
+
+	// 3. 非法 QoS 拒绝
+	tool := New()
+	if _, err := tool.Run(context.Background(), `{"action":"publish","topic":"test/a","qos":3,"payload":"hi"}`); err == nil {
+		t.Error("expected invalid publish QoS error")
 	}
 }
