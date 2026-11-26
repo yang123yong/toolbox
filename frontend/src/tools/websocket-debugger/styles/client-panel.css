@@ -18,6 +18,7 @@
   flex-direction: column;
   gap: 8px;
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .conn-main-row {
@@ -25,6 +26,7 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .preset-dropdown-wrap {
@@ -33,8 +35,8 @@
 }
 
 .url-input-wrap {
-  flex: 1;
-  min-width: 180px;
+  flex: 1 1 180px;
+  min-width: 0;
 }
 
 .ws-select,
@@ -75,16 +77,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  column-gap: 8px;
   padding-top: 6px;
   border-top: 1px dashed var(--border, rgba(255, 255, 255, 0.08));
   font-size: 12px;
+  min-width: 0;
 }
 
 .status-indicator {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 
 .status-dot {
@@ -93,6 +100,7 @@
   border-radius: 50%;
   background: #64748b;
   display: inline-block;
+  flex-shrink: 0;
 }
 
 .status-dot.online {
@@ -103,6 +111,8 @@
 .status-label {
   font-weight: 500;
   color: var(--text, #eaf0f7);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .latency-tag,
@@ -115,6 +125,11 @@
   border-radius: 4px;
   color: var(--text-secondary, #94a3b8);
   font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .error-strip {
@@ -123,7 +138,8 @@
   gap: 4px;
   color: var(--danger, #ef4444);
   font-size: 12px;
-  max-width: 200px;
+  max-width: 100%;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -132,15 +148,21 @@
 .stats-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .stat-pill {
   font-size: 11px;
   padding: 2px 6px;
   border-radius: 4px;
-  display: flex;
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .stat-pill.tx {
@@ -164,6 +186,7 @@
   gap: 8px;
   flex: 1;
   min-height: 0;
+  min-width: 0;
 }
 
 .send-toolbar {
@@ -172,19 +195,24 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .toolbar-left,
 .toolbar-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
 }
 
 .toolbar-label {
   font-size: 12px;
   font-weight: 600;
   color: var(--text, #eaf0f7);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .data-type-toggle {
@@ -194,6 +222,7 @@
   border-radius: 5px;
   padding: 2px;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .type-radio {
@@ -205,6 +234,8 @@
   border-radius: 4px;
   cursor: pointer;
   color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .type-radio input {
@@ -218,7 +249,7 @@
 }
 
 .ws-btn-mini {
-  padding: 2px 8px;
+  padding: 3px 8px;
   border-radius: 4px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   background: transparent;
@@ -226,6 +257,8 @@
   font-size: 11px;
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ws-btn-mini:hover {
@@ -240,16 +273,20 @@
   font-size: 11px;
   color: var(--text-secondary, #94a3b8);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .mini-ping-btn {
   padding: 2px 8px !important;
   font-size: 11px !important;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .send-input-wrap {
   flex: 1;
-  min-height: 0;
+  min-height: 110px;
   display: flex;
 }
 

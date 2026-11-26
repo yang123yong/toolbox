@@ -18,8 +18,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   flex-shrink: 0;
-  gap: 12px;
+  gap: 8px 12px;
 }
 
 .ws-mode-tabs {
@@ -29,6 +30,8 @@
   border-radius: 8px;
   padding: 3px;
   gap: 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .ws-mode-tab {
@@ -44,6 +47,8 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ws-mode-tab:hover {
@@ -93,6 +98,8 @@
   color: var(--text-secondary, #94a3b8);
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .popout-btn:hover:not(:disabled) {
@@ -128,7 +135,24 @@
 @media (max-width: 900px) {
   .ws-main-grid {
     grid-template-columns: 1fr;
+    align-content: start;
     overflow-y: auto;
+  }
+
+  .ws-left-column,
+  .ws-right-column {
+    overflow: visible;
+    height: auto;
+  }
+
+  .ws-client-panel,
+  .ws-server-panel {
+    height: auto;
+    overflow: visible;
+  }
+
+  .ws-stream-wrapper {
+    min-height: 280px;
   }
 }
 
@@ -137,6 +161,7 @@
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -179,7 +204,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: 6px;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   background: var(--bg-card, #223047);
@@ -187,6 +212,8 @@
   font-size: 12px;
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ws-btn-subtle:hover {
@@ -209,6 +236,8 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ws-btn-primary:hover:not(:disabled) {
@@ -234,6 +263,8 @@
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ws-btn-danger:hover {

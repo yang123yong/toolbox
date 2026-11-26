@@ -13,16 +13,18 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .ws-server-panel .field-prefix {
   font-size: 12px;
   color: var(--text-secondary, #94a3b8);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ws-server-panel .mini-input {
-  width: 90px;
+  width: 78px;
 }
 
 .ws-server-panel .host-field .mini-input {
@@ -30,13 +32,16 @@
 }
 
 .ws-server-panel .path-field .mini-input {
-  width: 80px;
+  width: 74px;
 }
 
 .ws-server-panel .target-select {
-  width: 180px;
-  padding: 3px 8px;
+  width: auto;
+  min-width: 150px;
+  max-width: 220px;
+  padding: 4px 8px;
   font-size: 12px;
+  flex: 0 1 auto;
 }
 
 /* 客户端在线列表滚动横条 */

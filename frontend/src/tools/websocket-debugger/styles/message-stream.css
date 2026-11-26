@@ -27,12 +27,15 @@
 .filter-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .group-label {
   font-size: 11px;
   color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pills-box {
@@ -53,6 +56,8 @@
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pill-btn:hover {
@@ -119,6 +124,7 @@
 .actions-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
 }
@@ -130,6 +136,8 @@
   font-size: 11px;
   color: var(--text-secondary, #94a3b8);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* 消息滚动列表 */
