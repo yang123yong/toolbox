@@ -15,8 +15,11 @@ import (
 )
 
 // listPorts 获取网络连接与端口占用，优先采用 Win32 API 毫秒级直取
-func listPorts(payload Payload) (*ListResult, error) {
-	procMap := getProcessMap()
+func listPorts(ctx context.Context, payload Payload) (*ListResult, error) {
+	if ctx != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	procMap := getProcessMap(ctx)
 
 	var items []PortItem
 	var nativeSuccess bool
@@ -32,7 +35,7 @@ func listPorts(payload Payload) (*ListResult, error) {
 
 	// 2. 降级方案（非 Windows 或 Win32 API 异常时）：调用系统 netstat 命令（带 5 秒超时保护与完整路径回退）
 	if !nativeSuccess {
-		fallbackItems, err := getConnectionsFromNetstat(procMap)
+		fallbackItems, err := getConnectionsFromNetstat(ctx, procMap)
 		if err != nil && len(items) == 0 {
 			return nil, fmt.Errorf("获取网络连接信息失败: %w", err)
 		}
@@ -77,7 +80,7 @@ func listPorts(payload Payload) (*ListResult, error) {
 	stateFilter := strings.ToUpper(strings.TrimSpace(payload.State))
 	keyword := strings.ToLower(strings.TrimSpace(payload.Keyword))
 
-	var filtered []PortItem
+	filtered := make([]PortItem, 0)
 	var countListening, countEstablished int
 
 	for _, item := range items {
@@ -139,7 +142,7 @@ func listPorts(payload Payload) (*ListResult, error) {
 }
 
 // getConnectionsFromNetstat 调用 netstat 命令行进行降级解析
-func getConnectionsFromNetstat(procMap map[int]string) ([]PortItem, error) {
+func getConnectionsFromNetstat(ctx context.Context, procMap map[int]string) ([]PortItem, error) {
 	cmdPath := "netstat"
 	var args []string
 
@@ -154,10 +157,13 @@ func getConnectionsFromNetstat(procMap map[int]string) ([]PortItem, error) {
 		args = []string{"-tulnp"}
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, cmdPath, args...)
+	cmd := exec.CommandContext(timeoutCtx, cmdPath, args...)
 	setHideWindow(cmd)
 
 	out, err := cmd.Output()
@@ -168,7 +174,39 @@ func getConnectionsFromNetstat(procMap map[int]string) ([]PortItem, error) {
 	return parseNetstatOutput(string(out), procMap), nil
 }
 
-// parseNetstatOutput 解析 netstat -ano 输出，兼容 Windows Server 扩展列与各类系统语言
+// parsePIDField 解析 netstat 末列的 PID 字段（兼容 Windows 纯数字 "1234" 与 Linux "1234/nginx"、权限受限 "-"）
+func parsePIDField(field string) (int, string) {
+	field = strings.TrimSpace(field)
+	if field == "" || field == "-" {
+		return -1, ""
+	}
+	if pid, err := strconv.Atoi(field); err == nil && pid >= 0 {
+		return pid, ""
+	}
+	if slashIdx := strings.Index(field, "/"); slashIdx > 0 {
+		pidPart := strings.TrimSpace(field[:slashIdx])
+		namePart := strings.TrimSpace(field[slashIdx+1:])
+		if pid, err := strconv.Atoi(pidPart); err == nil && pid >= 0 {
+			return pid, namePart
+		}
+	}
+	return -1, ""
+}
+
+// isDigits 判断字符串是否全为 ASCII 数字（用于区分 Linux netstat 的 Recv-Q/Send-Q 列与 Windows 地址列）
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// parseNetstatOutput 解析 netstat 输出，同时兼容 Windows (netstat -ano / Server 扩展列) 与 Linux (netstat -tulnp)
 func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 	lines := strings.Split(raw, "\n")
 	var items []PortItem
@@ -185,33 +223,46 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 			continue
 		}
 
-		proto := strings.ToUpper(fields[0])
-		if proto != "TCP" && proto != "UDP" {
+		rawProto := strings.ToUpper(fields[0])
+		var proto string
+		switch rawProto {
+		case "TCP", "TCP6":
+			proto = "TCP"
+		case "UDP", "UDP6":
+			proto = "UDP"
+		default:
 			continue
 		}
 
-		var localAddr, foreignAddr, state string
-		var pid int
+		// Linux netstat -tulnp 包含 Recv-Q / Send-Q 两列数字，地址从第 4 列开始
+		addrOffset := 1
+		if len(fields) >= 6 && isDigits(fields[1]) && isDigits(fields[2]) {
+			addrOffset = 3
+		}
+		if len(fields) <= addrOffset+1 {
+			continue
+		}
 
-		// Windows 上 PID 始终位于最后一个数字字段
+		localAddr := fields[addrOffset]
+		foreignAddr := fields[addrOffset+1]
+		state := "-"
+
 		lastField := fields[len(fields)-1]
-		pid, _ = strconv.Atoi(lastField)
+		pid, procHint := parsePIDField(lastField)
 
 		if proto == "TCP" {
-			if len(fields) < 5 {
+			stateIdx := addrOffset + 2
+			if len(fields) <= stateIdx+1 {
 				continue
 			}
-			localAddr = fields[1]
-			foreignAddr = fields[2]
-			state = strings.ToUpper(fields[3])
-		} else { // UDP 没有状态列
-			localAddr = fields[1]
-			foreignAddr = fields[2]
-			state = "-"
+			state = strings.ToUpper(fields[stateIdx])
+			if state == "LISTEN" {
+				state = "LISTENING"
+			}
 		}
 
 		localPort := extractPort(localAddr)
-		if localPort <= 0 {
+		if localPort <= 0 || localPort > 65535 {
 			continue
 		}
 
@@ -221,9 +272,14 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 		}
 		seen[uniqueKey] = true
 
-		procName := procMap[pid]
+		var procName string
+		if pid >= 0 {
+			procName = procMap[pid]
+		}
 		if procName == "" {
-			if pid == 0 {
+			if procHint != "" {
+				procName = procHint
+			} else if pid == 0 {
 				procName = "System Idle Process"
 			} else {
 				procName = "-"
@@ -239,7 +295,7 @@ func parseNetstatOutput(raw string, procMap map[int]string) []PortItem {
 			PID:         pid,
 			ProcessName: procName,
 			ProcessPath: "",
-			IsSystem:    pid <= 4,
+			IsSystem:    pid >= 0 && pid <= 4,
 		})
 	}
 

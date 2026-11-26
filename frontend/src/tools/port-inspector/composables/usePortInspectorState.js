@@ -2,25 +2,30 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 import { useToast } from '@/composables/useToast.js'
+import { loadPortInspectorPrefs, savePortInspectorPrefs } from '../utils/portInspectorPrefs.js'
 
 export function usePortInspectorState() {
   const { showToast } = useToast()
+  const initialPrefs = loadPortInspectorPrefs()
 
   const loading = ref(false)
+  const errorMsg = ref('')
   const rawPortItems = ref([])
   const executionMs = ref(0)
 
   // 过滤筛选状态
   const keyword = ref('')
-  const protocolFilter = ref('ALL') // ALL | TCP | UDP
-  const stateFilter = ref('ALL')    // ALL | LISTENING | ESTABLISHED
-  const autoRefresh = ref(false)
+  const protocolFilter = ref(initialPrefs.protocolFilter) // ALL | TCP | UDP
+  const stateFilter = ref(initialPrefs.stateFilter)       // ALL | LISTENING | ESTABLISHED
+  const autoRefresh = ref(initialPrefs.autoRefresh)
   let timer = null
   let isMounted = false
+  let fetchSeq = 0
+  let inFlight = false
 
   // 分页状态与安全渲染控制（防止海量连接卡死浏览器）
   const page = ref(1)
-  const pageSize = ref(50) // 20 | 50 | 100 | 200 | 0 (全部)
+  const pageSize = ref(initialPrefs.pageSize) // 20 | 50 | 100 | 200 | 0 (全部)
 
   // 监听过滤与排序变动重置分页
   watch([keyword, protocolFilter, stateFilter], () => {
@@ -43,8 +48,8 @@ export function usePortInspectorState() {
   })
 
   // 排序状态与处理
-  const sortField = ref('localPort') // 'protocol' | 'localPort' | 'foreignAddr' | 'state' | 'pid' | 'processName'
-  const sortOrder = ref('asc')       // 'asc' | 'desc'
+  const sortField = ref(initialPrefs.sortField) // 'protocol' | 'localPort' | 'foreignAddr' | 'state' | 'pid' | 'processName'
+  const sortOrder = ref(initialPrefs.sortOrder) // 'asc' | 'desc'
 
   function handleSort(field) {
     if (sortField.value === field) {
@@ -119,6 +124,23 @@ export function usePortInspectorState() {
     return Math.max(1, Math.ceil(portItems.value.length / pageSize.value))
   })
 
+  watch(totalPages, (tp) => {
+    if (page.value > tp) {
+      page.value = tp
+    }
+  })
+
+  watch([protocolFilter, stateFilter, pageSize, sortField, sortOrder, autoRefresh], () => {
+    savePortInspectorPrefs({
+      protocolFilter: protocolFilter.value,
+      stateFilter: stateFilter.value,
+      pageSize: pageSize.value,
+      sortField: sortField.value,
+      sortOrder: sortOrder.value,
+      autoRefresh: autoRefresh.value,
+    })
+  })
+
   const paginatedPortItems = computed(() => {
     if (pageSize.value <= 0) return portItems.value
     const start = (page.value - 1) * pageSize.value
@@ -139,6 +161,9 @@ export function usePortInspectorState() {
   // 获取端口列表（支持静默轮询与带动画的手动刷新）
   async function fetchPorts(isSilent = false) {
     if (!isMounted) return
+    if (isSilent && inFlight) return
+    const seq = ++fetchSeq
+    inFlight = true
     const startTime = Date.now()
     if (!isSilent) {
       loading.value = true
@@ -152,9 +177,12 @@ export function usePortInspectorState() {
         keyword: '',
       })
       const res = await RunTool('port-inspector', payload)
-      if (!isMounted) return
+      if (!isMounted || seq !== fetchSeq) return
+      errorMsg.value = ''
       if (res && Array.isArray(res.items)) {
         rawPortItems.value = res.items
+      } else {
+        rawPortItems.value = []
       }
       executionMs.value = Date.now() - startTime
       if (!isSilent) {
@@ -162,16 +190,23 @@ export function usePortInspectorState() {
         showToast(`端口数据已刷新，共检索到 ${rawPortItems.value.length} 条记录 (${executionMs.value}ms)`, 'success')
       }
     } catch (err) {
-      if (!isMounted) return
-      showToast(`获取端口信息失败: ${err?.message || err}`, 'error')
+      if (!isMounted || seq !== fetchSeq) return
+      const msg = err?.message || String(err)
+      errorMsg.value = msg
+      if (!isSilent || rawPortItems.value.length === 0) {
+        showToast(`获取端口信息失败: ${msg}`, 'error')
+      }
     } finally {
+      if (seq === fetchSeq) {
+        inFlight = false
+      }
       if (!isSilent) {
         // 保证微动画至少持续 350ms，避免闪烁
         const elapsed = Date.now() - startTime
         if (elapsed < 350) {
           await new Promise((r) => setTimeout(r, 350 - elapsed))
         }
-        if (isMounted) {
+        if (isMounted && seq === fetchSeq) {
           loading.value = false
         }
       }
@@ -211,12 +246,21 @@ export function usePortInspectorState() {
     showToast(`已成功导出 ${portItems.value.length} 条端口数据为 CSV`, 'success')
   }
 
-  watch(autoRefresh, (enabled) => {
+  function startAutoRefreshTimer() {
     if (timer) clearInterval(timer)
+    timer = setInterval(() => {
+      fetchPorts(true)
+    }, 3000)
+  }
+
+  watch(autoRefresh, (enabled) => {
+    if (timer) {
+      clearInterval(timer)
+      timer = null
+    }
+    if (!isMounted) return
     if (enabled) {
-      timer = setInterval(() => {
-        fetchPorts(true)
-      }, 3000)
+      startAutoRefreshTimer()
       showToast('已开启 3 秒自动刷新', 'info')
     } else {
       showToast('已停止自动刷新', 'info')
@@ -226,6 +270,9 @@ export function usePortInspectorState() {
   onMounted(() => {
     isMounted = true
     fetchPorts()
+    if (autoRefresh.value) {
+      startAutoRefreshTimer()
+    }
   })
 
   onUnmounted(() => {
@@ -238,6 +285,7 @@ export function usePortInspectorState() {
 
   return {
     loading,
+    errorMsg,
     rawPortItems,
     keyword,
     protocolFilter,

@@ -3,6 +3,7 @@ package portinspector
 
 import (
 	"context"
+	"os"
 	"testing"
 )
 
@@ -146,5 +147,74 @@ func TestToolRunListPorts(t *testing.T) {
 	// Local machine should have some ports open
 	if listRes.Total < 0 {
 		t.Errorf("unexpected negative total")
+	}
+}
+
+func TestValidateBrowserURL(t *testing.T) {
+	validCases := []struct {
+		raw  string
+		want string
+	}{
+		{"localhost:8080", "http://localhost:8080"},
+		{"https://127.0.0.1:443", "https://127.0.0.1:443"},
+		{"http://[::1]:5173/path", "http://[::1]:5173/path"},
+	}
+	for _, tc := range validCases {
+		got, err := validateBrowserURL(tc.raw)
+		if err != nil || got != tc.want {
+			t.Errorf("validateBrowserURL(%q) = (%q, %v), want (%q, nil)", tc.raw, got, err, tc.want)
+		}
+	}
+
+	invalidCases := []string{
+		"",
+		"javascript:alert(1)",
+		"file:///C:/Windows/System32/calc.exe",
+		"http://localhost:8080&calc.exe",
+		"http://localhost:8080 | whoami",
+		"http://",
+	}
+	for _, raw := range invalidCases {
+		if got, err := validateBrowserURL(raw); err == nil {
+			t.Errorf("validateBrowserURL(%q) expected error, got %q", raw, got)
+		}
+	}
+}
+
+func TestKillSelfPIDBlocked(t *testing.T) {
+	if _, err := killProcess(os.Getpid()); err == nil {
+		t.Errorf("expected error when killing current process PID %d", os.Getpid())
+	}
+}
+
+func TestParseNetstatOutputLinuxPIDProgram(t *testing.T) {
+	mockLinux := `
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name
+tcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      1234/nginx
+tcp        0      0 127.0.0.1:6379          0.0.0.0:*               LISTEN      -
+`
+	items := parseNetstatOutput(mockLinux, map[int]string{})
+	if len(items) != 2 {
+		t.Fatalf("expected 2 items, got %d", len(items))
+	}
+	if items[0].PID != 1234 || items[0].ProcessName != "nginx" || items[0].State != "LISTENING" || items[0].IsSystem {
+		t.Errorf("linux item 0 mismatch: %+v", items[0])
+	}
+	if items[1].PID != -1 || items[1].ProcessName != "-" || items[1].IsSystem {
+		t.Errorf("linux item 1 (restricted pid) mismatch: %+v", items[1])
+	}
+}
+
+func TestFilteredEmptyItemsNonNil(t *testing.T) {
+	res, err := listPorts(context.Background(), Payload{
+		Action:  ActionListPorts,
+		Keyword: "__nonexistent_port_keyword_99999__",
+	})
+	if err != nil {
+		t.Fatalf("listPorts error: %v", err)
+	}
+	if res.Items == nil {
+		t.Fatalf("expected non-nil empty slice for filtered Items")
 	}
 }

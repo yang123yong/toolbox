@@ -4,7 +4,9 @@ package portinspector
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"toolbox/internal/tools"
 )
 
@@ -34,7 +36,9 @@ func (t *Tool) Info() tools.Info {
 }
 
 func (t *Tool) Run(ctx context.Context, payloadJSON string) (any, error) {
-	_ = ctx
+	if strings.TrimSpace(payloadJSON) == "" {
+		return nil, errors.New("参数格式错误: 请求参数不能为空")
+	}
 	var payload Payload
 	if err := json.Unmarshal([]byte(payloadJSON), &payload); err != nil {
 		return nil, fmt.Errorf("参数格式错误: %w", err)
@@ -42,7 +46,7 @@ func (t *Tool) Run(ctx context.Context, payloadJSON string) (any, error) {
 
 	switch payload.Action {
 	case ActionListPorts:
-		return listPorts(payload)
+		return listPorts(ctx, payload)
 	case ActionKillProcess:
 		return killProcess(payload.PID)
 	case ActionOpenLocation:

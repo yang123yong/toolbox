@@ -20,6 +20,7 @@ defineEmits(['back', 'open-doc'])
 // 核心状态管理与数据过滤
 const {
   loading,
+  errorMsg,
   keyword,
   protocolFilter,
   stateFilter,
@@ -76,6 +77,7 @@ const {
       <!-- 端口表格展示区 -->
       <PortTable
         :loading="loading"
+        :error-msg="errorMsg"
         :port-items="paginatedPortItems"
         :total-rows="portItems.length"
         :page="page"
@@ -91,6 +93,7 @@ const {
         @open-location="openLocation"
         @copy-info="copyInfo"
         @kill="promptKill"
+        @retry="fetchPorts(false)"
       />
     </div>
 
@@ -100,7 +103,7 @@ const {
       :item="pendingKillItem"
       :killing="killing"
       @cancel="confirmModalOpen = false"
-      @confirm="executeKill(fetchPorts)"
+      @confirm="executeKill(() => fetchPorts(true))"
     />
   </ToolLayout>
 </template>

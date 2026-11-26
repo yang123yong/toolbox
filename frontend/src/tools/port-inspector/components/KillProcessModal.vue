@@ -1,8 +1,9 @@
 <!-- KillProcessModal.vue: 进程强制终止安全确认对话框与详细信息核验卡片 -->
 <script setup>
+import { onMounted, onUnmounted } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
-defineProps({
+const props = defineProps({
   open: {
     type: Boolean,
     default: false,
@@ -17,7 +18,21 @@ defineProps({
   },
 })
 
-defineEmits(['cancel', 'confirm'])
+const emit = defineEmits(['cancel', 'confirm'])
+
+function handleKeydown(e) {
+  if (e.key === 'Escape' && props.open && !props.killing) {
+    emit('cancel')
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+})
 </script>
 
 <template>

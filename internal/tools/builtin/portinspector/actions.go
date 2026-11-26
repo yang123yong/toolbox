@@ -4,6 +4,7 @@ package portinspector
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,13 +13,16 @@ import (
 	"strings"
 )
 
-// killProcess 终止指定 PID 进程，带有系统核心进程防误杀保护
+// killProcess 终止指定 PID 进程，带有系统核心进程与自身进程防误杀保护
 func killProcess(pid int) (*KillResult, error) {
 	if pid <= 0 {
 		return nil, errors.New("无效的进程 PID")
 	}
 	if pid <= 4 {
 		return nil, fmt.Errorf("禁止终止系统核心进程 (PID: %d)", pid)
+	}
+	if pid == os.Getpid() {
+		return nil, fmt.Errorf("禁止终止当前工具箱自身进程 (PID: %d)", pid)
 	}
 
 	if runtime.GOOS == "windows" {
@@ -98,31 +102,61 @@ func openLocation(path string, pid int) (any, error) {
 	}
 }
 
+// validateBrowserURL 校验外部打开 URL，仅允许安全的 http/https 地址，防止命令注入或危险协议调用
+func validateBrowserURL(rawURL string) (string, error) {
+	trimmed := strings.TrimSpace(rawURL)
+	if trimmed == "" {
+		return "", errors.New("目标 URL 不能为空")
+	}
+	if strings.ContainsAny(trimmed, " \t\r\n\x00\"'`&|<>^;$()") {
+		return "", errors.New("目标 URL 包含非法或危险字符")
+	}
+	if !strings.Contains(trimmed, "://") {
+		trimmed = "http://" + trimmed
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("无效的 URL 格式: %w", err)
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return "", fmt.Errorf("仅支持 http/https 协议，拒绝打开: %s", parsed.Scheme)
+	}
+	if parsed.Hostname() == "" {
+		return "", errors.New("目标 URL 缺少有效主机名")
+	}
+	return parsed.String(), nil
+}
+
 // openBrowser 在系统默认外部浏览器中打开指定 Web 端口 URL
 func openBrowser(targetURL string) (any, error) {
-	if targetURL == "" {
-		return nil, errors.New("目标 URL 不能为空")
-	}
-	if !strings.HasPrefix(targetURL, "http://") && !strings.HasPrefix(targetURL, "https://") {
-		targetURL = "http://" + targetURL
+	safeURL, err := validateBrowserURL(targetURL)
+	if err != nil {
+		return nil, err
 	}
 
 	if runtime.GOOS == "windows" {
-		cmd := exec.Command("cmd", "/c", "start", "", targetURL)
+		rundllPath := "rundll32.exe"
+		if lp, lookErr := exec.LookPath("rundll32"); lookErr == nil {
+			rundllPath = lp
+		} else if sysRoot := os.Getenv("SystemRoot"); sysRoot != "" {
+			rundllPath = filepath.Join(sysRoot, "System32", "rundll32.exe")
+		}
+		cmd := exec.Command(rundllPath, "url.dll,FileProtocolHandler", safeURL)
 		setHideWindow(cmd)
 		if err := cmd.Start(); err != nil {
 			return nil, fmt.Errorf("打开外部浏览器失败: %w", err)
 		}
-		return map[string]any{"success": true, "url": targetURL}, nil
+		return map[string]any{"success": true, "url": safeURL}, nil
 	} else if runtime.GOOS == "darwin" {
-		if err := exec.Command("open", targetURL).Start(); err != nil {
+		if err := exec.Command("open", safeURL).Start(); err != nil {
 			return nil, fmt.Errorf("打开外部浏览器失败: %w", err)
 		}
-		return map[string]any{"success": true, "url": targetURL}, nil
+		return map[string]any{"success": true, "url": safeURL}, nil
 	} else {
-		if err := exec.Command("xdg-open", targetURL).Start(); err != nil {
+		if err := exec.Command("xdg-open", safeURL).Start(); err != nil {
 			return nil, fmt.Errorf("打开外部浏览器失败: %w", err)
 		}
-		return map[string]any{"success": true, "url": targetURL}, nil
+		return map[string]any{"success": true, "url": safeURL}, nil
 	}
 }

@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 import { useToast } from '@/composables/useToast.js'
+import { buildPortBrowserUrl } from '../utils/portInspectorPrefs.js'
 
 export function usePortActions() {
   const { showToast } = useToast()
@@ -18,9 +19,11 @@ export function usePortActions() {
 
   // 在外部默认浏览器中快速打开 Web 端口
   async function openWeb(item) {
-    const port = item.localPort
-    const protocol = port === 443 ? 'https' : 'http'
-    const url = `${protocol}://localhost:${port}`
+    const url = buildPortBrowserUrl(item)
+    if (!url) {
+      showToast('无效的端口地址', 'warn')
+      return
+    }
     try {
       const payload = JSON.stringify({
         action: 'open-browser',
@@ -28,12 +31,12 @@ export function usePortActions() {
       })
       const res = await RunTool('port-inspector', payload)
       if (res && res.success) {
-        showToast(`已在浏览器中打开: ${url}`, 'success')
+        showToast(`已在浏览器中打开: ${res.url || url}`, 'success')
       } else {
-        window.open(url, '_blank')
+        showToast(res?.message || '打开外部浏览器失败', 'error')
       }
-    } catch {
-      window.open(url, '_blank')
+    } catch (err) {
+      showToast(`打开外部浏览器失败: ${err?.message || err}`, 'error')
     }
   }
 

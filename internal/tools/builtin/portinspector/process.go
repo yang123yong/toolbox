@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 )
 
 // getProcessMap 获取本地所有 PID -> 进程名 的映射字典
-func getProcessMap() map[int]string {
+func getProcessMap(ctx context.Context) map[int]string {
 	res := make(map[int]string)
 	res[0] = "System Idle Process"
 	res[4] = "System"
@@ -28,19 +29,23 @@ func getProcessMap() map[int]string {
 	}
 
 	// 2. 降级方案：执行 tasklist，带绝对路径防丢失与 3 秒超时保护
+	if runtime.GOOS != "windows" {
+		return res
+	}
 	cmdPath := "tasklist"
-	if runtime.GOOS == "windows" {
-		if lp, err := exec.LookPath("tasklist"); err == nil {
-			cmdPath = lp
-		} else if sysRoot := os.Getenv("SystemRoot"); sysRoot != "" {
-			cmdPath = filepath.Join(sysRoot, "System32", "tasklist.exe")
-		}
+	if lp, err := exec.LookPath("tasklist"); err == nil {
+		cmdPath = lp
+	} else if sysRoot := os.Getenv("SystemRoot"); sysRoot != "" {
+		cmdPath = filepath.Join(sysRoot, "System32", "tasklist.exe")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	timeoutCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, cmdPath, "/FO", "CSV", "/NH")
+	cmd := exec.CommandContext(timeoutCtx, cmdPath, "/FO", "CSV", "/NH")
 	setHideWindow(cmd)
 
 	out, err := cmd.Output()
@@ -90,6 +95,11 @@ func getProcessExePath(pid int) string {
 	}
 	if runtime.GOOS == "windows" {
 		return getProcessExePathNative(pid)
+	}
+	if runtime.GOOS == "linux" {
+		if target, err := os.Readlink(fmt.Sprintf("/proc/%d/exe", pid)); err == nil {
+			return target
+		}
 	}
 	return ""
 }

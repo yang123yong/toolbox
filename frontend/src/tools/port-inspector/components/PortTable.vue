@@ -1,11 +1,16 @@
 <!-- PortTable.vue: 端口与连接数据表格、排序列头、进程信息展示与行内快捷操作 -->
 <script setup>
 import IconBase from '@/components/IconBase.vue'
+import { buildPortBrowserUrl } from '../utils/portInspectorPrefs.js'
 
 defineProps({
   loading: {
     type: Boolean,
     default: false,
+  },
+  errorMsg: {
+    type: String,
+    default: '',
   },
   portItems: {
     type: Array,
@@ -41,7 +46,7 @@ defineProps({
   },
 })
 
-defineEmits(['sort', 'page-change', 'page-size-change', 'open-web', 'open-location', 'copy-info', 'kill'])
+defineEmits(['sort', 'page-change', 'page-size-change', 'open-web', 'open-location', 'copy-info', 'kill', 'retry'])
 
 function isWebPort(port) {
   const common = [80, 443, 3000, 5000, 5173, 8000, 8080, 8081, 8888, 9000, 9527]
@@ -156,6 +161,18 @@ function isWebPort(port) {
               </div>
             </td>
           </tr>
+          <tr v-else-if="errorMsg && portItems.length === 0">
+            <td colspan="7" class="empty-cell">
+              <div class="table-error-box">
+                <IconBase name="alert-circle" :size="18" />
+                <span>扫描端口失败：{{ errorMsg }}</span>
+                <button type="button" class="retry-scan-btn" @click="$emit('retry')">
+                  <IconBase name="refresh" :size="13" />
+                  <span>重试</span>
+                </button>
+              </div>
+            </td>
+          </tr>
           <tr v-else-if="portItems.length === 0">
             <td colspan="7" class="empty-cell">
               未发现匹配的网络端口占用记录
@@ -244,7 +261,7 @@ function isWebPort(port) {
                   v-if="item.protocol === 'TCP' && (item.state === 'LISTENING' || isWebPort(item.localPort))"
                   type="button"
                   class="btn-icon btn-web"
-                  :title="`在默认浏览器中打开 http://localhost:${item.localPort}`"
+                  :title="`在默认浏览器中打开 ${buildPortBrowserUrl(item)}`"
                   aria-label="在浏览器中打开"
                   @click="$emit('open-web', item)"
                 >
