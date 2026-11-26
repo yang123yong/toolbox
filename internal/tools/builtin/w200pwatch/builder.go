@@ -28,13 +28,13 @@ func buildPacket(req *BuildMsgRequest) (*BuildResult, error) {
 	case "FF": // 服务器时间同步回复
 		// 格式: FF 10 [Year:2B] [Month:1B] [Day:1B] [Hour:1B] [Minute:1B] [Second:1B] FF
 		var tm time.Time
-		if req.CalibTime != "" {
-			t, err := time.Parse("2006-01-02 15:04:05", req.CalibTime)
-			if err == nil {
-				tm = t
-			} else {
-				tm = time.Now()
+		calib := strings.TrimSpace(req.CalibTime)
+		if calib != "" {
+			t, err := time.Parse("2006-01-02 15:04:05", calib)
+			if err != nil {
+				return nil, fmt.Errorf("校准时间格式无效 %q（请按 YYYY-MM-DD HH:mm:ss 输入）", req.CalibTime)
 			}
+			tm = t
 		} else {
 			tm = time.Now()
 		}
@@ -79,30 +79,51 @@ func buildPacket(req *BuildMsgRequest) (*BuildResult, error) {
 		_ = binary.Write(&payloadBuf, binary.LittleEndian, nowTs)
 
 	case "03": // GPS 上传
+		if math.IsNaN(req.Lon) || math.IsInf(req.Lon, 0) || req.Lon < -180 || req.Lon > 180 {
+			return nil, fmt.Errorf("经度超出合法范围 (-180~180): %v", req.Lon)
+		}
+		if math.IsNaN(req.Lat) || math.IsInf(req.Lat, 0) || req.Lat < -90 || req.Lat > 90 {
+			return nil, fmt.Errorf("纬度超出合法范围 (-90~90): %v", req.Lat)
+		}
+
+		ns := strings.ToUpper(strings.TrimSpace(req.NorthSouth))
+		if ns == "" {
+			ns = "N"
+		}
+		if ns != "N" && ns != "S" {
+			return nil, fmt.Errorf("南北纬标识无效 %q（仅支持 N 或 S）", req.NorthSouth)
+		}
+		ew := strings.ToUpper(strings.TrimSpace(req.EastWest))
+		if ew == "" {
+			ew = "E"
+		}
+		if ew != "E" && ew != "W" {
+			return nil, fmt.Errorf("东西经标识无效 %q（仅支持 E 或 W）", req.EastWest)
+		}
+		st := strings.ToUpper(strings.TrimSpace(req.GpsStatus))
+		if st == "" {
+			st = "A"
+		}
+		if st != "A" && st != "V" {
+			return nil, fmt.Errorf("定位状态标识无效 %q（仅支持 A 或 V）", req.GpsStatus)
+		}
+
 		lonBits := math.Float64bits(req.Lon)
 		latBits := math.Float64bits(req.Lat)
 		_ = binary.Write(&payloadBuf, binary.LittleEndian, lonBits)
 		_ = binary.Write(&payloadBuf, binary.LittleEndian, latBits)
-
-		ns := "N"
-		if req.NorthSouth != "" {
-			ns = req.NorthSouth
-		}
-		ew := "E"
-		if req.EastWest != "" {
-			ew = req.EastWest
-		}
-		st := "A"
-		if req.GpsStatus != "" {
-			st = req.GpsStatus
-		}
-
 		payloadBuf.WriteByte(ns[0])
 		payloadBuf.WriteByte(ew[0])
 		payloadBuf.WriteByte(st[0])
 		_ = binary.Write(&payloadBuf, binary.LittleEndian, nowTs)
 
 	case "32": // 健康上传
+		if req.WristTemp < 0 || req.WristTemp > 100 || math.IsNaN(req.WristTemp) {
+			return nil, fmt.Errorf("腕温数值无效（须在 0~100 ℃之间）: %v", req.WristTemp)
+		}
+		if req.BodyTemp < 0 || req.BodyTemp > 100 || math.IsNaN(req.BodyTemp) {
+			return nil, fmt.Errorf("体温数值无效（须在 0~100 ℃之间）: %v", req.BodyTemp)
+		}
 		payloadBuf.WriteByte(req.BpHigh)
 		payloadBuf.WriteByte(req.BpLow)
 		payloadBuf.WriteByte(req.Hrs)
@@ -122,11 +143,14 @@ func buildPacket(req *BuildMsgRequest) (*BuildResult, error) {
 		payloadBuf.WriteByte(0x03) // type固定为3
 		_ = binary.Write(&payloadBuf, binary.LittleEndian, req.SeqID)
 
-		// 编码 GB2312
+		// 编码 GB18030（兼容 GB2312/GBK）
 		gbEncoder := simplifiedchinese.GB18030.NewEncoder()
 		gbBytes, err := gbEncoder.Bytes([]byte(req.TextContent))
 		if err != nil {
 			gbBytes = []byte(req.TextContent)
+		}
+		if len(gbBytes) > 255 {
+			return nil, fmt.Errorf("文本 GB 编码后长度为 %d 字节，超出单帧上限 255 字节", len(gbBytes))
 		}
 
 		payloadBuf.WriteByte(uint8(len(gbBytes)))
@@ -136,7 +160,14 @@ func buildPacket(req *BuildMsgRequest) (*BuildResult, error) {
 		payloadBuf.WriteByte(req.CeType)
 		payloadBuf.WriteByte(req.CeValid)
 
-		extraBytes, _ := hex.DecodeString(strings.ReplaceAll(req.CeBody, " ", ""))
+		ceHex := cleanCeHex(req.CeBody)
+		if len(ceHex)%2 != 0 {
+			return nil, fmt.Errorf("综合设置扩展 Hex (%q) 字符数必须为偶数", req.CeBody)
+		}
+		extraBytes, err := hex.DecodeString(ceHex)
+		if err != nil {
+			return nil, fmt.Errorf("综合设置扩展 Hex 格式无效: %w", err)
+		}
 		_ = binary.Write(&payloadBuf, binary.LittleEndian, uint16(len(extraBytes)))
 		payloadBuf.Write(extraBytes)
 
@@ -167,6 +198,17 @@ func buildPacket(req *BuildMsgRequest) (*BuildResult, error) {
 		MsgName:      msgName,
 		ChecksumHex:  fmt.Sprintf("%02X", checksum),
 	}, nil
+}
+
+func cleanCeHex(s string) string {
+	s = strings.ReplaceAll(s, "0x", "")
+	s = strings.ReplaceAll(s, "0X", "")
+	s = strings.ReplaceAll(s, " ", "")
+	s = strings.ReplaceAll(s, ",", "")
+	s = strings.ReplaceAll(s, "\t", "")
+	s = strings.ReplaceAll(s, "\r", "")
+	s = strings.ReplaceAll(s, "\n", "")
+	return s
 }
 
 func formatHexSpaces(hexStr string) string {

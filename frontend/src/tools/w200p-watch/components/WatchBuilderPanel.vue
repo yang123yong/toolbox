@@ -1,9 +1,15 @@
-<!-- WatchBuilderPanel.vue: 腕表指令构建工作区（指令参数表单、生成 Hex/Base64 结果与复制） -->
+<!-- WatchBuilderPanel.vue: 腕表指令构建工作区（指令参数表单、位掩码组合、生成 Hex/Base64 与跳转解析） -->
 <script setup>
+import { WARN_BITFIELD_FLAGS } from '../utils/w200pWatchPrefs.js'
+
 defineProps({
   loading: {
     type: Boolean,
     default: false,
+  },
+  buildError: {
+    type: String,
+    default: '',
   },
   build: {
     type: Object,
@@ -21,15 +27,33 @@ defineProps({
     type: String,
     default: '',
   },
+  hasWarnFlag: {
+    type: Function,
+    required: true,
+  },
+  toggleWarnFlag: {
+    type: Function,
+    required: true,
+  },
 })
 
-defineEmits(['build', 'copy'])
+defineEmits(['build', 'copy', 'send-to-parse'])
 </script>
 
 <template>
   <div class="panel">
     <div class="tool-toolbar">
-      <button :disabled="loading" type="button" @click="$emit('build')">构建 Hex 报文</button>
+      <button :disabled="loading" type="button" @click="$emit('build')">
+        {{ loading ? '构建中…' : '立即构建报文' }}
+      </button>
+      <button
+        v-if="builtResult && builtResult.hexRaw"
+        class="ghost"
+        type="button"
+        @click="$emit('send-to-parse', builtResult.hexRaw)"
+      >
+        发送到报文解析验证
+      </button>
     </div>
 
     <div class="form-grid">
@@ -83,20 +107,31 @@ defineEmits(['build', 'copy'])
         </label>
       </template>
 
-      <!-- 02 报警 -->
+      <!-- 02 报警 (Bitfield 多选位掩码组合) -->
       <template v-if="build.msgType === '02'">
-        <label class="full">
-          <span>报警掩码值 (Warn Bitfield)</span>
-          <select v-model.number="build.warnBitfield">
-            <option :value="16384">16384 (0x4000) - 跌落报警</option>
-            <option :value="256">256 (0x0100) - 设备佩戴</option>
-            <option :value="128">128 (0x0080) - SOS 取消</option>
-            <option :value="16">16 (0x0010) - 摘掉设备 (脱落)</option>
-            <option :value="4">4 (0x0004) - 关机</option>
-            <option :value="2">2 (0x0002) - SOS 报警</option>
-            <option :value="1">1 (0x0001) - 低电量</option>
-          </select>
-        </label>
+        <div class="full bitfield-panel">
+          <div class="bitfield-header">
+            <span>报警掩码组合 (Warn Bitfield):</span>
+            <span class="mono">0x{{ (Number(build.warnBitfield) || 0).toString(16).padStart(4, '0').toUpperCase() }} ({{ Number(build.warnBitfield) || 0 }})</span>
+          </div>
+          <div class="bitfield-grid">
+            <button
+              v-for="item in WARN_BITFIELD_FLAGS"
+              :key="item.bit"
+              type="button"
+              class="bit-chip"
+              :class="{ active: hasWarnFlag(item.bit) }"
+              @click="toggleWarnFlag(item.bit)"
+            >
+              <span class="bit-hex mono">{{ item.hex }}</span>
+              <span>{{ item.label }}</span>
+            </button>
+          </div>
+          <label style="margin-top: 8px">
+            <span>手动输入掩码数值 (u16 十进制: 0~65535)</span>
+            <input v-model.number="build.warnBitfield" type="number" min="0" max="65535" />
+          </label>
+        </div>
       </template>
 
       <!-- 03 GPS -->
@@ -230,9 +265,11 @@ defineEmits(['build', 'copy'])
 
       <label v-if="build.msgType !== 'FF'" class="full">
         <span>自定义 UTC 时间戳 (填 0 表示取当前时间)</span>
-        <input v-model.number="build.timestamp" type="number" />
+        <input v-model.number="build.timestamp" type="number" min="0" />
       </label>
     </div>
+
+    <p v-if="buildError" class="tip tip-error">{{ buildError }}</p>
 
     <!-- 构建结果展示 -->
     <template v-if="builtResult">

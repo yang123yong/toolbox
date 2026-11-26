@@ -1,9 +1,10 @@
 <!-- ArchiverTool.vue: 压缩与解压归档管理器主页面 -->
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useArchiver } from './composables/useArchiver.js'
+import { isSupportedArchiveFilename } from './utils/archiverPrefs.js'
 
 import ArchiverToolbar from './components/ArchiverToolbar.vue'
 import ArchiverBreadcrumbs from './components/ArchiverBreadcrumbs.vue'
@@ -43,6 +44,7 @@ const {
   breadcrumbs,
   currentEntries,
   isAllSelected,
+  isSearching,
   extractModal,
   compressModal,
   previewModal,
@@ -55,10 +57,14 @@ const {
   selectAndOpenArchive,
   reloadCurrentArchive,
   promptExtract,
+  setExtractOverwrite,
   executeExtract,
   selectExtractTargetDir,
   promptCompress,
   selectCompressSources,
+  selectCompressFolder,
+  setCompressFormat,
+  setCompressionLevel,
   selectSaveArchive,
   executeCompress,
   openPreview,
@@ -67,7 +73,7 @@ const {
   checkContextMenuStatus,
   toggleContextMenuRegistration,
 } = useArchiver({
-  runTool: (payload) => runner.run(payload),
+  runTool: (payload) => runner.silentRun(payload, { throwOnError: true }),
 })
 
 onMounted(async () => {
@@ -128,7 +134,11 @@ onMounted(async () => {
   }
 })
 
-// 拖拽归档文件直接打开
+onUnmounted(() => {
+  window.runtime?.EventsOff?.('toolbox:incoming-file')
+})
+
+// 拖拽归档文件直接打开，或拖入多个/非归档文件进入压缩队列
 const isDragging = ref(false)
 
 function handleDragOver(e) {
@@ -145,10 +155,16 @@ async function handleDrop(e) {
   e.preventDefault()
   isDragging.value = false
   if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return
-  const file = e.dataTransfer.files[0]
-  if (file && file.path) {
-    await openArchive(file.path)
+  const paths = Array.from(e.dataTransfer.files)
+    .map((f) => f.path)
+    .filter(Boolean)
+  if (paths.length === 0) return
+
+  if (paths.length === 1 && isSupportedArchiveFilename(paths[0])) {
+    await openArchive(paths[0])
+    return
   }
+  promptCompress(paths)
 }
 </script>
 
@@ -197,6 +213,7 @@ async function handleDrop(e) {
         :entries="currentEntries"
         :selected-paths="selectedPaths"
         :is-all-selected="isAllSelected"
+        :is-searching="isSearching"
         :has-archive="Boolean(archivePath)"
         :loading="loading"
         @enter-dir="enterDir"
@@ -222,11 +239,12 @@ async function handleDrop(e) {
         :selected-only="extractModal.selectedOnly"
         :selected-count="selectedPaths.size"
         :loading="extractModal.loading"
+        :error="extractModal.error"
         @close="extractModal.visible = false"
         @browse-target="selectExtractTargetDir"
         @confirm-extract="executeExtract"
-        @update:target-dir="extractModal.targetDir = $event"
-        @update:overwrite="extractModal.overwrite = $event"
+        @update:target-dir="extractModal.targetDir = $event; extractModal.error = ''"
+        @update:overwrite="setExtractOverwrite"
       />
 
       <!-- 6. 新建压缩弹窗 -->
@@ -237,14 +255,16 @@ async function handleDrop(e) {
         :format="compressModal.format"
         :compression-level="compressModal.compressionLevel"
         :loading="compressModal.loading"
+        :error="compressModal.error"
         @close="compressModal.visible = false"
         @add-sources="selectCompressSources"
+        @add-dir="selectCompressFolder"
         @browse-save-path="selectSaveArchive"
         @confirm-compress="executeCompress"
         @remove-source="compressModal.sourcePaths.splice($event, 1)"
-        @update:format="compressModal.format = $event"
-        @update:compression-level="compressModal.compressionLevel = $event"
-        @update:archive-path="compressModal.archivePath = $event"
+        @update:format="setCompressFormat"
+        @update:compression-level="setCompressionLevel"
+        @update:archive-path="compressModal.archivePath = $event; compressModal.error = ''"
       />
 
       <!-- 7. 文件免解压即时预览弹窗 -->

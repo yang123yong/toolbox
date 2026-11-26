@@ -9,6 +9,7 @@ defineProps({
   selectedOnly: { type: Boolean, default: false },
   selectedCount: { type: Number, default: 0 },
   loading: { type: Boolean, default: false },
+  error: { type: String, default: '' },
 })
 
 const emit = defineEmits([
@@ -89,6 +90,12 @@ const emit = defineEmits([
                 已启用 Zip-Slip 路径逃逸检测，任何试图解压至目标目录外的非法文件将被主动拦截阻断。
               </span>
             </div>
+          </div>
+
+          <!-- 错误提示 -->
+          <div v-if="error" class="arch-modal-error">
+            <IconBase name="alert-circle" :size="15" />
+            <span>{{ error }}</span>
           </div>
         </div>
 

@@ -148,17 +148,67 @@ func parsePayloadByMsgID(msgID uint8, payload []byte) ([]FieldKeyValue, map[stri
 				statusStr = "无效定位"
 			}
 
+			lonStr := formatFloat64Safe(lon, 7)
+			latStr := formatFloat64Safe(lat, 7)
+
 			fields = append(fields,
-				FieldKeyValue{Key: "longitude", Label: "经度 (lon)", Value: fmt.Sprintf("%.7f %s", lon, ew), RawBytes: hex.EncodeToString(payload[0:8])},
-				FieldKeyValue{Key: "latitude", Label: "纬度 (lat)", Value: fmt.Sprintf("%.7f %s", lat, ns), RawBytes: hex.EncodeToString(payload[8:16])},
+				FieldKeyValue{Key: "longitude", Label: "经度 (lon)", Value: fmt.Sprintf("%s %s", lonStr, ew), RawBytes: hex.EncodeToString(payload[0:8])},
+				FieldKeyValue{Key: "latitude", Label: "纬度 (lat)", Value: fmt.Sprintf("%s %s", latStr, ns), RawBytes: hex.EncodeToString(payload[8:16])},
+				FieldKeyValue{Key: "hemisphere", Label: "方位标识", Value: fmt.Sprintf("%s / %s", ns, ew), RawBytes: hex.EncodeToString(payload[16:18])},
 				FieldKeyValue{Key: "status", Label: "定位状态", Value: fmt.Sprintf("%s (%s)", status, statusStr), RawBytes: hex.EncodeToString(payload[18:19])},
 				FieldKeyValue{Key: "timestamp", Label: "UTC 时间戳", Value: fmt.Sprintf("%d (%s)", tsSec, tm), RawBytes: hex.EncodeToString(payload[19:23])},
 			)
 
-			jsonMap["longitude"] = lon
-			jsonMap["latitude"] = lat
+			jsonMap["longitude"] = safeJSONFloat64(lon)
+			jsonMap["latitude"] = safeJSONFloat64(lat)
+			jsonMap["northSouth"] = ns
+			jsonMap["eastWest"] = ew
 			jsonMap["status"] = statusStr
 			jsonMap["timestamp"] = tm
+		}
+
+	case 0xD6: // 蓝牙定位信息 (LBE)
+		if len(payload) >= 7 {
+			lbeType := payload[0]
+			flag := payload[1]
+			tsSec := binary.LittleEndian.Uint32(payload[2:6])
+			tm := time.Unix(int64(tsSec), 0).Local().Format("2006-01-02 15:04:05")
+			beaconCount := int(payload[6])
+
+			fields = append(fields,
+				FieldKeyValue{Key: "lbeType", Label: "定位类型", Value: fmt.Sprintf("%d", lbeType), RawBytes: hex.EncodeToString(payload[0:1])},
+				FieldKeyValue{Key: "flag", Label: "标识位", Value: fmt.Sprintf("%d", flag), RawBytes: hex.EncodeToString(payload[1:2])},
+				FieldKeyValue{Key: "timestamp", Label: "UTC 时间戳", Value: fmt.Sprintf("%d (%s)", tsSec, tm), RawBytes: hex.EncodeToString(payload[2:6])},
+				FieldKeyValue{Key: "beaconCount", Label: "信标数量", Value: fmt.Sprintf("%d 个", beaconCount), RawBytes: hex.EncodeToString(payload[6:7])},
+			)
+
+			beacons := make([]map[string]any, 0, beaconCount)
+			offset := 7
+			for i := 0; i < beaconCount && offset+5 <= len(payload); i++ {
+				bSlice := payload[offset : offset+5]
+				major := binary.LittleEndian.Uint16(bSlice[0:2])
+				minor := binary.LittleEndian.Uint16(bSlice[2:4])
+				rssi := int8(bSlice[4])
+				offset += 5
+
+				fields = append(fields, FieldKeyValue{
+					Key:      fmt.Sprintf("beacon_%d", i+1),
+					Label:    fmt.Sprintf("信标 #%d", i+1),
+					Value:    fmt.Sprintf("Major=%d, Minor=%d, RSSI=%d dBm", major, minor, rssi),
+					RawBytes: hex.EncodeToString(bSlice),
+				})
+				beacons = append(beacons, map[string]any{
+					"major": major,
+					"minor": minor,
+					"rssi":  rssi,
+				})
+			}
+
+			jsonMap["lbeType"] = lbeType
+			jsonMap["flag"] = flag
+			jsonMap["timestamp"] = tm
+			jsonMap["beaconCount"] = beaconCount
+			jsonMap["beacons"] = beacons
 		}
 
 	case 0x32: // 健康数据
@@ -318,9 +368,90 @@ func parsePayloadByMsgID(msgID uint8, payload []byte) ([]FieldKeyValue, map[stri
 			jsonMap["seqId"] = seqID
 			jsonMap["textContent"] = textContent
 		}
+
+	case 0xCE: // 综合设置指令
+		if len(payload) >= 4 {
+			ceType := payload[0]
+			ceValid := payload[1]
+			bodyLen := binary.LittleEndian.Uint16(payload[2:4])
+			bodyBytes := payload[4:]
+			if len(bodyBytes) > int(bodyLen) {
+				bodyBytes = bodyBytes[:bodyLen]
+			}
+			ceTypeName := map[uint8]string{1: "定位功能", 2: "健康采样", 7: "跌落报警开关"}[ceType]
+			if ceTypeName == "" {
+				ceTypeName = "自定义"
+			}
+			ceValidName := map[uint8]string{0: "一直有效", 1: "此次生效", 2: "关闭"}[ceValid]
+			if ceValidName == "" {
+				ceValidName = "未知"
+			}
+			bodyHex := strings.ToUpper(hex.EncodeToString(bodyBytes))
+
+			fields = append(fields,
+				FieldKeyValue{Key: "ceType", Label: "设置类型 (ceType)", Value: fmt.Sprintf("%d (%s)", ceType, ceTypeName), RawBytes: hex.EncodeToString(payload[0:1])},
+				FieldKeyValue{Key: "ceValid", Label: "有效性 (ceValid)", Value: fmt.Sprintf("%d (%s)", ceValid, ceValidName), RawBytes: hex.EncodeToString(payload[1:2])},
+				FieldKeyValue{Key: "bodyLen", Label: "参数长度", Value: fmt.Sprintf("%d 字节", bodyLen), RawBytes: hex.EncodeToString(payload[2:4])},
+				FieldKeyValue{Key: "ceBody", Label: "扩展正文 (ceBody)", Value: bodyHex, RawBytes: bodyHex},
+			)
+			jsonMap["ceType"] = ceType
+			jsonMap["ceValid"] = ceValid
+			jsonMap["bodyLen"] = bodyLen
+			jsonMap["ceBody"] = bodyHex
+		}
+
+	case 0xC0: // 下行指令反馈
+		if len(payload) >= 1 {
+			tokenLen := payload[0]
+			ackBody := ""
+			if len(payload) > 1 {
+				ackBody = strings.ToUpper(hex.EncodeToString(payload[1:]))
+			}
+			fields = append(fields,
+				FieldKeyValue{Key: "tokenLen", Label: "反馈数据长度", Value: fmt.Sprintf("%d 字节", tokenLen), RawBytes: hex.EncodeToString(payload[0:1])},
+				FieldKeyValue{Key: "ackPayload", Label: "反馈载荷", Value: ackBody, RawBytes: ackBody},
+			)
+			jsonMap["tokenLen"] = tokenLen
+			jsonMap["ackPayload"] = ackBody
+		}
+
+	case 0x17: // 设置定位上报频率
+		if len(payload) > 0 {
+			rawHex := strings.ToUpper(hex.EncodeToString(payload))
+			fields = append(fields,
+				FieldKeyValue{Key: "rawConfig", Label: "定位频率配置载荷", Value: fmt.Sprintf("%d 字节", len(payload)), RawBytes: rawHex},
+			)
+			jsonMap["rawConfig"] = rawHex
+		}
 	}
 
 	return fields, jsonMap
+}
+
+func formatFloat64Safe(v float64, prec int) string {
+	if math.IsNaN(v) {
+		return "NaN"
+	}
+	if math.IsInf(v, 1) {
+		return "+Inf"
+	}
+	if math.IsInf(v, -1) {
+		return "-Inf"
+	}
+	return fmt.Sprintf("%.*f", prec, v)
+}
+
+func safeJSONFloat64(v float64) any {
+	if math.IsNaN(v) {
+		return "NaN"
+	}
+	if math.IsInf(v, 1) {
+		return "+Inf"
+	}
+	if math.IsInf(v, -1) {
+		return "-Inf"
+	}
+	return v
 }
 
 func readUintLE(b []byte) uint32 {

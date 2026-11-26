@@ -1,6 +1,6 @@
 <!-- W200PWatchTool.vue: 欧孚 W200P 腕表协议主入口组件，装配解析面板与构建下发面板 -->
 <script setup>
-import { onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import WatchParserPanel from './components/WatchParserPanel.vue'
 import WatchBuilderPanel from './components/WatchBuilderPanel.vue'
@@ -8,6 +8,11 @@ import { useWatchParser } from './composables/useWatchParser.js'
 import { useWatchBuilder } from './composables/useWatchBuilder.js'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { useToast } from '@/composables/useToast.js'
+import {
+  loadW200pWatchPrefs,
+  saveW200pWatchPrefs,
+} from './utils/w200pWatchPrefs.js'
 import './styles/w200p-watch.css'
 
 defineProps({
@@ -24,13 +29,16 @@ const TABS = [
   { key: 'build', label: '报文构建/下发' },
 ]
 
-const currentTab = ref('parse')
-const loading = ref(false)
-const error = ref('')
+const currentTab = ref(loadW200pWatchPrefs().currentTab)
 const copiedKey = ref('')
 
-const { state: runner, run } = useToolRunner('w200p-watch')
+const { state: runner, silentRun } = useToolRunner('w200p-watch')
 const { copy } = useClipboard()
+const { showToast } = useToast()
+
+watch(currentTab, (tab) => {
+  saveW200pWatchPrefs({ currentTab: tab })
+})
 
 let copyTimer = null
 async function handleCopy(text, key = 'default') {
@@ -50,25 +58,20 @@ onUnmounted(() => {
 })
 
 async function callTool(action, params = {}) {
-  loading.value = true
-  error.value = ''
   copiedKey.value = ''
-
-  const result = await run({ action, ...params }, action === 'parse' ? '解析完成' : '构建完成')
-  if (runner.error) {
-    error.value = runner.error
-  }
-  loading.value = false
-  return result
+  return silentRun({ action, ...params }, { throwOnError: true })
 }
 
 // 1. 报文解析逻辑
 const {
   parseInput,
   parsedPackets,
+  parseLoading,
+  parseError,
   samples,
   doParse,
   fillSample,
+  formatInputHex,
   resetParse,
 } = useWatchParser(callTool)
 
@@ -76,9 +79,27 @@ const {
 const {
   build,
   builtResult,
+  buildLoading,
+  buildError,
   msgOptions,
   doBuild,
+  toggleWarnFlag,
+  hasWarnFlag,
 } = useWatchBuilder(callTool)
+
+function sendBuiltToParser(hex) {
+  if (!hex) return
+  fillSample(hex)
+  currentTab.value = 'parse'
+  showToast('已将构建报文带入解析面板', 'success')
+}
+
+onMounted(() => {
+  if (parseInput.value.trim()) {
+    doParse()
+  }
+  doBuild()
+})
 </script>
 
 <template>
@@ -104,17 +125,17 @@ const {
     </template>
 
     <div class="w200p-container">
-      <p v-if="error" class="tip tip-error">{{ error }}</p>
-
       <!-- 1. 报文解析面板 -->
       <WatchParserPanel
-        v-if="currentTab === 'parse'"
+        v-show="currentTab === 'parse'"
         v-model:parse-input="parseInput"
-        :loading="loading"
+        :loading="parseLoading"
+        :parse-error="parseError"
         :parsed-packets="parsedPackets"
         :samples="samples"
         :copied-key="copiedKey"
         @parse="doParse"
+        @format-hex="formatInputHex"
         @reset="resetParse"
         @fill-sample="fillSample"
         @copy="handleCopy"
@@ -122,14 +143,18 @@ const {
 
       <!-- 2. 报文构建面板 -->
       <WatchBuilderPanel
-        v-if="currentTab === 'build'"
-        :loading="loading"
+        v-show="currentTab === 'build'"
+        :loading="buildLoading"
+        :build-error="buildError"
         :build="build"
         :msg-options="msgOptions"
         :built-result="builtResult"
         :copied-key="copiedKey"
+        :has-warn-flag="hasWarnFlag"
+        :toggle-warn-flag="toggleWarnFlag"
         @build="doBuild"
         @copy="handleCopy"
+        @send-to-parse="sendBuiltToParser"
       />
     </div>
   </ToolLayout>

@@ -34,8 +34,21 @@
 .w200p-container .pkt-header {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
+}
+
+.w200p-container .pkt-header-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.w200p-container .frame-count-tip,
+.w200p-container .input-meta-tip {
+  font-size: 12px;
+  color: var(--text-dim);
 }
 
 .w200p-container .pkt-title {

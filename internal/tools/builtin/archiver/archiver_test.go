@@ -1,6 +1,7 @@
 package archiver
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"context"
 	"encoding/json"
@@ -22,8 +23,8 @@ func TestInspectAndExtractZip(t *testing.T) {
 
 	zw := zip.NewWriter(outFile)
 	files := map[string]string{
-		"root.txt":            "Hello from root file!",
-		"docs/readme.md":      "# Documentation\nThis is a readme.",
+		"root.txt":             "Hello from root file!",
+		"docs/readme.md":       "# Documentation\nThis is a readme.",
 		"docs/sub/config.json": `{"version":"1.0.0"}`,
 	}
 
@@ -313,5 +314,56 @@ func TestGBKZipEncodingAndExtractTemp(t *testing.T) {
 	resObj, ok := resAny.(*SingleExtractResult)
 	if !ok || resObj.FilePath == "" {
 		t.Fatalf("调度返回类型不正确: %+v", resAny)
+	}
+}
+
+func TestHardeningSymlinkBlockSelfCompressAndExactPreview(t *testing.T) {
+	tempDir := t.TempDir()
+
+	// 1. TAR 符号链接条目必须被拒绝，防止沙箱逃逸
+	tarPath := filepath.Join(tempDir, "symlink.tar")
+	tf, err := os.Create(tarPath)
+	if err != nil {
+		t.Fatalf("create tar failed: %v", err)
+	}
+	tw := tar.NewWriter(tf)
+	if err := tw.WriteHeader(&tar.Header{
+		Name:     "evil_link",
+		Typeflag: tar.TypeSymlink,
+		Linkname: "../secret.txt",
+		Mode:     0777,
+	}); err != nil {
+		t.Fatalf("write tar symlink header failed: %v", err)
+	}
+	_ = tw.Close()
+	_ = tf.Close()
+
+	if _, err := ExtractArchive(tarPath, filepath.Join(tempDir, "out"), nil, true); err == nil {
+		t.Fatal("expected tar symlink entry to be blocked")
+	}
+
+	// 2. 压缩包自我包含防护
+	srcFile := filepath.Join(tempDir, "sample.zip")
+	_ = os.WriteFile(srcFile, []byte("abc"), 0644)
+	if _, err := CompressArchive(CompressOptions{
+		ArchivePath: srcFile,
+		SourcePaths: []string{srcFile},
+		Format:      "zip",
+	}); err == nil {
+		t.Fatal("expected self-inclusion compression error")
+	}
+
+	// 3. ReadPreview 截断检测：小文件不应误判 truncated=true
+	smallZip := filepath.Join(tempDir, "small.zip")
+	zf, _ := os.Create(smallZip)
+	zw := zip.NewWriter(zf)
+	fw, _ := zw.Create("exact.txt")
+	_, _ = fw.Write([]byte("exact content"))
+	_ = zw.Close()
+	_ = zf.Close()
+
+	prev, err := ReadPreview(smallZip, "exact.txt")
+	if err != nil || prev.Truncated || prev.Content != "exact content" {
+		t.Fatalf("unexpected preview result: %+v err=%v", prev, err)
 	}
 }

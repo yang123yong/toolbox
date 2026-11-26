@@ -65,6 +65,20 @@
   word-break: break-all;
 }
 
+.modbus-container .crc-input-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modbus-container .crc-tile-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
 .modbus-container .btn-copy-small {
   padding: 4px 10px;
   border-radius: 4px;

@@ -10,6 +10,7 @@ const (
 	ActionSelectArchiveFile     = "select-archive-file"
 	ActionSelectDestDir         = "select-dest-dir"
 	ActionSelectCompressSources = "select-compress-sources"
+	ActionSelectCompressDir     = "select-compress-dir"
 	ActionSelectSaveArchive     = "select-save-archive"
 	ActionCheckContextMenu      = "check-context-menu"
 	ActionRegisterContextMenu   = "register-context-menu"
@@ -92,4 +93,3 @@ type PreviewResult struct {
 	Truncated bool   `json:"truncated"`
 	Error     string `json:"error,omitempty"`
 }
-

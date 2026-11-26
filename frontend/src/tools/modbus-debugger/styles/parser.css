@@ -124,6 +124,31 @@
   color: #f85149;
 }
 
+.modbus-container .footer-actions,
+.modbus-container .card-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.modbus-container .btn-footer-action {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.modbus-container .btn-footer-action:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* 警示与错误 */
 .modbus-container .alert-box {
   display: flex;
@@ -138,6 +163,12 @@
   background: rgba(248, 81, 73, 0.15);
   border: 1px solid rgba(248, 81, 73, 0.3);
   color: #f85149;
+}
+
+.modbus-container .alert-box.warn {
+  background: rgba(210, 153, 34, 0.14);
+  border: 1px solid rgba(210, 153, 34, 0.35);
+  color: #d29922;
 }
 
 /* 结果区 */
@@ -191,6 +222,51 @@
 
 .modbus-container .badge-err {
   color: #f85149;
+}
+
+.modbus-container .badge-warn {
+  color: #d29922;
+}
+
+/* 线圈状态网格 */
+.modbus-container .coils-card {
+  gap: 12px;
+}
+
+.modbus-container .coils-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+  gap: 8px;
+}
+
+.modbus-container .coil-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+.modbus-container .coil-cell.is-on {
+  border-color: rgba(63, 185, 80, 0.45);
+  background: rgba(63, 185, 80, 0.1);
+}
+
+.modbus-container .coil-idx {
+  color: var(--text-dim);
+}
+
+.modbus-container .coil-cell.is-on .coil-state {
+  color: #3fb950;
+  font-weight: 600;
+}
+
+.modbus-container .coil-cell.is-off .coil-state {
+  color: var(--text-dim);
 }
 
 .modbus-container .crc-pass {

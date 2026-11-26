@@ -4,6 +4,7 @@ package modbusdebugger
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -138,5 +139,104 @@ func TestCalculateCRC(t *testing.T) {
 
 	if crcRes.CRCLow != "C4" || crcRes.CRCHigh != "0B" {
 		t.Errorf("expected C4 0B, got low=%s high=%s", crcRes.CRCLow, crcRes.CRCHigh)
+	}
+}
+
+func TestBuildValidationAndFC15(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// 非法参数必须明确报错
+	invalidPayloads := []string{
+		`{"action":"build","protocol":"rtu","slaveId":248,"functionCode":3,"startAddress":0,"count":2}`,
+		`{"action":"build","protocol":"rtu","slaveId":1,"functionCode":3,"startAddress":0,"count":126}`,
+		`{"action":"build","protocol":"rtu","slaveId":1,"functionCode":5,"startAddress":0,"writeValues":"invalid_coil"}`,
+		`{"action":"build","protocol":"rtu","slaveId":1,"functionCode":6,"startAddress":0,"writeValues":"abcxyz"}`,
+		`{"action":"build","protocol":"rtu","slaveId":1,"functionCode":16,"startAddress":0,"writeValues":"010203"}`,
+	}
+	for _, p := range invalidPayloads {
+		if _, err := tool.Run(ctx, p); err == nil {
+			t.Fatalf("expected error for invalid payload: %s", p)
+		}
+	}
+
+	// FC 05 大小写不敏感 0xff00 与 OFF
+	res05, err := tool.Run(ctx, `{"action":"build","protocol":"rtu","slaveId":1,"functionCode":5,"startAddress":0,"writeValues":"0xff00"}`)
+	if err != nil {
+		t.Fatalf("FC 05 valid failed: %v", err)
+	}
+	if got := res05.(*BuildResult).HexStr; got != "01 05 00 00 FF 00 8C 3A" {
+		t.Fatalf("FC 05 hex got %q", got)
+	}
+
+	// FC 15 写多个线圈: 1,0,1,1 -> 0b1101 = 0x0D
+	res15, err := tool.Run(ctx, `{"action":"build","protocol":"rtu","slaveId":1,"functionCode":15,"startAddress":0,"count":4,"writeValues":"1,0,1,1"}`)
+	if err != nil {
+		t.Fatalf("FC 15 failed: %v", err)
+	}
+	b15 := res15.(*BuildResult)
+	if !strings.HasPrefix(b15.HexStr, "01 0F 00 00 00 04 01 0D ") {
+		t.Fatalf("FC 15 unexpected hex: %q", b15.HexStr)
+	}
+
+	// TCP TransID=0 不得被强行篡改为 1
+	resTCP, err := tool.Run(ctx, `{"action":"build","protocol":"tcp","slaveId":1,"functionCode":3,"startAddress":0,"count":2,"transId":0}`)
+	if err != nil {
+		t.Fatalf("TCP build transId=0 failed: %v", err)
+	}
+	if !strings.HasPrefix(resTCP.(*BuildResult).HexStr, "00 00 00 00 00 06 01 03") {
+		t.Fatalf("expected transId=0 preserved, got %q", resTCP.(*BuildResult).HexStr)
+	}
+}
+
+func TestParseNaNFloatJSONSafeAndMBAPWarnings(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// FC 03 响应包含 0xFF 0xFF 0xFF 0xFF (float32 NaN)，必须可正常 JSON 序列化而不崩溃
+	data, _ := hex.DecodeString("010304FFFFFFFF")
+	crc := ModbusCRC16(data)
+	pkt := append(data, byte(crc&0xFF), byte(crc>>8))
+	res, err := tool.Run(ctx, `{"action":"parse","protocol":"rtu","rawHex":"`+hex.EncodeToString(pkt)+`"}`)
+	if err != nil {
+		t.Fatalf("parse NaN registers failed: %v", err)
+	}
+	pr := res.(*ParseResult)
+	if len(pr.Registers) != 2 || pr.Registers[0].Float32ABCDText != "NaN" {
+		t.Fatalf("expected NaN text label, got %+v", pr.Registers)
+	}
+	if _, jerr := json.Marshal(pr); jerr != nil {
+		t.Fatalf("json.Marshal failed on NaN register result: %v", jerr)
+	}
+
+	// FC 15 请求帧应解析出 Coils
+	res15, err := tool.Run(ctx, `{"action":"parse","protocol":"rtu","rawHex":"01 0F 00 00 00 04 01 0D AE 07"}`)
+	if err != nil {
+		t.Fatalf("parse FC15 failed: %v", err)
+	}
+	pr15 := res15.(*ParseResult)
+	if len(pr15.Coils) != 4 || !pr15.Coils[0] || pr15.Coils[1] || !pr15.Coils[2] || !pr15.Coils[3] {
+		t.Fatalf("unexpected FC15 parsed coils: %+v", pr15.Coils)
+	}
+
+	// TCP MBAP Length 与实际不符时应产生告警
+	resTCP, err := tool.Run(ctx, `{"action":"parse","protocol":"tcp","rawHex":"00 01 00 01 00 09 01 03 00 00 00 02"}`)
+	if err != nil {
+		t.Fatalf("parse TCP MBAP failed: %v", err)
+	}
+	if len(resTCP.(*ParseResult).Warnings) < 2 {
+		t.Fatalf("expected MBAP protoId + length warnings, got %+v", resTCP.(*ParseResult).Warnings)
+	}
+}
+
+func TestCRCAndCleanHexValidation(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	if _, err := tool.Run(ctx, `{"action":"crc","rawHex":"ZZ 01"}`); err == nil {
+		t.Fatal("expected error for non-hex characters")
+	}
+	if _, err := tool.Run(ctx, `{"action":"crc","rawHex":"   "}`); err == nil {
+		t.Fatal("expected error for empty crc input")
 	}
 }

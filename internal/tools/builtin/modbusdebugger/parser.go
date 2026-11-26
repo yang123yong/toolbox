@@ -16,6 +16,9 @@ func parseFrame(payload Payload) (*ParseResult, error) {
 	if err != nil {
 		return nil, fmt.Errorf("报文无效: %w", err)
 	}
+	if clean == "" {
+		return nil, errors.New("请输入待解析的 Modbus 十六进制报文")
+	}
 	rawBytes, err := hex.DecodeString(clean)
 	if err != nil {
 		return nil, fmt.Errorf("十六进制解析失败: %w", err)
@@ -24,6 +27,9 @@ func parseFrame(payload Payload) (*ParseResult, error) {
 	proto := strings.ToLower(strings.TrimSpace(payload.Protocol))
 	if proto == "" {
 		proto = "rtu"
+	}
+	if proto != "rtu" && proto != "tcp" {
+		return nil, fmt.Errorf("不支持的协议类型 %q（仅支持 rtu 或 tcp）", payload.Protocol)
 	}
 
 	res := &ParseResult{
@@ -45,6 +51,14 @@ func parseFrame(payload Payload) (*ParseResult, error) {
 		slaveID = int(rawBytes[6])
 		res.SlaveID = slaveID
 		pdu = rawBytes[7:]
+
+		if res.ProtoID != 0 {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("MBAP 协议标识 (ProtoID) 非 0（当前: 0x%04X）", res.ProtoID))
+		}
+		actualFollow := len(rawBytes) - 6
+		if res.Length != actualFollow {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("MBAP 长度字段声明后续 %d 字节，实际报文中为 %d 字节", res.Length, actualFollow))
+		}
 	} else {
 		// RTU: [SlaveID 1B] [PDU...] [CRC 2B]
 		if len(rawBytes) < 4 {
@@ -84,18 +98,22 @@ func parseFrame(payload Payload) (*ParseResult, error) {
 		if len(pdu) >= 2 {
 			excCode := int(pdu[1])
 			res.ExceptionMsg = fmt.Sprintf("异常码 0x%02X: %s", excCode, getExceptionDesc(excCode))
+			if len(pdu) > 2 {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("异常响应 PDU 应为 2 字节，实际为 %d 字节", len(pdu)))
+			}
+		} else {
+			res.ExceptionMsg = "异常响应缺少异常码字节"
 		}
 		return res, nil
 	}
 
 	data := pdu[1:]
-	res.DataHex = hex.EncodeToString(data)
+	res.DataHex = strings.ToUpper(hex.EncodeToString(data))
 
 	// 解析常见功能码
 	switch funcCode {
 	case 1, 2: // 读线圈 / 离散输入
 		if len(data) >= 1 && len(data) == int(data[0])+1 {
-			// 响应帧: [字节数 1B] [线圈位数据...]
 			res.FrameType = "response"
 			res.ByteCount = int(data[0])
 			byteData := data[1:]
@@ -105,54 +123,31 @@ func parseFrame(payload Payload) (*ParseResult, error) {
 				}
 			}
 		} else if len(data) == 4 {
-			// 请求帧: [起始地址 2B] [数量 2B]
 			res.FrameType = "request"
 			res.StartAddress = int(binary.BigEndian.Uint16(data[0:2]))
 			res.Quantity = int(binary.BigEndian.Uint16(data[2:4]))
+		} else {
+			res.FrameType = "unknown"
+			res.Warnings = append(res.Warnings, fmt.Sprintf("功能码 0x%02X 数据域长度为 %d 字节，无法匹配请求(4字节)或响应(1+ByteCount)", funcCode, len(data)))
 		}
 
 	case 3, 4: // 读保持寄存器 / 输入寄存器
 		if len(data) >= 1 && len(data) == int(data[0])+1 {
-			// 响应帧: [字节数 1B] [寄存器值 2B * N]
 			res.FrameType = "response"
 			byteCount := int(data[0])
 			res.ByteCount = byteCount
 			regBytes := data[1:]
-			numRegs := len(regBytes) / 2
-
-			for i := 0; i < numRegs; i++ {
-				u16 := binary.BigEndian.Uint16(regBytes[i*2 : i*2+2])
-				hexStr := fmt.Sprintf("%04X", u16)
-				binStr := fmt.Sprintf("%016b", u16)
-
-				item := RegisterVal{
-					Index:     i + 1,
-					HexStr:    hexStr,
-					Uint16Val: u16,
-					Int16Val:  int16(u16),
-					BinaryStr: binStr,
-				}
-
-				// 计算 32 位浮点数 (每两个寄存器组成一个 float32)
-				if i%2 == 0 && i+1 < numRegs {
-					fourBytes := regBytes[i*2 : i*2+4]
-					// ABCD: 大端
-					bitsABCD := binary.BigEndian.Uint32(fourBytes)
-					item.Float32ABCD = math.Float32frombits(bitsABCD)
-					// CDAB: 小端字交换
-					cdabBytes := []byte{fourBytes[2], fourBytes[3], fourBytes[0], fourBytes[1]}
-					bitsCDAB := binary.BigEndian.Uint32(cdabBytes)
-					item.Float32CDAB = math.Float32frombits(bitsCDAB)
-					item.HasFloat = true
-				}
-
-				res.Registers = append(res.Registers, item)
+			if len(regBytes)%2 != 0 {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("寄存器响应字节数 (%d) 不为偶数，末尾字节已忽略", len(regBytes)))
 			}
+			res.Registers = decodeRegisters(regBytes, -1)
 		} else if len(data) == 4 {
-			// 请求帧: [起始地址 2B] [寄存器数量 2B]
 			res.FrameType = "request"
 			res.StartAddress = int(binary.BigEndian.Uint16(data[0:2]))
 			res.Quantity = int(binary.BigEndian.Uint16(data[2:4]))
+		} else {
+			res.FrameType = "unknown"
+			res.Warnings = append(res.Warnings, fmt.Sprintf("功能码 0x%02X 数据域长度为 %d 字节，无法匹配请求(4字节)或响应(1+ByteCount)", funcCode, len(data)))
 		}
 
 	case 5, 6: // 写单个线圈 / 保持寄存器
@@ -160,22 +155,19 @@ func parseFrame(payload Payload) (*ParseResult, error) {
 			res.StartAddress = int(binary.BigEndian.Uint16(data[0:2]))
 			val := binary.BigEndian.Uint16(data[2:4])
 			res.Quantity = 1
+			res.FrameType = "request/response"
 			if funcCode == 5 {
-				res.FrameType = "request/response"
 				coilState := (val == 0xFF00)
+				if val != 0xFF00 && val != 0x0000 {
+					res.Warnings = append(res.Warnings, fmt.Sprintf("写单个线圈值通常为 0xFF00 (ON) 或 0x0000 (OFF)，当前为 0x%04X", val))
+				}
 				res.Coils = []bool{coilState}
 			} else {
-				res.FrameType = "request/response"
-				res.Registers = []RegisterVal{
-					{
-						Index:     1,
-						HexStr:    fmt.Sprintf("%04X", val),
-						Uint16Val: val,
-						Int16Val:  int16(val),
-						BinaryStr: fmt.Sprintf("%016b", val),
-					},
-				}
+				res.Registers = decodeRegisters(data[2:4], res.StartAddress)
 			}
+		} else {
+			res.FrameType = "unknown"
+			res.Warnings = append(res.Warnings, fmt.Sprintf("功能码 0x%02X 数据域应为 4 字节，实际为 %d 字节", funcCode, len(data)))
 		}
 
 	case 15, 16: // 写多个线圈 / 写多个寄存器
@@ -184,17 +176,102 @@ func parseFrame(payload Payload) (*ParseResult, error) {
 			res.Quantity = int(binary.BigEndian.Uint16(data[2:4]))
 			res.ByteCount = int(data[4])
 			res.FrameType = "request"
+			payloadBytes := data[5:]
+			if len(payloadBytes) != res.ByteCount {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("写入 ByteCount 声明为 %d 字节，实际后续数据为 %d 字节", res.ByteCount, len(payloadBytes)))
+			}
+			if funcCode == 15 {
+				expectedBytes := (res.Quantity + 7) / 8
+				if res.ByteCount != expectedBytes {
+					res.Warnings = append(res.Warnings, fmt.Sprintf("%d 个线圈应占 %d 字节，当前 ByteCount=%d", res.Quantity, expectedBytes, res.ByteCount))
+				}
+				limit := res.Quantity
+				if limit > len(payloadBytes)*8 {
+					limit = len(payloadBytes) * 8
+				}
+				for idx := 0; idx < limit; idx++ {
+					b := payloadBytes[idx/8]
+					res.Coils = append(res.Coils, ((b>>uint(idx%8))&1) == 1)
+				}
+			} else {
+				expectedBytes := res.Quantity * 2
+				if res.ByteCount != expectedBytes {
+					res.Warnings = append(res.Warnings, fmt.Sprintf("%d 个寄存器应占 %d 字节，当前 ByteCount=%d", res.Quantity, expectedBytes, res.ByteCount))
+				}
+				res.Registers = decodeRegisters(payloadBytes, res.StartAddress)
+			}
 		} else if len(data) == 4 {
-			// 写多个的正常响应帧: [起始地址 2B] [数量 2B]
 			res.StartAddress = int(binary.BigEndian.Uint16(data[0:2]))
 			res.Quantity = int(binary.BigEndian.Uint16(data[2:4]))
 			res.FrameType = "response"
+		} else {
+			res.FrameType = "unknown"
+			res.Warnings = append(res.Warnings, fmt.Sprintf("功能码 0x%02X 数据域长度为 %d 字节，格式不完整", funcCode, len(data)))
 		}
+
 	default:
 		res.FrameType = "unknown"
 	}
 
 	return res, nil
+}
+
+// formatFloat32Safe 返回安全的浮点数字段与可序列化数值（NaN/±Inf 置 0 避免 JSON 序列化失败）
+func formatFloat32Safe(f float32) (float32, string) {
+	f64 := float64(f)
+	switch {
+	case math.IsNaN(f64):
+		return 0, "NaN"
+	case math.IsInf(f64, 1):
+		return 0, "+Inf"
+	case math.IsInf(f64, -1):
+		return 0, "-Inf"
+	default:
+		return f, fmt.Sprintf("%.6g", f)
+	}
+}
+
+func decodeRegisters(regBytes []byte, startAddress int) []RegisterVal {
+	numRegs := len(regBytes) / 2
+	out := make([]RegisterVal, 0, numRegs)
+	for i := 0; i < numRegs; i++ {
+		u16 := binary.BigEndian.Uint16(regBytes[i*2 : i*2+2])
+		addr := 0
+		if startAddress >= 0 {
+			addr = startAddress + i
+		}
+		item := RegisterVal{
+			Index:     i + 1,
+			Address:   addr,
+			HexStr:    fmt.Sprintf("%04X", u16),
+			Uint16Val: u16,
+			Int16Val:  int16(u16),
+			BinaryStr: fmt.Sprintf("%016b", u16),
+		}
+
+		if i%2 == 0 && i+1 < numRegs {
+			fourBytes := regBytes[i*2 : i*2+4]
+			bitsABCD := binary.BigEndian.Uint32(fourBytes)
+			fABCD := math.Float32frombits(bitsABCD)
+			safeABCD, textABCD := formatFloat32Safe(fABCD)
+
+			cdabBytes := []byte{fourBytes[2], fourBytes[3], fourBytes[0], fourBytes[1]}
+			bitsCDAB := binary.BigEndian.Uint32(cdabBytes)
+			fCDAB := math.Float32frombits(bitsCDAB)
+			safeCDAB, textCDAB := formatFloat32Safe(fCDAB)
+
+			item.Uint32ABCD = bitsABCD
+			item.Int32ABCD = int32(bitsABCD)
+			item.Float32ABCD = safeABCD
+			item.Float32CDAB = safeCDAB
+			item.Float32ABCDText = textABCD
+			item.Float32CDABText = textCDAB
+			item.HasFloat = true
+		}
+
+		out = append(out, item)
+	}
+	return out
 }
 
 func getFunctionName(code int) string {

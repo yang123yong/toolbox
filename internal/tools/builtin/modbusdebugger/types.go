@@ -28,15 +28,19 @@ type Payload struct {
 
 // RegisterVal 解析后的寄存器值展示
 type RegisterVal struct {
-	Index       int     `json:"index"`       // 序号 (1, 2, ...)
-	Address     int     `json:"address"`     // 对应寄存器地址 (若可推断)
-	HexStr      string  `json:"hexStr"`      // 原始 16 进制 e.g. "0102"
-	Uint16Val   uint16  `json:"uint16Val"`   // 无符号 16 位整型
-	Int16Val    int16   `json:"int16Val"`    // 有符号 16 位整型
-	Float32ABCD float32 `json:"float32Abcd"` // 大端浮点数 (若有连续 2 个寄存器)
-	Float32CDAB float32 `json:"float32Cdab"` // 小端交换浮点数
-	BinaryStr   string  `json:"binaryStr"`   // 16 位二进制字符串
-	HasFloat    bool    `json:"hasFloat"`    // 是否可计算 float32
+	Index           int     `json:"index"`           // 序号 (1, 2, ...)
+	Address         int     `json:"address"`         // 对应寄存器地址 (若可推断)
+	HexStr          string  `json:"hexStr"`          // 原始 16 进制 e.g. "0102"
+	Uint16Val       uint16  `json:"uint16Val"`       // 无符号 16 位整型
+	Int16Val        int16   `json:"int16Val"`        // 有符号 16 位整型
+	Uint32ABCD      uint32  `json:"uint32Abcd"`      // 32 位无符号大端整型 (若有连续 2 个寄存器)
+	Int32ABCD       int32   `json:"int32Abcd"`       // 32 位有符号大端整型
+	Float32ABCD     float32 `json:"float32Abcd"`     // 大端浮点数 (非有限值时置 0，文本见 float32AbcdText)
+	Float32CDAB     float32 `json:"float32Cdab"`     // 小端字交换浮点数 (非有限值时置 0，文本见 float32CdabText)
+	Float32ABCDText string  `json:"float32AbcdText"` // 浮点格式化文本（安全表达 NaN/+Inf/-Inf）
+	Float32CDABText string  `json:"float32CdabText"` // 浮点交换格式化文本
+	BinaryStr       string  `json:"binaryStr"`       // 16 位二进制字符串
+	HasFloat        bool    `json:"hasFloat"`        // 是否可计算 32 位值
 }
 
 // ParseResult 报文解析结果
@@ -48,19 +52,20 @@ type ParseResult struct {
 	FunctionName string        `json:"functionName"` // 功能名称说明
 	IsException  bool          `json:"isException"`  // 是否为异常响应帧
 	ExceptionMsg string        `json:"exceptionMsg"` // 异常原因说明
-	FrameType    string        `json:"frameType"`    // request | response | exception
+	FrameType    string        `json:"frameType"`    // request | response | request/response | exception | unknown
 	ByteCount    int           `json:"byteCount"`    // 数据字节数
 	StartAddress int           `json:"startAddress"` // 起始地址 (请求帧)
 	Quantity     int           `json:"quantity"`     // 数量 (请求帧)
 	DataHex      string        `json:"dataHex"`      // 数据域纯十六进制
-	Registers    []RegisterVal `json:"registers"`    // 寄存器拆解列表 (若为 03/04 响应)
-	Coils        []bool        `json:"coils"`        // 线圈状态列表 (若为 01/02 响应)
+	Registers    []RegisterVal `json:"registers"`    // 寄存器拆解列表 (03/04 响应、06、16 请求)
+	Coils        []bool        `json:"coils"`        // 线圈状态列表 (01/02 响应、05、15 请求)
+	Warnings     []string      `json:"warnings,omitempty"`
 
 	// RTU 校验字段
 	HasCRC        bool   `json:"hasCrc"`
 	CRCOk         bool   `json:"crcOk"`
-	CalculatedCRC string `json:"calculatedCrc"` // 计算出的正确 CRC (如 "C40B")
-	ReceivedCRC   string `json:"receivedCrc"`   // 报文中附带的 CRC
+	CalculatedCRC string `json:"calculatedCrc"` // 计算出的正确 CRC 线序 (如 "C4 0B")
+	ReceivedCRC   string `json:"receivedCrc"`   // 报文中附带的 CRC 线序
 
 	// TCP MBAP 字段
 	TransID int `json:"transId"`
@@ -74,13 +79,15 @@ type BuildResult struct {
 	HexStr   string `json:"hexStr"` // 带空格格式化 "01 03 00 00 00 0A C5 CD"
 	RawBytes []byte `json:"rawBytes"`
 	Length   int    `json:"length"`
-	CRC      string `json:"crc"` // RTU 校验码
+	CRC      string `json:"crc"` // RTU 校验码线序 (如 "C5 CD")
 }
 
 // CRCResult CRC16 计算结果
 type CRCResult struct {
-	CRC16Hex    string `json:"crc16Hex"`    // 例如 "C40B"
-	CRCLow      string `json:"crcLow"`      // "0B"
-	CRCHigh     string `json:"crcHigh"`     // "C4"
-	CombinedHex string `json:"combinedHex"` // 追加了 CRC 后的完整 HEX
+	CRC16Hex     string `json:"crc16Hex"`     // 例如 "C40B"
+	CRCLow       string `json:"crcLow"`       // "C4"
+	CRCHigh      string `json:"crcHigh"`      // "0B"
+	CombinedHex  string `json:"combinedHex"`  // 追加了 CRC 后的完整 HEX
+	InputHex     string `json:"inputHex"`     // 规范化输入字节
+	InputByteLen int    `json:"inputByteLen"` // 输入字节数
 }

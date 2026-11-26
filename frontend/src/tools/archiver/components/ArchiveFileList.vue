@@ -7,6 +7,7 @@ const props = defineProps({
   entries: { type: Array, default: () => [] },
   selectedPaths: { type: Object, default: () => new Set() },
   isAllSelected: { type: Boolean, default: false },
+  isSearching: { type: Boolean, default: false },
   hasArchive: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
 })
@@ -120,7 +121,7 @@ function getFileIcon(entry) {
             v-for="entry in entries"
             :key="entry.path"
             class="entry-row"
-            :class="{ 'is-selected': selectedPaths.has(entry.path), 'is-dir': entry.IsDir }"
+            :class="{ 'is-selected': selectedPaths.has(entry.path), 'is-dir': entry.isDir }"
             @dblclick="handleRowDoubleClick(entry)"
           >
             <!-- 勾选框 -->
@@ -143,6 +144,9 @@ function getFileIcon(entry) {
                   :class="{ 'icon-dir': entry.isDir }"
                 />
                 <span class="entry-name-text" :title="entry.path">{{ entry.name }}</span>
+                <span v-if="isSearching && entry.parentDir" class="entry-parent-badge mono" :title="entry.parentDir">
+                  {{ entry.parentDir }}
+                </span>
                 <div v-if="!entry.isDir" class="row-actions" @click.stop>
                   <button
                     class="row-action-btn"

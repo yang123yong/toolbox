@@ -49,3 +49,20 @@ html[data-theme="light"] .w200p-container .dir-badge {
 html[data-theme="light"] .w200p-container .hex-cell {
   color: #7e22ce !important;
 }
+
+html[data-theme="light"] .w200p-container .bitfield-panel {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-theme="light"] .w200p-container .bit-chip {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-theme="light"] .w200p-container .bit-chip.active {
+  background: rgba(29, 78, 216, 0.1) !important;
+  color: #1d4ed8 !important;
+  border-color: #1d4ed8 !important;
+}

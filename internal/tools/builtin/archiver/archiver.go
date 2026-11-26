@@ -105,6 +105,9 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	case ActionSelectCompressSources:
 		return t.selectCompressSources(ctx, p.DefaultDir)
 
+	case ActionSelectCompressDir:
+		return t.selectCompressDir(ctx, p.DefaultDir)
+
 	case ActionSelectSaveArchive:
 		return t.selectSaveArchive(ctx, p.DefaultDir, p.DefaultName, p.Format)
 

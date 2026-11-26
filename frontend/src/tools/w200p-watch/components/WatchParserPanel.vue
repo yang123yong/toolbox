@@ -1,9 +1,13 @@
-<!-- WatchParserPanel.vue: 腕表报文解析工作区（预设示例栏、十六进制输入框与多帧拆解卡片） -->
+<!-- WatchParserPanel.vue: 腕表报文解析工作区（预设示例栏、十六进制/Base64输入框与多帧拆解卡片） -->
 <script setup>
 defineProps({
   loading: {
     type: Boolean,
     default: false,
+  },
+  parseError: {
+    type: String,
+    default: '',
   },
   parseInput: {
     type: String,
@@ -23,14 +27,20 @@ defineProps({
   },
 })
 
-defineEmits(['update:parseInput', 'parse', 'reset', 'fill-sample', 'copy'])
+defineEmits(['update:parseInput', 'parse', 'format-hex', 'reset', 'fill-sample', 'copy'])
 </script>
 
 <template>
   <div class="panel">
     <div class="tool-toolbar">
-      <button :disabled="loading" type="button" @click="$emit('parse')">解析报文</button>
+      <button :disabled="loading" type="button" @click="$emit('parse')">
+        {{ loading ? '解析中…' : '解析报文' }}
+      </button>
+      <button v-if="parseInput" class="ghost" type="button" @click="$emit('format-hex')">格式化空格</button>
       <button class="ghost" type="button" @click="$emit('reset')">清空</button>
+      <span v-if="parsedPackets && parsedPackets.length" class="frame-count-tip">
+        共识别 {{ parsedPackets.length }} 帧
+      </span>
     </div>
 
     <div class="sample-bar">
@@ -47,27 +57,40 @@ defineEmits(['update:parseInput', 'parse', 'reset', 'fill-sample', 'copy'])
     </div>
 
     <label class="tool-field compact">
-      <span>Hex 原始报文 (支持多帧连续粘贴，以 BD 或 FF 开头，小端序)</span>
+      <span>Hex 或 Base64 原始报文（支持多帧连续粘贴，以 BD 或 FF 开头，小端序）</span>
       <textarea
         :value="parseInput"
-        placeholder="例如：bdf9010300006400009404000028f2cd5f2a"
+        placeholder="例如：bdf9010300006400009404000028f2cd5f03"
         spellcheck="false"
         rows="3"
         @input="$emit('update:parseInput', $event.target.value)"
       ></textarea>
+      <span class="input-meta-tip">字符数: {{ parseInput.length }}</span>
     </label>
+
+    <p v-if="parseError" class="tip tip-error">{{ parseError }}</p>
 
     <!-- 解析结果呈现 -->
     <template v-if="parsedPackets && parsedPackets.length">
       <div v-for="(pkt, idx) in parsedPackets" :key="idx" class="pkt-card">
         <div class="pkt-header">
           <span class="pkt-title">
-            帧 #{{ idx + 1 }} : {{ pkt.msgName }} (MSGID = 0x{{ pkt.msgId }})
+            帧 #{{ idx + 1 }} : {{ pkt.msgName || '异常/截断帧' }}<template v-if="pkt.msgId"> (MSGID = 0x{{ pkt.msgId }})</template>
           </span>
-          <span class="badge" :class="pkt.checkValid ? 'badge-ok' : 'badge-error'">
+          <span v-if="pkt.checksumHex" class="badge" :class="pkt.checkValid ? 'badge-ok' : 'badge-error'">
             {{ pkt.checkValid ? '校验和正确' : '校验和错误' }}
           </span>
-          <span class="badge dir-badge">{{ pkt.direction }}</span>
+          <span v-if="pkt.direction" class="badge dir-badge">{{ pkt.direction }}</span>
+          <div class="pkt-header-actions">
+            <button
+              v-if="pkt.parsedJson"
+              class="ghost small"
+              type="button"
+              @click="$emit('copy', JSON.stringify(pkt.parsedJson, null, 2), 'json_' + idx)"
+            >
+              {{ copiedKey === 'json_' + idx ? '已复制' : '复制 JSON' }}
+            </button>
+          </div>
         </div>
 
         <p v-if="pkt.errorMsg" class="tip tip-error">{{ pkt.errorMsg }}</p>
@@ -96,7 +119,7 @@ defineEmits(['update:parseInput', 'parse', 'reset', 'fill-sample', 'copy'])
 
           <!-- 字段列表 -->
           <div class="sub-title">有效负载 (Payload) 拆解表</div>
-          <div class="table-wrap">
+          <div v-if="pkt.parsedFields && pkt.parsedFields.length" class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
@@ -116,6 +139,7 @@ defineEmits(['update:parseInput', 'parse', 'reset', 'fill-sample', 'copy'])
               </tbody>
             </table>
           </div>
+          <p v-else class="tip">该类型报文暂无细粒度字段拆解，可通过下方原始 Payload Hex 查看。</p>
 
           <!-- Hex 原始文本与复制 -->
           <div class="sub-title block-head">
@@ -123,12 +147,12 @@ defineEmits(['update:parseInput', 'parse', 'reset', 'fill-sample', 'copy'])
             <button
               class="ghost small"
               type="button"
-              @click="$emit('copy', pkt.rawHex, 'rawHex_' + idx)"
+              @click="$emit('copy', pkt.rawHexFormatted || pkt.rawHex, 'rawHex_' + idx)"
             >
               {{ copiedKey === 'rawHex_' + idx ? '已复制' : '复制 Hex' }}
             </button>
           </div>
-          <pre class="mono-box">{{ pkt.rawHex }}</pre>
+          <pre class="mono-box">{{ pkt.rawHexFormatted || pkt.rawHex }}</pre>
         </template>
       </div>
     </template>

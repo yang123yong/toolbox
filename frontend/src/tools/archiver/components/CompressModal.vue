@@ -9,11 +9,13 @@ defineProps({
   format: { type: String, default: 'zip' },
   compressionLevel: { type: String, default: 'default' },
   loading: { type: Boolean, default: false },
+  error: { type: String, default: '' },
 })
 
 const emit = defineEmits([
   'close',
   'add-sources',
+  'add-dir',
   'browse-save-path',
   'confirm-compress',
   'remove-source',
@@ -49,10 +51,16 @@ const emit = defineEmits([
           <div class="form-group">
             <div class="field-header-row">
               <label class="form-label">待压缩文件/文件夹 ({{ sourcePaths.length }})：</label>
-              <button class="text-action-btn" type="button" @click="emit('add-sources')">
-                <IconBase name="plus" :size="12" />
-                <span>添加文件...</span>
-              </button>
+              <div class="field-actions-group">
+                <button class="text-action-btn" type="button" @click="emit('add-sources')">
+                  <IconBase name="plus" :size="12" />
+                  <span>添加文件...</span>
+                </button>
+                <button class="text-action-btn" type="button" @click="emit('add-dir')">
+                  <IconBase name="folder-open" :size="12" />
+                  <span>添加文件夹...</span>
+                </button>
+              </div>
             </div>
 
             <div class="source-list-box">
@@ -129,6 +137,12 @@ const emit = defineEmits([
                 <span>另存为...</span>
               </button>
             </div>
+          </div>
+
+          <!-- 错误提示 -->
+          <div v-if="error" class="arch-modal-error">
+            <IconBase name="alert-circle" :size="15" />
+            <span>{{ error }}</span>
           </div>
         </div>
 

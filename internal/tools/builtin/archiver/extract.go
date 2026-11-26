@@ -59,10 +59,15 @@ func ExtractArchive(archivePath, targetDir string, selectedFiles []string, overw
 
 // sanitizeExtractPath 防御 Zip-Slip 漏洞：严格确保解压出的路径必须位于 targetDir 内部
 func sanitizeExtractPath(targetDir, internalPath string) (string, error) {
+	// 拦截含驱动器盘符的路径（如 C:\evil）
+	if vol := filepath.VolumeName(internalPath); vol != "" {
+		return "", fmt.Errorf("检测到 Zip-Slip 越权驱动器路径攻击: %s", internalPath)
+	}
+
 	// 去除前导驱动器符、斜杠及空字符
 	cleaned := cleanArchivePath(internalPath)
-	if cleaned == "" || cleaned == "." {
-		return "", fmt.Errorf("非法内部文件路径: %s", internalPath)
+	if cleaned == "" || cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return "", fmt.Errorf("检测到 Zip-Slip 越权路径穿越攻击: %s", internalPath)
 	}
 
 	destPath := filepath.Join(targetDir, filepath.FromSlash(cleaned))
@@ -78,6 +83,15 @@ func sanitizeExtractPath(targetDir, internalPath string) (string, error) {
 	}
 
 	return destPath, nil
+}
+
+// normalizeExtractMode 确保解压出的文件对当前用户至少可读可写（避免部分 Windows ZIP 权限位为 0 导致只读无法打开）
+func normalizeExtractMode(mode os.FileMode) os.FileMode {
+	perm := mode.Perm()
+	if perm == 0 {
+		return 0644
+	}
+	return perm | 0600
 }
 
 // extractZip 解压 ZIP 文件
@@ -113,6 +127,9 @@ func extractZip(archivePath, targetDir string, filter map[string]bool, overwrite
 			}
 			continue
 		}
+		if f.Mode()&os.ModeSymlink != 0 {
+			return extracted, skipped, fmt.Errorf("检测到不允许的符号链接条目 [%s]，已阻断解压", cleanName)
+		}
 
 		// 确保其父目录存在
 		if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
@@ -130,7 +147,7 @@ func extractZip(archivePath, targetDir string, filter map[string]bool, overwrite
 			return extracted, skipped, fmt.Errorf("读取压缩包条目失败 [%s]: %w", f.Name, err)
 		}
 
-		outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode()&0777)
+		outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, normalizeExtractMode(f.Mode()))
 		if err != nil {
 			rc.Close()
 			return extracted, skipped, fmt.Errorf("写入文件失败 [%s]: %w", destPath, err)
@@ -204,6 +221,10 @@ func extractTar(archivePath, targetDir string, filter map[string]bool, overwrite
 			}
 			continue
 		}
+		if header.Typeflag == tar.TypeSymlink || header.Typeflag == tar.TypeLink ||
+			header.Typeflag == tar.TypeChar || header.Typeflag == tar.TypeBlock || header.Typeflag == tar.TypeFifo {
+			return extracted, skipped, fmt.Errorf("检测到不允许的归档链接或特殊设备条目 [%s]，已阻断解压", cleanName)
+		}
 
 		if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
 			return extracted, skipped, fmt.Errorf("创建父目录失败: %w", err)
@@ -214,7 +235,7 @@ func extractTar(archivePath, targetDir string, filter map[string]bool, overwrite
 			continue
 		}
 
-		outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, os.FileMode(header.Mode)&0777)
+		outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, normalizeExtractMode(os.FileMode(header.Mode)))
 		if err != nil {
 			return extracted, skipped, fmt.Errorf("写入文件失败 [%s]: %w", destPath, err)
 		}
@@ -289,7 +310,7 @@ func ExtractSingleFileToTemp(archivePath, internalPath string) (*SingleExtractRe
 				}
 				defer rc.Close()
 
-				outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode()&0777)
+				outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, normalizeExtractMode(f.Mode()))
 				if err != nil {
 					return nil, fmt.Errorf("创建临时文件失败: %w", err)
 				}
@@ -343,7 +364,7 @@ func ExtractSingleFileToTemp(archivePath, internalPath string) (*SingleExtractRe
 				if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
 					return nil, fmt.Errorf("创建父目录失败: %w", err)
 				}
-				outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, os.FileMode(header.Mode)&0777)
+				outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, normalizeExtractMode(os.FileMode(header.Mode)))
 				if err != nil {
 					return nil, fmt.Errorf("创建临时文件失败: %w", err)
 				}
@@ -364,4 +385,3 @@ func ExtractSingleFileToTemp(archivePath, internalPath string) (*SingleExtractRe
 
 	return nil, fmt.Errorf("未在压缩包中找到文件: %s", internalPath)
 }
-

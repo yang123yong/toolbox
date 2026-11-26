@@ -4,6 +4,7 @@ package modbusdebugger
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 )
 
@@ -29,6 +30,9 @@ func calculateCRC(rawHex string) (*CRCResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	if clean == "" {
+		return nil, errors.New("请输入待计算 CRC-16 的十六进制字节序列")
+	}
 	bytes, err := hex.DecodeString(clean)
 	if err != nil {
 		return nil, err
@@ -44,9 +48,11 @@ func calculateCRC(rawHex string) (*CRCResult, error) {
 	combined := clean + crcHex
 
 	return &CRCResult{
-		CRC16Hex:    crcHex,
-		CRCLow:      crcLow,
-		CRCHigh:     crcHigh,
-		CombinedHex: formatHexWithSpace(combined),
+		CRC16Hex:     crcHex,
+		CRCLow:       crcLow,
+		CRCHigh:      crcHigh,
+		CombinedHex:  formatHexWithSpace(combined),
+		InputHex:     formatHexWithSpace(clean),
+		InputByteLen: len(bytes),
 	}, nil
 }

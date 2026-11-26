@@ -67,6 +67,7 @@ type BuildMsgRequest struct {
 // ParsePacketResult 单帧解析结果详情
 type ParsePacketResult struct {
 	RawHex          string          `json:"rawHex"`
+	RawHexFormatted string          `json:"rawHexFormatted,omitempty"`
 	Header          string          `json:"header"`
 	MsgID           string          `json:"msgId"`
 	MsgName         string          `json:"msgName"`

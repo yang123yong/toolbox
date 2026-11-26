@@ -1,8 +1,19 @@
 // useArchiver.js: 压缩与解压归档管理器核心逻辑 Composable
 import { ref, computed } from 'vue'
+import { useToast } from '@/composables/useToast.js'
 import { setPendingOpenFile } from '../../code-editor/composables/codeEditorBridge.js'
+import {
+  loadArchiverPrefs,
+  mergeSourcePaths,
+  recordRecentArchive,
+  replaceArchiveExt,
+  saveArchiverPrefs,
+} from '../utils/archiverPrefs.js'
 
 export function useArchiver({ runTool }) {
+  const { showToast } = useToast()
+  const initialPrefs = loadArchiverPrefs()
+
   // 当前打开的归档状态
   const archivePath = ref('')
   const inspectData = ref(null) // { format, totalFiles, totalDirs, uncompressedSize, compressedSize, ratio, entries }
@@ -17,18 +28,20 @@ export function useArchiver({ runTool }) {
   const extractModal = ref({
     visible: false,
     targetDir: '',
-    overwrite: true,
+    overwrite: initialPrefs.overwrite,
     selectedOnly: false,
     loading: false,
+    error: '',
   })
 
   const compressModal = ref({
     visible: false,
     sourcePaths: [],
     archivePath: '',
-    format: 'zip',
-    compressionLevel: 'default',
+    format: initialPrefs.format,
+    compressionLevel: initialPrefs.compressionLevel,
     loading: false,
+    error: '',
   })
 
   const previewModal = ref({
@@ -38,6 +51,8 @@ export function useArchiver({ runTool }) {
     loading: false,
     error: '',
   })
+
+  const isSearching = computed(() => searchKeyword.value.trim().length > 0)
 
   // 面包屑导航层级
   const breadcrumbs = computed(() => {
@@ -55,7 +70,7 @@ export function useArchiver({ runTool }) {
     return crumbs
   })
 
-  // 当前目录下的直接子文件与子文件夹列表
+  // 当前目录下的直接子文件与子文件夹列表（有搜索关键字时切换为全归档跨目录平铺检索）
   const currentEntries = computed(() => {
     if (!inspectData.value || !inspectData.value.entries) {
       return []
@@ -63,14 +78,16 @@ export function useArchiver({ runTool }) {
     const targetParent = currentDir.value
     const kw = searchKeyword.value.trim().toLowerCase()
 
-    return inspectData.value.entries.filter((e) => {
-      // 必须是当前层级的直接子节点
-      const isDirectChild = e.parentDir === targetParent
-      if (!isDirectChild) return false
+    if (kw) {
+      return inspectData.value.entries.filter((e) => {
+        if (targetParent && !e.path.toLowerCase().startsWith(`${targetParent.toLowerCase()}/`) && e.parentDir !== targetParent) {
+          return e.name.toLowerCase().includes(kw) || e.path.toLowerCase().includes(kw)
+        }
+        return e.name.toLowerCase().includes(kw) || e.path.toLowerCase().includes(kw)
+      })
+    }
 
-      if (!kw) return true
-      return e.name.toLowerCase().includes(kw) || e.path.toLowerCase().includes(kw)
-    })
+    return inspectData.value.entries.filter((e) => e.parentDir === targetParent)
   })
 
   // 是否全部选中当前目录
@@ -82,6 +99,7 @@ export function useArchiver({ runTool }) {
   // 目录与导航控制
   function enterDir(dirPath) {
     currentDir.value = dirPath
+    searchKeyword.value = ''
     selectedPaths.value.clear()
   }
 
@@ -145,10 +163,14 @@ export function useArchiver({ runTool }) {
       archivePath.value = filePath
       inspectData.value = res
       currentDir.value = ''
+      searchKeyword.value = ''
       selectedPaths.value.clear()
+      recordRecentArchive(filePath)
       statusMessage.value = `成功打开 ${res.format} 压缩包，共包含 ${res.totalFiles} 个文件、${res.totalDirs} 个目录`
     } catch (err) {
-      statusMessage.value = `打开压缩包失败: ${err.message || err}`
+      const msg = `打开压缩包失败: ${err.message || err}`
+      statusMessage.value = msg
+      showToast(msg, 'error')
       throw err
     } finally {
       loading.value = false
@@ -194,16 +216,23 @@ export function useArchiver({ runTool }) {
     extractModal.value = {
       visible: true,
       targetDir: defaultTarget,
-      overwrite: true,
+      overwrite: loadArchiverPrefs().overwrite,
       selectedOnly,
       loading: false,
+      error: '',
     }
+  }
+
+  function setExtractOverwrite(val) {
+    extractModal.value.overwrite = Boolean(val)
+    saveArchiverPrefs({ overwrite: extractModal.value.overwrite })
   }
 
   // 执行解压
   async function executeExtract() {
     if (!extractModal.value.targetDir) return
     extractModal.value.loading = true
+    extractModal.value.error = ''
     statusMessage.value = '正在解压文件...'
 
     try {
@@ -219,10 +248,15 @@ export function useArchiver({ runTool }) {
         overwrite: extractModal.value.overwrite,
       })
 
-      statusMessage.value = `解压成功！共提取 ${res.extractedCount} 个文件 (跳过 ${res.skippedCount} 个已存在项)，耗时 ${res.durationMs}ms`
+      const msg = `解压成功！共提取 ${res.extractedCount} 个文件 (跳过 ${res.skippedCount} 个已存在项)，耗时 ${res.durationMs}ms`
+      statusMessage.value = msg
       extractModal.value.visible = false
+      showToast(msg, 'success')
     } catch (err) {
-      statusMessage.value = `解压失败: ${err.message || err}`
+      const msg = `解压失败: ${err.message || err}`
+      extractModal.value.error = msg
+      statusMessage.value = msg
+      showToast(msg, 'error')
     } finally {
       extractModal.value.loading = false
     }
@@ -245,9 +279,8 @@ export function useArchiver({ runTool }) {
 
   // 打开新建压缩弹窗
   function promptCompress(initialSources = []) {
-    const sources = Array.isArray(initialSources)
-      ? [...initialSources]
-      : (initialSources ? [initialSources] : [])
+    const prefs = loadArchiverPrefs()
+    const sources = mergeSourcePaths([], initialSources)
     let suggestedArchive = ''
     if (sources.length > 0) {
       const first = sources[0]
@@ -255,37 +288,77 @@ export function useArchiver({ runTool }) {
       const baseName = lastSlash !== -1 ? first.slice(lastSlash + 1) : first
       const dir = lastSlash !== -1 ? first.slice(0, lastSlash) : ''
       const cleanName = baseName.replace(/\.[^/.]+$/, '') || baseName
-      suggestedArchive = dir ? `${dir}/${cleanName}.zip` : `${cleanName}.zip`
+      const ext = prefs.format === 'tar.gz' ? 'tar.gz' : prefs.format === 'tar' ? 'tar' : 'zip'
+      suggestedArchive = dir ? `${dir}/${cleanName}.${ext}` : `${cleanName}.${ext}`
     }
     compressModal.value = {
       visible: true,
       sourcePaths: sources,
       archivePath: suggestedArchive,
-      format: 'zip',
-      compressionLevel: 'default',
+      format: prefs.format,
+      compressionLevel: prefs.compressionLevel,
       loading: false,
+      error: '',
     }
   }
 
-  // 选择待压缩的文件
+  function suggestCompressArchiveIfEmpty(addedPaths) {
+    if (compressModal.value.archivePath || !addedPaths?.length) return
+    const first = addedPaths[0]
+    const lastSlash = Math.max(first.lastIndexOf('/'), first.lastIndexOf('\\'))
+    const dir = lastSlash !== -1 ? first.slice(0, lastSlash) : ''
+    const ext = compressModal.value.format === 'tar.gz' ? 'tar.gz' : compressModal.value.format === 'tar' ? 'tar' : 'zip'
+    compressModal.value.archivePath = dir ? `${dir}/archive.${ext}` : `archive.${ext}`
+  }
+
+  // 选择并追加待压缩文件
   async function selectCompressSources() {
     try {
       const res = await runTool({
         action: 'select-compress-sources',
       })
       if (res && res.paths && res.paths.length > 0) {
-        compressModal.value.sourcePaths = res.paths
-        // 自动推荐一个输出压缩包名称
-        if (!compressModal.value.archivePath && res.paths[0]) {
-          const first = res.paths[0]
-          const lastSlash = Math.max(first.lastIndexOf('/'), first.lastIndexOf('\\'))
-          const dir = lastSlash !== -1 ? first.slice(0, lastSlash) : ''
-          compressModal.value.archivePath = `${dir}/archive.${compressModal.value.format}`
-        }
+        compressModal.value.sourcePaths = mergeSourcePaths(compressModal.value.sourcePaths, res.paths)
+        compressModal.value.error = ''
+        suggestCompressArchiveIfEmpty(res.paths)
       }
     } catch (err) {
-      statusMessage.value = `选择待压缩文件失败: ${err.message || err}`
+      const msg = `选择待压缩文件失败: ${err.message || err}`
+      compressModal.value.error = msg
+      statusMessage.value = msg
     }
+  }
+
+  // 选择并追加待压缩文件夹
+  async function selectCompressFolder() {
+    try {
+      const res = await runTool({
+        action: 'select-compress-dir',
+      })
+      if (res && res.dirPath) {
+        compressModal.value.sourcePaths = mergeSourcePaths(compressModal.value.sourcePaths, [res.dirPath])
+        compressModal.value.error = ''
+        suggestCompressArchiveIfEmpty([res.dirPath])
+      }
+    } catch (err) {
+      const msg = `选择待压缩文件夹失败: ${err.message || err}`
+      compressModal.value.error = msg
+      statusMessage.value = msg
+    }
+  }
+
+  function setCompressFormat(fmt) {
+    compressModal.value.format = fmt
+    compressModal.value.error = ''
+    saveArchiverPrefs({ format: fmt })
+    if (compressModal.value.archivePath) {
+      compressModal.value.archivePath = replaceArchiveExt(compressModal.value.archivePath, fmt)
+    }
+  }
+
+  function setCompressionLevel(level) {
+    compressModal.value.compressionLevel = level
+    saveArchiverPrefs({ compressionLevel: level })
   }
 
   // 弹出另存为新压缩包
@@ -298,9 +371,12 @@ export function useArchiver({ runTool }) {
       })
       if (res && res.filePath) {
         compressModal.value.archivePath = res.filePath
+        compressModal.value.error = ''
       }
     } catch (err) {
-      statusMessage.value = `选择保存路径失败: ${err.message || err}`
+      const msg = `选择保存路径失败: ${err.message || err}`
+      compressModal.value.error = msg
+      statusMessage.value = msg
     }
   }
 
@@ -308,6 +384,7 @@ export function useArchiver({ runTool }) {
   async function executeCompress() {
     if (!compressModal.value.archivePath || compressModal.value.sourcePaths.length === 0) return
     compressModal.value.loading = true
+    compressModal.value.error = ''
     statusMessage.value = '正在打包并压缩文件...'
 
     try {
@@ -319,13 +396,18 @@ export function useArchiver({ runTool }) {
         compressionLevel: compressModal.value.compressionLevel,
       })
 
-      statusMessage.value = `压缩打包成功！共打包 ${res.totalFiles} 个文件，压缩比 ${res.ratio}，耗时 ${res.durationMs}ms`
+      const msg = `压缩打包成功！共打包 ${res.totalFiles} 个文件，压缩比 ${res.ratio}，耗时 ${res.durationMs}ms`
+      statusMessage.value = msg
       compressModal.value.visible = false
+      showToast(msg, 'success')
 
       // 自动打开新生成的压缩包
       await openArchive(res.archivePath)
     } catch (err) {
-      statusMessage.value = `压缩创建失败: ${err.message || err}`
+      const msg = `压缩创建失败: ${err.message || err}`
+      compressModal.value.error = msg
+      statusMessage.value = msg
+      showToast(msg, 'error')
     } finally {
       compressModal.value.loading = false
     }
@@ -424,6 +506,7 @@ export function useArchiver({ runTool }) {
     breadcrumbs,
     currentEntries,
     isAllSelected,
+    isSearching,
 
     // 弹窗状态
     extractModal,
@@ -443,10 +526,14 @@ export function useArchiver({ runTool }) {
     selectAndOpenArchive,
     reloadCurrentArchive,
     promptExtract,
+    setExtractOverwrite,
     executeExtract,
     selectExtractTargetDir,
     promptCompress,
     selectCompressSources,
+    selectCompressFolder,
+    setCompressFormat,
+    setCompressionLevel,
     selectSaveArchive,
     executeCompress,
     openPreview,

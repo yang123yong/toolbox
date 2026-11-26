@@ -3,6 +3,8 @@ package w200pwatch
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -115,4 +117,71 @@ func TestW200PWatchTool(t *testing.T) {
 	}
 
 	t.Logf("构建的 F9 报文: %s (校验和: %s)", bRes.HexFormatted, bRes.ChecksumHex)
+}
+
+func TestW200PWatchD6CERoundTripAndValidation(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// 1. 验证 0xD6 蓝牙定位字段拆解 (应解析出 4 个信标而非空字段表)
+	d6Hex := "bdd60001be20315f0443271794ac43273094aa4327b956a54327fe94a5a1"
+	resD6, err := tool.Run(ctx, `{"action":"parse","hex":"`+d6Hex+`"}`)
+	if err != nil {
+		t.Fatalf("parse 0xD6 failed: %v", err)
+	}
+	pktsD6 := resD6.([]ParsePacketResult)
+	if len(pktsD6) != 1 || !pktsD6[0].CheckValid || len(pktsD6[0].ParsedFields) < 8 {
+		t.Fatalf("0xD6 expected valid + parsed beacon fields, got: %+v", pktsD6)
+	}
+
+	// 2. 验证 0xCE 构建 + 回环解析（校验 off-by-one 修复）
+	buildCE := `{"action":"build","build":{"msgType":"CE","ceType":2,"ceValid":0,"ceBody":"0300000500"}}`
+	resBuildCE, err := tool.Run(ctx, buildCE)
+	if err != nil {
+		t.Fatalf("build 0xCE failed: %v", err)
+	}
+	bCE := resBuildCE.(*BuildResult)
+	resParseCE, err := tool.Run(ctx, `{"action":"parse","hex":"`+bCE.HexRaw+`"}`)
+	if err != nil {
+		t.Fatalf("parse built 0xCE failed: %v", err)
+	}
+	pktsCE := resParseCE.([]ParsePacketResult)
+	if len(pktsCE) != 1 || !pktsCE[0].CheckValid || pktsCE[0].ParsedJSON["ceBody"] != "0300000500" {
+		t.Fatalf("0xCE round-trip mismatch: %+v", pktsCE)
+	}
+
+	// 3. 验证组包非法参数拒绝
+	invalidBuilds := []string{
+		`{"action":"build","build":{"msgType":"CE","ceBody":"030G"}}`,
+		`{"action":"build","build":{"msgType":"CE","ceBody":"030"}}`,
+		`{"action":"build","build":{"msgType":"FF","calibTime":"invalid-time"}}`,
+		`{"action":"build","build":{"msgType":"03","lon":999,"lat":22}}`,
+		`{"action":"build","build":{"msgType":"32","wristTemp":-5,"bodyTemp":36.5}}`,
+		`{"action":"build","build":{"msgType":"28","textContent":"` + strings.Repeat("A", 260) + `"}}`,
+	}
+	for _, p := range invalidBuilds {
+		if _, err := tool.Run(ctx, p); err == nil {
+			t.Fatalf("expected error for invalid build payload: %s", p)
+		}
+	}
+
+	// 4. 验证 GPS NaN 字节不会导致 json.Marshal 失败
+	rawGPSNaN := []byte{0xBD, 0x03, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0xF8, 0x7F, 'N', 'E', 'A', 0x28, 0xF2, 0xCD, 0x5F}
+	rawGPSNaN = append(rawGPSNaN, CalculateChecksum(rawGPSNaN))
+	pktNaN, _, err := parseBDPacket(rawGPSNaN, 0)
+	if err != nil {
+		t.Fatalf("parseBDPacket GPS NaN failed: %v", err)
+	}
+	if _, jerr := json.Marshal(pktNaN); jerr != nil {
+		t.Fatalf("json.Marshal failed on GPS NaN packet: %v", jerr)
+	}
+
+	// 5. 截断的 BD / FF 帧不应静默跳过或返回未知错误
+	resShortBD, err := tool.Run(ctx, `{"action":"parse","hex":"BD F9"}`)
+	if err != nil {
+		t.Fatalf("parse truncated BD unexpected error: %v", err)
+	}
+	if pkts := resShortBD.([]ParsePacketResult); len(pkts) != 1 || pkts[0].ErrorMsg == "" {
+		t.Fatalf("expected ErrorMsg on truncated BD packet, got: %+v", pkts)
+	}
 }

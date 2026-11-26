@@ -1,6 +1,6 @@
 <!-- ArchivePreviewModal.vue: 压缩包内文件即时免解压预览弹窗 -->
 <script setup>
-import { ref } from 'vue'
+import { onUnmounted, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { formatBytes } from '../composables/useArchiver.js'
 
@@ -15,17 +15,27 @@ const props = defineProps({
 const emit = defineEmits(['close', 'open-in-editor'])
 
 const copied = ref(false)
+let copyTimer = null
 
 async function copyContent() {
   if (!props.preview || !props.preview.content) return
   try {
     await navigator.clipboard.writeText(props.preview.content)
     copied.value = true
-    setTimeout(() => {
+    if (copyTimer) clearTimeout(copyTimer)
+    copyTimer = setTimeout(() => {
       copied.value = false
+      copyTimer = null
     }, 1500)
   } catch {}
 }
+
+onUnmounted(() => {
+  if (copyTimer) {
+    clearTimeout(copyTimer)
+    copyTimer = null
+  }
+})
 </script>
 
 <template>

@@ -71,15 +71,26 @@ func parsePackets(rawInput string) ([]ParsePacketResult, error) {
 				offset = nextOffset
 				continue
 			}
+			// 若处于末尾截断，返回明确的错误帧而非静默丢弃
+			if offset+10 > len(data) {
+				results = append(results, ParsePacketResult{
+					RawHex:          strings.ToUpper(hex.EncodeToString(data[offset:])),
+					RawHexFormatted: formatHexSpaces(strings.ToUpper(hex.EncodeToString(data[offset:]))),
+					ErrorMsg:        err.Error(),
+				})
+				break
+			}
 		}
 
 		// 检查标准 0xBD 开头的报文
 		if data[offset] == 0xBD {
 			packet, nextOffset, err := parseBDPacket(data, offset)
 			if err != nil {
+				rawSlice := strings.ToUpper(hex.EncodeToString(data[offset:]))
 				results = append(results, ParsePacketResult{
-					RawHex:   hex.EncodeToString(data[offset:]),
-					ErrorMsg: err.Error(),
+					RawHex:          rawSlice,
+					RawHexFormatted: formatHexSpaces(rawSlice),
+					ErrorMsg:        err.Error(),
 				})
 				break
 			}
@@ -129,13 +140,15 @@ func parseTimeCalibPacket(data []byte, start int) (ParsePacketResult, int, error
 		"calibTime": timeStr,
 	}
 
+	rawUpper := strings.ToUpper(hex.EncodeToString(pktBytes))
 	return ParsePacketResult{
-		RawHex:          hex.EncodeToString(pktBytes),
+		RawHex:          rawUpper,
+		RawHexFormatted: formatHexSpaces(rawUpper),
 		Header:          "0xFF",
 		MsgID:           "FF",
 		MsgName:         "服务器时间同步回复",
 		Direction:       "下行",
-		PayloadHex:      hex.EncodeToString(pktBytes[1:9]),
+		PayloadHex:      strings.ToUpper(hex.EncodeToString(pktBytes[1:9])),
 		ChecksumHex:     "FF",
 		CalculatedCheck: "FF",
 		CheckValid:      true,
@@ -145,8 +158,8 @@ func parseTimeCalibPacket(data []byte, start int) (ParsePacketResult, int, error
 }
 
 func parseBDPacket(data []byte, start int) (ParsePacketResult, int, error) {
-	if start+2 > len(data) {
-		return ParsePacketResult{}, start, fmt.Errorf("报文长度不足")
+	if start+3 > len(data) {
+		return ParsePacketResult{}, start, fmt.Errorf("BD 帧长度不足（至少需 3 字节：Header + MsgID + Checksum）")
 	}
 
 	msgID := data[start+1]
@@ -162,8 +175,13 @@ func parseBDPacket(data []byte, start int) (ParsePacketResult, int, error) {
 		payloadLen = 5
 	case 0x03: // GPS (23 Bytes payload)
 		payloadLen = 23
-	case 0xD6: // 蓝牙定位 LBE (27 Bytes payload)
-		payloadLen = 27
+	case 0xD6: // 蓝牙定位 LBE: [type 1B][flag 1B][ts 4B][count 1B][beacons count*5B]
+		if start+9 <= len(data) {
+			beaconCount := int(data[start+8])
+			payloadLen = 7 + beaconCount*5
+		} else {
+			payloadLen = 27
+		}
 	case 0x32: // 健康数据 (18 Bytes 或动态 payload)
 		if start+3 <= len(data) && data[start+2] == 0x00 { // 动态健康数据
 			if start+6 <= len(data) {
@@ -193,10 +211,10 @@ func parseBDPacket(data []byte, start int) (ParsePacketResult, int, error) {
 		} else {
 			payloadLen = 6
 		}
-	case 0xCE: // 综合设置
-		if start+5 <= len(data) {
-			contentLen := int(binary.LittleEndian.Uint16(data[start+3 : start+5]))
-			payloadLen = 3 + contentLen
+	case 0xCE: // 综合设置: [ceType 1B][ceValid 1B][contentLen 2B LE][ceBody...]
+		if start+6 <= len(data) {
+			contentLen := int(binary.LittleEndian.Uint16(data[start+4 : start+6]))
+			payloadLen = 4 + contentLen
 		} else {
 			payloadLen = 4
 		}
@@ -223,14 +241,16 @@ func parseBDPacket(data []byte, start int) (ParsePacketResult, int, error) {
 
 	msgName, direction := getMsgInfo(msgID)
 	fields, jsonMap := parsePayloadByMsgID(msgID, payloadBytes)
+	rawUpper := strings.ToUpper(hex.EncodeToString(pktBytes))
 
 	return ParsePacketResult{
-		RawHex:          hex.EncodeToString(pktBytes),
+		RawHex:          rawUpper,
+		RawHexFormatted: formatHexSpaces(rawUpper),
 		Header:          "0xBD",
 		MsgID:           msgIDHex,
 		MsgName:         msgName,
 		Direction:       direction,
-		PayloadHex:      hex.EncodeToString(payloadBytes),
+		PayloadHex:      strings.ToUpper(hex.EncodeToString(payloadBytes)),
 		ChecksumHex:     fmt.Sprintf("%02X", actualCheck),
 		CalculatedCheck: fmt.Sprintf("%02X", calcCheck),
 		CheckValid:      actualCheck == calcCheck,

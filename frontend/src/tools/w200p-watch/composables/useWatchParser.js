@@ -1,5 +1,10 @@
-// useWatchParser.js: W200P 腕表报文解析逻辑、预设示例与结果状态管理
-import { ref } from 'vue'
+// useWatchParser.js: W200P 腕表报文解析逻辑、预设示例、防抖自动解析与持久化
+import { onUnmounted, ref, watch } from 'vue'
+import {
+  formatSpacedWatchHex,
+  loadW200pWatchPrefs,
+  saveW200pWatchPrefs,
+} from '../utils/w200pWatchPrefs.js'
 
 export const SAMPLES = [
   { label: '0xF9 电量计步', hex: 'bdf9010300006400009404000028f2cd5f03' },
@@ -15,29 +20,107 @@ export const SAMPLES = [
 ]
 
 export function useWatchParser(callTool) {
-  const parseInput = ref('bdf9010300006400009404000028f2cd5f03')
+  const initialPrefs = loadW200pWatchPrefs()
+  const parseInput = ref(initialPrefs.parseInput)
   const parsedPackets = ref(null)
+  const parseLoading = ref(false)
+  const parseError = ref('')
+
+  let debounceTimer = null
+  let requestSeq = 0
 
   async function doParse() {
-    parsedPackets.value = await callTool('parse', { hex: parseInput.value })
+    if (debounceTimer) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+    }
+    const trimmed = parseInput.value.trim()
+    if (!trimmed) {
+      requestSeq += 1
+      parsedPackets.value = null
+      parseError.value = ''
+      parseLoading.value = false
+      return
+    }
+
+    const seq = ++requestSeq
+    parseLoading.value = true
+    parseError.value = ''
+    try {
+      const res = await callTool('parse', { hex: trimmed })
+      if (seq !== requestSeq) return
+      parsedPackets.value = res
+    } catch (err) {
+      if (seq !== requestSeq) return
+      parseError.value = err?.message || String(err)
+      parsedPackets.value = null
+    } finally {
+      if (seq === requestSeq) {
+        parseLoading.value = false
+      }
+    }
   }
+
+  function scheduleParse(immediate = false) {
+    if (debounceTimer) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+    }
+    if (immediate) {
+      doParse()
+      return
+    }
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null
+      doParse()
+    }, 150)
+  }
+
+  watch(parseInput, (val) => {
+    saveW200pWatchPrefs({ parseInput: val })
+    scheduleParse(false)
+  })
 
   function fillSample(hex) {
     parseInput.value = hex
-    doParse()
+    scheduleParse(true)
+  }
+
+  function formatInputHex() {
+    const formatted = formatSpacedWatchHex(parseInput.value)
+    if (formatted) {
+      parseInput.value = formatted
+      scheduleParse(true)
+    }
   }
 
   function resetParse() {
+    requestSeq += 1
+    if (debounceTimer) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+    }
     parseInput.value = ''
     parsedPackets.value = null
+    parseError.value = ''
   }
+
+  onUnmounted(() => {
+    if (debounceTimer) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+    }
+  })
 
   return {
     parseInput,
     parsedPackets,
+    parseLoading,
+    parseError,
     samples: SAMPLES,
     doParse,
     fillSample,
+    formatInputHex,
     resetParse,
   }
 }

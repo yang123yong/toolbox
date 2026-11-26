@@ -1,8 +1,11 @@
 <!-- ModbusBuilderPane.vue: Modbus 标准请求指令组包表单与生成帧展示 -->
 <script setup>
+import { computed } from 'vue'
+import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
+import { formatCompactHex, getModbusPlcAlias } from '../utils/modbusDebuggerPrefs.js'
 
-defineProps({
+const props = defineProps({
   protocol: {
     type: String,
     default: 'rtu',
@@ -27,9 +30,17 @@ defineProps({
     type: String,
     default: '',
   },
+  transId: {
+    type: Number,
+    default: 1,
+  },
   buildResult: {
     type: Object,
     default: null,
+  },
+  buildError: {
+    type: String,
+    default: '',
   },
   building: {
     type: Boolean,
@@ -44,15 +55,65 @@ defineEmits([
   'update:startAddr',
   'update:count',
   'update:writeValues',
+  'update:transId',
+  'send-to-parse',
+  'send-to-crc',
 ])
 
 const { showToast } = useToast()
 
-function copyCode(str) {
+const plcAlias = computed(() => getModbusPlcAlias(props.funcCode, props.startAddr))
+
+const maxCount = computed(() => {
+  if (props.funcCode === 1 || props.funcCode === 2) return 2000
+  if (props.funcCode === 15) return 1968
+  if (props.funcCode === 16) return 123
+  return 125
+})
+
+const writeValueLabel = computed(() => {
+  switch (props.funcCode) {
+    case 5:
+      return '控制状态 (1/ON/FF00 或 0/OFF/0000)'
+    case 6:
+      return '写入数值 (0~65535 / -32768~32767 / 0x0017)'
+    case 15:
+      return '线圈位序列 (如 1,0,1,1 或 hex:0D；留空按数量补 0)'
+    case 16:
+      return '连续寄存器值 (Hex，如 0102 0304；留空按数量补 0)'
+    default:
+      return '写入值'
+  }
+})
+
+const writeValuePlaceholder = computed(() => {
+  switch (props.funcCode) {
+    case 5:
+      return '例如 1 / ON / FF00 / 0 / OFF'
+    case 6:
+      return '例如 23 或 0x0017'
+    case 15:
+      return '例如 1, 0, 1, 1 或 hex:0D'
+    default:
+      return '例如 0102 0304'
+  }
+})
+
+function handleNumericInput(emitFn, raw, fallback) {
+  if (raw === '' || raw === null || raw === undefined) {
+    emitFn(fallback)
+    return
+  }
+  const n = Number(raw)
+  if (Number.isFinite(n)) emitFn(Math.trunc(n))
+}
+
+function copyCode(str, compact = false) {
+  const text = compact ? formatCompactHex(str) : str
   navigator.clipboard
-    .writeText(str)
+    .writeText(text)
     .then(() => {
-      showToast('已复制指令帧到剪贴板')
+      showToast(compact ? '已复制紧凑 Hex 到剪贴板' : '已复制指令帧到剪贴板')
     })
     .catch(() => {
       showToast('复制失败', 'error')
@@ -89,14 +150,29 @@ function copyCode(str) {
 
         <!-- 从机地址 -->
         <div class="form-item">
-          <label class="form-label">从机 / 单元地址 (Slave ID)</label>
+          <label class="form-label">
+            {{ protocol === 'tcp' ? '单元标识 (Unit ID: 0~255)' : '从机地址 (Slave ID: 0~247，0=广播)' }}
+          </label>
           <input
             :value="slaveId"
             type="number"
-            min="1"
-            max="247"
+            min="0"
+            :max="protocol === 'tcp' ? 255 : 247"
             class="form-input"
-            @input="$emit('update:slaveId', Number($event.target.value) || 1)"
+            @input="handleNumericInput((v) => $emit('update:slaveId', v), $event.target.value, 1)"
+          />
+        </div>
+
+        <!-- TCP 事务标识 -->
+        <div v-if="protocol === 'tcp'" class="form-item">
+          <label class="form-label">TCP 事务标识 (Trans ID: 0~65535)</label>
+          <input
+            :value="transId"
+            type="number"
+            min="0"
+            max="65535"
+            class="form-input"
+            @input="handleNumericInput((v) => $emit('update:transId', v), $event.target.value, 0)"
           />
         </div>
 
@@ -114,13 +190,14 @@ function copyCode(str) {
             <option :value="4">04 (0x04) 读输入寄存器 (Read Input Registers)</option>
             <option :value="5">05 (0x05) 写单个线圈 (Write Single Coil)</option>
             <option :value="6">06 (0x06) 写单个保持寄存器 (Write Single Register)</option>
+            <option :value="15">15 (0x0F) 写多个线圈 (Write Multiple Coils)</option>
             <option :value="16">16 (0x10) 写多个保持寄存器 (Write Multiple Registers)</option>
           </select>
         </div>
 
         <!-- 起始地址 -->
         <div class="form-item">
-          <label class="form-label">起始地址 (Start Address)</label>
+          <label class="form-label">起始地址 (Start Address: 0~65535)</label>
           <div class="input-with-hint">
             <input
               :value="startAddr"
@@ -128,61 +205,89 @@ function copyCode(str) {
               min="0"
               max="65535"
               class="form-input"
-              @input="$emit('update:startAddr', Number($event.target.value) || 0)"
+              @input="handleNumericInput((v) => $emit('update:startAddr', v), $event.target.value, 0)"
             />
-            <span v-if="funcCode === 3" class="hint">PLC 寄存器: 4{{ (startAddr + 1).toString().padStart(4, '0') }}</span>
+            <span v-if="plcAlias" class="hint">PLC: {{ plcAlias }}</span>
           </div>
         </div>
 
         <!-- 数量 (读类或写多类) -->
-        <div v-if="[1, 2, 3, 4, 16].includes(funcCode)" class="form-item">
-          <label class="form-label">数量 (Count / Quantity)</label>
+        <div v-if="[1, 2, 3, 4, 15, 16].includes(funcCode)" class="form-item">
+          <label class="form-label">数量 (Count: 1~{{ maxCount }})</label>
           <input
             :value="count"
             type="number"
             min="1"
-            max="125"
+            :max="maxCount"
             class="form-input"
-            @input="$emit('update:count', Number($event.target.value) || 1)"
+            @input="handleNumericInput((v) => $emit('update:count', v), $event.target.value, 1)"
           />
         </div>
 
         <!-- 写入值 (写单或写多) -->
-        <div v-if="[5, 6, 16].includes(funcCode)" class="form-item col-span-2">
-          <label class="form-label">
-            {{ funcCode === 5 ? '控制状态 (1=ON / 0=OFF)' : funcCode === 6 ? '写入数值 (十进制或 0x16进制)' : '写入连续数据值 (十六进制，如 0102 0304)' }}
-          </label>
+        <div v-if="[5, 6, 15, 16].includes(funcCode)" class="form-item col-span-2">
+          <label class="form-label">{{ writeValueLabel }}</label>
           <input
             :value="writeValues"
             type="text"
             class="form-input"
-            placeholder="例如 0102 0304"
+            :placeholder="writeValuePlaceholder"
             @input="$emit('update:writeValues', $event.target.value)"
           />
         </div>
       </div>
     </section>
 
+    <!-- 参数校验错误提示 -->
+    <div v-if="buildError" class="alert-box error">
+      <IconBase name="alert-circle" :size="18" />
+      <span>{{ buildError }}</span>
+    </div>
+
     <!-- 生成结果展示 -->
     <section v-if="buildResult" class="card-box generated-card">
       <div class="gen-header">
         <h4>已生成标准十六进制指令帧</h4>
-        <span class="len-badge">总长度: {{ buildResult.length }} 字节</span>
+        <span class="len-badge">总长度: {{ buildResult.length }} 字节{{ building ? ' · 计算中…' : '' }}</span>
       </div>
 
       <div class="code-banner">
         <span class="code-text">{{ buildResult.hexStr }}</span>
-        <button
-          type="button"
-          class="btn-copy-code"
-          @click="copyCode(buildResult.hexStr)"
-        >
-          一键复制指令
-        </button>
+        <div class="gen-actions">
+          <button
+            type="button"
+            class="btn-copy-code"
+            @click="copyCode(buildResult.hexStr, false)"
+          >
+            复制指令
+          </button>
+          <button
+            type="button"
+            class="btn-copy-small"
+            @click="copyCode(buildResult.hexStr, true)"
+          >
+            无空格 Hex
+          </button>
+          <button
+            type="button"
+            class="btn-copy-small accent-outline"
+            @click="$emit('send-to-parse')"
+          >
+            发送到解析
+          </button>
+          <button
+            v-if="buildResult.protocol === 'rtu'"
+            type="button"
+            class="btn-copy-small"
+            @click="$emit('send-to-crc')"
+          >
+            提取到 CRC
+          </button>
+        </div>
       </div>
 
       <div v-if="buildResult.crc" class="crc-footer-tip">
-        <span>尾部自动附带 Modbus CRC-16：<code>{{ buildResult.crc }}</code></span>
+        <span>尾部自动附带 Modbus CRC-16（低字节在前）：<code>{{ buildResult.crc }}</code></span>
       </div>
     </section>
   </div>

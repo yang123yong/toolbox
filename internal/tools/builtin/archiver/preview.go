@@ -42,11 +42,28 @@ func ReadPreview(archivePath, internalPath string) (*PreviewResult, error) {
 		return nil, err
 	}
 
+	// 检查是否超出最大预览上限
+	truncated := len(data) > maxPreviewBytes
+	if truncated {
+		data = data[:maxPreviewBytes]
+	}
+
 	ext := strings.ToLower(path.Ext(cleanTarget))
 	isImage := isImageExtension(ext)
 	mimeType := detectMimeType(cleanTarget, data)
 
 	if isImage {
+		if truncated {
+			return &PreviewResult{
+				Path:      cleanTarget,
+				IsText:    false,
+				IsImage:   false,
+				MimeType:  mimeType,
+				Content:   "",
+				Size:      int64(len(data)),
+				Truncated: true,
+			}, nil
+		}
 		b64 := base64.StdEncoding.EncodeToString(data)
 		dataURI := fmt.Sprintf("data:%s;base64,%s", mimeType, b64)
 		return &PreviewResult{
@@ -70,7 +87,7 @@ func ReadPreview(archivePath, internalPath string) (*PreviewResult, error) {
 			MimeType:  mimeType,
 			Content:   "",
 			Size:      int64(len(data)),
-			Truncated: false,
+			Truncated: truncated,
 		}, nil
 	}
 
@@ -84,7 +101,7 @@ func ReadPreview(archivePath, internalPath string) (*PreviewResult, error) {
 		MimeType:  mimeType,
 		Content:   text,
 		Size:      int64(len(data)),
-		Truncated: len(data) >= maxPreviewBytes,
+		Truncated: truncated,
 	}, nil
 }
 
@@ -104,7 +121,7 @@ func readZipEntry(archivePath, target string) ([]byte, error) {
 			}
 			defer rc.Close()
 
-			limitReader := io.LimitReader(rc, maxPreviewBytes)
+			limitReader := io.LimitReader(rc, maxPreviewBytes+1)
 			return io.ReadAll(limitReader)
 		}
 	}
@@ -142,7 +159,7 @@ func readTarEntry(archivePath, target, format string) ([]byte, error) {
 		}
 
 		if cleanArchivePath(decodeTarEntryName(header.Name)) == target || cleanArchivePath(header.Name) == target {
-			limitReader := io.LimitReader(tr, maxPreviewBytes)
+			limitReader := io.LimitReader(tr, maxPreviewBytes+1)
 			return io.ReadAll(limitReader)
 		}
 	}
@@ -232,4 +249,3 @@ func decodeText(data []byte) string {
 
 	return string(data)
 }
-

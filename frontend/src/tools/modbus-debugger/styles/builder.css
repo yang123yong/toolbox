@@ -118,6 +118,18 @@
   opacity: 0.9;
 }
 
+.modbus-container .gen-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.modbus-container .btn-copy-small.accent-outline {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .modbus-container .crc-footer-tip {
   font-size: 12px;
   color: var(--text-dim);

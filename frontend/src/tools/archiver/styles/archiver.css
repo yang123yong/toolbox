@@ -974,3 +974,40 @@
   background: #0d1117;
 }
 
+.arch-modal-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #ef4444;
+  font-size: 12.5px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.field-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.entry-parent-badge {
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+  background: var(--bg-secondary, #f1f5f9);
+  padding: 1px 6px;
+  border-radius: 4px;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-theme='dark'] .entry-parent-badge {
+  background: #21262d;
+  color: #8b949e;
+}
+

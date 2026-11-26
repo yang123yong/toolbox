@@ -84,14 +84,34 @@ func CompressArchive(opts CompressOptions) (*CompressResult, error) {
 
 // compressZip 执行 ZIP 归档创建
 func compressZip(opts CompressOptions) (int, int64, error) {
+	absArchive, _ := filepath.Abs(opts.ArchivePath)
+	absArchive = filepath.Clean(absArchive)
+
+	for _, src := range opts.SourcePaths {
+		absSrc, _ := filepath.Abs(filepath.Clean(src))
+		if absSrc == absArchive {
+			return 0, 0, fmt.Errorf("输出压缩包路径不能与待压缩源文件相同: %s", opts.ArchivePath)
+		}
+	}
+
 	outFile, err := os.Create(opts.ArchivePath)
 	if err != nil {
 		return 0, 0, fmt.Errorf("创建目标文件失败: %w", err)
 	}
-	defer outFile.Close()
+	closedFile := false
+	defer func() {
+		if !closedFile {
+			_ = outFile.Close()
+		}
+	}()
 
 	zw := zip.NewWriter(outFile)
-	defer zw.Close()
+	closedZip := false
+	defer func() {
+		if !closedZip {
+			_ = zw.Close()
+		}
+	}()
 
 	// 注册压缩器等级
 	level := getFlateLevel(opts.CompressionLevel)
@@ -118,6 +138,10 @@ func compressZip(opts CompressOptions) (int, int64, error) {
 		err = filepath.Walk(src, func(path string, fi os.FileInfo, err error) error {
 			if err != nil {
 				return err
+			}
+			absPath, _ := filepath.Abs(path)
+			if filepath.Clean(absPath) == absArchive {
+				return nil
 			}
 
 			relPath, err := filepath.Rel(baseDir, path)
@@ -171,19 +195,44 @@ func compressZip(opts CompressOptions) (int, int64, error) {
 		}
 	}
 
+	closedZip = true
+	if err := zw.Close(); err != nil {
+		return totalFiles, totalBytes, fmt.Errorf("写入 ZIP 中央目录失败: %w", err)
+	}
+	closedFile = true
+	if err := outFile.Close(); err != nil {
+		return totalFiles, totalBytes, fmt.Errorf("关闭输出压缩包失败: %w", err)
+	}
+
 	return totalFiles, totalBytes, nil
 }
 
 // compressTarGz 执行 TAR 或 TAR.GZ 归档创建
 func compressTarGz(opts CompressOptions, useGzip bool) (int, int64, error) {
+	absArchive, _ := filepath.Abs(opts.ArchivePath)
+	absArchive = filepath.Clean(absArchive)
+
+	for _, src := range opts.SourcePaths {
+		absSrc, _ := filepath.Abs(filepath.Clean(src))
+		if absSrc == absArchive {
+			return 0, 0, fmt.Errorf("输出压缩包路径不能与待压缩源文件相同: %s", opts.ArchivePath)
+		}
+	}
+
 	outFile, err := os.Create(opts.ArchivePath)
 	if err != nil {
 		return 0, 0, fmt.Errorf("创建目标文件失败: %w", err)
 	}
-	defer outFile.Close()
+	closedFile := false
+	defer func() {
+		if !closedFile {
+			_ = outFile.Close()
+		}
+	}()
 
 	var writer io.Writer = outFile
 	var gw *gzip.Writer
+	closedGzip := true
 
 	if useGzip {
 		level := getGzipLevel(opts.CompressionLevel)
@@ -191,12 +240,22 @@ func compressTarGz(opts CompressOptions, useGzip bool) (int, int64, error) {
 		if err != nil {
 			return 0, 0, fmt.Errorf("初始化 GZIP 写入器失败: %w", err)
 		}
-		defer gw.Close()
+		closedGzip = false
+		defer func() {
+			if !closedGzip {
+				_ = gw.Close()
+			}
+		}()
 		writer = gw
 	}
 
 	tw := tar.NewWriter(writer)
-	defer tw.Close()
+	closedTar := false
+	defer func() {
+		if !closedTar {
+			_ = tw.Close()
+		}
+	}()
 
 	var totalFiles int
 	var totalBytes int64
@@ -212,6 +271,10 @@ func compressTarGz(opts CompressOptions, useGzip bool) (int, int64, error) {
 		err = filepath.Walk(src, func(path string, fi os.FileInfo, err error) error {
 			if err != nil {
 				return err
+			}
+			absPath, _ := filepath.Abs(path)
+			if filepath.Clean(absPath) == absArchive {
+				return nil
 			}
 
 			relPath, err := filepath.Rel(baseDir, path)
@@ -253,6 +316,21 @@ func compressTarGz(opts CompressOptions, useGzip bool) (int, int64, error) {
 		if err != nil {
 			return totalFiles, totalBytes, err
 		}
+	}
+
+	closedTar = true
+	if err := tw.Close(); err != nil {
+		return totalFiles, totalBytes, fmt.Errorf("写入 TAR 尾帧失败: %w", err)
+	}
+	if gw != nil {
+		closedGzip = true
+		if err := gw.Close(); err != nil {
+			return totalFiles, totalBytes, fmt.Errorf("写入 GZIP 尾帧失败: %w", err)
+		}
+	}
+	closedFile = true
+	if err := outFile.Close(); err != nil {
+		return totalFiles, totalBytes, fmt.Errorf("关闭输出压缩包失败: %w", err)
 	}
 
 	return totalFiles, totalBytes, nil

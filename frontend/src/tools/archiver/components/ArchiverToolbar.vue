@@ -109,7 +109,7 @@ const emit = defineEmits([
         :title="isContextMenuRegistered ? '已添加到 Windows 资源管理器右键菜单 (点击可取消注册)' : '一键添加到 Windows 资源管理器右键菜单 (支持文件/文件夹压缩与压缩包解压，免管理员权限)'"
         @click="emit('toggle-context-menu')"
       >
-        <IconBase :name="isContextMenuRegistered ? 'check' : 'external'" :size="13" />
+        <IconBase :name="isContextMenuRegistered ? 'check' : 'external-link'" :size="13" />
         <span>{{ isContextMenuRegistered ? '已加入右键菜单' : '加入右键菜单' }}</span>
       </button>
     </div>
@@ -122,7 +122,7 @@ const emit = defineEmits([
           :value="searchKeyword"
           type="text"
           class="arch-search-input"
-          placeholder="快速筛选当前文件..."
+          placeholder="搜索压缩包内文件 (支持跨目录)..."
           @input="emit('update:searchKeyword', $event.target.value)"
         />
         <button
