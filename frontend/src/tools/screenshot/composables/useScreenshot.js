@@ -1,0 +1,247 @@
+// useScreenshot.js: 截屏调度、延迟倒计时、显示器枚举、系统剪贴板写图与历史记录管理
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useToast } from '@/composables/useToast.js'
+import { loadScreenshotPrefs, saveScreenshotPrefs } from '../utils/screenshotPrefs.js'
+import { setPendingImageBase64 } from '../../image-base64/composables/imageBase64Bridge.js'
+
+const MAX_HISTORY = 12
+
+export function useScreenshot() {
+  const { state: runner, silentRun } = useToolRunner('screenshot')
+  const { showToast } = useToast()
+  const initial = loadScreenshotPrefs()
+
+  const hideWindow = ref(initial.hideWindow)
+  const delaySec = ref(initial.delaySec)
+  const autoCopy = ref(initial.autoCopy)
+  const autoConfirm = ref(initial.autoConfirm)
+  const exportFormat = ref(initial.format)
+
+  const displays = ref([])
+  const capturing = ref(false)
+  const countdown = ref(0)
+  const history = ref([])
+  const activeCaptureId = ref('')
+
+  let countdownTimer = null
+  let isMounted = true
+  let captureSeq = 0
+
+  watch([hideWindow, delaySec, autoCopy, autoConfirm, exportFormat], () => {
+    saveScreenshotPrefs({
+      hideWindow: hideWindow.value,
+      delaySec: delaySec.value,
+      autoCopy: autoCopy.value,
+      autoConfirm: autoConfirm.value,
+      format: exportFormat.value,
+    })
+  })
+
+  const currentCapture = computed(() => {
+    return history.value.find((item) => item.id === activeCaptureId.value) || null
+  })
+
+  function clearCountdown() {
+    if (countdownTimer) {
+      clearInterval(countdownTimer)
+      countdownTimer = null
+    }
+    countdown.value = 0
+  }
+
+  async function waitDelayIfNeeded() {
+    clearCountdown()
+    const totalSec = Number(delaySec.value) || 0
+    if (totalSec <= 0) return true
+
+    countdown.value = totalSec
+    return new Promise((resolve) => {
+      countdownTimer = setInterval(() => {
+        if (!isMounted) {
+          clearCountdown()
+          resolve(false)
+          return
+        }
+        countdown.value -= 1
+        if (countdown.value <= 0) {
+          clearCountdown()
+          resolve(true)
+        }
+      }, 1000)
+    })
+  }
+
+  async function refreshDisplays() {
+    try {
+      const res = await silentRun({ action: 'list-displays' })
+      if (isMounted && Array.isArray(res?.displays)) {
+        displays.value = res.displays
+      }
+    } catch {
+      // ignore non-critical display refresh failure
+    }
+  }
+
+  async function runCapture(mode, displayIndex = -1) {
+    if (capturing.value) return
+    const seq = ++captureSeq
+    capturing.value = true
+
+    try {
+      const okToProceed = await waitDelayIfNeeded()
+      if (!okToProceed || !isMounted || seq !== captureSeq) return
+
+      runner.status = 'running'
+      runner.statusText = mode === 'region' ? '请在桌面框选截图区域...' : '正在捕获屏幕...'
+
+      const res = await silentRun(
+        {
+          action: mode === 'region' ? 'capture-region' : 'capture-fullscreen',
+          hideWindow: hideWindow.value,
+          delayMs: 0,
+          autoCopy: autoCopy.value,
+          autoConfirm: autoConfirm.value,
+          displayIndex,
+        },
+        { throwOnError: true }
+      )
+
+      if (!isMounted || seq !== captureSeq) return
+      if (!res || res.cancelled) {
+        runner.status = 'idle'
+        runner.statusText = '已取消截屏'
+        return
+      }
+
+      const id = `shot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      const entry = {
+        id,
+        dataUrl: res.dataUrl,
+        width: res.width,
+        height: res.height,
+        x: res.x || 0,
+        y: res.y || 0,
+        capturedAt: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+      }
+
+      history.value = [entry, ...history.value].slice(0, MAX_HISTORY)
+      activeCaptureId.value = id
+
+      const msg = res.clipboardCopied
+        ? `截图成功 (${res.width}×${res.height})，已自动复制到剪贴板`
+        : `截图成功 (${res.width}×${res.height})`
+      runner.status = 'ok'
+      runner.statusText = msg
+      showToast(msg, 'success')
+    } catch (err) {
+      if (!isMounted || seq !== captureSeq) return
+      const msg = err?.message || String(err)
+      runner.status = 'error'
+      runner.statusText = msg
+      showToast(`截屏失败: ${msg}`, 'error')
+    } finally {
+      clearCountdown()
+      if (isMounted && seq === captureSeq) {
+        capturing.value = false
+      }
+    }
+  }
+
+  function cancelPendingCapture() {
+    captureSeq++
+    clearCountdown()
+    capturing.value = false
+    runner.status = 'idle'
+    runner.statusText = '已取消延迟截屏'
+  }
+
+  async function copyImage(dataUrl) {
+    if (!dataUrl) return
+    try {
+      await silentRun({ action: 'copy-image', dataUrl }, { throwOnError: true })
+      runner.status = 'ok'
+      runner.statusText = '图片已复制到系统剪贴板'
+      showToast('已复制图片到系统剪贴板，可直接 Ctrl+V 粘贴', 'success')
+    } catch (err) {
+      showToast(`复制图片失败: ${err?.message || err}`, 'error')
+    }
+  }
+
+  async function saveImage(dataUrl) {
+    if (!dataUrl) return
+    try {
+      const res = await silentRun(
+        {
+          action: 'save-image',
+          dataUrl,
+          format: exportFormat.value,
+        },
+        { throwOnError: true }
+      )
+      if (res && !res.cancelled && res.fileName) {
+        runner.status = 'ok'
+        runner.statusText = `已保存: ${res.fileName}`
+        showToast(`截图已保存至 ${res.fileName}`, 'success')
+      }
+    } catch (err) {
+      showToast(`保存截图失败: ${err?.message || err}`, 'error')
+    }
+  }
+
+  function sendToImageBase64(dataUrl) {
+    if (!dataUrl) return
+    setPendingImageBase64(dataUrl)
+    window.dispatchEvent(new CustomEvent('toolbox:open-tool', { detail: { id: 'image-base64' } }))
+    window.dispatchEvent(new CustomEvent('toolbox:image-base64-load', { detail: { dataUrl } }))
+  }
+
+  function removeHistoryItem(id) {
+    const idx = history.value.findIndex((item) => item.id === id)
+    if (idx === -1) return
+    history.value.splice(idx, 1)
+    if (activeCaptureId.value === id) {
+      activeCaptureId.value = history.value[0]?.id || ''
+    }
+  }
+
+  function clearHistory() {
+    history.value = []
+    activeCaptureId.value = ''
+    runner.status = 'idle'
+    runner.statusText = '就绪'
+  }
+
+  onMounted(() => {
+    isMounted = true
+    refreshDisplays()
+  })
+
+  onUnmounted(() => {
+    isMounted = false
+    captureSeq++
+    clearCountdown()
+  })
+
+  return {
+    runner,
+    hideWindow,
+    delaySec,
+    autoCopy,
+    autoConfirm,
+    exportFormat,
+    displays,
+    capturing,
+    countdown,
+    history,
+    activeCaptureId,
+    currentCapture,
+    runCapture,
+    cancelPendingCapture,
+    copyImage,
+    saveImage,
+    sendToImageBase64,
+    removeHistoryItem,
+    clearHistory,
+  }
+}

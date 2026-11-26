@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 31 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 31", len(list))
+	if len(list) != 32 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 32", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -252,5 +252,13 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(archiverInfo.Category).Key; got != tools.CatSystem {
 		t.Fatalf("archiver 分类应为 %q，实际 %q", tools.CatSystem, got)
+	}
+
+	shotInfo, ok := byID["screenshot"]
+	if !ok {
+		t.Fatal("未找到 screenshot 工具")
+	}
+	if got := tools.CategoryOf(shotInfo.Category).Key; got != tools.CatSystem {
+		t.Fatalf("screenshot 分类应为 %q，实际 %q", tools.CatSystem, got)
 	}
 }

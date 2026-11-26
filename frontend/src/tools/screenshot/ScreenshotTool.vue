@@ -1,0 +1,133 @@
+<!-- ScreenshotTool.vue: 屏幕截图与标注主入口组件 -->
+<script setup>
+import { ref } from 'vue'
+import ToolLayout from '@/components/ToolLayout.vue'
+import ScreenshotToolbar from './components/ScreenshotToolbar.vue'
+import AnnotationBar from './components/AnnotationBar.vue'
+import ScreenshotCanvas from './components/ScreenshotCanvas.vue'
+import CaptureHistoryStrip from './components/CaptureHistoryStrip.vue'
+import { useScreenshot } from './composables/useScreenshot.js'
+import { useAnnotationCanvas } from './composables/useAnnotationCanvas.js'
+import './styles/screenshot.css'
+
+defineProps({
+  tool: { type: Object, required: true },
+})
+
+defineEmits(['back', 'open-doc'])
+
+const canvasCompRef = ref(null)
+
+const {
+  runner,
+  hideWindow,
+  delaySec,
+  autoCopy,
+  autoConfirm,
+  exportFormat,
+  displays,
+  capturing,
+  countdown,
+  history,
+  activeCaptureId,
+  currentCapture,
+  runCapture,
+  cancelPendingCapture,
+  copyImage,
+  saveImage,
+  sendToImageBase64,
+  removeHistoryItem,
+  clearHistory,
+} = useScreenshot()
+
+const annotation = useAnnotationCanvas()
+
+function getCanvasEl() {
+  return canvasCompRef.value?.getCanvasEl?.() || null
+}
+
+function getAnnotatedOutput(format = 'png') {
+  const el = getCanvasEl()
+  if (el && annotation.shapes.value.length > 0) {
+    return annotation.exportAnnotatedDataUrl(el, format)
+  }
+  return currentCapture.value?.dataUrl || ''
+}
+
+function handleCopyAnnotated() {
+  const dataUrl = getAnnotatedOutput('png')
+  if (dataUrl) copyImage(dataUrl)
+}
+
+function handleSaveAnnotated() {
+  const dataUrl = getAnnotatedOutput(exportFormat.value)
+  if (dataUrl) saveImage(dataUrl)
+}
+
+function handleSendToBase64() {
+  const dataUrl = getAnnotatedOutput('png')
+  if (dataUrl) sendToImageBase64(dataUrl)
+}
+</script>
+
+<template>
+  <ToolLayout
+    :tool="tool"
+    :status="runner.statusText"
+    :status-level="runner.status"
+    :elapsed="runner.elapsed"
+    @back="$emit('back')"
+    @open-doc="$emit('open-doc', $event)"
+  >
+    <div class="screenshot-container">
+      <ScreenshotToolbar
+        v-model:hideWindow="hideWindow"
+        v-model:delaySec="delaySec"
+        v-model:autoCopy="autoCopy"
+        v-model:autoConfirm="autoConfirm"
+        :capturing="capturing"
+        :countdown="countdown"
+        :displays="displays"
+        :has-capture="history.length > 0"
+        @capture-region="runCapture('region', -1)"
+        @capture-fullscreen="runCapture('fullscreen', $event)"
+        @cancel-capture="cancelPendingCapture"
+        @clear-history="clearHistory"
+      />
+
+      <AnnotationBar
+        v-model:activeTool="annotation.activeTool.value"
+        v-model:strokeColor="annotation.strokeColor.value"
+        v-model:strokeWidth="annotation.strokeWidth.value"
+        v-model:exportFormat="exportFormat"
+        :can-undo="annotation.canUndo.value"
+        :can-redo="annotation.canRedo.value"
+        :has-annotations="annotation.shapes.value.length > 0"
+        :has-capture="Boolean(currentCapture)"
+        @undo="annotation.undo(getCanvasEl())"
+        @redo="annotation.redo(getCanvasEl())"
+        @clear-annotations="annotation.clearAnnotations(getCanvasEl())"
+        @copy-image="handleCopyAnnotated"
+        @save-image="handleSaveAnnotated"
+        @send-base64="handleSendToBase64"
+      />
+
+      <ScreenshotCanvas
+        ref="canvasCompRef"
+        :capture="currentCapture"
+        :capturing="capturing"
+        :countdown="countdown"
+        :annotation="annotation"
+        @capture-region="runCapture('region', -1)"
+        @capture-fullscreen="runCapture('fullscreen', $event)"
+      />
+
+      <CaptureHistoryStrip
+        :history="history"
+        :active-id="activeCaptureId"
+        @select="activeCaptureId = $event"
+        @remove="removeHistoryItem"
+      />
+    </div>
+  </ToolLayout>
+</template>

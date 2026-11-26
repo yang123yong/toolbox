@@ -1,0 +1,135 @@
+<!-- ScreenshotToolbar.vue: 截屏触发、显示器选择、隐藏主窗口与自动复制设置栏 -->
+<script setup>
+import IconBase from '@/components/IconBase.vue'
+
+defineProps({
+  capturing: { type: Boolean, default: false },
+  countdown: { type: Number, default: 0 },
+  displays: { type: Array, default: () => [] },
+  hideWindow: { type: Boolean, default: true },
+  delaySec: { type: Number, default: 0 },
+  autoCopy: { type: Boolean, default: true },
+  autoConfirm: { type: Boolean, default: true },
+  hasCapture: { type: Boolean, default: false },
+})
+
+defineEmits([
+  'capture-region',
+  'capture-fullscreen',
+  'cancel-capture',
+  'update:hideWindow',
+  'update:delaySec',
+  'update:autoCopy',
+  'update:autoConfirm',
+  'clear-history',
+])
+</script>
+
+<template>
+  <div class="shot-toolbar">
+    <div class="shot-toolbar-left">
+      <button
+        type="button"
+        class="shot-btn primary"
+        :disabled="capturing"
+        title="冻结桌面并使用鼠标拖拽框选区域截图"
+        @click="$emit('capture-region')"
+      >
+        <IconBase name="crop" :size="15" />
+        <span>{{ countdown > 0 ? `准备框选 (${countdown}s)` : '框选截屏' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="shot-btn"
+        :disabled="capturing"
+        title="捕获全部显示器桌面"
+        @click="$emit('capture-fullscreen', -1)"
+      >
+        <IconBase name="monitor" :size="15" />
+        <span>全屏截屏</span>
+      </button>
+
+      <template v-if="displays.length > 1">
+        <button
+          v-for="d in displays"
+          :key="d.index"
+          type="button"
+          class="shot-btn subtle"
+          :disabled="capturing"
+          :title="`仅捕获屏幕 ${d.index + 1} (${d.width}×${d.height})`"
+          @click="$emit('capture-fullscreen', d.index)"
+        >
+          <span>屏{{ d.index + 1 }}{{ d.isPrimary ? '·主' : '' }}</span>
+        </button>
+      </template>
+
+      <button
+        v-if="countdown > 0"
+        type="button"
+        class="shot-btn danger"
+        @click="$emit('cancel-capture')"
+      >
+        <IconBase name="close" :size="13" />
+        <span>取消倒计时</span>
+      </button>
+    </div>
+
+    <div class="shot-toolbar-right">
+      <label class="shot-select-wrap" title="延迟截屏秒数">
+        <IconBase name="clock" :size="13" />
+        <select
+          :value="delaySec"
+          class="shot-select"
+          :disabled="capturing"
+          @change="$emit('update:delaySec', Number($event.target.value))"
+        >
+          <option :value="0">立即</option>
+          <option :value="1">延迟 1s</option>
+          <option :value="3">延迟 3s</option>
+          <option :value="5">延迟 5s</option>
+        </select>
+      </label>
+
+      <label class="shot-check-pill" :class="{ active: hideWindow }" title="框选/捕获前自动隐藏工具箱主窗口，完成后自动恢复">
+        <input
+          :checked="hideWindow"
+          type="checkbox"
+          :disabled="capturing"
+          @change="$emit('update:hideWindow', $event.target.checked)"
+        />
+        <span>隐藏主窗口</span>
+      </label>
+
+      <label class="shot-check-pill" :class="{ active: autoCopy }" title="截图完成时自动写入系统剪贴板，可直接 Ctrl+V 粘贴">
+        <input
+          :checked="autoCopy"
+          type="checkbox"
+          :disabled="capturing"
+          @change="$emit('update:autoCopy', $event.target.checked)"
+        />
+        <span>自动复制</span>
+      </label>
+
+      <label class="shot-check-pill" :class="{ active: autoConfirm }" title="关闭后框选松手可拖动微调选区，双击或按 Enter 确认">
+        <input
+          :checked="autoConfirm"
+          type="checkbox"
+          :disabled="capturing"
+          @change="$emit('update:autoConfirm', $event.target.checked)"
+        />
+        <span>松手即完成</span>
+      </label>
+
+      <button
+        v-if="hasCapture"
+        type="button"
+        class="shot-btn ghost"
+        title="清空当前截图记录"
+        @click="$emit('clear-history')"
+      >
+        <IconBase name="trash" :size="14" />
+      </button>
+    </div>
+  </div>
+</template>

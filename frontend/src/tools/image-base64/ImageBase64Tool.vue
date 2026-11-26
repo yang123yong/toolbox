@@ -1,7 +1,9 @@
 <!-- 图片与 Base64 编解码互转主视图容器组件 -->
 <script setup>
+import { onMounted, onUnmounted } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useImageBase64 } from './composables/useImageBase64.js'
+import { getAndClearPendingImageBase64 } from './composables/imageBase64Bridge.js'
 import ImageBase64Toolbar from './components/ImageBase64Toolbar.vue'
 import ImageToB64Card from './components/ImageToB64Card.vue'
 import B64ToImageCard from './components/B64ToImageCard.vue'
@@ -44,6 +46,31 @@ const {
   downloadDecodedImage,
   handleCopy,
 } = useImageBase64()
+
+function loadIncomingDataUrl(dataUrl) {
+  if (!dataUrl) return
+  activeTab.value = 'b642img'
+  b64Input.value = dataUrl
+  parseB64ToImg()
+}
+
+function handleExternalImageLoad(e) {
+  if (e?.detail?.dataUrl) {
+    loadIncomingDataUrl(e.detail.dataUrl)
+  }
+}
+
+onMounted(() => {
+  const pending = getAndClearPendingImageBase64()
+  if (pending) {
+    loadIncomingDataUrl(pending)
+  }
+  window.addEventListener('toolbox:image-base64-load', handleExternalImageLoad)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('toolbox:image-base64-load', handleExternalImageLoad)
+})
 </script>
 
 <template>

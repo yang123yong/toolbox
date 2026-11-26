@@ -31,6 +31,7 @@ import (
 	"toolbox/internal/tools/builtin/portinspector"
 	"toolbox/internal/tools/builtin/quicknotepad"
 	"toolbox/internal/tools/builtin/redisclient"
+	"toolbox/internal/tools/builtin/screenshot"
 	"toolbox/internal/tools/builtin/serialdebugger"
 	"toolbox/internal/tools/builtin/socketsniffer"
 	"toolbox/internal/tools/builtin/sshclient"
@@ -77,4 +78,5 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(sshclient.New())
 	r.Register(websocketdebugger.New())
 	r.Register(petcare.New())
+	r.Register(screenshot.New())
 }
