@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -25,11 +26,23 @@ type internalServerClient struct {
 	rxBytes     int64
 	txBytes     int64
 	stopChan    chan struct{}
+	stopOnce    sync.Once
 	mu          sync.Mutex
+}
+
+func (c *internalServerClient) closeWithNotice(reason string) {
+	c.stopOnce.Do(func() {
+		close(c.stopChan)
+	})
+	c.mu.Lock()
+	_ = c.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, reason), time.Now().Add(time.Second))
+	_ = c.conn.Close()
+	c.mu.Unlock()
 }
 
 // startServer 启动本地 WebSocket Mock 服务
 func (t *Tool) startServer(host string, port int, path string) (OverallStatus, error) {
+	host = strings.TrimSpace(host)
 	if host == "" {
 		host = "0.0.0.0"
 	}
@@ -50,7 +63,7 @@ func (t *Tool) startServer(host string, port int, path string) (OverallStatus, e
 		return t.getOverallStatus(), fmt.Errorf("WebSocket 服务端已在运行中: %s%s", t.serverListenAddr, t.serverPath)
 	}
 
-	listenAddr := fmt.Sprintf("%s:%d", host, port)
+	listenAddr := net.JoinHostPort(host, strconv.Itoa(port))
 	listener, err := net.Listen("tcp", listenAddr)
 	if err != nil {
 		t.serverLastError = err.Error()
@@ -90,20 +103,20 @@ func (t *Tool) startServer(host string, port int, path string) (OverallStatus, e
 	t.serverListener = listener
 	t.serverHTTP = server
 	t.serverRunning = true
-	t.serverListenAddr = listenAddr
+	t.serverListenAddr = listener.Addr().String()
 	t.serverPath = path
 	t.serverClients = make(map[string]*internalServerClient)
-	t.serverRxBytes = 0
-	t.serverTxBytes = 0
-	t.serverRxCount = 0
-	t.serverTxCount = 0
+	atomic.StoreInt64(&t.serverRxBytes, 0)
+	atomic.StoreInt64(&t.serverTxBytes, 0)
+	atomic.StoreInt64(&t.serverRxCount, 0)
+	atomic.StoreInt64(&t.serverTxCount, 0)
 	t.serverLastError = ""
 
 	t.appendLogLocked(LogMsg{
 		Mode:      "server",
 		Direction: DirSys,
 		Type:      TypeMsgText,
-		Data:      fmt.Sprintf("WebSocket 服务端已启动，监听地址: %s，路径: %s", listenAddr, path),
+		Data:      fmt.Sprintf("WebSocket 服务端已启动，监听地址: %s，路径: %s", t.serverListenAddr, path),
 	})
 	t.mu.Unlock()
 
@@ -122,23 +135,16 @@ func (t *Tool) stopServer() (OverallStatus, error) {
 		return t.getOverallStatus(), nil
 	}
 
+	clientsToClose := make([]*internalServerClient, 0, len(t.serverClients))
 	for _, client := range t.serverClients {
-		client.mu.Lock()
-		close(client.stopChan)
-		_ = client.conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "Server stopping"))
-		_ = client.conn.Close()
-		client.mu.Unlock()
+		clientsToClose = append(clientsToClose, client)
 	}
 	t.serverClients = make(map[string]*internalServerClient)
 
-	if t.serverHTTP != nil {
-		_ = t.serverHTTP.Shutdown(context.Background())
-		t.serverHTTP = nil
-	}
-	if t.serverListener != nil {
-		_ = t.serverListener.Close()
-		t.serverListener = nil
-	}
+	httpSrv := t.serverHTTP
+	listener := t.serverListener
+	t.serverHTTP = nil
+	t.serverListener = nil
 	t.serverRunning = false
 
 	t.appendLogLocked(LogMsg{
@@ -149,13 +155,27 @@ func (t *Tool) stopServer() (OverallStatus, error) {
 	})
 	t.mu.Unlock()
 
+	// 锁外关闭连接与 HTTP 服务，避免与 serverClientReadPump defer 互锁
+	for _, client := range clientsToClose {
+		client.closeWithNotice("Server stopping")
+	}
+	if httpSrv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = httpSrv.Shutdown(ctx)
+		cancel()
+	}
+	if listener != nil {
+		_ = listener.Close()
+	}
+
 	return t.getOverallStatus(), nil
 }
 
 // handleServerNewClient 处理服务端接入新客户端
 func (t *Tool) handleServerNewClient(conn *websocket.Conn, r *http.Request) {
 	remoteAddr := conn.RemoteAddr().String()
-	clientID := fmt.Sprintf("ws_%d", time.Now().UnixNano()%1000000)
+	seq := atomic.AddInt64(&t.serverClientSeq, 1)
+	clientID := fmt.Sprintf("ws_%d", seq)
 
 	client := &internalServerClient{
 		id:          clientID,
@@ -166,6 +186,11 @@ func (t *Tool) handleServerNewClient(conn *websocket.Conn, r *http.Request) {
 	}
 
 	t.mu.Lock()
+	if !t.serverRunning {
+		t.mu.Unlock()
+		_ = conn.Close()
+		return
+	}
 	t.serverClients[clientID] = client
 	t.appendLogLocked(LogMsg{
 		Mode:       "server",
@@ -184,17 +209,22 @@ func (t *Tool) handleServerNewClient(conn *websocket.Conn, r *http.Request) {
 func (t *Tool) serverClientReadPump(client *internalServerClient) {
 	defer func() {
 		t.mu.Lock()
-		delete(t.serverClients, client.id)
-		t.appendLogLocked(LogMsg{
-			Mode:       "server",
-			Direction:  DirSys,
-			Type:       TypeMsgClose,
-			ClientID:   client.id,
-			RemoteAddr: client.remoteAddr,
-			Data:       fmt.Sprintf("客户端离线 [%s] %s", client.id, client.remoteAddr),
-		})
+		if existing, ok := t.serverClients[client.id]; ok && existing == client {
+			delete(t.serverClients, client.id)
+			t.appendLogLocked(LogMsg{
+				Mode:       "server",
+				Direction:  DirSys,
+				Type:       TypeMsgClose,
+				ClientID:   client.id,
+				RemoteAddr: client.remoteAddr,
+				Data:       fmt.Sprintf("客户端离线 [%s] %s", client.id, client.remoteAddr),
+			})
+		}
 		t.mu.Unlock()
 
+		client.stopOnce.Do(func() {
+			close(client.stopChan)
+		})
 		client.mu.Lock()
 		_ = client.conn.Close()
 		client.mu.Unlock()
@@ -212,7 +242,10 @@ func (t *Tool) serverClientReadPump(client *internalServerClient) {
 			Length:     len(appData),
 		})
 		t.mu.Unlock()
-		return client.conn.WriteControl(websocket.PongMessage, []byte(appData), time.Now().Add(5*time.Second))
+		client.mu.Lock()
+		err := client.conn.WriteControl(websocket.PongMessage, []byte(appData), time.Now().Add(5*time.Second))
+		client.mu.Unlock()
+		return err
 	})
 
 	for {
@@ -296,21 +329,22 @@ func (t *Tool) sendServerData(clientID string, data string, dataType string) (Ov
 	isHex := strings.EqualFold(dataType, "binary") || strings.EqualFold(dataType, "hex")
 
 	if isHex {
-		cleanHex := strings.ReplaceAll(data, " ", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\n", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\r", "")
-		b, err := hex.DecodeString(cleanHex)
+		b, err := parseWSHexPayload(data)
 		if err != nil {
-			return t.getOverallStatus(), fmt.Errorf("无效的十六进制数据: %w", err)
+			return t.getOverallStatus(), err
 		}
 		payload = b
 		msgType = websocket.BinaryMessage
 	} else {
+		if data == "" {
+			return t.getOverallStatus(), fmt.Errorf("发送内容不能为空")
+		}
 		payload = []byte(data)
 		msgType = websocket.TextMessage
 	}
 
 	sentCount := 0
+	var firstWriteErr error
 	for _, target := range targets {
 		target.mu.Lock()
 		err := target.conn.WriteMessage(msgType, payload)
@@ -318,44 +352,48 @@ func (t *Tool) sendServerData(clientID string, data string, dataType string) (Ov
 		if err == nil {
 			sentCount++
 			atomic.AddInt64(&target.txBytes, int64(len(payload)))
+		} else if firstWriteErr == nil {
+			firstWriteErr = err
 		}
 	}
 
-	if sentCount > 0 {
-		t.mu.Lock()
-		atomic.AddInt64(&t.serverTxBytes, int64(len(payload)*sentCount))
-		atomic.AddInt64(&t.serverTxCount, int64(sentCount))
-
-		isJSON := false
-		if !isHex {
-			trimmed := strings.TrimSpace(data)
-			if (strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}")) ||
-				(strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]")) {
-				isJSON = json.Valid([]byte(trimmed))
-			}
-		}
-
-		logType := TypeMsgText
-		if isHex {
-			logType = TypeMsgBinary
-		}
-
-		targetLabel := clientID
-		if targetLabel == "" || strings.EqualFold(targetLabel, "all") {
-			targetLabel = fmt.Sprintf("全部客户端 (%d个)", sentCount)
-		}
-
-		t.appendLogLocked(LogMsg{
-			Mode:      "server",
-			Direction: DirTX,
-			Type:      logType,
-			ClientID:  targetLabel,
-			Data:      data,
-			Length:    len(payload),
-			IsJSON:    isJSON,
-		})
-		t.mu.Unlock()
+	if sentCount == 0 {
+		return t.getOverallStatus(), fmt.Errorf("消息发送失败: %w", firstWriteErr)
 	}
+
+	t.mu.Lock()
+	atomic.AddInt64(&t.serverTxBytes, int64(len(payload)*sentCount))
+	atomic.AddInt64(&t.serverTxCount, int64(sentCount))
+
+	isJSON := false
+	if !isHex {
+		trimmed := strings.TrimSpace(data)
+		if (strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}")) ||
+			(strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]")) {
+			isJSON = json.Valid([]byte(trimmed))
+		}
+	}
+
+	logType := TypeMsgText
+	if isHex {
+		logType = TypeMsgBinary
+	}
+
+	targetLabel := clientID
+	if targetLabel == "" || strings.EqualFold(targetLabel, "all") {
+		targetLabel = fmt.Sprintf("全部客户端 (%d个)", sentCount)
+	}
+
+	t.appendLogLocked(LogMsg{
+		Mode:      "server",
+		Direction: DirTX,
+		Type:      logType,
+		ClientID:  targetLabel,
+		Data:      data,
+		Length:    len(payload),
+		IsJSON:    isJSON,
+	})
+	t.mu.Unlock()
 
 	return t.getOverallStatus(), nil
 }
@@ -369,15 +407,6 @@ func (t *Tool) kickServerClient(clientID string) (OverallStatus, error) {
 		return t.getOverallStatus(), fmt.Errorf("客户端 [%s] 不存在或已断开", clientID)
 	}
 	delete(t.serverClients, clientID)
-	t.mu.Unlock()
-
-	client.mu.Lock()
-	close(client.stopChan)
-	_ = client.conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "Kicked by server"))
-	_ = client.conn.Close()
-	client.mu.Unlock()
-
-	t.mu.Lock()
 	t.appendLogLocked(LogMsg{
 		Mode:       "server",
 		Direction:  DirSys,
@@ -387,6 +416,8 @@ func (t *Tool) kickServerClient(clientID string) (OverallStatus, error) {
 		Data:       fmt.Sprintf("服务端已踢出客户端 [%s]", clientID),
 	})
 	t.mu.Unlock()
+
+	client.closeWithNotice("Kicked by server")
 
 	return t.getOverallStatus(), nil
 }

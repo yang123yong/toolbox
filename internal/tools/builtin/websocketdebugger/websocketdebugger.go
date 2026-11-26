@@ -3,11 +3,14 @@ package websocketdebugger
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -16,7 +19,8 @@ import (
 
 // Tool 实现 tools.Tool 接口
 type Tool struct {
-	mu sync.RWMutex
+	mu            sync.RWMutex
+	clientWriteMu sync.Mutex
 
 	// 客户端相关
 	clientConn         *websocket.Conn
@@ -41,6 +45,7 @@ type Tool struct {
 	serverListenAddr string
 	serverPath       string
 	serverClients    map[string]*internalServerClient
+	serverClientSeq  int64
 	serverRxBytes    int64
 	serverTxBytes    int64
 	serverRxCount    int64
@@ -57,7 +62,7 @@ type Tool struct {
 func New() *Tool {
 	return &Tool{
 		serverClients: make(map[string]*internalServerClient),
-		logs:          make([]LogMsg, 0),
+		logs:          make([]LogMsg, 0, 500),
 		maxLogs:       500,
 	}
 }
@@ -87,11 +92,18 @@ func (t *Tool) Info() tools.Info {
 // Run 处理前端 Action 请求
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	var p Payload
-	if err := json.Unmarshal([]byte(payload), &p); err != nil {
-		return nil, fmt.Errorf("参数解析失败: %w", err)
+	if strings.TrimSpace(payload) != "" {
+		if err := json.Unmarshal([]byte(payload), &p); err != nil {
+			return nil, fmt.Errorf("参数解析失败: %w", err)
+		}
 	}
 
-	switch p.Action {
+	action := strings.TrimSpace(p.Action)
+	if action == "" {
+		action = ActionStatus
+	}
+
+	switch action {
 	case ActionStatus:
 		return t.getOverallStatus(), nil
 
@@ -152,10 +164,10 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 		LocalAddr:          t.clientLocalAddr,
 		HandshakeLatencyMs: t.clientHandshakeLat,
 		ConnectedAt:        t.clientConnectedAt,
-		RxBytes:            t.clientRxBytes,
-		TxBytes:            t.clientTxBytes,
-		RxCount:            t.clientRxCount,
-		TxCount:            t.clientTxCount,
+		RxBytes:            atomic.LoadInt64(&t.clientRxBytes),
+		TxBytes:            atomic.LoadInt64(&t.clientTxBytes),
+		RxCount:            atomic.LoadInt64(&t.clientRxCount),
+		TxCount:            atomic.LoadInt64(&t.clientTxCount),
 		LastError:          t.clientLastError,
 	}
 
@@ -165,8 +177,8 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 			ID:          c.id,
 			RemoteAddr:  c.remoteAddr,
 			ConnectedAt: c.connectedAt,
-			RxBytes:     c.rxBytes,
-			TxBytes:     c.txBytes,
+			RxBytes:     atomic.LoadInt64(&c.rxBytes),
+			TxBytes:     atomic.LoadInt64(&c.txBytes),
 		})
 	}
 
@@ -176,10 +188,10 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 		Path:        t.serverPath,
 		ClientCount: len(clients),
 		Clients:     clients,
-		RxBytes:     t.serverRxBytes,
-		TxBytes:     t.serverTxBytes,
-		RxCount:     t.serverRxCount,
-		TxCount:     t.serverTxCount,
+		RxBytes:     atomic.LoadInt64(&t.serverRxBytes),
+		TxBytes:     atomic.LoadInt64(&t.serverTxBytes),
+		RxCount:     atomic.LoadInt64(&t.serverRxCount),
+		TxCount:     atomic.LoadInt64(&t.serverTxCount),
 		LastError:   t.serverLastError,
 	}
 
@@ -202,9 +214,38 @@ func (t *Tool) appendLogLocked(msg LogMsg) {
 	msg.Time = now.Format("15:04:05.000")
 	msg.Timestamp = now.UnixMilli()
 
-	t.logs = append(t.logs, msg)
-	if len(t.logs) > t.maxLogs {
-		// 移除最早的多余日志
-		t.logs = t.logs[len(t.logs)-t.maxLogs:]
+	if len(t.logs) >= t.maxLogs {
+		copy(t.logs, t.logs[1:])
+		t.logs[len(t.logs)-1] = msg
+		return
 	}
+	t.logs = append(t.logs, msg)
+}
+
+// parseWSHexPayload 清洗并解码 Binary/Hex 发送帧（支持空格、换行、逗号、分号及 0x 前缀）。
+func parseWSHexPayload(raw string) ([]byte, error) {
+	tokens := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\r' || r == '\n' || r == ',' || r == ';'
+	})
+	var b strings.Builder
+	for _, tok := range tokens {
+		if strings.HasPrefix(tok, "0x") || strings.HasPrefix(tok, "0X") {
+			tok = tok[2:]
+		}
+		if tok != "" {
+			b.WriteString(tok)
+		}
+	}
+	cleanHex := b.String()
+	if cleanHex == "" {
+		return nil, fmt.Errorf("发送内容不能为空")
+	}
+	if len(cleanHex)%2 != 0 {
+		return nil, fmt.Errorf("十六进制数据长度必须为偶数（当前有效字符数 %d）", len(cleanHex))
+	}
+	decoded, err := hex.DecodeString(cleanHex)
+	if err != nil {
+		return nil, fmt.Errorf("无效的十六进制数据: %w", err)
+	}
+	return decoded, nil
 }

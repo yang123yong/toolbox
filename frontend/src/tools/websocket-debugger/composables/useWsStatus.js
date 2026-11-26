@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 
 export function useWsStatus({ silentRun, client, server, logs, autoScroll, scrollToBottom }) {
   let pollTimer = null
+  let pollToken = 0
   let isFetching = false
   let isActiveRef = null
 
@@ -68,13 +69,13 @@ export function useWsStatus({ silentRun, client, server, logs, autoScroll, scrol
     }
   }
 
-  function scheduleNextPoll() {
+  function scheduleNextPoll(expectedToken = pollToken) {
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null
     }
 
-    if (isActiveRef && !isActiveRef.value) {
+    if (expectedToken !== pollToken || (isActiveRef && !isActiveRef.value)) {
       return
     }
 
@@ -82,18 +83,22 @@ export function useWsStatus({ silentRun, client, server, logs, autoScroll, scrol
     const interval = isBusy.value ? 350 : 1800
 
     pollTimer = setTimeout(async () => {
+      pollTimer = null
+      if (expectedToken !== pollToken || (isActiveRef && !isActiveRef.value)) return
       await fetchStatus()
-      scheduleNextPoll()
+      scheduleNextPoll(expectedToken)
     }, interval)
   }
 
   function startPolling(activeCondition) {
     isActiveRef = activeCondition
     stopPolling()
-    scheduleNextPoll()
+    const token = pollToken
+    scheduleNextPoll(token)
   }
 
   function stopPolling() {
+    pollToken++
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null

@@ -19,6 +19,7 @@ import { useWsClient } from './composables/useWsClient.js'
 import { useWsServer } from './composables/useWsServer.js'
 import { useWsLogs } from './composables/useWsLogs.js'
 import { useWsStatus } from './composables/useWsStatus.js'
+import { loadWebSocketDebuggerPrefs, saveWebSocketDebuggerPrefs } from './utils/websocketDebuggerPrefs.js'
 
 // UI 子组件引入
 import WsClientPanel from './components/WsClientPanel.vue'
@@ -48,7 +49,7 @@ const isActive = computed(() => !activeTabId.value || activeTabId.value === (pro
 const showModeTabs = computed(() => !subMode.value)
 
 // 当前模式: 'client' (客户端) | 'server' (服务端)
-const activeMode = ref(subMode.value || 'client')
+const activeMode = ref(subMode.value || loadWebSocketDebuggerPrefs().activeMode)
 
 watch(
   subMode,
@@ -59,6 +60,12 @@ watch(
   },
   { immediate: true }
 )
+
+watch(activeMode, (mode) => {
+  if (!subMode.value && (mode === 'client' || mode === 'server')) {
+    saveWebSocketDebuggerPrefs({ activeMode: mode })
+  }
+})
 
 // 独立窗口弹出启动器
 const { isLaunching, launchTool, isTargetLaunching } = useStandaloneLauncher()
@@ -83,19 +90,21 @@ function scrollToBottom() {
 // 1. 初始化日志管理
 const logsMgr = useWsLogs({
   run,
+  runner,
   onAfterAction: (res) => statusMgr.applyStatus(res),
 })
 
 // 2. 初始化客户端控制器
 const clientMgr = useWsClient({
   run,
-  silentRun,
+  runner,
   onAfterAction: (res) => statusMgr.applyStatus(res),
 })
 
 // 3. 初始化服务端控制器
 const serverMgr = useWsServer({
   run,
+  runner,
   onAfterAction: (res) => statusMgr.applyStatus(res),
 })
 
@@ -133,6 +142,7 @@ onUnmounted(() => {
 
 watch(isActive, (val) => {
   if (val) {
+    statusMgr.fetchStatus()
     statusMgr.startPolling(isActive)
   } else {
     statusMgr.stopPolling()
@@ -141,7 +151,14 @@ watch(isActive, (val) => {
 </script>
 
 <template>
-  <ToolLayout :tool="tool" @back="emit('back')" @open-doc="emit('open-doc')">
+  <ToolLayout
+    :tool="tool"
+    :elapsed="runner.elapsed"
+    :status="runner.statusText"
+    :status-level="runner.status"
+    @back="emit('back')"
+    @open-doc="emit('open-doc', $event)"
+  >
     <div class="ws-debugger-container">
       <!-- 顶部模式切换栏 (主窗口模式) -->
       <div v-if="showModeTabs" class="ws-top-mode-bar">

@@ -1,6 +1,7 @@
 package websocketdebugger
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -140,5 +141,43 @@ func TestWebSocketDebuggerLifecycle(t *testing.T) {
 	clearStatus := resClear.(OverallStatus)
 	if len(clearStatus.Logs) != 0 {
 		t.Fatalf("日志应当被清空，实际还剩 %d 条", len(clearStatus.Logs))
+	}
+}
+
+func TestWebSocketDebugger_ValidationAndHex(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// 空 payload 默认查 status
+	if res, err := tool.Run(ctx, ""); err != nil {
+		t.Fatalf("Run empty payload failed: %v", err)
+	} else if _, ok := res.(OverallStatus); !ok {
+		t.Fatalf("expected OverallStatus, got %T", res)
+	}
+
+	// Binary/Hex 解码与校验
+	got, err := parseWSHexPayload("0x01, 0x03\t00;FF")
+	if err != nil {
+		t.Fatalf("parseWSHexPayload failed: %v", err)
+	}
+	if !bytes.Equal(got, []byte{0x01, 0x03, 0x00, 0xFF}) {
+		t.Fatalf("parseWSHexPayload = %X, want 010300FF", got)
+	}
+	for _, invalid := range []string{"   ", "1", "01 ZZ"} {
+		if _, err := parseWSHexPayload(invalid); err == nil {
+			t.Errorf("expected parseWSHexPayload(%q) to fail", invalid)
+		}
+	}
+
+	// 非法 URL 校验
+	badConn, _ := json.Marshal(Payload{Action: ActionClientConnect, URL: "http://127.0.0.1:8080/ws"})
+	if _, err := tool.Run(ctx, string(badConn)); err == nil {
+		t.Fatalf("expected non-ws URL error")
+	}
+
+	// 非法端口校验
+	badSrv, _ := json.Marshal(Payload{Action: ActionServerStart, Host: "::1", Port: 70000, Path: "/ws"})
+	if _, err := tool.Run(ctx, string(badSrv)); err == nil {
+		t.Fatalf("expected invalid port error")
 	}
 }

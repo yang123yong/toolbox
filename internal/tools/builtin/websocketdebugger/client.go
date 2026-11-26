@@ -14,21 +14,32 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// closeClientLocked 释放当前客户端连接与心跳通道（须持有 t.mu）。
+func (t *Tool) closeClientLocked() {
+	if t.clientStopChan != nil {
+		close(t.clientStopChan)
+		t.clientStopChan = nil
+	}
+	if t.clientConn != nil {
+		_ = t.clientConn.Close()
+		t.clientConn = nil
+	}
+	t.clientConnected = false
+}
+
 // connectClient 发起 WebSocket 客户端连接
 func (t *Tool) connectClient(p Payload) (OverallStatus, error) {
 	rawURL := strings.TrimSpace(p.URL)
 	if rawURL == "" {
 		return t.getOverallStatus(), fmt.Errorf("WebSocket 目标 URL 不能为空")
 	}
-	if !strings.HasPrefix(rawURL, "ws://") && !strings.HasPrefix(rawURL, "wss://") {
+	lowerURL := strings.ToLower(rawURL)
+	if !strings.HasPrefix(lowerURL, "ws://") && !strings.HasPrefix(lowerURL, "wss://") {
 		return t.getOverallStatus(), fmt.Errorf("URL 必须以 ws:// 或 wss:// 开头")
 	}
 
 	t.mu.Lock()
-	if t.clientConnected && t.clientConn != nil {
-		_ = t.clientConn.Close()
-		t.clientConnected = false
-	}
+	t.closeClientLocked()
 	t.clientManualClose = false
 	t.clientLastConfig = p
 	t.mu.Unlock()
@@ -73,7 +84,9 @@ func (t *Tool) connectClient(p Payload) (OverallStatus, error) {
 		return t.getOverallStatus(), fmt.Errorf("连接失败: %s", errDetail)
 	}
 
+	stopChan := make(chan struct{})
 	t.mu.Lock()
+	t.closeClientLocked()
 	t.clientConn = conn
 	t.clientConnected = true
 	t.clientTargetURL = rawURL
@@ -81,10 +94,10 @@ func (t *Tool) connectClient(p Payload) (OverallStatus, error) {
 	t.clientHandshakeLat = cost
 	t.clientConnectedAt = time.Now().Format("2006-01-02 15:04:05")
 	t.clientLastError = ""
-	t.clientRxBytes = 0
-	t.clientTxBytes = 0
-	t.clientRxCount = 0
-	t.clientTxCount = 0
+	atomic.StoreInt64(&t.clientRxBytes, 0)
+	atomic.StoreInt64(&t.clientTxBytes, 0)
+	atomic.StoreInt64(&t.clientRxCount, 0)
+	atomic.StoreInt64(&t.clientTxCount, 0)
 
 	t.appendLogLocked(LogMsg{
 		Mode:      "client",
@@ -93,8 +106,6 @@ func (t *Tool) connectClient(p Payload) (OverallStatus, error) {
 		Data:      fmt.Sprintf("已成功连接至 %s (耗时 %dms)", rawURL, cost),
 	})
 
-	// 启动接收循环
-	stopChan := make(chan struct{})
 	t.clientStopChan = stopChan
 	t.mu.Unlock()
 
@@ -108,16 +119,14 @@ func (t *Tool) connectClient(p Payload) (OverallStatus, error) {
 func (t *Tool) disconnectClient() (OverallStatus, error) {
 	t.mu.Lock()
 	t.clientManualClose = true
-	if t.clientStopChan != nil {
-		close(t.clientStopChan)
-		t.clientStopChan = nil
-	}
-	if t.clientConn != nil {
-		_ = t.clientConn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "Client disconnected"))
-		_ = t.clientConn.Close()
-		t.clientConn = nil
-	}
+	conn := t.clientConn
+	stopChan := t.clientStopChan
+	t.clientStopChan = nil
+	t.clientConn = nil
 	t.clientConnected = false
+	if stopChan != nil {
+		close(stopChan)
+	}
 	t.appendLogLocked(LogMsg{
 		Mode:      "client",
 		Direction: DirSys,
@@ -125,6 +134,13 @@ func (t *Tool) disconnectClient() (OverallStatus, error) {
 		Data:      "客户端连接已手动关闭",
 	})
 	t.mu.Unlock()
+
+	if conn != nil {
+		t.clientWriteMu.Lock()
+		_ = conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "Client disconnected"), time.Now().Add(time.Second))
+		t.clientWriteMu.Unlock()
+		_ = conn.Close()
+	}
 
 	return t.getOverallStatus(), nil
 }
@@ -142,12 +158,14 @@ func (t *Tool) sendClientData(data string, dataType string, isPing bool) (Overal
 
 	now := time.Now()
 	if isPing {
+		t.clientWriteMu.Lock()
 		err := conn.WriteControl(websocket.PingMessage, []byte(data), now.Add(5*time.Second))
+		t.clientWriteMu.Unlock()
 		if err != nil {
 			return t.getOverallStatus(), fmt.Errorf("发送 Ping 失败: %w", err)
 		}
-		t.mu.Lock()
 		atomic.AddInt64(&t.clientTxCount, 1)
+		t.mu.Lock()
 		t.appendLogLocked(LogMsg{
 			Mode:      "client",
 			Direction: DirTX,
@@ -164,21 +182,24 @@ func (t *Tool) sendClientData(data string, dataType string, isPing bool) (Overal
 	isHex := strings.EqualFold(dataType, "binary") || strings.EqualFold(dataType, "hex")
 
 	if isHex {
-		cleanHex := strings.ReplaceAll(data, " ", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\n", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\r", "")
-		b, err := hex.DecodeString(cleanHex)
+		b, err := parseWSHexPayload(data)
 		if err != nil {
-			return t.getOverallStatus(), fmt.Errorf("无效的十六进制数据: %w", err)
+			return t.getOverallStatus(), err
 		}
 		payload = b
 		msgType = websocket.BinaryMessage
 	} else {
+		if data == "" {
+			return t.getOverallStatus(), fmt.Errorf("发送内容不能为空")
+		}
 		payload = []byte(data)
 		msgType = websocket.TextMessage
 	}
 
-	if err := conn.WriteMessage(msgType, payload); err != nil {
+	t.clientWriteMu.Lock()
+	err := conn.WriteMessage(msgType, payload)
+	t.clientWriteMu.Unlock()
+	if err != nil {
 		return t.getOverallStatus(), fmt.Errorf("发送失败: %w", err)
 	}
 
@@ -218,9 +239,7 @@ func (t *Tool) clientReadPump(conn *websocket.Conn, stopChan chan struct{}) {
 	defer func() {
 		t.mu.Lock()
 		if t.clientConn == conn {
-			_ = conn.Close()
-			t.clientConn = nil
-			t.clientConnected = false
+			t.closeClientLocked()
 		}
 		manualClose := t.clientManualClose
 		cfg := t.clientLastConfig
@@ -241,7 +260,10 @@ func (t *Tool) clientReadPump(conn *websocket.Conn, stopChan chan struct{}) {
 			Length:    len(appData),
 		})
 		t.mu.Unlock()
-		return conn.WriteControl(websocket.PongMessage, []byte(appData), time.Now().Add(5*time.Second))
+		t.clientWriteMu.Lock()
+		err := conn.WriteControl(websocket.PongMessage, []byte(appData), time.Now().Add(5*time.Second))
+		t.clientWriteMu.Unlock()
+		return err
 	})
 
 	conn.SetPongHandler(func(appData string) error {
@@ -335,9 +357,14 @@ func (t *Tool) clientHeartbeatPump(conn *websocket.Conn, stopChan chan struct{},
 			}
 
 			if cfg.HeartbeatType == "ping" {
-				_ = conn.WriteControl(websocket.PingMessage, []byte("ping"), time.Now().Add(5*time.Second))
-				t.mu.Lock()
+				t.clientWriteMu.Lock()
+				err := conn.WriteControl(websocket.PingMessage, []byte("ping"), time.Now().Add(5*time.Second))
+				t.clientWriteMu.Unlock()
+				if err != nil {
+					return
+				}
 				atomic.AddInt64(&t.clientTxCount, 1)
+				t.mu.Lock()
 				t.appendLogLocked(LogMsg{
 					Mode:      "client",
 					Direction: DirTX,
@@ -347,10 +374,15 @@ func (t *Tool) clientHeartbeatPump(conn *websocket.Conn, stopChan chan struct{},
 				})
 				t.mu.Unlock()
 			} else if cfg.HeartbeatType == "text" && cfg.HeartbeatText != "" {
-				_ = conn.WriteMessage(websocket.TextMessage, []byte(cfg.HeartbeatText))
-				t.mu.Lock()
+				t.clientWriteMu.Lock()
+				err := conn.WriteMessage(websocket.TextMessage, []byte(cfg.HeartbeatText))
+				t.clientWriteMu.Unlock()
+				if err != nil {
+					return
+				}
 				atomic.AddInt64(&t.clientTxBytes, int64(len(cfg.HeartbeatText)))
 				atomic.AddInt64(&t.clientTxCount, 1)
+				t.mu.Lock()
 				t.appendLogLocked(LogMsg{
 					Mode:      "client",
 					Direction: DirTX,

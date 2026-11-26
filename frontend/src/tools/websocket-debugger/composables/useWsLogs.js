@@ -1,13 +1,30 @@
-// useWsLogs.js: WebSocket 消息日志过滤、搜索、详情弹窗与导出
-import { computed, ref } from 'vue'
+// useWsLogs.js: WebSocket 消息日志过滤、搜索、详情弹窗、偏好持久化与导出
+import { ref, watch } from 'vue'
+import { useToast } from '@/composables/useToast.js'
+import { loadWebSocketDebuggerPrefs, saveWebSocketDebuggerPrefs } from '../utils/websocketDebuggerPrefs.js'
+import { formatWsLogsForExport } from '../utils/wsHelpers.js'
 
-export function useWsLogs({ run, onAfterAction }) {
+export function useWsLogs({ run, runner, onAfterAction }) {
+  const { showToast } = useToast()
+  const prefs = loadWebSocketDebuggerPrefs().logsConfig
+
   const logs = ref([])
-  const filterDir = ref('all') // 'all' | 'rx' | 'tx' | 'sys'
-  const filterType = ref('all') // 'all' | 'text' | 'binary' | 'ping'
-  const searchQuery = ref('')
-  const autoScroll = ref(true)
+  const filterDir = ref(prefs.filterDir) // 'all' | 'rx' | 'tx' | 'sys'
+  const filterType = ref(prefs.filterType) // 'all' | 'text' | 'binary' | 'ping'
+  const searchQuery = ref(prefs.searchQuery)
+  const autoScroll = ref(prefs.autoScroll)
   const activeDetailMsg = ref(null)
+
+  watch([filterDir, filterType, searchQuery, autoScroll], ([dir, typ, q, scroll]) => {
+    saveWebSocketDebuggerPrefs({
+      logsConfig: {
+        filterDir: dir,
+        filterType: typ,
+        searchQuery: q,
+        autoScroll: scroll,
+      },
+    })
+  })
 
   // 格式化数据大小
   function formatBytes(bytes) {
@@ -49,12 +66,13 @@ export function useWsLogs({ run, onAfterAction }) {
 
   // 清空日志
   async function clearLogs(mode) {
-    try {
-      const res = await run({ action: 'clear_logs', mode })
-      if (onAfterAction) onAfterAction(res)
-    } catch (e) {
-      console.error(e)
+    const res = await run({ action: 'clear_logs', mode }, `已清空${mode === 'server' ? '服务端' : '客户端'}日志`)
+    if (!res) {
+      showToast(runner?.error || '清空日志失败', 'error')
+      return false
     }
+    if (onAfterAction) onAfterAction(res)
+    return true
   }
 
   // 导出日志
@@ -62,14 +80,7 @@ export function useWsLogs({ run, onAfterAction }) {
     const list = getFilteredLogs(currentMode)
     if (list.length === 0) return
 
-    const lines = list.map((item) => {
-      const dirTag = item.direction.toUpperCase()
-      const typeTag = item.type.toUpperCase()
-      const sender = item.clientId ? `[${item.clientId}] ` : ''
-      return `[${item.time}] [${dirTag}] [${typeTag}] ${sender}${item.data}`
-    })
-
-    const content = lines.join('\n')
+    const content = formatWsLogsForExport(list)
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -77,6 +88,7 @@ export function useWsLogs({ run, onAfterAction }) {
     a.download = `websocket-${currentMode}-logs-${Date.now()}.txt`
     a.click()
     URL.revokeObjectURL(url)
+    showToast(`已导出 ${list.length} 条 WebSocket 日志`, 'success')
   }
 
   return {

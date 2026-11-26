@@ -1,16 +1,22 @@
 // useWsClient.js: WebSocket 客户端连接配置、收发调度与快捷预设
-import { reactive, ref } from 'vue'
+import { onUnmounted, reactive, ref, watch } from 'vue'
+import { useToast } from '@/composables/useToast.js'
+import { loadWebSocketDebuggerPrefs, saveWebSocketDebuggerPrefs } from '../utils/websocketDebuggerPrefs.js'
+import { parseWsHexInput, validateWsUrl } from '../utils/wsHelpers.js'
 
-export function useWsClient({ run, silentRun, onAfterAction }) {
+export function useWsClient({ run, runner, onAfterAction }) {
+  const { showToast } = useToast()
+  const prefs = loadWebSocketDebuggerPrefs()
+
   const config = reactive({
-    url: 'ws://127.0.0.1:8080/ws',
-    headers: [], // [{ key: '', value: '' }]
-    protocols: '',
-    skipTLS: true,
-    heartbeatType: 'none', // 'none' | 'ping' | 'text'
-    heartbeatInterval: 10,
-    heartbeatText: 'ping',
-    autoReconnect: false,
+    url: prefs.clientConfig.url,
+    headers: prefs.clientConfig.headers.map((h) => ({ ...h })), // [{ key: '', value: '' }]
+    protocols: prefs.clientConfig.protocols,
+    skipTLS: prefs.clientConfig.skipTLS,
+    heartbeatType: prefs.clientConfig.heartbeatType, // 'none' | 'ping' | 'text'
+    heartbeatInterval: prefs.clientConfig.heartbeatInterval,
+    heartbeatText: prefs.clientConfig.heartbeatText,
+    autoReconnect: prefs.clientConfig.autoReconnect,
   })
 
   const client = reactive({
@@ -27,14 +33,60 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
   })
 
   const sendState = reactive({
-    data: '{\n  "action": "greeting",\n  "message": "Hello WebSocket Server!"\n}',
-    dataType: 'text', // 'text' | 'hex'
-    autoClearOnSend: false,
-    history: [],
+    data: prefs.clientSend.data,
+    dataType: prefs.clientSend.dataType, // 'text' | 'hex'
+    autoClearOnSend: prefs.clientSend.autoClearOnSend,
+    history: [...prefs.clientSend.history],
   })
 
   const isConnecting = ref(false)
   const isSending = ref(false)
+  let saveDataTimer = null
+
+  watch(
+    config,
+    () => {
+      saveWebSocketDebuggerPrefs({
+        clientConfig: {
+          url: config.url,
+          headers: config.headers,
+          protocols: config.protocols,
+          skipTLS: config.skipTLS,
+          heartbeatType: config.heartbeatType,
+          heartbeatInterval: config.heartbeatInterval,
+          heartbeatText: config.heartbeatText,
+          autoReconnect: config.autoReconnect,
+        },
+      })
+    },
+    { deep: true }
+  )
+
+  watch(
+    () => [sendState.dataType, sendState.autoClearOnSend],
+    ([dataType, autoClearOnSend]) => {
+      saveWebSocketDebuggerPrefs({ clientSend: { dataType, autoClearOnSend } })
+    }
+  )
+
+  watch(
+    () => sendState.data,
+    (data) => {
+      if (saveDataTimer) clearTimeout(saveDataTimer)
+      saveDataTimer = setTimeout(() => {
+        saveWebSocketDebuggerPrefs({ clientSend: { data } })
+        saveDataTimer = null
+      }, 250)
+    }
+  )
+
+  onUnmounted(() => {
+    if (saveDataTimer) {
+      clearTimeout(saveDataTimer)
+      saveDataTimer = null
+      saveWebSocketDebuggerPrefs({ clientSend: { data: sendState.data } })
+    }
+  })
 
   // 常用 WebSocket 测试预设
   const presets = [
@@ -45,7 +97,7 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
   ]
 
   function applyPreset(p) {
-    if (!client.connected) {
+    if (!client.connected && p?.url) {
       config.url = p.url
     }
   }
@@ -55,8 +107,8 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
     try {
       const parsed = JSON.parse(sendState.data)
       sendState.data = JSON.stringify(parsed, null, 2)
-    } catch (e) {
-      // 保持原样
+    } catch {
+      showToast('当前内容不是有效的 JSON 格式，无法美化', 'error')
     }
   }
 
@@ -65,14 +117,22 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
     try {
       const parsed = JSON.parse(sendState.data)
       sendState.data = JSON.stringify(parsed)
-    } catch (e) {
-      // 保持原样
+    } catch {
+      showToast('当前内容不是有效的 JSON 格式，无法压缩', 'error')
     }
   }
 
   // 连接
   async function connect() {
-    if (!config.url.trim()) return
+    if (isConnecting.value) return false
+    const urlCheck = validateWsUrl(config.url)
+    if (!urlCheck.ok) {
+      client.lastError = urlCheck.error
+      showToast(urlCheck.error, 'error')
+      return false
+    }
+
+    client.lastError = ''
     isConnecting.value = true
     try {
       // 整理 Header
@@ -90,7 +150,7 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
 
       const res = await run({
         action: 'client_connect',
-        url: config.url.trim(),
+        url: urlCheck.url,
         headers: headerMap,
         protocols: protoList,
         skipTLS: config.skipTLS,
@@ -98,9 +158,16 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
         heartbeatInterval: Number(config.heartbeatInterval) || 10,
         heartbeatText: config.heartbeatText || 'ping',
         autoReconnect: config.autoReconnect,
-      })
+      }, 'WebSocket 连接成功')
 
+      if (!res) {
+        const msg = runner?.error || 'WebSocket 连接失败'
+        client.lastError = msg
+        showToast(msg, 'error')
+        return false
+      }
       if (onAfterAction) onAfterAction(res)
+      return true
     } finally {
       isConnecting.value = false
     }
@@ -108,17 +175,36 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
 
   // 断开
   async function disconnect() {
-    try {
-      const res = await run({ action: 'client_disconnect' })
-      if (onAfterAction) onAfterAction(res)
-    } catch (e) {
-      console.error(e)
+    const res = await run({ action: 'client_disconnect' }, '连接已断开')
+    if (!res) {
+      showToast(runner?.error || '断开连接失败', 'error')
+      return false
     }
+    if (onAfterAction) onAfterAction(res)
+    return true
   }
 
   // 发送数据
   async function send() {
-    if (!client.connected || !sendState.data.trim()) return
+    if (isSending.value) return false
+    if (!client.connected) {
+      showToast('客户端未连接，请先建立连接', 'warn')
+      return false
+    }
+    if (!sendState.data.trim()) {
+      showToast('发送内容不能为空', 'warn')
+      return false
+    }
+    if (sendState.dataType === 'hex') {
+      const hexCheck = parseWsHexInput(sendState.data)
+      if (!hexCheck.ok) {
+        client.lastError = hexCheck.error
+        showToast(hexCheck.error, 'error')
+        return false
+      }
+    }
+
+    client.lastError = ''
     isSending.value = true
     try {
       const res = await run({
@@ -126,9 +212,16 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
         data: sendState.data,
         dataType: sendState.dataType,
         isPing: false,
-      })
+      }, '消息已发送')
 
-      // 存入最近发送历史
+      if (!res) {
+        const msg = runner?.error || '消息发送失败'
+        client.lastError = msg
+        showToast(msg, 'error')
+        return false
+      }
+
+      // 仅发送成功后存入最近发送历史，并根据设置决定是否清空输入框
       const text = sendState.data.trim()
       if (text && !sendState.history.includes(text)) {
         sendState.history.unshift(text)
@@ -140,8 +233,15 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
       if (sendState.autoClearOnSend) {
         sendState.data = ''
       }
+      saveWebSocketDebuggerPrefs({
+        clientSend: {
+          data: sendState.data,
+          history: sendState.history,
+        },
+      })
 
       if (onAfterAction) onAfterAction(res)
+      return true
     } finally {
       isSending.value = false
     }
@@ -149,17 +249,18 @@ export function useWsClient({ run, silentRun, onAfterAction }) {
 
   // 手动发送底层 Ping 帧
   async function sendPing() {
-    if (!client.connected) return
-    try {
-      const res = await run({
-        action: 'client_send',
-        data: 'ping',
-        isPing: true,
-      })
-      if (onAfterAction) onAfterAction(res)
-    } catch (e) {
-      console.error(e)
+    if (!client.connected) return false
+    const res = await run({
+      action: 'client_send',
+      data: 'ping',
+      isPing: true,
+    }, 'Ping 帧已发送')
+    if (!res) {
+      showToast(runner?.error || '发送 Ping 帧失败', 'error')
+      return false
     }
+    if (onAfterAction) onAfterAction(res)
+    return true
   }
 
   return {

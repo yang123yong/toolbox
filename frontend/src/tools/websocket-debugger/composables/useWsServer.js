@@ -1,11 +1,17 @@
 // useWsServer.js: WebSocket Mock 服务端控制、客户端连接池管理与广播调度
-import { reactive, ref } from 'vue'
+import { onUnmounted, reactive, ref, watch } from 'vue'
+import { useToast } from '@/composables/useToast.js'
+import { loadWebSocketDebuggerPrefs, saveWebSocketDebuggerPrefs } from '../utils/websocketDebuggerPrefs.js'
+import { parseWsHexInput, validateWsPort } from '../utils/wsHelpers.js'
 
-export function useWsServer({ run, onAfterAction }) {
+export function useWsServer({ run, runner, onAfterAction }) {
+  const { showToast } = useToast()
+  const prefs = loadWebSocketDebuggerPrefs()
+
   const config = reactive({
-    host: '0.0.0.0',
-    port: 8080,
-    path: '/ws',
+    host: prefs.serverConfig.host,
+    port: prefs.serverConfig.port,
+    path: prefs.serverConfig.path,
   })
 
   const server = reactive({
@@ -22,22 +28,56 @@ export function useWsServer({ run, onAfterAction }) {
   })
 
   const sendState = reactive({
-    targetClient: 'all',
-    data: '{\n  "event": "notify",\n  "message": "Broadcast from WebSocket Mock Server"\n}',
-    dataType: 'text', // 'text' | 'hex'
-    autoClearOnSend: false,
+    targetClient: prefs.serverSend.targetClient,
+    data: prefs.serverSend.data,
+    dataType: prefs.serverSend.dataType, // 'text' | 'hex'
+    autoClearOnSend: prefs.serverSend.autoClearOnSend,
   })
 
   const isStarting = ref(false)
   const isSending = ref(false)
+  let saveDataTimer = null
+
+  watch(
+    () => [config.host, config.port, config.path],
+    ([host, port, path]) => {
+      saveWebSocketDebuggerPrefs({ serverConfig: { host, port, path } })
+    }
+  )
+
+  watch(
+    () => [sendState.targetClient, sendState.dataType, sendState.autoClearOnSend],
+    ([targetClient, dataType, autoClearOnSend]) => {
+      saveWebSocketDebuggerPrefs({ serverSend: { targetClient, dataType, autoClearOnSend } })
+    }
+  )
+
+  watch(
+    () => sendState.data,
+    (data) => {
+      if (saveDataTimer) clearTimeout(saveDataTimer)
+      saveDataTimer = setTimeout(() => {
+        saveWebSocketDebuggerPrefs({ serverSend: { data } })
+        saveDataTimer = null
+      }, 250)
+    }
+  )
+
+  onUnmounted(() => {
+    if (saveDataTimer) {
+      clearTimeout(saveDataTimer)
+      saveDataTimer = null
+      saveWebSocketDebuggerPrefs({ serverSend: { data: sendState.data } })
+    }
+  })
 
   // 格式化 JSON
   function formatJson() {
     try {
       const parsed = JSON.parse(sendState.data)
       sendState.data = JSON.stringify(parsed, null, 2)
-    } catch (e) {
-      // 保持原样
+    } catch {
+      showToast('当前内容不是有效的 JSON 格式，无法美化', 'error')
     }
   }
 
@@ -46,22 +86,38 @@ export function useWsServer({ run, onAfterAction }) {
     try {
       const parsed = JSON.parse(sendState.data)
       sendState.data = JSON.stringify(parsed)
-    } catch (e) {
-      // 保持原样
+    } catch {
+      showToast('当前内容不是有效的 JSON 格式，无法压缩', 'error')
     }
   }
 
   // 启动服务
   async function start() {
+    if (isStarting.value) return false
+    const portCheck = validateWsPort(config.port)
+    if (!portCheck.ok) {
+      server.lastError = portCheck.error
+      showToast(portCheck.error, 'error')
+      return false
+    }
+
+    server.lastError = ''
     isStarting.value = true
     try {
       const res = await run({
         action: 'server_start',
         host: config.host.trim() || '0.0.0.0',
-        port: Number(config.port) || 8080,
+        port: portCheck.port,
         path: config.path.trim() || '/ws',
-      })
+      }, 'Mock 服务端启动成功')
+      if (!res) {
+        const msg = runner?.error || '启动服务端失败'
+        server.lastError = msg
+        showToast(msg, 'error')
+        return false
+      }
       if (onAfterAction) onAfterAction(res)
+      return true
     } finally {
       isStarting.value = false
     }
@@ -69,17 +125,36 @@ export function useWsServer({ run, onAfterAction }) {
 
   // 停止服务
   async function stop() {
-    try {
-      const res = await run({ action: 'server_stop' })
-      if (onAfterAction) onAfterAction(res)
-    } catch (e) {
-      console.error(e)
+    const res = await run({ action: 'server_stop' }, 'Mock 服务端已停止')
+    if (!res) {
+      showToast(runner?.error || '停止服务端失败', 'error')
+      return false
     }
+    if (onAfterAction) onAfterAction(res)
+    return true
   }
 
   // 服务端发送 / 广播
   async function send() {
-    if (!server.running || !sendState.data.trim()) return
+    if (isSending.value) return false
+    if (!server.running) {
+      showToast('服务端尚未启动', 'warn')
+      return false
+    }
+    if (!sendState.data.trim()) {
+      showToast('推送内容不能为空', 'warn')
+      return false
+    }
+    if (sendState.dataType === 'hex') {
+      const hexCheck = parseWsHexInput(sendState.data)
+      if (!hexCheck.ok) {
+        server.lastError = hexCheck.error
+        showToast(hexCheck.error, 'error')
+        return false
+      }
+    }
+
+    server.lastError = ''
     isSending.value = true
     try {
       const res = await run({
@@ -87,13 +162,22 @@ export function useWsServer({ run, onAfterAction }) {
         clientId: sendState.targetClient,
         data: sendState.data,
         dataType: sendState.dataType,
-      })
+      }, '消息推送成功')
+
+      if (!res) {
+        const msg = runner?.error || '消息推送失败'
+        server.lastError = msg
+        showToast(msg, 'error')
+        return false
+      }
 
       if (sendState.autoClearOnSend) {
         sendState.data = ''
       }
+      saveWebSocketDebuggerPrefs({ serverSend: { data: sendState.data } })
 
       if (onAfterAction) onAfterAction(res)
+      return true
     } finally {
       isSending.value = false
     }
@@ -101,16 +185,17 @@ export function useWsServer({ run, onAfterAction }) {
 
   // 踢出指定客户端
   async function kick(clientId) {
-    if (!clientId) return
-    try {
-      const res = await run({
-        action: 'server_kick',
-        clientId: clientId,
-      })
-      if (onAfterAction) onAfterAction(res)
-    } catch (e) {
-      console.error(e)
+    if (!clientId) return false
+    const res = await run({
+      action: 'server_kick',
+      clientId,
+    }, `已踢出客户端 ${clientId}`)
+    if (!res) {
+      showToast(runner?.error || '踢出客户端失败', 'error')
+      return false
     }
+    if (onAfterAction) onAfterAction(res)
+    return true
   }
 
   return {
