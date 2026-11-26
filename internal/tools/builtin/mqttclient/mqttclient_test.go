@@ -2,6 +2,7 @@
 package mqttclient
 
 import (
+	"bytes"
 	"context"
 	"testing"
 )
@@ -67,5 +68,46 @@ func TestMQTTClient_StatusInitial(t *testing.T) {
 	}
 	if status.Connected {
 		t.Fatalf("expected not connected initially")
+	}
+}
+
+func TestMQTTClient_ValidationAndBrokerURL(t *testing.T) {
+	// 1. IPv6 URL 拼接与默认端口
+	_, port, proto, u, err := buildBrokerURL(ConnConfig{Broker: "::1", Protocol: "tcp"})
+	if err != nil || port != 1883 || proto != "tcp" || u != "tcp://[::1]:1883" {
+		t.Fatalf("unexpected tcp IPv6 result: port=%d proto=%s url=%q err=%v", port, proto, u, err)
+	}
+
+	_, portWss, _, uWss, err := buildBrokerURL(ConnConfig{Broker: "::1", Protocol: "wss"})
+	if err != nil || portWss != 8084 || uWss != "wss://[::1]:8084/mqtt" {
+		t.Fatalf("unexpected wss IPv6 result: port=%d url=%q err=%v", portWss, uWss, err)
+	}
+
+	// 2. 非法端口与 Will QoS 拒绝
+	if _, _, _, _, err := buildBrokerURL(ConnConfig{Broker: "127.0.0.1", Port: 70000}); err == nil {
+		t.Error("expected out-of-range port error")
+	}
+	if _, _, _, _, err := buildBrokerURL(ConnConfig{Broker: "127.0.0.1", WillEnabled: true, WillQoS: 3}); err == nil {
+		t.Error("expected invalid will QoS error")
+	}
+
+	// 3. HEX 解析测试
+	got, err := parseHexPayload("0x01, 0x03\t00;FF")
+	if err != nil || !bytes.Equal(got, []byte{0x01, 0x03, 0x00, 0xFF}) {
+		t.Fatalf("parseHexPayload valid got %X err=%v", got, err)
+	}
+	for _, invalid := range []string{"   ", "A", "01 ZZ"} {
+		if _, err := parseHexPayload(invalid); err == nil {
+			t.Errorf("expected parseHexPayload(%q) error", invalid)
+		}
+	}
+
+	// 4. QoS 校验拦截
+	tool := New()
+	if _, err := tool.Run(context.Background(), `{"action":"subscribe","topic":"test/#","qos":3}`); err == nil {
+		t.Error("expected invalid subscribe QoS error")
+	}
+	if _, err := tool.Run(context.Background(), `{"action":"publish","topic":"test/a","qos":3,"payload":"hi"}`); err == nil {
+		t.Error("expected invalid publish QoS error")
 	}
 }

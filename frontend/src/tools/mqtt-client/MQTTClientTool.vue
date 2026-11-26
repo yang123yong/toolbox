@@ -32,7 +32,7 @@ const props = defineProps({
 
 const emit = defineEmits(['back', 'open-doc'])
 
-const { run, silentRun } = useToolRunner('mqtt-client')
+const { state: runnerState, run, silentRun } = useToolRunner('mqtt-client')
 const { copy } = useClipboard()
 const { showToast } = useToast()
 
@@ -58,9 +58,10 @@ async function handleOpenServer() {
 // 1. 订阅管理
 const subs = useMqttSubscriptions({
   run,
+  runnerState,
   showToast,
   onStatusApply: (res) => {
-    conn.fetchStatus()
+    conn.applyStatus(res)
   },
 })
 
@@ -69,9 +70,10 @@ const msgs = useMqttMessages({
   copy,
   showToast,
   run,
+  runnerState,
   matchMqttTopic: subs.matchMqttTopic,
   onStatusApply: (res) => {
-    conn.fetchStatus()
+    conn.applyStatus(res)
   },
 })
 
@@ -79,6 +81,7 @@ const msgs = useMqttMessages({
 const conn = useMqttConnection({
   run,
   silentRun,
+  runnerState,
   isActive,
   showToast,
   onStatusSync: (res) => {
@@ -97,16 +100,24 @@ const conn = useMqttConnection({
 // 4. 消息发布与定时调度
 const pub = useMqttPublish({
   run,
+  runnerState,
   showToast,
   isConnected: conn.isConnected,
   onStatusApply: (res) => {
-    conn.fetchStatus()
+    conn.applyStatus(res)
   },
 })
 </script>
 
 <template>
-  <ToolLayout :tool="props.tool" @back="emit('back')" @open-doc="emit('open-doc', $event)">
+  <ToolLayout
+    :tool="props.tool"
+    :elapsed="runnerState.elapsed"
+    :status="runnerState.statusText"
+    :status-level="runnerState.status"
+    @back="emit('back')"
+    @open-doc="emit('open-doc', $event)"
+  >
     <div class="mqtt-tool-container" @keydown="pub.handleKeydown">
       <!-- 1. 顶部连接控制面板与指标条 -->
       <MqttHeaderCard

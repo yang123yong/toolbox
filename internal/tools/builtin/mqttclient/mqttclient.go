@@ -36,6 +36,7 @@ type Tool struct {
 	txCount     atomic.Int64
 	txBytes     atomic.Int64
 	msgIDSeq    atomic.Int64
+	clientSeq   atomic.Int64
 	lastError   string
 }
 
@@ -97,6 +98,9 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		if strings.TrimSpace(req.Topic) == "" {
 			return nil, fmt.Errorf("订阅主题不能为空")
 		}
+		if req.QoS > 2 {
+			return nil, fmt.Errorf("无效的 QoS 级别 %d（仅支持 0/1/2）", req.QoS)
+		}
 		if err := t.subscribe(req.Topic, req.QoS, req.Color); err != nil {
 			return nil, err
 		}
@@ -114,6 +118,9 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	case ActionPublish:
 		if strings.TrimSpace(req.Topic) == "" {
 			return nil, fmt.Errorf("发布主题不能为空")
+		}
+		if req.QoS > 2 {
+			return nil, fmt.Errorf("无效的 QoS 级别 %d（仅支持 0/1/2）", req.QoS)
 		}
 		if err := t.publish(req.Topic, req.QoS, req.Retained, req.Payload, req.Format); err != nil {
 			return nil, err

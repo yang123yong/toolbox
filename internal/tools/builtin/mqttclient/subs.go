@@ -79,7 +79,10 @@ func (t *Tool) unsubscribe(topic string) error {
 
 	if isConnected {
 		token := client.Unsubscribe(topic)
-		if token.Wait() && token.Error() != nil {
+		if !token.WaitTimeout(5 * time.Second) {
+			return fmt.Errorf("取消订阅 [%s] 超时", topic)
+		}
+		if token.Error() != nil {
 			return fmt.Errorf("取消订阅 [%s] 失败: %w", topic, token.Error())
 		}
 	}

@@ -4,48 +4,67 @@ package mqttclient
 import (
 	"crypto/tls"
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
 
-// connect 执行 MQTT 连接
-func (t *Tool) connect(cfg ConnConfig) error {
-	host := strings.TrimSpace(cfg.Broker)
+// buildBrokerURL 校验连接配置并构造支持 IPv6 的 Broker URL。
+func buildBrokerURL(cfg ConnConfig) (host string, port int, proto string, brokerURL string, err error) {
+	host = strings.TrimSpace(cfg.Broker)
 	if host == "" {
 		host = "127.0.0.1"
 	}
-	port := cfg.Port
-	if port <= 0 {
-		if cfg.Protocol == "ssl" || cfg.Protocol == "tls" {
+	if cfg.Port < 0 || cfg.Port > 65535 {
+		return "", 0, "", "", fmt.Errorf("无效端口号 %d（有效范围 1-65535）", cfg.Port)
+	}
+	if cfg.WillEnabled && cfg.WillQoS > 2 {
+		return "", 0, "", "", fmt.Errorf("无效的遗嘱 QoS 级别 %d（仅支持 0/1/2）", cfg.WillQoS)
+	}
+
+	proto = strings.ToLower(strings.TrimSpace(cfg.Protocol))
+	port = cfg.Port
+	if port == 0 {
+		switch proto {
+		case "ssl", "tls", "tcps":
 			port = 8883
-		} else if cfg.Protocol == "ws" {
+		case "ws":
 			port = 8083
-		} else if cfg.Protocol == "wss" {
+		case "wss":
 			port = 8084
-		} else {
+		default:
 			port = 1883
 		}
 	}
 
-	proto := strings.ToLower(strings.TrimSpace(cfg.Protocol))
-	var brokerURL string
+	hostPort := net.JoinHostPort(host, strconv.Itoa(port))
 	switch proto {
 	case "ssl", "tls", "tcps":
-		brokerURL = fmt.Sprintf("ssl://%s:%d", host, port)
+		brokerURL = "ssl://" + hostPort
 	case "ws":
-		brokerURL = fmt.Sprintf("ws://%s:%d/mqtt", host, port)
+		brokerURL = "ws://" + hostPort + "/mqtt"
 	case "wss":
-		brokerURL = fmt.Sprintf("wss://%s:%d/mqtt", host, port)
+		brokerURL = "wss://" + hostPort + "/mqtt"
 	default:
 		proto = "tcp"
-		brokerURL = fmt.Sprintf("tcp://%s:%d", host, port)
+		brokerURL = "tcp://" + hostPort
+	}
+	return host, port, proto, brokerURL, nil
+}
+
+// connect 执行 MQTT 连接
+func (t *Tool) connect(cfg ConnConfig) error {
+	host, port, proto, brokerURL, err := buildBrokerURL(cfg)
+	if err != nil {
+		return err
 	}
 
 	clientID := strings.TrimSpace(cfg.ClientID)
 	if clientID == "" {
-		clientID = fmt.Sprintf("toolbox_%d", time.Now().UnixNano()%1000000)
+		clientID = fmt.Sprintf("toolbox_%d_%d", time.Now().Unix()%10000, t.clientSeq.Add(1))
 	}
 
 	t.mu.Lock()
@@ -148,9 +167,14 @@ func (t *Tool) connect(cfg ConnConfig) error {
 	client := mqtt.NewClient(opts)
 	token := client.Connect()
 	if !token.WaitTimeout(time.Duration(timeout) * time.Second) {
+		client.Disconnect(50)
+		t.mu.Lock()
+		t.lastError = fmt.Sprintf("连接 Broker 超时（超过 %d 秒）", timeout)
+		t.mu.Unlock()
 		return fmt.Errorf("连接 Broker 超时（超过 %d 秒）", timeout)
 	}
 	if err := token.Error(); err != nil {
+		client.Disconnect(50)
 		t.mu.Lock()
 		t.lastError = err.Error()
 		t.mu.Unlock()

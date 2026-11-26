@@ -1,12 +1,27 @@
-// 业务逻辑组合式函数：负责 MQTT 接收消息流水缓存、主题/内容实时过滤检索、暂停流式更新与自动平滑滚动
-import { ref, computed, nextTick } from 'vue'
+// 业务逻辑组合式函数：负责 MQTT 接收消息流水缓存、主题/内容实时过滤检索、偏好持久化与日志导出
+import { ref, computed, watch } from 'vue'
+import { loadMqttClientPrefs, saveMqttClientPrefs } from '../utils/mqttClientPrefs.js'
+import { formatMqttMessagesExport } from '../utils/mqttHelpers.js'
 
-export function useMqttMessages({ copy, showToast, run, matchMqttTopic, onStatusApply }) {
+export function useMqttMessages({ copy, showToast, run, runnerState, matchMqttTopic, onStatusApply }) {
+  const prefs = loadMqttClientPrefs().messages
+
   const logs = ref([])
-  const filterDirection = ref('all')
-  const filterTopic = ref('')
-  const filterKeyword = ref('')
-  const autoScroll = ref(true)
+  const filterDirection = ref(prefs.filterDirection)
+  const filterTopic = ref(prefs.filterTopic)
+  const filterKeyword = ref(prefs.filterKeyword)
+  const autoScroll = ref(prefs.autoScroll)
+
+  watch([filterDirection, filterTopic, filterKeyword, autoScroll], ([dir, topic, kw, scroll]) => {
+    saveMqttClientPrefs({
+      messages: {
+        filterDirection: dir,
+        filterTopic: topic,
+        filterKeyword: kw,
+        autoScroll: scroll,
+      },
+    })
+  })
 
   // 消息卡片展开状态与显示模式: { [msgId]: 'json' | 'text' | 'hex' }
   const payloadViewModes = ref({})
@@ -67,14 +82,15 @@ export function useMqttMessages({ copy, showToast, run, matchMqttTopic, onStatus
 
   // 清空日志
   async function handleClearLogs() {
-    try {
-      const res = await run({ action: 'clear-logs' }, '已清空消息日志')
-      if (res && typeof onStatusApply === 'function') {
-        onStatusApply(res)
-      }
-    } catch (err) {
-      showToast(`清空失败: ${err?.message || err}`, 'error')
+    const res = await run({ action: 'clear-logs' }, '已清空消息日志')
+    if (!res) {
+      showToast(runnerState?.error || '清空消息日志失败', 'error')
+      return false
     }
+    if (typeof onStatusApply === 'function') {
+      onStatusApply(res)
+    }
+    return true
   }
 
   // 导出日志
@@ -84,18 +100,8 @@ export function useMqttMessages({ copy, showToast, run, matchMqttTopic, onStatus
       return
     }
 
-    const exportData = filteredLogs.value.map(item => ({
-      id: item.id,
-      time: item.time,
-      direction: item.direction === 'rx' ? '接收 (RX)' : (item.direction === 'tx' ? '发布 (TX)' : '系统 (SYS)'),
-      topic: item.topic,
-      qos: item.qos,
-      retained: item.retained,
-      size: item.size,
-      payload: item.payload,
-    }))
-
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json;charset=utf-8' })
+    const content = formatMqttMessagesExport(filteredLogs.value)
+    const blob = new Blob([content], { type: 'application/json;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

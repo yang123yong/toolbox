@@ -1,7 +1,10 @@
 // 业务逻辑组合式函数：负责 MQTT 连接参数配置、密码可见性切换、随机 Client ID 生成与断线重连生命周期管理
 import { reactive, ref, onMounted, onUnmounted, watch } from 'vue'
+import { loadMqttClientPrefs, saveMqttClientPrefs } from '../utils/mqttClientPrefs.js'
 
-export function useMqttConnection({ run, silentRun, isActive, showToast, onStatusSync, onDisconnectCleanup }) {
+export function useMqttConnection({ run, silentRun, runnerState, isActive, showToast, onStatusSync, onDisconnectCleanup }) {
+  const prefs = loadMqttClientPrefs().connConfig
+
   // 快捷公共 Broker 预设
   const brokerPresets = [
     { name: 'EMQX 公共 Broker', broker: 'broker.emqx.io', port: 1883, protocol: 'tcp' },
@@ -12,25 +15,55 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
 
   // 连接表单配置
   const config = reactive({
-    broker: 'broker.emqx.io',
-    port: 1883,
-    protocol: 'tcp', // tcp | ssl | ws | wss
-    clientId: generateRandomClientId(),
-    username: '',
+    broker: prefs.broker,
+    port: prefs.port,
+    protocol: prefs.protocol, // tcp | ssl | ws | wss
+    clientId: prefs.clientId || generateRandomClientId(),
+    username: prefs.username,
     password: '',
-    keepAlive: 60,
-    cleanSession: true,
-    autoReconnect: true,
-    tlsInsecure: false,
-    willEnabled: false,
-    willTopic: 'status/offline',
-    willQoS: 0,
-    willRetain: false,
-    willPayload: '{"status":"unexpected_disconnect"}',
+    keepAlive: prefs.keepAlive,
+    cleanSession: prefs.cleanSession,
+    autoReconnect: prefs.autoReconnect,
+    tlsInsecure: prefs.tlsInsecure,
+    willEnabled: prefs.willEnabled,
+    willTopic: prefs.willTopic,
+    willQoS: prefs.willQoS,
+    willRetain: prefs.willRetain,
+    willPayload: prefs.willPayload,
   })
 
   // 高级配置抽屉折叠展开
-  const showAdvancedConfig = ref(false)
+  const showAdvancedConfig = ref(prefs.showAdvancedConfig)
+
+  watch(
+    () => [
+      config.broker, config.port, config.protocol, config.clientId, config.username,
+      config.keepAlive, config.cleanSession, config.autoReconnect, config.tlsInsecure,
+      config.willEnabled, config.willTopic, config.willQoS, config.willRetain, config.willPayload,
+      showAdvancedConfig.value,
+    ],
+    () => {
+      saveMqttClientPrefs({
+        connConfig: {
+          broker: config.broker,
+          port: config.port,
+          protocol: config.protocol,
+          clientId: config.clientId,
+          username: config.username,
+          keepAlive: config.keepAlive,
+          cleanSession: config.cleanSession,
+          autoReconnect: config.autoReconnect,
+          tlsInsecure: config.tlsInsecure,
+          willEnabled: config.willEnabled,
+          willTopic: config.willTopic,
+          willQoS: config.willQoS,
+          willRetain: config.willRetain,
+          willPayload: config.willPayload,
+          showAdvancedConfig: showAdvancedConfig.value,
+        },
+      })
+    }
+  )
 
   // 运行状态数据
   const isConnecting = ref(false)
@@ -50,6 +83,10 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
   })
 
   let pollTimer = null
+  let pollToken = 0
+  let isFetching = false
+  let refreshTimer = null
+  let manualToastTimer = null
 
   // 客户端随机 Client ID 生成
   function generateRandomClientId() {
@@ -94,6 +131,7 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
   // 处理状态回填
   function applyStatus(res) {
     if (!res) return
+    const wasConnected = isConnected.value
     isConnected.value = !!res.connected
     brokerURL.value = res.brokerUrl || ''
     connectTime.value = res.connectTime || ''
@@ -105,59 +143,89 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
     stats.txCount = res.txCount || 0
     stats.txBytes = res.txBytes || 0
 
+    if (wasConnected && !isConnected.value && typeof onDisconnectCleanup === 'function') {
+      onDisconnectCleanup()
+    }
+
     if (typeof onStatusSync === 'function') {
       onStatusSync(res)
     }
   }
 
   async function fetchStatus(manual = false) {
+    if (isFetching && !manual) return null
     const startTime = Date.now()
     if (manual) {
       isRefreshing.value = true
     }
 
+    isFetching = true
     try {
       const res = await silentRun({ action: 'status' })
       if (res) {
         applyStatus(res)
       }
       if (manual && typeof showToast === 'function') {
-        const elapsed = Date.now() - startTime
-        const delay = Math.max(0, 400 - elapsed)
-        setTimeout(() => {
-          showToast(`MQTT 状态已同步：${isConnected.value ? '已连接' : '未连接'} (${stats.rxCount} 收 / ${stats.txCount} 发)`, 'success')
-        }, delay)
+        if (!res) {
+          showToast(runnerState?.error || '获取状态失败', 'error')
+        } else {
+          const elapsed = Date.now() - startTime
+          const delay = Math.max(0, 400 - elapsed)
+          if (manualToastTimer) clearTimeout(manualToastTimer)
+          manualToastTimer = setTimeout(() => {
+            manualToastTimer = null
+            showToast(`MQTT 状态已同步：${isConnected.value ? '已连接' : '未连接'} (${stats.rxCount} 收 / ${stats.txCount} 发)`, 'success')
+          }, delay)
+        }
       }
-    } catch (err) {
-      console.error('获取 MQTT 状态失败:', err)
-      if (manual && typeof showToast === 'function') {
-        showToast('获取状态异常: ' + String(err?.message || err), 'error')
-      }
+      return res
     } finally {
+      isFetching = false
       if (manual) {
         const elapsed = Date.now() - startTime
         const delay = Math.max(0, 400 - elapsed)
-        setTimeout(() => {
+        if (refreshTimer) clearTimeout(refreshTimer)
+        refreshTimer = setTimeout(() => {
+          refreshTimer = null
           isRefreshing.value = false
         }, delay)
       }
     }
   }
 
-  // 轮询状态与拉取日志
+  // 轮询状态与拉取日志（串行 setTimeout 防并发堆积）
   function startPolling() {
-    if (pollTimer) return
-    pollTimer = setInterval(() => {
-      if (!isActive || isActive.value) {
-        fetchStatus()
-      }
-    }, 1000)
+    stopPolling()
+    if (isActive && !isActive.value) return
+    const token = ++pollToken
+
+    const scheduleNext = () => {
+      if (token !== pollToken || (isActive && !isActive.value)) return
+      pollTimer = setTimeout(async () => {
+        pollTimer = null
+        if (token !== pollToken || (isActive && !isActive.value)) return
+        await fetchStatus()
+        scheduleNext()
+      }, 1000)
+    }
+
+    scheduleNext()
   }
 
   function stopPolling() {
+    pollToken++
     if (pollTimer) {
-      clearInterval(pollTimer)
+      clearTimeout(pollTimer)
       pollTimer = null
+    }
+    if (refreshTimer) {
+      clearTimeout(refreshTimer)
+      refreshTimer = null
+      isRefreshing.value = false
+    }
+    if (manualToastTimer) {
+      clearTimeout(manualToastTimer)
+      manualToastTimer = null
     }
   }
 
@@ -185,9 +253,16 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
 
   // 建立连接
   async function handleConnect() {
-    if (!config.broker) {
+    if (isConnecting.value) return false
+    const broker = String(config.broker || '').trim()
+    if (!broker) {
       showToast('请输入 Broker 主机地址', 'warn')
-      return
+      return false
+    }
+    const port = Number(config.port) || 1883
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      showToast('端口号必须为 1-65535 之间的整数', 'warn')
+      return false
     }
 
     isConnecting.value = true
@@ -197,8 +272,8 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
       const res = await run({
         action: 'connect',
         config: {
-          broker: config.broker.trim(),
-          port: Number(config.port) || 1883,
+          broker,
+          port,
           protocol: config.protocol,
           clientId: config.clientId.trim(),
           username: config.username.trim(),
@@ -216,17 +291,18 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
         },
       }, '成功连接至 MQTT Broker')
 
-      if (res) {
-        applyStatus(res)
+      if (!res) {
+        await fetchStatus()
+        lastError.value = runnerState?.error || lastError.value || '连接 Broker 失败'
+        if (!isConnected.value) {
+          showToast(`连接失败: ${lastError.value}`, 'error')
+        } else {
+          showToast('已同步为已连入状态', 'info')
+        }
+        return false
       }
-    } catch (err) {
-      await fetchStatus()
-      lastError.value = String(err?.message || err)
-      if (!isConnected.value) {
-        showToast(`连接失败: ${lastError.value}`, 'error')
-      } else {
-        showToast('已同步为已连入状态', 'info')
-      }
+      applyStatus(res)
+      return true
     } finally {
       isConnecting.value = false
     }
@@ -240,11 +316,12 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
 
     try {
       const res = await run({ action: 'disconnect' }, '已断开 MQTT 连接')
-      if (res) {
-        applyStatus(res)
+      if (!res) {
+        showToast(runnerState?.error || '断开连接异常', 'error')
+        return false
       }
-    } catch (err) {
-      showToast(`断开连接异常: ${err?.message || err}`, 'error')
+      applyStatus(res)
+      return true
     } finally {
       await fetchStatus()
     }
@@ -266,6 +343,7 @@ export function useMqttConnection({ run, silentRun, isActive, showToast, onStatu
     applyBrokerPreset,
     formatUptime,
     formatBytes,
+    applyStatus,
     fetchStatus,
     handleConnect,
     handleDisconnect,

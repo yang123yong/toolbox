@@ -5,11 +5,41 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
+
+// parseHexPayload 解析常见的十六进制载荷字符串（支持空格/换行/制表符/逗号/分号及 0x 前缀）。
+func parseHexPayload(raw string) ([]byte, error) {
+	tokens := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\r' || r == '\n' || r == ',' || r == ';'
+	})
+	var b strings.Builder
+	for _, tok := range tokens {
+		if strings.HasPrefix(tok, "0x") || strings.HasPrefix(tok, "0X") {
+			tok = tok[2:]
+		}
+		if tok != "" {
+			b.WriteString(tok)
+		}
+	}
+	cleanHex := b.String()
+	if cleanHex == "" {
+		return nil, fmt.Errorf("十六进制载荷不能为空")
+	}
+	if len(cleanHex)%2 != 0 {
+		return nil, fmt.Errorf("十六进制载荷长度必须为偶数（当前有效字符数 %d）", len(cleanHex))
+	}
+	out, err := hex.DecodeString(cleanHex)
+	if err != nil {
+		return nil, fmt.Errorf("十六进制载荷解析失败: %w", err)
+	}
+	return out, nil
+}
 
 // publish 发布消息
 func (t *Tool) publish(topic string, qos byte, retained bool, payloadText string, format string) error {
@@ -23,13 +53,12 @@ func (t *Tool) publish(topic string, qos byte, retained bool, payloadText string
 	}
 
 	var data []byte
-	switch strings.ToLower(format) {
+	switch strings.ToLower(strings.TrimSpace(format)) {
 	case "hex":
-		cleanHex := strings.ReplaceAll(strings.ReplaceAll(payloadText, " ", ""), "\n", "")
 		var err error
-		data, err = hex.DecodeString(cleanHex)
+		data, err = parseHexPayload(payloadText)
 		if err != nil {
-			return fmt.Errorf("十六进制载荷解析失败: %w", err)
+			return err
 		}
 	default:
 		data = []byte(payloadText)
@@ -104,10 +133,12 @@ func (t *Tool) appendLog(msg LogMsg) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	t.logs = append(t.logs, msg)
-	if len(t.logs) > t.maxLogs {
-		t.logs = t.logs[len(t.logs)-t.maxLogs:]
+	if len(t.logs) >= t.maxLogs {
+		copy(t.logs, t.logs[1:])
+		t.logs[len(t.logs)-1] = msg
+		return
 	}
+	t.logs = append(t.logs, msg)
 }
 
 func (t *Tool) appendSysLog(content string) {
@@ -129,10 +160,12 @@ func (t *Tool) appendSysLogLocked(content string) {
 		Hex:       "",
 		Format:    "text",
 	}
-	t.logs = append(t.logs, msg)
-	if len(t.logs) > t.maxLogs {
-		t.logs = t.logs[len(t.logs)-t.maxLogs:]
+	if len(t.logs) >= t.maxLogs {
+		copy(t.logs, t.logs[1:])
+		t.logs[len(t.logs)-1] = msg
+		return
 	}
+	t.logs = append(t.logs, msg)
 }
 
 // getStatus 汇总当前状态
@@ -165,7 +198,7 @@ func (t *Tool) getStatus() OverallStatus {
 
 	brokerURL := ""
 	if t.config.Broker != "" {
-		brokerURL = fmt.Sprintf("%s://%s:%d", t.config.Protocol, t.config.Broker, t.config.Port)
+		brokerURL = fmt.Sprintf("%s://%s", t.config.Protocol, net.JoinHostPort(t.config.Broker, strconv.Itoa(t.config.Port)))
 	}
 
 	return OverallStatus{
