@@ -68,6 +68,7 @@ const {
   selectSaveArchive,
   executeCompress,
   openPreview,
+  closePreview,
   openInEditor,
   isContextMenuRegistered,
   checkContextMenuStatus,
@@ -274,7 +275,7 @@ async function handleDrop(e) {
         :preview="previewModal.preview"
         :loading="previewModal.loading"
         :error="previewModal.error"
-        @close="previewModal.visible = false"
+        @close="closePreview"
         @open-in-editor="openInEditor"
       />
     </div>

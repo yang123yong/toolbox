@@ -1,6 +1,6 @@
 <!-- ArchivePreviewModal.vue: 压缩包内文件即时免解压预览弹窗 -->
 <script setup>
-import { onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { formatBytes } from '../composables/useArchiver.js'
 
@@ -17,6 +17,17 @@ const emit = defineEmits(['close', 'open-in-editor'])
 const copied = ref(false)
 let copyTimer = null
 
+function handleKeydown(e) {
+  if (e.key === 'Escape' && props.visible) {
+    e.stopPropagation()
+    emit('close')
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+})
+
 async function copyContent() {
   if (!props.preview || !props.preview.content) return
   try {
@@ -31,6 +42,7 @@ async function copyContent() {
 }
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
   if (copyTimer) {
     clearTimeout(copyTimer)
     copyTimer = null
@@ -103,7 +115,7 @@ onUnmounted(() => {
         <div class="arch-modal-footer">
           <div class="preview-footer-left">
             <span v-if="preview && preview.truncated" class="truncated-warn">
-              * 文件过大，仅显示前 5MB 预览内容
+              * 文件过大，仅预览前 {{ formatBytes(preview.previewLimit || preview.size || 262144) }} 内容（完整查看请点击「在代码编辑器中打开」）
             </span>
           </div>
           <div class="preview-footer-right">

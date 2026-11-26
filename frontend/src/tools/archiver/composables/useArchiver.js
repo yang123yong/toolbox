@@ -413,9 +413,18 @@ export function useArchiver({ runTool }) {
     }
   }
 
+  let previewSeq = 0
+
+  function closePreview() {
+    previewSeq++
+    previewModal.value.visible = false
+    previewModal.value.loading = false
+  }
+
   // 在线即时预览压缩包内文件
   async function openPreview(entry) {
     if (!entry || entry.isDir) return
+    const seq = ++previewSeq
     previewModal.value = {
       visible: true,
       entry,
@@ -430,11 +439,15 @@ export function useArchiver({ runTool }) {
         archivePath: archivePath.value,
         previewPath: entry.path,
       })
+      if (seq !== previewSeq) return
       previewModal.value.preview = res
     } catch (err) {
+      if (seq !== previewSeq) return
       previewModal.value.error = err.message || '预览读取失败'
     } finally {
-      previewModal.value.loading = false
+      if (seq === previewSeq) {
+        previewModal.value.loading = false
+      }
     }
   }
 
@@ -537,6 +550,7 @@ export function useArchiver({ runTool }) {
     selectSaveArchive,
     executeCompress,
     openPreview,
+    closePreview,
     openInEditor,
     checkContextMenuStatus,
     toggleContextMenuRegistration,

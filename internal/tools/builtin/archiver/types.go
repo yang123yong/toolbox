@@ -84,12 +84,13 @@ type CompressResult struct {
 
 // PreviewResult 压缩包内单个文件预览结果
 type PreviewResult struct {
-	Path      string `json:"path"`
-	IsText    bool   `json:"isText"`
-	IsImage   bool   `json:"isImage"`
-	MimeType  string `json:"mimeType"`
-	Content   string `json:"content"` // 纯文本内容或 base64 data-url
-	Size      int64  `json:"size"`
-	Truncated bool   `json:"truncated"`
-	Error     string `json:"error,omitempty"`
+	Path         string `json:"path"`
+	IsText       bool   `json:"isText"`
+	IsImage      bool   `json:"isImage"`
+	MimeType     string `json:"mimeType"`
+	Content      string `json:"content"` // 纯文本内容或 base64 data-url
+	Size         int64  `json:"size"`
+	PreviewLimit int64  `json:"previewLimit,omitempty"`
+	Truncated    bool   `json:"truncated"`
+	Error        string `json:"error,omitempty"`
 }

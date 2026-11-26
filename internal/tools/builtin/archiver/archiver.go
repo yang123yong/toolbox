@@ -40,9 +40,6 @@ func (t *Tool) Info() tools.Info {
 }
 
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-
 	var p Payload
 	if payload != "" {
 		if err := json.Unmarshal([]byte(payload), &p); err != nil {
@@ -94,7 +91,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		if p.ArchivePath == "" || p.PreviewPath == "" {
 			return nil, fmt.Errorf("缺少归档路径或内部预览文件路径")
 		}
-		return ReadPreview(p.ArchivePath, p.PreviewPath)
+		return ReadPreviewWithContext(ctx, p.ArchivePath, p.PreviewPath)
 
 	case ActionSelectArchiveFile:
 		return t.selectArchiveFile(ctx, p.DefaultDir)
@@ -115,14 +112,18 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return map[string]any{"registered": CheckContextMenuRegistered()}, nil
 
 	case ActionRegisterContextMenu:
+		t.mu.Lock()
 		err := RegisterContextMenu()
+		t.mu.Unlock()
 		if err != nil {
 			return map[string]any{"success": false, "error": err.Error()}, err
 		}
 		return map[string]any{"success": true, "message": "已成功添加到 Windows 资源管理器右键菜单！"}, nil
 
 	case ActionUnregisterContextMenu:
+		t.mu.Lock()
 		err := UnregisterContextMenu()
+		t.mu.Unlock()
 		if err != nil {
 			return map[string]any{"success": false, "error": err.Error()}, err
 		}

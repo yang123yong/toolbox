@@ -366,4 +366,36 @@ func TestHardeningSymlinkBlockSelfCompressAndExactPreview(t *testing.T) {
 	if err != nil || prev.Truncated || prev.Content != "exact content" {
 		t.Fatalf("unexpected preview result: %+v err=%v", prev, err)
 	}
+
+	// 4. 大 SQL/文本文件应被快速安全截断至 256KB 且保持 UTF-8 边界完整，不被锁死
+	bigZip := filepath.Join(tempDir, "big_sql.zip")
+	bf, _ := os.Create(bigZip)
+	bw := zip.NewWriter(bf)
+	sfw, _ := bw.Create("0903数据库/mes_boot.sql")
+	row := "INSERT INTO `t` VALUES ('中文测试内容');\n"
+	bigSQL := strings.Repeat(row, (6*1024*1024)/len(row)+1)
+	_, _ = sfw.Write([]byte(bigSQL))
+	_ = bw.Close()
+	_ = bf.Close()
+
+	bigPrev, err := ReadPreviewWithContext(context.Background(), bigZip, "0903数据库/mes_boot.sql")
+	if err != nil {
+		t.Fatalf("large SQL preview failed: %v", err)
+	}
+	if !bigPrev.IsText || !bigPrev.Truncated {
+		t.Fatalf("expected truncated text preview, got isText=%v truncated=%v", bigPrev.IsText, bigPrev.Truncated)
+	}
+	if int64(len(bigPrev.Content)) > maxTextPreviewBytes {
+		t.Fatalf("preview content exceeds cap: %d > %d", len(bigPrev.Content), maxTextPreviewBytes)
+	}
+	if strings.Contains(bigPrev.Content, "\uFFFD") {
+		t.Fatalf("truncated UTF-8 preview should not split multi-byte Chinese rune")
+	}
+
+	// 5. 上下文取消应能中断预览读取
+	cancelCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := ReadPreviewWithContext(cancelCtx, bigZip, "0903数据库/mes_boot.sql"); err == nil {
+		t.Fatal("expected error when preview context is canceled")
+	}
 }
