@@ -81,7 +81,11 @@ func execPingFallback(host string, timeoutMs int, nowStr string) (PingResult, er
 	if runtime.GOOS == "windows" {
 		cmd = exec.Command("ping", "-n", "1", "-w", strconv.Itoa(timeoutMs), host)
 	} else {
-		cmd = exec.Command("ping", "-c", "1", "-W", strconv.Itoa(timeoutMs/1000), host)
+		timeoutSec := timeoutMs / 1000
+		if timeoutSec < 1 {
+			timeoutSec = 1
+		}
+		cmd = exec.Command("ping", "-c", "1", "-W", strconv.Itoa(timeoutSec), host)
 	}
 
 	start := time.Now()

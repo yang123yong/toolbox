@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 	"toolbox/internal/tools"
@@ -40,6 +41,53 @@ func (t *Tool) Info() tools.Info {
 	}
 }
 
+func sanitizeHostAndPort(rawHost string, existingPort int) (string, int, error) {
+	clean := strings.TrimSpace(rawHost)
+	if clean == "" {
+		return "", existingPort, fmt.Errorf("请输入有效的目标主机名或 IP 地址")
+	}
+
+	if idx := strings.Index(clean, "://"); idx != -1 {
+		clean = clean[idx+3:]
+	}
+	if cut := strings.IndexAny(clean, "/?#"); cut != -1 {
+		clean = clean[:cut]
+	}
+	clean = strings.TrimSpace(clean)
+	if clean == "" {
+		return "", existingPort, fmt.Errorf("请输入有效的目标主机名或 IP 地址")
+	}
+
+	if strings.ContainsAny(clean, " \t\r\n\\;&|`$<>\"'") {
+		return "", existingPort, fmt.Errorf("目标主机包含非法字符：%q", rawHost)
+	}
+
+	port := existingPort
+	// 若不是裸 IP（如 IPv6 字面量 2001:db8::1），尝试按 host:port 或 [ipv6]:port 拆出端口
+	if net.ParseIP(clean) == nil {
+		if strings.HasPrefix(clean, "[") && strings.HasSuffix(clean, "]") {
+			clean = strings.TrimSuffix(strings.TrimPrefix(clean, "["), "]")
+		} else if h, pStr, splitErr := net.SplitHostPort(clean); splitErr == nil {
+			p, convErr := strconv.Atoi(pStr)
+			if convErr != nil || p < 1 || p > 65535 {
+				return "", existingPort, fmt.Errorf("目标端口号无效：%q（须为 1-65535）", pStr)
+			}
+			clean = h
+			if port == 0 {
+				port = p
+			}
+		}
+	}
+
+	if clean == "" || strings.ContainsAny(clean, "[] \t\r\n") {
+		return "", existingPort, fmt.Errorf("请输入有效的目标主机名或 IP 地址")
+	}
+	if port < 0 || port > 65535 {
+		return "", existingPort, fmt.Errorf("TCP 端口必须在 1-65535 之间")
+	}
+	return clean, port, nil
+}
+
 // Run 执行具体的 Ping / Traceroute 命令分发
 func (t *Tool) Run(ctx context.Context, payloadJSON string) (any, error) {
 	_ = ctx
@@ -48,33 +96,19 @@ func (t *Tool) Run(ctx context.Context, payloadJSON string) (any, error) {
 		return nil, fmt.Errorf("解析请求参数失败: %w", err)
 	}
 
-	req.Host = strings.TrimSpace(req.Host)
-	if req.Host == "" {
-		return nil, fmt.Errorf("请输入有效的目标主机名或 IP 地址")
-	}
-
-	// 统一去除非法前缀如 http://, https://
-	cleanHost := req.Host
-	if strings.Contains(cleanHost, "://") {
-		parts := strings.SplitN(cleanHost, "://", 2)
-		if len(parts) > 1 {
-			cleanHost = parts[1]
-		}
-	}
-	if slashIdx := strings.Index(cleanHost, "/"); slashIdx != -1 {
-		cleanHost = cleanHost[:slashIdx]
-	}
-	// 如果带有端口且不是纯 IPv6，分离主机名
-	if colonIdx := strings.LastIndex(cleanHost, ":"); colonIdx != -1 && !strings.Contains(cleanHost, "]") {
-		if p, err := strconv.Atoi(cleanHost[colonIdx+1:]); err == nil && req.Port == 0 {
-			req.Port = p
-		}
-		cleanHost = cleanHost[:colonIdx]
+	cleanHost, port, err := sanitizeHostAndPort(req.Host, req.Port)
+	if err != nil {
+		return nil, err
 	}
 	req.Host = cleanHost
+	req.Port = port
 
 	if req.TimeoutMs <= 0 {
 		req.TimeoutMs = 1200
+	} else if req.TimeoutMs < 100 {
+		req.TimeoutMs = 100
+	} else if req.TimeoutMs > 30000 {
+		req.TimeoutMs = 30000
 	}
 	if req.PacketSize <= 0 {
 		req.PacketSize = 32

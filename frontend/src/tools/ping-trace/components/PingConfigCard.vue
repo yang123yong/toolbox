@@ -126,9 +126,13 @@ defineEmits([
         <span class="sub-label">端口:</span>
         <input
           :value="tcpPort"
-          placeholder="端口"
+          type="number"
+          min="1"
+          max="65535"
+          placeholder="80"
           class="port-input font-mono"
-          @input="$emit('update:tcpPort', Number($event.target.value) || 80)"
+          @input="($event.target.value !== '' && $emit('update:tcpPort', Math.min(65535, Math.max(1, Number($event.target.value) || 80))))"
+          @change="$emit('update:tcpPort', Math.min(65535, Math.max(1, Number($event.target.value) || 80)))"
         />
       </div>
 

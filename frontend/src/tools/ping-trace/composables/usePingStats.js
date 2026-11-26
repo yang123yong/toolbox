@@ -1,14 +1,19 @@
 // 业务逻辑组合式函数：负责连续 Ping 定时轮询、RTT 统计指标计算、平滑贝塞尔波形计算、诊断报告复制与 CSV 导出
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
+import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
+import { formatCsvCell, safeFilenamePart } from '../utils/pingTracePrefs.js'
 
-export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetSize }) {
+export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetSize, initialPingInterval = 1000 }) {
   const { showToast } = useToast()
+  const { copy } = useClipboard()
 
-  const pingInterval = ref(1000) // 毫秒
+  const pingInterval = ref(initialPingInterval) // 毫秒
   const isPingRunning = ref(false)
   let pingTimer = null
+  let pingToken = 0
+  let nextSeq = 1
   let isMounted = true
 
   const pingHistory = ref([]) // 历史流水记录列表
@@ -85,9 +90,9 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
     }
   })
 
-  // 执行单次 Ping 探测
-  async function executePingStep() {
-    if (!isMounted || !isPingRunning.value) return
+  // 执行单次 Ping 探测（带会话 token 校验，避免慢响应跨会话写入）
+  async function executePingStep(sessionToken) {
+    if (!isMounted || !isPingRunning.value || sessionToken !== pingToken) return
     const host = targetHost.value.trim()
     if (!host) {
       stopPing()
@@ -95,19 +100,20 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
       return
     }
 
-    const seq = pingHistory.value.length + 1
+    const seq = nextSeq++
     try {
+      const parsedPort = Math.min(65535, Math.max(1, Number(tcpPort.value) || 80))
       const payload = JSON.stringify({
         action: 'ping-once',
         host,
         protocol: protocol.value,
-        port: Number(tcpPort.value) || 80,
+        port: parsedPort,
         timeoutMs: Number(timeoutMs.value) || 1200,
         packetSize: Number(packetSize.value) || 32,
       })
 
       const res = await RunTool('ping-trace', payload)
-      if (!isMounted || !isPingRunning.value) return
+      if (!isMounted || !isPingRunning.value || sessionToken !== pingToken) return
 
       const record = {
         seq,
@@ -126,7 +132,7 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
         pingHistory.value.shift()
       }
     } catch (err) {
-      if (!isMounted || !isPingRunning.value) return
+      if (!isMounted || !isPingRunning.value || sessionToken !== pingToken) return
       pingHistory.value.push({
         seq,
         time: new Date().toTimeString().slice(0, 8),
@@ -150,6 +156,7 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
 
   function clearPingHistory(showNotification = true) {
     pingHistory.value = []
+    nextSeq = 1
     if (hoveredIndex) {
       hoveredIndex.value = null
     }
@@ -170,18 +177,29 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
     }
     lastProbedTarget = sig
 
+    if (pingTimer) {
+      clearTimeout(pingTimer)
+      pingTimer = null
+    }
+
     isPingRunning.value = true
-    executePingStep()
-    if (pingTimer) clearInterval(pingTimer)
-    pingTimer = setInterval(() => {
-      executePingStep()
-    }, pingInterval.value)
+    const sessionToken = ++pingToken
+
+    // 串行异步循环：避免 timeoutMs > pingInterval 时请求堆积与乱序写入
+    const runLoop = async () => {
+      await executePingStep(sessionToken)
+      if (!isMounted || !isPingRunning.value || sessionToken !== pingToken) return
+      pingTimer = setTimeout(runLoop, Math.max(200, Number(pingInterval.value) || 1000))
+    }
+
+    runLoop()
   }
 
   function stopPing() {
+    pingToken += 1
     isPingRunning.value = false
     if (pingTimer) {
-      clearInterval(pingTimer)
+      clearTimeout(pingTimer)
       pingTimer = null
     }
   }
@@ -192,12 +210,14 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
       showToast('已暂停连续 Ping 探测', 'info')
     } else {
       startPing()
-      showToast('已启动连续 Ping 探测', 'success')
+      if (isPingRunning.value) {
+        showToast('已启动连续 Ping 探测', 'success')
+      }
     }
   }
 
   // 复制统计报告
-  function copyPingReport() {
+  async function copyPingReport() {
     if (pingHistory.value.length === 0) {
       showToast('暂无探测数据可复制', 'warn')
       return
@@ -212,11 +232,7 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
       `生成时间: ${new Date().toLocaleString()}`,
     ].join('\n')
 
-    navigator.clipboard.writeText(report).then(() => {
-      showToast('已复制 Ping 诊断统计报告到剪贴板', 'success')
-    }).catch(() => {
-      showToast('复制失败', 'error')
-    })
+    await copy(report, '已复制 Ping 诊断统计报告到剪贴板')
   }
 
   // 导出 CSV
@@ -228,21 +244,21 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
     const headers = ['序号', '时间戳', '目标主机', '响应IP', '时延(ms)', '状态', 'TTL', '字节数', '错误描述']
     const rows = pingHistory.value.map(item => [
       item.seq,
-      `"${item.time}"`,
-      `"${item.host}"`,
-      `"${item.ip}"`,
+      formatCsvCell(item.time),
+      formatCsvCell(item.host),
+      formatCsvCell(item.ip),
       item.rttMs,
       item.success ? '"成功"' : '"超时/失败"',
       item.ttl,
       item.bytes,
-      `"${(item.error || '').replace(/"/g, '""')}"`,
+      formatCsvCell(item.error || ''),
     ])
     const csvContent = '\ufeff' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `Ping_${targetHost.value}_${Date.now()}.csv`
+    a.download = `Ping_${safeFilenamePart(targetHost.value)}_${Date.now()}.csv`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
@@ -362,13 +378,10 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
 
   onUnmounted(() => {
     isMounted = false
+    stopPing()
     if (resizeObserver) {
       resizeObserver.disconnect()
       resizeObserver = null
-    }
-    if (pingTimer) {
-      clearInterval(pingTimer)
-      pingTimer = null
     }
   })
 

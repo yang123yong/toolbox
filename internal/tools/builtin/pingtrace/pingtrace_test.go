@@ -82,3 +82,25 @@ func TestFastLookupHostname(t *testing.T) {
 	// 无论是否有反向解析结果，都不应该 panic 或阻塞超过 500ms
 	_ = name
 }
+
+func TestSanitizeHostAndPort(t *testing.T) {
+	if h, p, err := sanitizeHostAndPort("https://[::1]:8443/path?x=1", 0); err != nil || h != "::1" || p != 8443 {
+		t.Fatalf("IPv6+端口解析失败: (%q, %d, %v)", h, p, err)
+	}
+	if h, p, err := sanitizeHostAndPort("[2001:db8::1]", 0); err != nil || h != "2001:db8::1" || p != 0 {
+		t.Fatalf("带括号 IPv6 解析失败: (%q, %d, %v)", h, p, err)
+	}
+	if h, p, err := sanitizeHostAndPort("2001:4860:4860::8888", 443); err != nil || h != "2001:4860:4860::8888" || p != 443 {
+		t.Fatalf("裸 IPv6 解析失败: (%q, %d, %v)", h, p, err)
+	}
+	for _, bad := range []string{"", "127.0.0.1 && whoami", "127.0.0.1:70000", "host name"} {
+		if h, _, err := sanitizeHostAndPort(bad, 0); err == nil {
+			t.Fatalf("sanitizeHostAndPort(%q) 应报错，实际返回 %q", bad, h)
+		}
+	}
+
+	tool := New()
+	if _, err := tool.Run(context.Background(), `{"action":"ping-once","host":"127.0.0.1","protocol":"tcp","port":70000}`); err == nil {
+		t.Fatal("超出范围的 TCP 端口应被拒绝")
+	}
+}

@@ -1,12 +1,13 @@
 <!-- Ping 与路由追踪工具：顶层主容器，负责配置输入、连续 Ping 与 WinMTR 路由追踪模式切换及子组件协同 -->
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToast } from '@/composables/useToast.js'
 import './styles/ping-trace.css'
 
 import { usePingStats } from './composables/usePingStats.js'
 import { useTraceroute } from './composables/useTraceroute.js'
+import { loadPingTracePrefs, savePingTracePrefs } from './utils/pingTracePrefs.js'
 
 import PingConfigCard from './components/PingConfigCard.vue'
 import PingMetricsBar from './components/PingMetricsBar.vue'
@@ -24,16 +25,17 @@ defineProps({
 defineEmits(['back', 'open-doc'])
 
 const { showToast } = useToast()
+const initialPrefs = loadPingTracePrefs()
 
 // 工作模式：ping (连续图形化 Ping) | trace (WinMTR 路由跳点追踪)
-const activeTab = ref('ping')
+const activeTab = ref(initialPrefs.activeTab)
 
 // 通用配置
-const targetHost = ref('223.5.5.5')
-const protocol = ref('icmp') // icmp | tcp
-const tcpPort = ref(80)
-const timeoutMs = ref(1200)
-const packetSize = ref(32)
+const targetHost = ref(initialPrefs.targetHost)
+const protocol = ref(initialPrefs.protocol) // icmp | tcp
+const tcpPort = ref(initialPrefs.tcpPort)
+const timeoutMs = ref(initialPrefs.timeoutMs)
+const packetSize = ref(initialPrefs.packetSize)
 
 // 常用推荐目标
 const quickPresets = [
@@ -66,6 +68,7 @@ const {
   tcpPort,
   timeoutMs,
   packetSize,
+  initialPingInterval: initialPrefs.pingInterval,
 })
 
 // 业务 Composable: Traceroute 路由追踪
@@ -81,11 +84,32 @@ const {
 } = useTraceroute({
   targetHost,
   timeoutMs,
+  initialMaxHops: initialPrefs.maxHops,
 })
 
-// 监听目标主机变更
+// 持久化常用配置到 toolbox.db
+watch(
+  [activeTab, targetHost, protocol, tcpPort, pingInterval, timeoutMs, packetSize, maxHops],
+  ([tab, host, proto, port, interval, timeout, size, hops]) => {
+    savePingTracePrefs({
+      activeTab: tab,
+      targetHost: host,
+      protocol: proto,
+      tcpPort: port,
+      pingInterval: interval,
+      timeoutMs: timeout,
+      packetSize: size,
+      maxHops: hops,
+    })
+  }
+)
+
+// 监听目标主机变更（同时停止进行中的 Ping 或路由追踪，避免串台）
 watch(targetHost, (newHost, oldHost) => {
   if (newHost !== oldHost) {
+    if (isTraceRunning.value) {
+      stopTraceroute(true)
+    }
     mtrHops.value = []
     traceTargetIP.value = ''
     traceProgress.value = 0
@@ -103,6 +127,45 @@ watch([protocol, tcpPort], () => {
     startPing()
   }
 })
+
+// 同步 ToolLayout 状态栏与 Ctrl+Enter 快捷启停
+const toolStatusLevel = computed(() => {
+  if (isPingRunning.value || isTraceRunning.value) return 'running'
+  if (activeTab.value === 'ping' && stats.value.sent > 0) {
+    return stats.value.lastStatus === 'timeout' ? 'error' : 'ok'
+  }
+  if (activeTab.value === 'trace' && mtrHops.value.length > 0) return 'ok'
+  return 'idle'
+})
+
+const toolStatusText = computed(() => {
+  if (activeTab.value === 'trace') {
+    if (isTraceRunning.value) return `路由追踪中 (${traceProgress.value}%)`
+    if (mtrHops.value.length > 0) return `路由追踪完成 (${mtrHops.value.length} 跳)`
+    return '就绪'
+  }
+  if (isPingRunning.value) {
+    return stats.value.sent > 0
+      ? `探测中 · 已发 ${stats.value.sent} · 丢包 ${stats.value.lossRate}% · 最新 ${stats.value.lastRTT}ms`
+      : '探测启动中...'
+  }
+  if (stats.value.sent > 0) {
+    return `已发送 ${stats.value.sent} 次 · 平均 ${stats.value.avgRTT}ms · 丢包 ${stats.value.lossRate}%`
+  }
+  return '就绪'
+})
+
+function onToolRun() {
+  if (activeTab.value === 'trace') {
+    if (isTraceRunning.value) {
+      stopTraceroute()
+    } else {
+      startTraceroute()
+    }
+    return
+  }
+  togglePing()
+}
 
 // 快速应用推荐目标
 function applyPreset(item) {
@@ -128,8 +191,11 @@ function handleSwitchToPingHop(ip) {
 <template>
   <ToolLayout
     :tool="tool"
+    :status="toolStatusText"
+    :status-level="toolStatusLevel"
     @back="$emit('back')"
     @open-doc="$emit('open-doc', $event)"
+    @run="onToolRun"
   >
     <div class="ping-trace-container">
       <!-- 顶部配置与控制卡片 -->
