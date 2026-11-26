@@ -124,10 +124,14 @@ func (t *Tool) saveFile(filePath, content, encoding, lineEnding string, create b
 	}
 
 	// 3. 安全原子写入（先写同目录下临时文件再重命名，避免掉电或写入中途导致原文件损坏）
+	writeMode := os.FileMode(0644)
+	if existingInfo, statErr := os.Stat(cleanPath); statErr == nil {
+		writeMode = existingInfo.Mode().Perm()
+	}
 	tmpFile, err := os.CreateTemp(parentDir, ".toolbox-save-*.tmp")
 	if err != nil {
 		// 降级为直接写入
-		if err := os.WriteFile(cleanPath, data, 0666); err != nil {
+		if err := os.WriteFile(cleanPath, data, writeMode); err != nil {
 			return nil, fmt.Errorf("写入文件失败: %w", err)
 		}
 	} else {
@@ -138,11 +142,12 @@ func (t *Tool) saveFile(filePath, content, encoding, lineEnding string, create b
 			return nil, fmt.Errorf("写入临时文件失败: %w", err)
 		}
 		_ = tmpFile.Close()
+		_ = os.Chmod(tmpPath, writeMode)
 
 		if err := os.Rename(tmpPath, cleanPath); err != nil {
-			// Windows 上如果目标文件已存在，直接 Rename 可能拒绝访问，先尝试覆盖写
+			// Windows 上如果目标文件已存在或跨权限，尝试覆盖写
 			_ = os.Remove(tmpPath)
-			if err := os.WriteFile(cleanPath, data, 0666); err != nil {
+			if err := os.WriteFile(cleanPath, data, writeMode); err != nil {
 				return nil, fmt.Errorf("覆盖保存文件失败: %w", err)
 			}
 		}

@@ -1,5 +1,5 @@
 // 文本差异比对 (Text Diff) 响应式状态管理与防抖对比调度 Composable
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import {
@@ -152,6 +152,14 @@ export function useTextDiff() {
 
   onMounted(() => {
     loadSample()
+  })
+
+  onUnmounted(() => {
+    if (debounceTimer) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+    }
+    reqSeq++
   })
 
   const diffSummaryText = computed(() => {

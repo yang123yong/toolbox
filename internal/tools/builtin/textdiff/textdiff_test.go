@@ -130,3 +130,15 @@ func TestTextDiffLargeCommonPrefixSuffix(t *testing.T) {
 		t.Fatalf("unexpected stats: %+v", diffRes.Stats)
 	}
 }
+
+func TestTextDiffInvalidActionAndCancel(t *testing.T) {
+	tool := New()
+	if _, err := tool.Run(context.Background(), `{"action":"bad","original":"a","modified":"b"}`); err == nil {
+		t.Fatal("expected error for invalid action")
+	}
+	cancelCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := tool.Run(cancelCtx, `{"action":"diff","original":"a","modified":"b"}`); err == nil {
+		t.Fatal("expected error when context is canceled")
+	}
+}

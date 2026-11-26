@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"toolbox/internal/tools"
@@ -90,6 +91,9 @@ func (t *Tool) Info() tools.Info {
 
 // Run 按 action 分发到具体操作。
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
+	if strings.TrimSpace(payload) == "" {
+		return nil, fmt.Errorf("参数解析失败: 请求参数不能为空")
+	}
 	var p Payload
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		return nil, fmt.Errorf("参数解析失败: %w", err)

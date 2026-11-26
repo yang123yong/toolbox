@@ -79,17 +79,28 @@ func (t *Tool) Info() tools.Info {
 }
 
 func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
+	if strings.TrimSpace(payload) == "" {
+		return nil, fmt.Errorf("参数不能为空")
+	}
 	var p Payload
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		return nil, fmt.Errorf("参数解析失败: %w", err)
 	}
+	if p.Action != "" && p.Action != ActionDiff {
+		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
+	}
 
-	return t.computeDiff(p.Original, p.Modified, p.IgnoreWhitespace, p.IgnoreCase)
+	return t.computeDiff(ctx, p.Original, p.Modified, p.IgnoreWhitespace, p.IgnoreCase)
 }
 
 const maxDPMatrixCells = 4_000_000
 
-func (t *Tool) computeDiff(original, modified string, ignoreWs, ignoreCase bool) (DiffResult, error) {
+func (t *Tool) computeDiff(ctx context.Context, original, modified string, ignoreWs, ignoreCase bool) (DiffResult, error) {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return DiffResult{}, err
+		}
+	}
 	linesA := splitLines(original)
 	linesB := splitLines(modified)
 

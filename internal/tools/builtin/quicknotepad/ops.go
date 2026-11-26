@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"toolbox/internal/userstore"
@@ -83,7 +84,7 @@ func (t *Tool) importFile(parentID string, name string, content string) (Storage
 	return t.scanAndBuildTree(filepath.ToSlash(targetRel))
 }
 
-// openStorageFolder 在 Windows 文件资源管理器中定位并打开存储文件或目录。
+// openStorageFolder 在系统文件管理器中定位并打开存储文件或目录。
 func (t *Tool) openStorageFolder(nodeID string) (any, error) {
 	absBase, err := userstore.Resolve(t.baseDir, "", true)
 	if err != nil { return nil, err }
@@ -98,10 +99,25 @@ func (t *Tool) openStorageFolder(nodeID string) (any, error) {
 	}
 
 	var cmd *exec.Cmd
-	if targetPath != absBase {
-		cmd = exec.Command("explorer", "/select,", targetPath)
-	} else {
-		cmd = exec.Command("explorer", targetPath)
+	switch runtime.GOOS {
+	case "windows":
+		if targetPath != absBase {
+			cmd = exec.Command("explorer.exe", "/select,", targetPath)
+		} else {
+			cmd = exec.Command("explorer.exe", targetPath)
+		}
+	case "darwin":
+		if targetPath != absBase {
+			cmd = exec.Command("open", "-R", targetPath)
+		} else {
+			cmd = exec.Command("open", targetPath)
+		}
+	default:
+		openDir := targetPath
+		if info, statErr := os.Stat(targetPath); statErr == nil && !info.IsDir() {
+			openDir = filepath.Dir(targetPath)
+		}
+		cmd = exec.Command("xdg-open", openDir)
 	}
 
 	if err := cmd.Start(); err != nil {
