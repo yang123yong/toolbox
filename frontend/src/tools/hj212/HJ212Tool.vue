@@ -1,6 +1,6 @@
 <!-- HJ212Tool.vue: 环保 HJ212-2017 协议工具主入口组件，整合报文解析、组包、CRC计算与批量对照面板 -->
 <script setup>
-import { onUnmounted, ref, watch } from 'vue'
+import { nextTick, onUnmounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import Hj212ParsePanel from './components/Hj212ParsePanel.vue'
 import Hj212BuildPanel from './components/Hj212BuildPanel.vue'
@@ -12,6 +12,7 @@ import { useHj212CRC } from './composables/useHj212CRC.js'
 import { useHj212Compare } from './composables/useHj212Compare.js'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { loadHj212Prefs, saveHj212Prefs } from './utils/hj212Prefs.js'
 import './styles/hj212.css'
 
 defineProps({
@@ -30,7 +31,7 @@ const TABS = [
   { key: 'compare', label: '批量对照' },
 ]
 
-const currentTab = ref('parse')
+const currentTab = ref(loadHj212Prefs().activeTab)
 const loading = ref(false)
 const error = ref('')
 const copiedKey = ref('')
@@ -104,14 +105,14 @@ const {
   clearParamRows,
   addPresetDataTime,
   refreshQN,
+  fillFromFrame,
   doBuild,
 } = useHj212Builder(callTool)
 
-// 每次进入组包标签页时自动按当前系统时间生成 QN
+// 切换 Tab 时清除上一页面的瞬时错误并持久化页签（不再强行覆盖用户手填的 QN）
 watch(currentTab, (tab) => {
-  if (tab === 'build') {
-    refreshQN()
-  }
+  error.value = ''
+  saveHj212Prefs({ activeTab: tab })
 })
 
 // 3. CRC 计算逻辑
@@ -120,18 +121,44 @@ const {
   crc,
   fillSampleFrame,
   fillTestVector,
+  clearCRC,
   doCRC,
 } = useHj212CRC(callTool)
 
 // 4. 批量对照逻辑
 const {
   compareInput,
+  compareFilter,
   compare,
+  filteredItems,
   SAMPLE_BATCH,
   fillSampleBatch,
   clearCompare,
   doCompare,
 } = useHj212Compare(callTool)
+
+function handleSendFrameToBuild(targetFrame) {
+  fillFromFrame(targetFrame)
+  currentTab.value = 'build'
+}
+
+async function handleSendToCRC(rawText) {
+  if (!rawText) return
+  crcInput.value = rawText
+  currentTab.value = 'crc'
+  await nextTick()
+  doCRC()
+}
+
+async function handleInspectCompareItem(item) {
+  if (!item?.raw) return
+  parseEncoding.value = item.inputEncoding === 'hex' ? 'hex' : 'ascii'
+  await nextTick()
+  parseInput.value = item.raw
+  currentTab.value = 'parse'
+  await nextTick()
+  doParse()
+}
 </script>
 
 <template>
@@ -175,6 +202,8 @@ const {
         @fill-sample="fillParseSample"
         @reset="resetParse"
         @copy="handleCopy"
+        @send-to-build="handleSendFrameToBuild"
+        @send-to-crc="handleSendToCRC"
       />
 
       <!-- 2. 报文组包 -->
@@ -205,21 +234,27 @@ const {
         v-model:crc-input="crcInput"
         :crc="crc"
         :loading="loading"
+        :copied-key="copiedKey"
         @crc="doCRC"
         @fill-sample="fillSampleFrame"
         @fill-test-vector="fillTestVector"
+        @clear="clearCRC"
+        @copy="handleCopy"
       />
 
       <!-- 4. 批量对照 -->
       <Hj212ComparePanel
         v-if="currentTab === 'compare'"
         v-model:compare-input="compareInput"
+        v-model:compare-filter="compareFilter"
         :compare="compare"
+        :filtered-items="filteredItems"
         :loading="loading"
         :sample-batch="SAMPLE_BATCH"
         @compare="doCompare"
         @fill-sample="fillSampleBatch"
         @clear="clearCompare"
+        @inspect-item="handleInspectCompareItem"
       />
     </div>
   </ToolLayout>

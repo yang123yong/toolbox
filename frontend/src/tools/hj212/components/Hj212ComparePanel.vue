@@ -5,9 +5,17 @@ defineProps({
     type: String,
     default: '',
   },
+  compareFilter: {
+    type: String,
+    default: 'all',
+  },
   compare: {
     type: Object,
     default: null,
+  },
+  filteredItems: {
+    type: Array,
+    default: () => [],
   },
   loading: {
     type: Boolean,
@@ -21,9 +29,11 @@ defineProps({
 
 const emit = defineEmits([
   'update:compareInput',
+  'update:compareFilter',
   'compare',
   'fillSample',
   'clear',
+  'inspectItem',
 ])
 </script>
 
@@ -36,7 +46,7 @@ const emit = defineEmits([
     </div>
 
     <label class="tool-field compact">
-      <span>报文列表（每行一条完整通讯包，空行自动忽略）</span>
+      <span>报文列表（每行一条完整通讯包，支持 ASCII 与十六进制混排，空行自动忽略）</span>
       <textarea
         :value="compareInput"
         spellcheck="false"
@@ -46,16 +56,45 @@ const emit = defineEmits([
     </label>
 
     <template v-if="compare">
-      <p class="tip" :class="compare.failed ? 'tip-warn' : 'tip-ok'">
-        共 {{ compare.total }} 条：通过 {{ compare.passed }} 条，失败 {{ compare.failed }} 条
-      </p>
+      <div class="compare-summary-bar">
+        <p class="tip" :class="compare.failed ? 'tip-warn' : 'tip-ok'">
+          共 {{ compare.total }} 条：通过 {{ compare.passed }} 条，失败 {{ compare.failed }} 条
+        </p>
+        <div class="compare-filter-pills">
+          <button
+            type="button"
+            class="ghost small"
+            :class="{ active: compareFilter === 'all' }"
+            @click="emit('update:compareFilter', 'all')"
+          >
+            全部 ({{ compare.total }})
+          </button>
+          <button
+            type="button"
+            class="ghost small"
+            :class="{ active: compareFilter === 'passed' }"
+            @click="emit('update:compareFilter', 'passed')"
+          >
+            通过 ({{ compare.passed }})
+          </button>
+          <button
+            type="button"
+            class="ghost small"
+            :class="{ active: compareFilter === 'failed' }"
+            @click="emit('update:compareFilter', 'failed')"
+          >
+            失败 ({{ compare.failed }})
+          </button>
+        </div>
+      </div>
 
       <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th style="width: 48px;">行</th>
-              <th style="width: 76px;">结果</th>
+              <th style="width: 46px;">行</th>
+              <th style="width: 70px;">结果</th>
+              <th style="width: 64px;">形态</th>
               <th>QN</th>
               <th>ST</th>
               <th>CN</th>
@@ -63,17 +102,19 @@ const emit = defineEmits([
               <th>Flag</th>
               <th style="width: 150px;">长度字段（写法）/ 实际</th>
               <th style="width: 110px;">CRC / 计算值</th>
-              <th style="width: 26%;">错误原因</th>
+              <th style="width: 24%;">错误原因</th>
+              <th style="width: 82px;">操作</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in compare.items" :key="item.line">
+            <tr v-for="item in filteredItems" :key="item.line">
               <td>{{ item.line }}</td>
               <td>
                 <span class="badge" :class="item.valid ? 'badge-ok' : 'badge-error'">
                   {{ item.valid ? '通过' : '失败' }}
                 </span>
               </td>
+              <td class="mono">{{ item.inputEncoding === 'hex' ? 'HEX' : 'ASCII' }}</td>
               <td class="mono">{{ item.qn || '—' }}</td>
               <td class="mono">{{ item.st || '—' }}</td>
               <td class="mono">{{ item.cn || '—' }}</td>
@@ -93,6 +134,11 @@ const emit = defineEmits([
               <td class="reason">
                 {{ item.reason || '—' }}
                 <span v-for="(warn, i) in item.warnings" :key="'cw' + i" class="warn-inline">{{ warn }}</span>
+              </td>
+              <td>
+                <button class="ghost small" type="button" @click="emit('inspectItem', item)">
+                  送入解析
+                </button>
               </td>
             </tr>
           </tbody>

@@ -13,6 +13,10 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  copiedKey: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits([
@@ -20,6 +24,8 @@ const emit = defineEmits([
   'crc',
   'fillSample',
   'fillTestVector',
+  'clear',
+  'copy',
 ])
 </script>
 
@@ -29,6 +35,15 @@ const emit = defineEmits([
       <button :disabled="loading" type="button" @click="emit('crc')">计算 CRC16</button>
       <button class="ghost" type="button" @click="emit('fillSample')">填入示例报文</button>
       <button class="ghost" type="button" @click="emit('fillTestVector')">填入校验向量</button>
+      <button class="ghost" type="button" @click="emit('clear')">清空</button>
+      <button
+        v-if="crc"
+        class="ghost"
+        type="button"
+        @click="emit('copy', crc.crcField, 'crcField')"
+      >
+        {{ copiedKey === 'crcField' ? '已复制 CRC' : `复制 CRC (${crc.crcField})` }}
+      </button>
     </div>
 
     <label class="tool-field compact">

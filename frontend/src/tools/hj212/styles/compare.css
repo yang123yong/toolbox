@@ -10,3 +10,27 @@
   font-family: Consolas, "Cascadia Mono", monospace;
   font-size: 12.5px;
 }
+
+.hj212-container .compare-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hj212-container .compare-summary-bar .tip {
+  margin: 0;
+}
+
+.hj212-container .compare-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hj212-container .compare-filter-pills button.active {
+  background: var(--accent);
+  color: var(--btn-text, #ffffff);
+  border-color: var(--accent);
+}

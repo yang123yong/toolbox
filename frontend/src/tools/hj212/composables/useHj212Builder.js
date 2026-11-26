@@ -1,6 +1,7 @@
 // useHj212Builder.js: HJ212 环保国标协议报文组包状态与逻辑管理
-import { computed, reactive, ref } from 'vue'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { toHex } from './useHj212Parser.js'
+import { loadHj212Prefs, saveHj212Prefs } from '../utils/hj212Prefs.js'
 
 export function generateQN(d = new Date()) {
   const pad = (n, len = 2) => String(n).padStart(len, '0')
@@ -56,25 +57,45 @@ export function serializeParamsToCP(params) {
 }
 
 export function useHj212Builder(callTool) {
+  const initialPrefs = loadHj212Prefs()
   const build = reactive({
-    qn: generateQN(),
-    st: '32',
-    cn: '2011',
-    pw: '123456',
-    mn: '91330100TEST0001',
-    flag: '5',
-    cp: 'DataTime=20260914093000;a21001-Rtd=2.1;a21001-Flag=N',
-    lengthMode: 'dec',
+    ...initialPrefs.build,
+    qn: initialPrefs.build.qn || generateQN(),
   })
 
-  const cpMode = ref('params')
-  const cpParams = ref([
-    { enabled: true, key: 'DataTime', value: '20260914093000', sep: ';' },
-    { enabled: true, key: 'a21001-Rtd', value: '2.1', sep: ';' },
-    { enabled: true, key: 'a21001-Flag', value: 'N', sep: ';' },
-  ])
+  const cpMode = ref(initialPrefs.cpMode)
+  const cpParams = ref(initialPrefs.cpParams)
 
   const built = ref(null)
+
+  let saveTimer = null
+  function persistBuilderPrefs() {
+    saveHj212Prefs({
+      build: { ...build },
+      cpMode: cpMode.value,
+      cpParams: cpParams.value,
+    })
+  }
+
+  function scheduleBuilderSave() {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = null
+      persistBuilderPrefs()
+    }, 250)
+  }
+
+  watch(build, scheduleBuilderSave, { deep: true })
+  watch(cpParams, scheduleBuilderSave, { deep: true })
+  watch(cpMode, persistBuilderPrefs)
+
+  onUnmounted(() => {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+      persistBuilderPrefs()
+    }
+  })
 
   function syncParamsToCP() {
     build.cp = serializeParamsToCP(cpParams.value)
@@ -127,6 +148,23 @@ export function useHj212Builder(callTool) {
     build.qn = generateQN()
   }
 
+  function fillFromFrame(frame) {
+    if (!frame || !Array.isArray(frame.fields)) return
+    const map = Object.fromEntries(frame.fields.map((f) => [f.key, f.value]))
+    if (map.QN !== undefined) build.qn = map.QN
+    if (map.ST !== undefined) build.st = map.ST
+    if (map.CN !== undefined) build.cn = map.CN
+    build.pw = map.PW ?? ''
+    if (map.MN !== undefined) build.mn = map.MN
+    build.flag = map.Flag ?? ''
+    build.lengthMode = frame.lengthMode === 'hex' ? 'hex' : 'dec'
+
+    const cpInner = typeof frame.cpInner === 'string' ? frame.cpInner : ''
+    build.cp = cpInner
+    const parsed = parseCPTextToParams(cpInner)
+    cpParams.value = parsed.length > 0 ? parsed : [{ enabled: true, key: '', value: '', sep: ';' }]
+  }
+
   const builtHexSpaced = computed(() => {
     if (!built.value) return ''
     if (built.value.frameHex) return built.value.frameHex
@@ -161,6 +199,7 @@ export function useHj212Builder(callTool) {
     clearParamRows,
     addPresetDataTime,
     refreshQN,
+    fillFromFrame,
     doBuild,
   }
 }

@@ -1,10 +1,29 @@
 // useHj212CRC.js: HJ212 环保国标协议报文 CRC 计算状态与逻辑管理
-import { ref } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { SAMPLE_FRAME } from './useHj212Parser.js'
+import { loadHj212Prefs, saveHj212Prefs } from '../utils/hj212Prefs.js'
 
 export function useHj212CRC(callTool) {
-  const crcInput = ref('')
+  const initialPrefs = loadHj212Prefs()
+  const crcInput = ref(initialPrefs.crcInput)
   const crc = ref(null)
+
+  let saveTimer = null
+  watch(crcInput, (val) => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = null
+      saveHj212Prefs({ crcInput: val })
+    }, 250)
+  })
+
+  onUnmounted(() => {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+      saveHj212Prefs({ crcInput: crcInput.value })
+    }
+  })
 
   function fillSampleFrame() {
     crcInput.value = SAMPLE_FRAME
@@ -12,6 +31,11 @@ export function useHj212CRC(callTool) {
 
   function fillTestVector() {
     crcInput.value = '123456789'
+  }
+
+  function clearCRC() {
+    crcInput.value = ''
+    crc.value = null
   }
 
   async function doCRC() {
@@ -24,6 +48,7 @@ export function useHj212CRC(callTool) {
     SAMPLE_FRAME,
     fillSampleFrame,
     fillTestVector,
+    clearCRC,
     doCRC,
   }
 }

@@ -83,11 +83,11 @@ const emit = defineEmits([
       </label>
       <label>
         <span>ST 系统编码</span>
-        <input v-model="build.st" spellcheck="false" />
+        <input v-model="build.st" list="hj212-st-list" spellcheck="false" />
       </label>
       <label>
         <span>CN 命令编码</span>
-        <input v-model="build.cn" spellcheck="false" />
+        <input v-model="build.cn" list="hj212-cn-list" spellcheck="false" />
       </label>
       <label>
         <span>PW 访问密码（可空）</span>
@@ -99,8 +99,28 @@ const emit = defineEmits([
       </label>
       <label>
         <span>Flag 标志位（可空）</span>
-        <input v-model="build.flag" spellcheck="false" />
+        <input v-model="build.flag" list="hj212-flag-list" spellcheck="false" />
       </label>
+      <datalist id="hj212-st-list">
+        <option value="21">21 - 地表水质量监测</option>
+        <option value="22">22 - 空气质量监测</option>
+        <option value="31">31 - 大气环境污染源</option>
+        <option value="32">32 - 地表水体环境污染源</option>
+        <option value="91">91 - 系统交互</option>
+      </datalist>
+      <datalist id="hj212-cn-list">
+        <option value="2011">2011 - 取污染物实时数据</option>
+        <option value="2031">2031 - 取污染物日数据</option>
+        <option value="2051">2051 - 取污染物分钟数据</option>
+        <option value="2061">2061 - 取污染物小时数据</option>
+        <option value="1011">1011 - 提取现场机时间</option>
+        <option value="3020">3020 - 抽取样品</option>
+      </datalist>
+      <datalist id="hj212-flag-list">
+        <option value="5">5 - HJ212-2017 / 需要应答</option>
+        <option value="4">4 - HJ212-2017 / 无需应答</option>
+        <option value="7">7 - HJ212-2017 / 分包且应答</option>
+      </datalist>
       <label>
         <span>长度字段写法</span>
         <select v-model="build.lengthMode">

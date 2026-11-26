@@ -32,11 +32,22 @@ func BuildFrame(p Payload) (*BuildResult, error) {
 	cp := strings.TrimSpace(p.CP)
 
 	for _, item := range []struct {
-		key   string
-		value string
-	}{{"QN", qn}, {"ST", st}, {"CN", cn}, {"MN", mn}} {
-		if item.value == "" {
+		key      string
+		value    string
+		required bool
+	}{
+		{"QN", qn, true},
+		{"ST", st, true},
+		{"CN", cn, true},
+		{"PW", pw, false},
+		{"MN", mn, true},
+		{"Flag", flag, false},
+	} {
+		if item.required && item.value == "" {
 			return nil, fmt.Errorf("字段 %s 不能为空", item.key)
+		}
+		if strings.ContainsAny(item.value, ";=\r\n") || strings.Contains(item.value, "&&") {
+			return nil, fmt.Errorf("字段 %s 不能包含分隔符 ;、=、&& 或换行符", item.key)
 		}
 	}
 

@@ -46,6 +46,8 @@ const emit = defineEmits([
   'fillSample',
   'reset',
   'copy',
+  'sendToBuild',
+  'sendToCrc',
 ])
 </script>
 
@@ -74,6 +76,26 @@ const emit = defineEmits([
         {{ item.label }}
       </button>
       <button class="ghost" type="button" @click="emit('reset')">清空</button>
+      <template v-if="frame && (frame.fields?.length || frame.asciiFrame || parseInput)">
+        <button
+          v-if="frame.fields?.length"
+          class="ghost"
+          type="button"
+          title="将拆解字段与 CP 参数回填到报文组包面板"
+          @click="emit('sendToBuild', frame)"
+        >
+          回填至组包
+        </button>
+        <button
+          v-if="frame.asciiFrame || parseInput"
+          class="ghost"
+          type="button"
+          title="送入 CRC 计算页签复核校验码"
+          @click="emit('sendToCrc', frame.asciiFrame || parseInput)"
+        >
+          送入 CRC 校验
+        </button>
+      </template>
     </div>
 
     <label class="tool-field compact">

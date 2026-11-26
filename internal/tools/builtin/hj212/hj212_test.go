@@ -727,3 +727,59 @@ func contains(list []string, sub string) bool {
 	}
 	return false
 }
+
+// TestHJ212Enhancements 验证 0x 十六进制解码、重复/异常段告警、组包注入防护以及混合批量对照。
+func TestHJ212Enhancements(t *testing.T) {
+	// 1. 0x 前缀十六进制输入可自动识别与还原
+	noTail := strings.TrimSuffix(realFrame, FrameTail)
+	rawHex := hex.EncodeToString([]byte(noTail))
+	var prefixedParts []string
+	for i := 0; i < len(rawHex); i += 2 {
+		prefixedParts = append(prefixedParts, "0x"+strings.ToUpper(rawHex[i:i+2]))
+	}
+	prefixedHex := strings.Join(prefixedParts, " ")
+
+	fHex, err := parseFrameEncoded(prefixedHex, EncodingHex, false)
+	if err != nil {
+		t.Fatalf("0x 十六进制解析返回错误: %v", err)
+	}
+	if !fHex.Valid || fHex.ASCIIFrame != noTail {
+		t.Fatalf("0x 十六进制解析未通过: valid=%v errors=%v", fHex.Valid, fHex.Errors)
+	}
+
+	// 2. 段拆解遇到孤立片段与重复键时继续解析后续 CP 并输出告警
+	seg := "QN=20260914093000123001;BADTOKEN;ST=32;ST=22;CN=2011;MN=91330100TEST0001;CP=&&a21001-Rtd=1.5&&"
+	malformed := FrameHeader + "0094" + seg + CRC16Hex([]byte(seg)) + FrameTail
+	fDup, err := ParseFrame(malformed)
+	if err != nil {
+		t.Fatalf("解析异常段报错: %v", err)
+	}
+	if !fDup.Valid {
+		t.Fatalf("期望合法校验通过（仅附带告警）: errors=%v", fDup.Errors)
+	}
+	if fDup.Value("ST") != "22" || len(fDup.CPItems) != 1 || fDup.CPItems[0].Key != "a21001-Rtd" {
+		t.Fatalf("孤立片段或重复字段不应截断后续字段: fields=%+v cp=%+v", fDup.Fields, fDup.CPItems)
+	}
+	if !contains(fDup.Warnings, "BADTOKEN") || !contains(fDup.Warnings, "重复字段 ST") {
+		t.Fatalf("缺少期望的段拆解告警: %v", fDup.Warnings)
+	}
+
+	// 3. BuildFrame 拒绝包含分隔符或换行符的字段注入
+	badBuild := newSample()
+	badBuild.MN = "123;CN=9999"
+	if _, err := BuildFrame(badBuild); err == nil {
+		t.Fatal("包含分号分隔符的 MN 应被拒绝")
+	}
+
+	// 4. CompareFrames 支持 ASCII 与 HEX 行混排对照
+	cmp, err := CompareFrames(noTail + "\n" + prefixedHex + "\n0182F88\n")
+	if err != nil {
+		t.Fatalf("混合批量对照返回错误: %v", err)
+	}
+	if cmp.Total != 3 || cmp.Passed != 2 || cmp.Failed != 1 {
+		t.Fatalf("批量对照统计异常: %+v", cmp)
+	}
+	if cmp.Items[0].InputEncoding != EncodingASCII || cmp.Items[1].InputEncoding != EncodingHex {
+		t.Fatalf("行编码识别异常: item0=%s item1=%s", cmp.Items[0].InputEncoding, cmp.Items[1].InputEncoding)
+	}
+}

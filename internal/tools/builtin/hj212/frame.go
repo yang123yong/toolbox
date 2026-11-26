@@ -210,7 +210,8 @@ func parseFrame(raw string, strictTail bool) (*Frame, error) {
 	}
 
 	// 数据段字段拆解
-	keys, values := splitSegment(segment)
+	keys, values, segWarnings := splitSegment(segment)
+	f.Warnings = append(f.Warnings, segWarnings...)
 	if len(keys) == 0 {
 		f.Errors = append(f.Errors, "数据段为空或格式异常，未解析出任何字段")
 		f.Valid = false
@@ -266,34 +267,75 @@ func parseFrame(raw string, strictTail bool) (*Frame, error) {
 }
 
 // splitSegment 按「键=值」结构拆解数据段。
-// CP 的值可能包含分号（数据区内部的字段分隔符），因此 CP 取值到数据段末尾。
-func splitSegment(segment string) ([]string, map[string]string) {
+// CP 的值可能包含分号（数据区内部的字段分隔符），因此 CP 取值到数据段末尾；
+// 若遇到重复字段或缺少 '=' 的异常残片，会记录告警并继续解析后续字段。
+func splitSegment(segment string) ([]string, map[string]string, []string) {
 	keys := []string{}
 	values := map[string]string{}
+	warnings := []string{}
 
 	rest := segment
 	for rest != "" {
+		semi := strings.Index(rest, ";")
 		eq := strings.Index(rest, "=")
-		if eq <= 0 {
-			break
+		if eq < 0 || (semi >= 0 && semi < eq) {
+			var tok string
+			if semi < 0 {
+				tok = strings.TrimSpace(rest)
+				rest = ""
+			} else {
+				tok = strings.TrimSpace(rest[:semi])
+				rest = rest[semi+1:]
+			}
+			if tok != "" {
+				warnings = append(warnings, fmt.Sprintf("数据段包含无键名分隔片段 %q，已跳过继续解析", tok))
+			}
+			continue
 		}
+
 		key := strings.TrimSpace(rest[:eq])
+		if key == "" {
+			var tok string
+			if semi < 0 {
+				tok = strings.TrimSpace(rest)
+				rest = ""
+			} else {
+				tok = strings.TrimSpace(rest[:semi])
+				rest = rest[semi+1:]
+			}
+			warnings = append(warnings, fmt.Sprintf("数据段包含空键名片段 %q，已跳过继续解析", tok))
+			continue
+		}
+
 		valuePart := rest[eq+1:]
-		keys = append(keys, key)
 		if key == "CP" {
+			if _, exists := values[key]; exists {
+				warnings = append(warnings, "数据段存在重复字段 CP（将使用最后一次出现的值）")
+			} else {
+				keys = append(keys, key)
+			}
 			values[key] = valuePart
 			break
 		}
-		semi := strings.Index(valuePart, ";")
-		if semi < 0 {
-			values[key] = valuePart
-			break
+
+		semiVal := strings.Index(valuePart, ";")
+		var val string
+		if semiVal < 0 {
+			val = valuePart
+			rest = ""
+		} else {
+			val = valuePart[:semiVal]
+			rest = valuePart[semiVal+1:]
 		}
-		values[key] = valuePart[:semi]
-		rest = valuePart[semi+1:]
+		if _, exists := values[key]; exists {
+			warnings = append(warnings, fmt.Sprintf("数据段存在重复字段 %s（将使用最后一次出现的值 %q）", key, val))
+		} else {
+			keys = append(keys, key)
+		}
+		values[key] = val
 	}
 
-	return keys, values
+	return keys, values, warnings
 }
 
 // splitCP 拆解 CP 字段：外层必须是 &&数据区&&；数据区内以分号分组、以逗号分隔同一组内的多个属性。

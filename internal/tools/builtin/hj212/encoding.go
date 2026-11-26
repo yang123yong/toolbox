@@ -69,14 +69,19 @@ func firstNonHexRune(s string) (rune, int, bool) {
 	return 0, 0, false
 }
 
-// stripHexSeparators 去掉十六进制输入中的分隔符与空白。
+// stripHexSeparators 去掉十六进制输入中的分隔符与空白，并兼容每字节 token 前可选的 0x/0X 前缀。
 func stripHexSeparators(s string) string {
-	return strings.Map(func(r rune) rune {
-		if strings.ContainsRune(hexSeparators, r) {
-			return -1
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, tok := range strings.FieldsFunc(s, func(r rune) bool {
+		return strings.ContainsRune(hexSeparators, r)
+	}) {
+		if len(tok) > 2 && tok[0] == '0' && (tok[1] == 'x' || tok[1] == 'X') {
+			tok = tok[2:]
 		}
-		return r
-	}, s)
+		b.WriteString(tok)
+	}
+	return b.String()
 }
 
 // looksLikeHexText 判断输入是否「明显是十六进制字符串而非 ASCII 报文」：

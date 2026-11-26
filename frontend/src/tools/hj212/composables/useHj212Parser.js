@@ -1,5 +1,6 @@
 // useHj212Parser.js: HJ212 环保国标协议报文解析状态与逻辑管理
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { loadHj212Prefs, saveHj212Prefs } from '../utils/hj212Prefs.js'
 
 // 示例报文：数据段 134 字节 → 长度字段 0134（十进制），CRC 6B80
 export const SAMPLE_FRAME = '##0134QN=20260914093000123001;ST=32;CN=2011;PW=123456;MN=91330100TEST0001;Flag=5;CP=&&DataTime=20260914093000;a21001-Rtd=2.1,a21001-Flag=N&&6B80'
@@ -45,9 +46,34 @@ export function lengthDesc(frame) {
 }
 
 export function useHj212Parser(callTool) {
-  const parseInput = ref('')
-  const parseEncoding = ref('ascii')
+  const initialPrefs = loadHj212Prefs()
+  const parseInput = ref(initialPrefs.parseInput)
+  const parseEncoding = ref(initialPrefs.parseEncoding)
   const frame = ref(null)
+
+  let saveTimer = null
+  function persistParseDraft() {
+    saveHj212Prefs({
+      parseInput: parseInput.value,
+      parseEncoding: parseEncoding.value,
+    })
+  }
+
+  watch(parseInput, () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = null
+      persistParseDraft()
+    }, 250)
+  })
+
+  onUnmounted(() => {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+      persistParseDraft()
+    }
+  })
 
   function fillParseSample(sampleFrame) {
     parseInput.value = parseEncoding.value === 'hex' ? toHex(sampleFrame) : sampleFrame
@@ -65,6 +91,7 @@ export function useHj212Parser(callTool) {
     if (matched) {
       parseInput.value = encoding === 'hex' ? toHex(matched.frame) : matched.frame
     }
+    saveHj212Prefs({ parseEncoding: encoding })
   })
 
   const formBlock = computed(() => {
