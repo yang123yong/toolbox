@@ -1,4 +1,5 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { loadHttpClientPrefs, saveHttpClientPrefs } from '../utils/httpClientPrefs.js'
 
 export function useApiTree({
   activeProject,
@@ -10,8 +11,12 @@ export function useApiTree({
   cleanTrailingRows,
 }) {
   const activeApiId = ref('')
-  const sidebarTab = ref('tree') // 'tree' | 'history'
+  const sidebarTab = ref(loadHttpClientPrefs().sidebarTab) // 'tree' | 'history'
   const treeSearchKey = ref('')
+
+  watch(sidebarTab, (tab) => {
+    saveHttpClientPrefs({ sidebarTab: tab })
+  })
 
   // 节点重命名模态框
   const showRenameModal = ref(false)

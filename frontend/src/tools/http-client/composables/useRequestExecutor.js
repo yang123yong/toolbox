@@ -1,4 +1,6 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { loadHttpClientPrefs, saveHttpClientPrefs } from '../utils/httpClientPrefs.js'
+import { base64ToUint8Array, guessDownloadFilename } from '../utils/httpHelpers.js'
 
 export function useRequestExecutor({
   currentReq,
@@ -12,11 +14,16 @@ export function useRequestExecutor({
   copy,
   ensureTrailingEmptyRows,
 }) {
+  const prefs = loadHttpClientPrefs()
   const responseResult = ref(null)
-  const responseTab = ref('body') // 'body' | 'headers' | 'cookies' | 'timeline'
-  const responseBodyView = ref('pretty') // 'pretty' | 'raw' | 'preview'
+  const responseTab = ref(prefs.responseTab) // 'body' | 'headers' | 'cookies' | 'timeline'
+  const responseBodyView = ref(prefs.responseBodyView) // 'pretty' | 'raw' | 'preview'
   const copySuccessMsg = ref('')
   let activeRequestId = ''
+
+  watch([responseTab, responseBodyView], ([tab, view]) => {
+    saveHttpClientPrefs({ responseTab: tab, responseBodyView: view })
+  })
 
   // 当前项目的请求历史记录 (按项目严格隔离)
   const currentProjectHistory = computed(() => {
@@ -92,8 +99,24 @@ export function useRequestExecutor({
       return
     }
     activeRequestId = ''
-    if (res) {
-      responseResult.value = res
+    if (!res) {
+      const errMsg = runner.error || '请求发送失败，请检查网络或配置'
+      responseResult.value = {
+        success: false,
+        errorMessage: errMsg,
+        statusCode: 0,
+        statusText: 'Error',
+        timing: { totalDurationMs: runner.elapsed || 0 },
+        resolvedUrl: targetUrl,
+      }
+      showToast(errMsg, 'error')
+      return
+    }
+
+    if (res.bodyTruncated) {
+      showToast('响应体超过 20MB 限制，已自动截断预览', 'info')
+    }
+    responseResult.value = res
 
       const snap = JSON.parse(JSON.stringify(currentReq))
       if (snap.rawBody && snap.rawBody.length > 32768) {
@@ -126,9 +149,8 @@ export function useRequestExecutor({
           Promise.resolve(
             api.AppendToolHistory('http_history:' + activeProject.value.id, historyItem.id, JSON.stringify(historyItem), 200),
           ).catch(() => {})
-        } else {
-          saveToStorage()
-        }
+      } else {
+        saveToStorage()
       }
     }
   }
@@ -198,16 +220,24 @@ export function useRequestExecutor({
   }
 
   function downloadResponseBody() {
-    if (!responseResult.value?.bodyText) return
-    const blob = new Blob([responseResult.value.bodyText], {
-      type: responseResult.value.contentType || 'text/plain',
-    })
+    if (!responseResult.value) return
+    const { bodyBase64, bodyText, contentType } = responseResult.value
+    if (!bodyBase64 && !bodyText) return
+
+    let blob
+    if (bodyBase64) {
+      const bytes = base64ToUint8Array(bodyBase64)
+      blob = new Blob([bytes], { type: contentType || 'application/octet-stream' })
+    } else {
+      blob = new Blob([bodyText], { type: contentType || 'text/plain;charset=utf-8' })
+    }
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `response_${Date.now()}.txt`
+    a.download = guessDownloadFilename(contentType, 'response')
     a.click()
     URL.revokeObjectURL(url)
+    showToast('响应内容已导出下载', 'success')
   }
 
   function formatBytes(bytes) {

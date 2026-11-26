@@ -281,6 +281,7 @@ function handleBack() {
 <template>
   <ToolLayout
     :tool="tool"
+    :elapsed="runner.elapsed"
     :status="runner.statusText"
     :status-level="runner.status"
     @back="handleBack"

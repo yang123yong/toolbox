@@ -13,6 +13,7 @@ import (
 	"net/http/httptrace"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -30,10 +31,14 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 	}
 
 	parsedURL, err := url.Parse(targetURL)
-	if err != nil {
+	if err != nil || parsedURL.Host == "" || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
+		detail := "无效的 URL 地址"
+		if err != nil {
+			detail = err.Error()
+		}
 		return &ResponseResult{
 			Success:      false,
-			ErrorMessage: fmt.Sprintf("无法解析 URL: %v", err),
+			ErrorMessage: fmt.Sprintf("无法解析 URL: %s", detail),
 		}, nil
 	}
 
@@ -135,7 +140,11 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 	// 配置 Transport 与超时
 	timeout := 30 * time.Second
 	if p.TimeoutMs > 0 {
-		timeout = time.Duration(p.TimeoutMs) * time.Millisecond
+		timeoutMs := p.TimeoutMs
+		if timeoutMs > 600000 {
+			timeoutMs = 600000
+		}
+		timeout = time.Duration(timeoutMs) * time.Millisecond
 	}
 
 	tr := &http.Transport{
@@ -156,58 +165,74 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 		}
 	}
 
-	// httptrace 毫秒计时统计
-	var dnsStart, dnsDone time.Time
-	var connStart, connDone time.Time
-	var tlsStart, tlsDone time.Time
-	var ttfbStart, ttfbDone time.Time
-
+	// httptrace 毫秒计时统计（加锁避免重定向或并发连接下的时序竞争）
+	var timingMu sync.Mutex
+	var dnsStart, connStart, tlsStart, ttfbStart time.Time
 	timing := ResponseTiming{}
 
 	trace := &httptrace.ClientTrace{
 		DNSStart: func(httptrace.DNSStartInfo) {
+			timingMu.Lock()
 			dnsStart = time.Now()
+			timingMu.Unlock()
 		},
 		DNSDone: func(httptrace.DNSDoneInfo) {
-			dnsDone = time.Now()
+			now := time.Now()
+			timingMu.Lock()
 			if !dnsStart.IsZero() {
-				timing.DNSLookupMs = dnsDone.Sub(dnsStart).Milliseconds()
+				timing.DNSLookupMs = now.Sub(dnsStart).Milliseconds()
 			}
+			timingMu.Unlock()
 		},
 		ConnectStart: func(network, addr string) {
+			timingMu.Lock()
 			connStart = time.Now()
+			timingMu.Unlock()
 		},
 		ConnectDone: func(network, addr string, err error) {
-			connDone = time.Now()
+			now := time.Now()
+			timingMu.Lock()
 			if !connStart.IsZero() {
-				timing.TCPConnectMs = connDone.Sub(connStart).Milliseconds()
+				timing.TCPConnectMs = now.Sub(connStart).Milliseconds()
 			}
+			timingMu.Unlock()
 		},
 		TLSHandshakeStart: func() {
+			timingMu.Lock()
 			tlsStart = time.Now()
+			timingMu.Unlock()
 		},
 		TLSHandshakeDone: func(state tls.ConnectionState, err error) {
-			tlsDone = time.Now()
+			now := time.Now()
+			timingMu.Lock()
 			if !tlsStart.IsZero() {
-				timing.TLSHandshakeMs = tlsDone.Sub(tlsStart).Milliseconds()
+				timing.TLSHandshakeMs = now.Sub(tlsStart).Milliseconds()
 			}
+			timingMu.Unlock()
 		},
 		GotFirstResponseByte: func() {
-			ttfbDone = time.Now()
+			now := time.Now()
+			timingMu.Lock()
 			if !ttfbStart.IsZero() {
-				timing.TTFBMs = ttfbDone.Sub(ttfbStart).Milliseconds()
+				timing.TTFBMs = now.Sub(ttfbStart).Milliseconds()
 			}
+			timingMu.Unlock()
 		},
 	}
 
 	req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
 
 	startOverall := time.Now()
-	ttfbStart = time.Now()
+	timingMu.Lock()
+	ttfbStart = startOverall
+	timingMu.Unlock()
 
 	resp, err := client.Do(req)
 	if err != nil {
-		timing.TotalDurationMs = time.Since(startOverall).Milliseconds()
+		timingMu.Lock()
+		finalTiming := timing
+		timingMu.Unlock()
+		finalTiming.TotalDurationMs = time.Since(startOverall).Milliseconds()
 		errMsg := fmt.Sprintf("请求失败: %v", err)
 		if ctx.Err() == context.Canceled || errors.Is(err, context.Canceled) {
 			errMsg = "请求已被用户取消"
@@ -215,16 +240,16 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 		return &ResponseResult{
 			Success:      false,
 			ErrorMessage: errMsg,
-			Timing:       timing,
+			Timing:       finalTiming,
 			ResolvedURL:  finalURL,
 		}, nil
 	}
 	defer resp.Body.Close()
 
 	readStart := time.Now()
-	// 读取响应体 (限流 20MB 以内以保护客户端内存)
+	// 读取响应体 (限流 20MB 以内以保护客户端内存，并感知截断状态)
 	const maxBodySize = 20 * 1024 * 1024
-	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxBodySize))
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxBodySize+1))
 	if err != nil {
 		errMsg := fmt.Sprintf("读取响应内容失败: %v", err)
 		if ctx.Err() == context.Canceled || errors.Is(err, context.Canceled) {
@@ -236,8 +261,17 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 			ResolvedURL:  finalURL,
 		}, nil
 	}
-	timing.ContentReadMs = time.Since(readStart).Milliseconds()
-	timing.TotalDurationMs = time.Since(startOverall).Milliseconds()
+	bodyTruncated := false
+	if len(bodyBytes) > maxBodySize {
+		bodyBytes = bodyBytes[:maxBodySize]
+		bodyTruncated = true
+	}
+
+	timingMu.Lock()
+	finalTiming := timing
+	timingMu.Unlock()
+	finalTiming.ContentReadMs = time.Since(readStart).Milliseconds()
+	finalTiming.TotalDurationMs = time.Since(startOverall).Milliseconds()
 
 	// 提取 Cookies
 	var cookies []ResponseCookie
@@ -268,18 +302,19 @@ func executeHTTPRequest(ctx context.Context, p RequestPayload) (*ResponseResult,
 	}
 
 	return &ResponseResult{
-		Success:     true,
-		StatusCode:  resp.StatusCode,
-		StatusText:  resp.Status,
-		Proto:       resp.Proto,
-		Headers:     resp.Header,
-		Cookies:     cookies,
-		BodyText:    bodyText,
-		BodyBase64:  bodyB64,
-		BodyBytes:   int64(len(bodyBytes)),
-		ContentType: cType,
-		Timing:      timing,
-		ResolvedURL: finalURL,
+		Success:       true,
+		StatusCode:    resp.StatusCode,
+		StatusText:    resp.Status,
+		Proto:         resp.Proto,
+		Headers:       resp.Header,
+		Cookies:       cookies,
+		BodyText:      bodyText,
+		BodyBase64:    bodyB64,
+		BodyBytes:     int64(len(bodyBytes)),
+		BodyTruncated: bodyTruncated,
+		ContentType:   cType,
+		Timing:        finalTiming,
+		ResolvedURL:   finalURL,
 	}, nil
 }
 

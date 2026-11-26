@@ -63,10 +63,11 @@ type ResponseResult struct {
 	Proto        string              `json:"proto"`
 	Headers      map[string][]string `json:"headers"`
 	Cookies      []ResponseCookie    `json:"cookies"`
-	BodyText     string              `json:"bodyText"`
-	BodyBase64   string              `json:"bodyBase64,omitempty"`
-	BodyBytes    int64               `json:"bodyBytes"`
-	ContentType  string              `json:"contentType"`
+	BodyText      string              `json:"bodyText"`
+	BodyBase64    string              `json:"bodyBase64,omitempty"`
+	BodyBytes     int64               `json:"bodyBytes"`
+	BodyTruncated bool                `json:"bodyTruncated,omitempty"`
+	ContentType   string              `json:"contentType"`
 	Timing       ResponseTiming      `json:"timing"`
 	ResolvedURL  string              `json:"resolvedUrl"`
 }

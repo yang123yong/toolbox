@@ -1,6 +1,9 @@
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { loadHttpClientPrefs, saveHttpClientPrefs } from '../utils/httpClientPrefs.js'
 
 export function useRequestEditor({ activeEnv, applyVariables }) {
+  const prefs = loadHttpClientPrefs()
+
   const currentReq = reactive({
     id: '',
     name: '未命名接口',
@@ -24,36 +27,46 @@ export function useRequestEditor({ activeEnv, applyVariables }) {
     insecureSkipVerify: false,
   })
 
-  const activeReqTab = ref('params') // params | body | headers | auth | settings
+  const activeReqTab = ref(prefs.activeReqTab) // params | body | headers | auth | settings
   const formatErrorMsg = ref('')
 
-  // 拼接实际发送目标的完整 URL (智能拼接 Base URL 与 Query 参数)
-  const resolvedFullURL = computed(() => {
+  watch(activeReqTab, (tab) => {
+    saveHttpClientPrefs({ activeReqTab: tab })
+  })
+
+  function buildBaseTargetUrl(envVars) {
     let u = (currentReq.url || '').trim()
     if (!u) return ''
 
-    let base = ''
+    const base = activeEnv.value?.baseUrl ? activeEnv.value.baseUrl.replace(/\/+$/, '') : ''
     if (/^https?:\/\//i.test(u)) {
       // 绝对路径保留
     } else if (u.includes('{{baseUrl}}')) {
-      base = activeEnv.value?.baseUrl ? activeEnv.value.baseUrl.replace(/\/+$/, '') : ''
-      u = u.replace(/\{\{baseUrl\}\}/g, base)
-    } else {
-      base = activeEnv.value?.baseUrl ? activeEnv.value.baseUrl.replace(/\/+$/, '') : ''
-      if (base) {
-        if (!u.startsWith('/')) {
-          u = '/' + u
-        }
-        u = base + u
+      u = u.replace(/\{\{\s*baseUrl\s*\}\}/g, base)
+    } else if (base) {
+      if (!u.startsWith('/')) {
+        u = '/' + u
       }
+      u = base + u
     }
+
+    return applyVariables(u, envVars)
+  }
+
+  // 拼接实际发送目标的完整 URL (智能拼接 Base URL 与 Query 参数，仅供预览)
+  const resolvedFullURL = computed(() => {
+    const envVars = activeEnv.value?.variables
+      ? cleanTrailingRows(activeEnv.value.variables).filter(v => v.enabled)
+      : []
+    let u = buildBaseTargetUrl(envVars)
+    if (!u) return ''
 
     // 拼接生效的 Query 参数到完整地址中展示
     const activeParams = cleanTrailingRows(currentReq.queryParams).filter(q => q.enabled)
     if (activeParams.length > 0) {
       const qStr = activeParams
         .filter(q => q.key && q.key.trim() !== '')
-        .map(q => `${encodeURIComponent(q.key.trim())}=${encodeURIComponent(q.value || '')}`)
+        .map(q => `${encodeURIComponent(applyVariables(q.key.trim(), envVars))}=${encodeURIComponent(applyVariables(q.value || '', envVars))}`)
         .join('&')
       if (qStr) {
         u += (u.includes('?') ? '&' : '?') + qStr
@@ -125,14 +138,13 @@ export function useRequestEditor({ activeEnv, applyVariables }) {
     }
   }
 
-  // 构建当前生效的完整请求数据（合并环境全局参数、全局Header与环境变量替换）
+  // 构建当前生效的完整请求数据（合并环境全局参数、全局Header与环境变量替换；URL 不再预拼 QueryParams，由后端统一追加避免重复）
   function buildEffectiveRequestData() {
     const env = activeEnv.value
     const envVars = env?.variables ? cleanTrailingRows(env.variables).filter(v => v.enabled) : []
 
-    // 1. 目标 URL
-    let targetUrl = resolvedFullURL.value || currentReq.url || ''
-    targetUrl = applyVariables(targetUrl, envVars)
+    // 1. 目标 URL（仅展开 Base URL 与环境变量，不重复叠加 queryParams）
+    const targetUrl = buildBaseTargetUrl(envVars)
 
     // 2. Query 参数合并 (接口参数优先于全局参数)
     const globalParams = env?.params ? cleanTrailingRows(env.params).filter(p => p.enabled) : []
@@ -142,18 +154,21 @@ export function useRequestEditor({ activeEnv, applyVariables }) {
     const seenParamKeys = new Set()
 
     for (const q of reqQueryParams) {
+      const key = applyVariables(q.key, envVars).trim()
+      if (!key) continue
       mergedQueryParams.push({
-        key: applyVariables(q.key, envVars),
+        key,
         value: applyVariables(q.value, envVars),
         enabled: true,
         desc: q.desc || '',
       })
-      seenParamKeys.add(q.key.trim())
+      seenParamKeys.add(key)
     }
     for (const gq of globalParams) {
-      if (!seenParamKeys.has(gq.key.trim())) {
+      const key = applyVariables(gq.key, envVars).trim()
+      if (key && !seenParamKeys.has(key)) {
         mergedQueryParams.push({
-          key: applyVariables(gq.key, envVars),
+          key,
           value: applyVariables(gq.value, envVars),
           enabled: true,
           desc: gq.desc || '全局参数',

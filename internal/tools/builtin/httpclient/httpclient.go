@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 	"toolbox/internal/tools"
@@ -41,6 +42,9 @@ func (t *HTTPClientTool) Info() tools.Info {
 }
 
 func (t *HTTPClientTool) Run(ctx context.Context, payloadStr string) (any, error) {
+	if strings.TrimSpace(payloadStr) == "" {
+		return nil, fmt.Errorf("请求参数不能为空")
+	}
 	var payload RequestPayload
 	if err := json.Unmarshal([]byte(payloadStr), &payload); err != nil {
 		return nil, fmt.Errorf("解析请求参数失败: %w", err)

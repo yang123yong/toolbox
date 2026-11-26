@@ -160,7 +160,10 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
         }
       })
       try {
-        writeStorage('http-client', STORAGE_PROJECTS_KEY, JSON.stringify(projects.value))
+        const fallbackProjects = httpHistoryApi()
+          ? projects.value.map(p => ({ ...p, history: [] }))
+          : projects.value
+        writeStorage('http-client', STORAGE_PROJECTS_KEY, JSON.stringify(fallbackProjects), { allowSQLiteOnlyOnQuota: true })
       } catch (e2) {
         console.error('释放后依然超限:', e2)
       }

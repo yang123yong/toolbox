@@ -171,3 +171,57 @@ func TestHTTPClientTool_Cancel(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestHTTPClientTool_ValidationAndQueryHandling(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		vals := r.URL.Query()["tag"]
+		if len(vals) != 1 || vals[0] != "v1" {
+			t.Errorf("expected tag=[v1] once, got %v", vals)
+		}
+		if r.URL.Query().Get("api_key") != "secret" {
+			t.Errorf("expected api_key=secret, got %s", r.URL.Query().Get("api_key"))
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer ts.Close()
+
+	tool := New()
+	ctx := context.Background()
+
+	// 空 payload 报错
+	if _, err := tool.Run(ctx, "   "); err == nil {
+		t.Error("expected error for empty payload")
+	}
+
+	// 非法空 host URL 返回友好失败结果
+	badBytes, _ := json.Marshal(RequestPayload{Method: "GET", URL: "http://"})
+	resAny, err := tool.Run(ctx, string(badBytes))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res := resAny.(*ResponseResult); res.Success {
+		t.Error("expected invalid URL http:// to fail")
+	}
+
+	// Query 与 API Key Query 拼接验证
+	okPayload := RequestPayload{
+		Method: "GET",
+		URL:    ts.URL + "?existing=1",
+		QueryParams: []KeyValuePair{
+			{Key: "tag", Value: "v1", Enabled: true},
+		},
+		AuthType:       "apikey",
+		ApiKeyLocation: "query",
+		ApiKeyName:     "api_key",
+		ApiKeyValue:    "secret",
+	}
+	okBytes, _ := json.Marshal(okPayload)
+	okAny, err := tool.Run(ctx, string(okBytes))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if okRes := okAny.(*ResponseResult); !okRes.Success || okRes.BodyTruncated {
+		t.Fatalf("unexpected response: %+v", okRes)
+	}
+}
