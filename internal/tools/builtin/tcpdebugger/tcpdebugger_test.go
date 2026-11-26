@@ -171,3 +171,53 @@ func TestTCPDebugger_CodecAndValidation(t *testing.T) {
 
 // 确保测试引入 net
 var _ = net.Dial
+
+func TestTCPDebugger_CloseCleanupRestartAndSorting(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc free port failed: %v", err)
+	}
+	portNum := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+
+	// 1. 启动服务端并连入内置客户端
+	if _, err := tool.Run(ctx, fmt.Sprintf(`{"action":"server-start","host":"127.0.0.1","port":%d}`, portNum)); err != nil {
+		t.Fatalf("server-start failed: %v", err)
+	}
+	if _, err := tool.Run(ctx, fmt.Sprintf(`{"action":"client-connect","host":"127.0.0.1","port":%d}`, portNum)); err != nil {
+		t.Fatalf("client-connect failed: %v", err)
+	}
+
+	// 2. 调用 Close() 验证双向同时断开并释放端口
+	if err := tool.Close(); err != nil {
+		t.Fatalf("Close() failed: %v", err)
+	}
+	st := tool.getOverallStatus()
+	if st.Client.Connected || st.Server.Running {
+		t.Fatalf("expected client and server closed after Close(): client=%v server=%v", st.Client.Connected, st.Server.Running)
+	}
+
+	// 3. 验证端口可立即同端口重启
+	if _, err := tool.Run(ctx, fmt.Sprintf(`{"action":"server-start","host":"127.0.0.1","port":%d}`, portNum)); err != nil {
+		t.Fatalf("restart on port %d failed: %v", portNum, err)
+	}
+	_ = tool.Close()
+
+	// 4. 验证客户端列表排序稳定
+	base := time.Now()
+	tool.mu.Lock()
+	tool.serverClients["client_10"] = &internalClient{id: "client_10", remoteAddr: "127.0.0.1:10010", connTime: base.Add(time.Second)}
+	tool.serverClients["client_2"] = &internalClient{id: "client_2", remoteAddr: "127.0.0.1:10002", connTime: base.Add(time.Second)}
+	tool.serverClients["client_1"] = &internalClient{id: "client_1", remoteAddr: "127.0.0.1:10001", connTime: base}
+	tool.mu.Unlock()
+
+	for i := 0; i < 10; i++ {
+		clients := tool.getOverallStatus().Server.Clients
+		if len(clients) != 3 || clients[0].ID != "client_1" || clients[1].ID != "client_2" || clients[2].ID != "client_10" {
+			t.Fatalf("round %d client order unstable: %+v", i, clients)
+		}
+	}
+}

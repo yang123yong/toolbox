@@ -83,7 +83,9 @@ const {
   loadTemplate: loadClientTemplate,
 } = useTcpClient({
   run,
+  silentRun,
   runner,
+  subMode,
   applyStatus: (res) => statusManager.applyStatus(res),
   triggerQuickSync,
 })
@@ -99,7 +101,9 @@ const {
   kickClient,
 } = useTcpServer({
   run,
+  silentRun,
   runner,
+  subMode,
   applyStatus: (res) => statusManager.applyStatus(res),
   triggerQuickSync,
 })

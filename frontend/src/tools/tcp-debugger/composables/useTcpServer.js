@@ -1,9 +1,9 @@
 // useTcpServer.js: TCP 服务端响应式状态、服务启停监听、多客户端会话推送与连接剔除
-import { onUnmounted, reactive, ref, watch } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { loadTcpDebuggerPrefs, saveTcpDebuggerPrefs } from '../utils/tcpDebuggerPrefs.js'
 import { parseTcpHexInput, validateTcpPort } from '../utils/tcpHelpers.js'
 
-export function useTcpServer({ run, runner, applyStatus, triggerQuickSync }) {
+export function useTcpServer({ run, silentRun, runner, subMode, applyStatus, triggerQuickSync }) {
   const prefs = loadTcpDebuggerPrefs().server
 
   const server = reactive({
@@ -23,6 +23,21 @@ export function useTcpServer({ run, runner, applyStatus, triggerQuickSync }) {
   const serverError = ref('')
   const actionType = ref('')
   let saveTextTimer = null
+  let isUnmounted = false
+
+  function cleanupOnClose() {
+    if (subMode?.value === 'client') return
+    if ((server.running || actionType.value === 'start-server') && typeof silentRun === 'function') {
+      server.running = false
+      silentRun({ action: 'server-stop' }).catch(() => {})
+    }
+  }
+
+  onMounted(() => {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', cleanupOnClose)
+    }
+  })
 
   watch(
     () => [server.host, server.port, server.dataType, server.appendCrlf],
@@ -50,11 +65,16 @@ export function useTcpServer({ run, runner, applyStatus, triggerQuickSync }) {
   )
 
   onUnmounted(() => {
+    isUnmounted = true
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('beforeunload', cleanupOnClose)
+    }
     if (saveTextTimer) {
       clearTimeout(saveTextTimer)
       saveTextTimer = null
       saveTcpDebuggerPrefs({ server: { sendText: server.sendText } })
     }
+    cleanupOnClose()
   })
 
   async function startServer() {
@@ -76,6 +96,12 @@ export function useTcpServer({ run, runner, applyStatus, triggerQuickSync }) {
         },
         'TCP 服务端开启成功'
       )
+      if (isUnmounted) {
+        if (res && typeof silentRun === 'function') {
+          silentRun({ action: 'server-stop' }).catch(() => {})
+        }
+        return false
+      }
       if (!res) {
         serverError.value = runner.error || `启动服务 ${listenHost}:${portCheck.port} 失败`
         return false

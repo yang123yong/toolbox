@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,7 +17,8 @@ import (
 
 // Tool 实现 tools.Tool 接口
 type Tool struct {
-	mu sync.RWMutex
+	mu                sync.RWMutex
+	serverLifecycleMu sync.Mutex // 串行化服务端启停，避免停止过程中立即重启产生竞态
 
 	// 客户端相关
 	clientConn       net.Conn
@@ -27,6 +29,7 @@ type Tool struct {
 	clientLocalAddr  string
 	clientRxBytes    int64
 	clientTxBytes    int64
+	clientConnectSeq atomic.Int64
 
 	// 服务端相关
 	serverListener net.Listener
@@ -56,6 +59,13 @@ func New() *Tool {
 		logs:          make([]LogMsg, 0, 300),
 		maxLogs:       300,
 	}
+}
+
+// Close 在应用或独立窗口退出时断开 TCP 客户端并停止 TCP 监听服务。
+func (t *Tool) Close() error {
+	_, _ = t.disconnectClient()
+	_, err := t.stopServer()
+	return err
 }
 
 // Info 返回工具元信息
@@ -169,6 +179,16 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 			TxBytes:    atomic.LoadInt64(&c.txBytes),
 		})
 	}
+	// 稳定排序，避免 Go map 遍历顺序随机导致连接列表在轮询时跳动
+	sort.Slice(clientInfos, func(i, j int) bool {
+		if clientInfos[i].ConnTime != clientInfos[j].ConnTime {
+			return clientInfos[i].ConnTime < clientInfos[j].ConnTime
+		}
+		if len(clientInfos[i].ID) != len(clientInfos[j].ID) {
+			return len(clientInfos[i].ID) < len(clientInfos[j].ID)
+		}
+		return clientInfos[i].ID < clientInfos[j].ID
+	})
 
 	serverStat := ServerStatus{
 		Running:   t.serverRunning,

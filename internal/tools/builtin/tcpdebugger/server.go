@@ -13,6 +13,9 @@ import (
 
 // startServer 启动 TCP 监听服务
 func (t *Tool) startServer(host string, port int) (OverallStatus, error) {
+	t.serverLifecycleMu.Lock()
+	defer t.serverLifecycleMu.Unlock()
+
 	host = strings.TrimSpace(host)
 	if host == "" {
 		host = "0.0.0.0"
@@ -136,6 +139,9 @@ func (t *Tool) serverClientReadLoop(c *internalClient) {
 }
 
 func (t *Tool) stopServer() (OverallStatus, error) {
+	t.serverLifecycleMu.Lock()
+	defer t.serverLifecycleMu.Unlock()
+
 	t.mu.Lock()
 	t.stopServerLocked()
 	t.mu.Unlock()

@@ -25,6 +25,7 @@ func (t *Tool) connectClient(host string, port int) (OverallStatus, error) {
 	if t.clientConnected || t.clientConn != nil {
 		t.disconnectClientLocked()
 	}
+	myConnectSeq := t.clientConnectSeq.Add(1)
 	t.mu.Unlock()
 
 	// 拨号操作放在锁外执行，绝不阻塞后台并发与状态轮询
@@ -38,6 +39,11 @@ func (t *Tool) connectClient(host string, port int) (OverallStatus, error) {
 	}
 
 	t.mu.Lock()
+	if t.clientConnectSeq.Load() != myConnectSeq {
+		t.mu.Unlock()
+		_ = conn.Close()
+		return t.getOverallStatus(), fmt.Errorf("连接已被取消")
+	}
 	if t.clientConnected || t.clientConn != nil {
 		t.disconnectClientLocked()
 	}
@@ -88,6 +94,7 @@ func (t *Tool) clientReadLoop(conn net.Conn, addr string) {
 }
 
 func (t *Tool) disconnectClient() (OverallStatus, error) {
+	t.clientConnectSeq.Add(1)
 	t.mu.Lock()
 	t.disconnectClientLocked()
 	t.mu.Unlock()
