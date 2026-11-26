@@ -1,5 +1,8 @@
 // useSerialSend.js: 串口数据发送控制、HEX转换、校验算法计算 (CRC16/Sum8/XOR8) 与定时循环发送。
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
+import { useToast } from '@/composables/useToast.js'
+import { computeChecksum, parseHexInput } from '../utils/serialHelpers.js'
+import { loadSerialDebuggerPrefs, saveSerialDebuggerPrefs } from '../utils/serialDebuggerPrefs.js'
 
 export const templates = [
   { label: '选择常用指令模版...', type: 'hex', value: '' },
@@ -12,104 +15,129 @@ export const templates = [
 ]
 
 export function useSerialSend(runner) {
-  const { run } = runner
+  const { state: runnerState, run } = runner
+  const { showToast } = useToast()
+  const prefs = loadSerialDebuggerPrefs()
 
   const sendConfig = reactive({
-    hexSend: false,
-    data: '01 03 00 00 00 02',
-    appendCrlf: false,
+    hexSend: prefs.hexSend,
+    data: prefs.sendData,
+    appendCrlf: prefs.appendCrlf,
     autoSend: false,
-    intervalMs: 1000,
-    checksum: 'none', // 'none' | 'modbus-crc16' | 'sum8' | 'xor8'
+    intervalMs: prefs.intervalMs,
+    checksum: prefs.checksum, // 'none' | 'modbus-crc16' | 'sum8' | 'xor8'
   })
 
   const sendError = ref('')
   const selectedTemplate = ref('')
   let autoSendTimer = null
+  let autoSendToken = 0
+  let isSending = false
+  let saveDataTimer = null
+  // 记录通过 "+校验码" 按钮已附加过校验码的快照，防止点击发送时重复再追加一次
+  let appendedSnapshot = null
 
-  // 校验算法计算
+  watch(
+    () => [sendConfig.hexSend, sendConfig.appendCrlf, sendConfig.intervalMs, sendConfig.checksum],
+    ([hexSend, appendCrlf, intervalMs, checksum]) => {
+      saveSerialDebuggerPrefs({ hexSend, appendCrlf, intervalMs, checksum })
+    }
+  )
+
+  watch(
+    () => sendConfig.data,
+    (data) => {
+      if (saveDataTimer) clearTimeout(saveDataTimer)
+      saveDataTimer = setTimeout(() => {
+        saveSerialDebuggerPrefs({ sendData: data })
+        saveDataTimer = null
+      }, 250)
+    }
+  )
+
   function calculateChecksum(rawHexOrText, isHex, type) {
-    if (type === 'none') return ''
-    let bytes = []
-    if (isHex) {
-      const cleanHex = rawHexOrText.replace(/[^0-9a-fA-F]/g, '')
-      if (!cleanHex) return ''
-      for (let i = 0; i < cleanHex.length; i += 2) {
-        bytes.push(parseInt(cleanHex.substr(i, 2), 16) || 0)
-      }
-    } else {
-      bytes = Array.from(new TextEncoder().encode(rawHexOrText))
-    }
-    if (bytes.length === 0) return ''
+    const res = computeChecksum(rawHexOrText, isHex, type)
+    return res.ok ? res.checksum : ''
+  }
 
-    if (type === 'modbus-crc16') {
-      let crc = 0xFFFF
-      for (let i = 0; i < bytes.length; i++) {
-        crc ^= bytes[i]
-        for (let j = 0; j < 8; j++) {
-          if ((crc & 0x0001) !== 0) {
-            crc = (crc >> 1) ^ 0xA001
-          } else {
-            crc = crc >> 1
-          }
-        }
-      }
-      // 低字节在前，高字节在后
-      const low = (crc & 0xFF).toString(16).padStart(2, '0').toUpperCase()
-      const high = ((crc >> 8) & 0xFF).toString(16).padStart(2, '0').toUpperCase()
-      return `${low} ${high}`
-    } else if (type === 'sum8') {
-      let sum = 0
-      for (let i = 0; i < bytes.length; i++) {
-        sum = (sum + bytes[i]) & 0xFF
-      }
-      return sum.toString(16).padStart(2, '0').toUpperCase()
-    } else if (type === 'xor8') {
-      let xor = 0
-      for (let i = 0; i < bytes.length; i++) {
-        xor ^= bytes[i]
-      }
-      return xor.toString(16).padStart(2, '0').toUpperCase()
-    }
-    return ''
+  function isAppendedSnapshotCurrent() {
+    return Boolean(
+      appendedSnapshot &&
+      appendedSnapshot.data === sendConfig.data &&
+      appendedSnapshot.hexSend === sendConfig.hexSend &&
+      appendedSnapshot.checksum === sendConfig.checksum
+    )
   }
 
   // 追加校验码到当前输入框
   function appendChecksumToInput() {
-    if (!sendConfig.data) return
-    const cs = calculateChecksum(sendConfig.data, sendConfig.hexSend, sendConfig.checksum)
-    if (cs) {
+    sendError.value = ''
+    if (!sendConfig.data) {
+      sendError.value = '发送内容为空，无法计算校验码'
+      return
+    }
+    if (!sendConfig.checksum || sendConfig.checksum === 'none') return
+
+    if (isAppendedSnapshotCurrent()) {
+      showToast('当前内容已包含该校验码', 'info')
+      return
+    }
+
+    const res = computeChecksum(sendConfig.data, sendConfig.hexSend, sendConfig.checksum)
+    if (!res.ok) {
+      sendError.value = res.error
+      return
+    }
+    if (res.checksum) {
       if (sendConfig.hexSend) {
-        sendConfig.data = `${sendConfig.data.trim()} ${cs}`
+        sendConfig.data = `${sendConfig.data.trim()} ${res.checksum}`
       } else {
-        sendConfig.data = `${sendConfig.data}${cs}`
+        sendConfig.data = `${sendConfig.data}${res.checksum}`
       }
+      appendedSnapshot = {
+        data: sendConfig.data,
+        hexSend: sendConfig.hexSend,
+        checksum: sendConfig.checksum,
+      }
+      showToast(`已追加校验码 ${res.checksum}`, 'success')
     }
   }
 
   async function sendData(serialState, onStatusApplied) {
+    if (isSending) return false
     sendError.value = ''
     if (!serialState.connected) {
       sendError.value = '串口未打开，请先点击【打开串口】'
-      return
+      return false
     }
     if (!sendConfig.data) {
       sendError.value = '发送数据不能为空'
-      return
+      return false
     }
 
     let finalData = sendConfig.data
-    if (sendConfig.checksum && sendConfig.checksum !== 'none') {
-      const cs = calculateChecksum(finalData, sendConfig.hexSend, sendConfig.checksum)
-      if (cs) {
-        if (sendConfig.hexSend) {
-          finalData = `${finalData.trim()} ${cs}`
-        } else {
-          finalData = `${finalData}${cs}`
-        }
+    if (sendConfig.hexSend) {
+      const parsed = parseHexInput(finalData)
+      if (!parsed.ok) {
+        sendError.value = parsed.error
+        return false
       }
     }
 
+    if (sendConfig.checksum && sendConfig.checksum !== 'none' && !isAppendedSnapshotCurrent()) {
+      const csRes = computeChecksum(finalData, sendConfig.hexSend, sendConfig.checksum)
+      if (!csRes.ok) {
+        sendError.value = csRes.error
+        return false
+      }
+      if (csRes.checksum) {
+        finalData = sendConfig.hexSend ? `${finalData.trim()} ${csRes.checksum}` : `${finalData}${csRes.checksum}`
+      }
+    }
+
+    saveSerialDebuggerPrefs({ sendData: sendConfig.data })
+
+    isSending = true
     try {
       const res = await run({
         action: 'send',
@@ -117,11 +145,16 @@ export function useSerialSend(runner) {
         data: finalData,
         appendCrlf: sendConfig.hexSend ? false : sendConfig.appendCrlf,
       }, '数据发送成功')
-      if (res && typeof onStatusApplied === 'function') {
+      if (!res) {
+        sendError.value = runnerState.error || '数据发送失败'
+        return false
+      }
+      if (typeof onStatusApplied === 'function') {
         onStatusApplied(res)
       }
-    } catch (err) {
-      sendError.value = String(err?.message || err)
+      return true
+    } finally {
+      isSending = false
     }
   }
 
@@ -132,20 +165,49 @@ export function useSerialSend(runner) {
       sendError.value = '串口未连接，无法启动循环发送'
       return
     }
-    const interval = Math.max(Number(sendConfig.intervalMs) || 1000, 50)
-    autoSendTimer = setInterval(async () => {
-      if (!serialState.connected) {
-        stopAutoSend()
+    const interval = Math.min(3600000, Math.max(Number(sendConfig.intervalMs) || 1000, 50))
+    sendConfig.intervalMs = interval
+    sendConfig.autoSend = true
+    const token = ++autoSendToken
+
+    const scheduleNext = () => {
+      if (token !== autoSendToken || !serialState.connected || !sendConfig.autoSend) {
+        if (token === autoSendToken) stopAutoSend()
         return
       }
-      await sendData(serialState, onStatusApplied)
-    }, interval)
+      autoSendTimer = setTimeout(async () => {
+        autoSendTimer = null
+        if (token !== autoSendToken || !serialState.connected || !sendConfig.autoSend) {
+          if (token === autoSendToken) stopAutoSend()
+          return
+        }
+        const ok = await sendData(serialState, onStatusApplied)
+        if (token !== autoSendToken) return
+        if (!ok && !serialState.connected) {
+          stopAutoSend()
+          return
+        }
+        if (sendConfig.autoSend && serialState.connected) {
+          scheduleNext()
+        } else {
+          stopAutoSend()
+        }
+      }, interval)
+    }
+
+    scheduleNext()
   }
 
   function stopAutoSend() {
+    autoSendToken++
     if (autoSendTimer) {
-      clearInterval(autoSendTimer)
+      clearTimeout(autoSendTimer)
       autoSendTimer = null
+    }
+    if (saveDataTimer) {
+      clearTimeout(saveDataTimer)
+      saveDataTimer = null
+      saveSerialDebuggerPrefs({ sendData: sendConfig.data })
     }
     sendConfig.autoSend = false
   }
@@ -162,6 +224,8 @@ export function useSerialSend(runner) {
     if (!selectedTemplate.value) return
     const item = templates.find((t) => t.value === selectedTemplate.value)
     if (item && item.value) {
+      sendError.value = ''
+      appendedSnapshot = null
       sendConfig.hexSend = item.type === 'hex'
       sendConfig.data = item.value
       if (item.type === 'text') {
@@ -172,6 +236,8 @@ export function useSerialSend(runner) {
 
   function clearSendData() {
     sendConfig.data = ''
+    appendedSnapshot = null
+    sendError.value = ''
   }
 
   return {

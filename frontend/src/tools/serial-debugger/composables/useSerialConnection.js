@@ -1,19 +1,21 @@
 // useSerialConnection.js: 串口连接参数配置、端口扫描、打开/关闭与硬件流控引脚管理。
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
+import { loadSerialDebuggerPrefs, saveSerialDebuggerPrefs } from '../utils/serialDebuggerPrefs.js'
 
 export const baudRateOptions = [
   1200, 2400, 4800, 9600, 14400, 19200, 38400, 57600, 115200, 128000, 230400, 256000, 460800, 921600
 ]
 
 export function useSerialConnection(runner) {
-  const { run, silentRun } = runner
+  const { state: runnerState, run, silentRun } = runner
+  const prefs = loadSerialDebuggerPrefs()
 
   const serialState = reactive({
-    port: '',
-    baudRate: 115200,
-    dataBits: 8,
-    stopBits: 1,
-    parity: 'none',
+    port: prefs.port,
+    baudRate: prefs.baudRate,
+    dataBits: prefs.dataBits,
+    stopBits: prefs.stopBits,
+    parity: prefs.parity,
     dtr: false,
     rts: false,
     connected: false,
@@ -28,10 +30,20 @@ export function useSerialConnection(runner) {
   const showMoreSettings = ref(false)
 
   let pollTimer = null
+  let pollToken = 0
+  let isPollingInFlight = false
+  let refreshSpinTimer = null
+
+  watch(
+    () => [serialState.port, serialState.baudRate, serialState.dataBits, serialState.stopBits, serialState.parity],
+    ([port, baudRate, dataBits, stopBits, parity]) => {
+      saveSerialDebuggerPrefs({ port, baudRate, dataBits, stopBits, parity })
+    }
+  )
 
   function applyStatus(res, onLogsUpdate) {
     if (!res) return
-    serialState.connected = res.connected
+    serialState.connected = Boolean(res.connected)
 
     if (res.config) {
       if (!serialState.port && res.config.port) {
@@ -48,12 +60,12 @@ export function useSerialConnection(runner) {
       }
     }
 
-    const newPorts = res.ports || []
+    const newPorts = Array.isArray(res.ports) ? res.ports : []
     if (JSON.stringify(newPorts) !== JSON.stringify(serialState.ports)) {
       serialState.ports = newPorts
-      if (!serialState.port && newPorts.length > 0) {
-        serialState.port = newPorts[0]
-      }
+    }
+    if (!serialState.connected && newPorts.length > 0 && (!serialState.port || !newPorts.includes(serialState.port))) {
+      serialState.port = newPorts[0]
     }
 
     serialState.rxBytes = res.rxBytes || 0
@@ -73,28 +85,37 @@ export function useSerialConnection(runner) {
   }
 
   async function refreshPorts() {
+    if (actionLoading.value) return
     portError.value = ''
     actionLoading.value = true
     isRefreshingPorts.value = true
+    if (refreshSpinTimer) {
+      clearTimeout(refreshSpinTimer)
+      refreshSpinTimer = null
+    }
     try {
       const res = await run({ action: 'get-ports' }, '串口列表已刷新')
-      if (res && Array.isArray(res.ports)) {
+      if (!res) {
+        portError.value = runnerState.error || '刷新串口列表失败'
+        return
+      }
+      if (Array.isArray(res.ports)) {
         serialState.ports = res.ports
-        if (!serialState.port && res.ports.length > 0) {
+        if (!serialState.connected && res.ports.length > 0 && (!serialState.port || !res.ports.includes(serialState.port))) {
           serialState.port = res.ports[0]
         }
       }
-    } catch (err) {
-      portError.value = String(err?.message || err)
     } finally {
-      setTimeout(() => {
+      refreshSpinTimer = setTimeout(() => {
         isRefreshingPorts.value = false
+        refreshSpinTimer = null
       }, 400)
       actionLoading.value = false
     }
   }
 
-  async function toggleConnection(onLogsUpdate, onDisconnected) {
+  async function toggleConnection(onLogsUpdate, onDisconnected, isActiveCheck = () => true) {
+    if (actionLoading.value) return
     portError.value = ''
     actionLoading.value = true
     try {
@@ -102,7 +123,15 @@ export function useSerialConnection(runner) {
         if (typeof onDisconnected === 'function') onDisconnected()
         stopPolling()
         const res = await run({ action: 'close' }, '串口已关闭')
-        if (res) applyStatus(res, onLogsUpdate)
+        if (!res) {
+          portError.value = runnerState.error || '关闭串口失败'
+          const latest = await fetchStatus(onLogsUpdate)
+          if (latest?.connected) {
+            startPolling(onLogsUpdate, isActiveCheck)
+          }
+          return
+        }
+        applyStatus(res, onLogsUpdate)
       } else {
         if (!serialState.port) {
           portError.value = '请选择要打开的 COM 端口'
@@ -118,55 +147,97 @@ export function useSerialConnection(runner) {
           dtr: Boolean(serialState.dtr),
           rts: Boolean(serialState.rts),
         }, `串口 ${serialState.port} 打开成功`)
-        if (res) {
-          applyStatus(res, onLogsUpdate)
-          if (res.connected) {
-            startPolling(onLogsUpdate)
-          }
+        if (!res) {
+          portError.value = runnerState.error || `打开串口 ${serialState.port} 失败`
+          return
+        }
+        applyStatus(res, onLogsUpdate)
+        if (res.connected) {
+          startPolling(onLogsUpdate, isActiveCheck)
         }
       }
-    } catch (err) {
-      portError.value = String(err?.message || err)
     } finally {
       actionLoading.value = false
     }
   }
 
   async function toggleDTR() {
-    if (serialState.connected) {
-      await silentRun({ action: 'set-dtr', dtr: serialState.dtr })
+    portError.value = ''
+    if (!serialState.connected) return
+    const nextVal = Boolean(serialState.dtr)
+    const res = await silentRun({ action: 'set-dtr', dtr: nextVal })
+    if (!res) {
+      serialState.dtr = !nextVal
+      portError.value = runnerState.error || '设置 DTR 引脚失败'
     }
   }
 
   async function toggleRTS() {
-    if (serialState.connected) {
-      await silentRun({ action: 'set-rts', rts: serialState.rts })
+    portError.value = ''
+    if (!serialState.connected) return
+    const nextVal = Boolean(serialState.rts)
+    const res = await silentRun({ action: 'set-rts', rts: nextVal })
+    if (!res) {
+      serialState.rts = !nextVal
+      portError.value = runnerState.error || '设置 RTS 引脚失败'
     }
   }
 
   function startPolling(onLogsUpdate, isActiveCheck = () => true) {
     if (pollTimer) return
-    pollTimer = setInterval(() => {
-      if (serialState.connected && isActiveCheck()) {
-        fetchStatus(onLogsUpdate)
-      } else if (!serialState.connected) {
+    const token = ++pollToken
+
+    const scheduleNext = () => {
+      if (token !== pollToken || !serialState.connected || !isActiveCheck()) {
         stopPolling()
+        return
       }
-    }, 1000)
+      pollTimer = setTimeout(async () => {
+        pollTimer = null
+        if (token !== pollToken || !serialState.connected || !isActiveCheck()) {
+          stopPolling()
+          return
+        }
+        if (!isPollingInFlight) {
+          isPollingInFlight = true
+          try {
+            await fetchStatus(onLogsUpdate)
+          } finally {
+            isPollingInFlight = false
+          }
+        }
+        if (token === pollToken && serialState.connected && isActiveCheck()) {
+          scheduleNext()
+        } else {
+          stopPolling()
+        }
+      }, 1000)
+    }
+
+    scheduleNext()
   }
 
   function stopPolling() {
+    pollToken++
     if (pollTimer) {
-      clearInterval(pollTimer)
+      clearTimeout(pollTimer)
       pollTimer = null
+    }
+    if (refreshSpinTimer) {
+      clearTimeout(refreshSpinTimer)
+      refreshSpinTimer = null
+      isRefreshingPorts.value = false
     }
   }
 
   async function resetCounts(onLogsUpdate) {
+    portError.value = ''
     const res = await silentRun({ action: 'reset-counts' })
-    if (res) {
-      applyStatus(res, onLogsUpdate)
+    if (!res) {
+      portError.value = runnerState.error || '复位计数失败'
+      return
     }
+    applyStatus(res, onLogsUpdate)
   }
 
   return {

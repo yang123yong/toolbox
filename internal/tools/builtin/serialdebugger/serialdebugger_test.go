@@ -2,8 +2,10 @@
 package serialdebugger
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 )
 
@@ -16,6 +18,9 @@ func TestSerialDebugger_Info(t *testing.T) {
 	}
 	if info.Category != "communication" {
 		t.Errorf("expected Category communication, got %s", info.Category)
+	}
+	if info.Order != 10 {
+		t.Errorf("expected Order 10, got %d", info.Order)
 	}
 }
 
@@ -102,5 +107,61 @@ func TestSerialDebugger_ControlActions(t *testing.T) {
 	_, err = tool.Run(ctx, string(payloadSend))
 	if err == nil {
 		t.Errorf("expected error when sending without open connection")
+	}
+}
+
+func TestSerialDebugger_ParseHexFrameAndModeValidation(t *testing.T) {
+	// 合法 HEX 格式：支持空格、换行、制表符、逗号、分号和 0x 前缀
+	got, err := parseHexFrame("0x01, 0x03\t00;0A\r\nFF")
+	if err != nil {
+		t.Fatalf("parseHexFrame valid failed: %v", err)
+	}
+	want := []byte{0x01, 0x03, 0x00, 0x0A, 0xFF}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("parseHexFrame = %X, want %X", got, want)
+	}
+
+	// 空内容、奇数长度、非法字符应返回明确错误，不能静默补 0
+	for _, invalid := range []string{"   ", "A", "01 3", "01 ZZ"} {
+		if _, err := parseHexFrame(invalid); err == nil {
+			t.Errorf("expected parseHexFrame(%q) to fail", invalid)
+		}
+	}
+
+	// 串口参数边界校验
+	invalidReqs := []RequestPayload{
+		{Action: ActionOpen, Port: ""},
+		{Action: ActionOpen, Port: "COM1", BaudRate: -9600},
+		{Action: ActionOpen, Port: "COM1", DataBits: 9},
+		{Action: ActionOpen, Port: "COM1", StopBits: 3},
+		{Action: ActionOpen, Port: "COM1", Parity: "invalid"},
+	}
+	for _, req := range invalidReqs {
+		if _, _, _, err := parsePortMode(req); err == nil {
+			t.Errorf("expected parsePortMode(%+v) to fail", req)
+		}
+	}
+}
+
+func TestSerialDebugger_AppendLogRingBuffer(t *testing.T) {
+	tool := New()
+	tool.mu.Lock()
+	for i := 1; i <= maxSerialLogs+5; i++ {
+		tool.appendLogLocked("rx", "COM3", "text", fmt.Sprintf("msg-%d", i), []byte{byte(i)})
+	}
+	count := len(tool.logs)
+	firstText := tool.logs[0].Text
+	lastText := tool.logs[count-1].Text
+	lastFmt := tool.logs[count-1].Format
+	tool.mu.Unlock()
+
+	if count != maxSerialLogs {
+		t.Fatalf("expected logs len %d, got %d", maxSerialLogs, count)
+	}
+	if firstText != "msg-6" || lastText != fmt.Sprintf("msg-%d", maxSerialLogs+5) {
+		t.Fatalf("unexpected ring buffer range: first=%q last=%q", firstText, lastText)
+	}
+	if lastFmt != "text" {
+		t.Fatalf("expected Format 'text', got %q", lastFmt)
 	}
 }

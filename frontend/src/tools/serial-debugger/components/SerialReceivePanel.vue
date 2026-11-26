@@ -3,7 +3,7 @@
 import IconBase from '@/components/IconBase.vue'
 import { useClipboard } from '@/composables/useClipboard.js'
 
-defineProps({
+const props = defineProps({
   logs: {
     type: Array,
     required: true,
@@ -16,6 +16,13 @@ defineProps({
 
 const containerRef = defineModel('containerRef')
 const { copy } = useClipboard()
+
+function formatContinuousPiece(log) {
+  if (log.direction === 'sys') {
+    return `\n[SYS] ${log.text || log.hex || ''}\n`
+  }
+  return props.receiveConfig.hexDisplay ? (log.hex ? `${log.hex} ` : '') : (log.text || '')
+}
 </script>
 
 <template>
@@ -63,7 +70,7 @@ const { copy } = useClipboard()
           :key="log.id"
           class="stream-piece"
           :class="log.direction"
-        >{{ (receiveConfig.hexDisplay ? (log.hex ? log.hex + ' ' : '') : log.text) }}</span>
+        >{{ formatContinuousPiece(log) }}</span>
       </div>
     </div>
   </div>

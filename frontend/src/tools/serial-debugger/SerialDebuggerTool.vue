@@ -72,7 +72,7 @@ function handleStatusApplied(res) {
 }
 
 function handleToggleConnection() {
-  toggleConnection(updateLogs, () => stopAutoSend())
+  toggleConnection(updateLogs, () => stopAutoSend(), () => isActive.value)
 }
 
 function handleSendData() {
@@ -94,7 +94,15 @@ function handleResetCounts() {
 function handleDismissError() {
   portError.value = ''
   sendError.value = ''
+  runnerState.error = ''
 }
+
+watch(() => serialState.connected, (connected) => {
+  if (!connected) {
+    stopPolling()
+    stopAutoSend()
+  }
+})
 
 watch(isActive, (active) => {
   if (active) {
@@ -144,7 +152,7 @@ onUnmounted(() => {
         :logs-count="logs.length"
         :receive-config="receiveConfig"
         :templates="templates"
-        :error-message="portError || sendError"
+        :error-message="portError || sendError || runnerState.error"
         @clear-logs="handleClearLogs"
         @export-logs="exportLogs(serialState.port)"
         @clear-send="clearSendData"

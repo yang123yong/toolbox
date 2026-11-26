@@ -11,6 +11,36 @@ import (
 	"go.bug.st/serial"
 )
 
+const maxSerialLogs = 500
+
+// parseHexFrame 将常见分隔格式（空格/制表符/逗号/分号/换行及可选 0x 前缀）的十六进制文本解析为字节切片。
+func parseHexFrame(raw string) ([]byte, error) {
+	tokens := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\r' || r == '\n' || r == ',' || r == ';'
+	})
+	var b strings.Builder
+	for _, tok := range tokens {
+		if strings.HasPrefix(tok, "0x") || strings.HasPrefix(tok, "0X") {
+			tok = tok[2:]
+		}
+		if tok != "" {
+			b.WriteString(tok)
+		}
+	}
+	cleanHex := b.String()
+	if cleanHex == "" {
+		return nil, fmt.Errorf("发送内容不能为空")
+	}
+	if len(cleanHex)%2 != 0 {
+		return nil, fmt.Errorf("HEX 十六进制数据长度必须为偶数位（当前有效字符数 %d）", len(cleanHex))
+	}
+	out, err := hex.DecodeString(cleanHex)
+	if err != nil {
+		return nil, fmt.Errorf("HEX 十六进制数据格式无效: %w", err)
+	}
+	return out, nil
+}
+
 // handleSend 发送数据到已连接的串口
 func (t *Tool) handleSend(req RequestPayload) (any, error) {
 	t.mu.RLock()
@@ -24,17 +54,14 @@ func (t *Tool) handleSend(req RequestPayload) (any, error) {
 
 	var sendBytes []byte
 	var err error
+	dataType := strings.ToLower(strings.TrimSpace(req.DataType))
+	format := "text"
 
-	if strings.ToLower(req.DataType) == "hex" {
-		cleanHex := strings.ReplaceAll(req.Data, " ", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\r", "")
-		cleanHex = strings.ReplaceAll(cleanHex, "\n", "")
-		if len(cleanHex)%2 != 0 {
-			cleanHex = "0" + cleanHex
-		}
-		sendBytes, err = hex.DecodeString(cleanHex)
+	if dataType == "hex" {
+		format = "hex"
+		sendBytes, err = parseHexFrame(req.Data)
 		if err != nil {
-			return nil, fmt.Errorf("HEX 十六进制数据格式无效: %w", err)
+			return nil, err
 		}
 	} else {
 		text := req.Data
@@ -56,7 +83,7 @@ func (t *Tool) handleSend(req RequestPayload) (any, error) {
 	atomic.AddInt64(&t.txBytes, int64(n))
 
 	t.mu.Lock()
-	t.appendLogLocked("tx", portName, string(sendBytes), sendBytes)
+	t.appendLogLocked("tx", portName, format, string(sendBytes), sendBytes)
 	t.mu.Unlock()
 
 	return t.getOverallStatus(), nil
@@ -81,9 +108,9 @@ func (t *Tool) readLoop(portName string, p serial.Port, stopChan <-chan struct{}
 			default:
 			}
 			t.mu.Lock()
-			if t.connected {
-				t.connected = false
-				t.appendLogLocked("sys", portName, fmt.Sprintf("串口读取中断: %v", err), nil)
+			if t.connected && t.port == p {
+				t.closePortLocked()
+				t.appendLogLocked("sys", portName, "text", fmt.Sprintf("串口读取中断: %v", err), nil)
 			}
 			t.mu.Unlock()
 			return
@@ -96,19 +123,20 @@ func (t *Tool) readLoop(portName string, p serial.Port, stopChan <-chan struct{}
 			atomic.AddInt64(&t.rxBytes, int64(n))
 
 			t.mu.Lock()
-			t.appendLogLocked("rx", portName, string(raw), raw)
+			t.appendLogLocked("rx", portName, "text", string(raw), raw)
 			t.mu.Unlock()
 		}
 	}
 }
 
 // appendLogLocked 插入一条收发日志记录（内部方法，须在持有 t.mu 锁时调用）
-func (t *Tool) appendLogLocked(direction, port, text string, raw []byte) {
+func (t *Tool) appendLogLocked(direction, port, format, text string, raw []byte) {
 	t.nextID++
 	var hexStr string
 	if len(raw) > 0 {
 		hexStr = strings.ToUpper(hex.EncodeToString(raw))
 		var b strings.Builder
+		b.Grow(len(hexStr) + len(hexStr)/2)
 		for i := 0; i < len(hexStr); i += 2 {
 			if i > 0 {
 				b.WriteByte(' ')
@@ -117,19 +145,25 @@ func (t *Tool) appendLogLocked(direction, port, text string, raw []byte) {
 		}
 		hexStr = b.String()
 	}
+	if format == "" {
+		format = "text"
+	}
 
 	msg := LogMsg{
 		ID:        t.nextID,
 		Time:      time.Now().Format("15:04:05.000"),
 		Direction: direction,
 		Port:      port,
+		Format:    format,
 		Text:      text,
 		Hex:       hexStr,
 		Size:      len(raw),
 	}
 
-	if len(t.logs) >= 500 {
-		t.logs = t.logs[1:]
+	if len(t.logs) >= maxSerialLogs {
+		copy(t.logs, t.logs[1:])
+		t.logs[len(t.logs)-1] = msg
+		return
 	}
 	t.logs = append(t.logs, msg)
 }
@@ -137,7 +171,7 @@ func (t *Tool) appendLogLocked(direction, port, text string, raw []byte) {
 // handleClearLogs 清空历史日志记录
 func (t *Tool) handleClearLogs() (any, error) {
 	t.mu.Lock()
-	t.logs = make([]LogMsg, 0, 500)
+	t.logs = make([]LogMsg, 0, maxSerialLogs)
 	t.mu.Unlock()
 	return t.getOverallStatus(), nil
 }
@@ -151,14 +185,23 @@ func (t *Tool) handleResetCounts() (any, error) {
 
 // getOverallStatus 获取串口调试器的当前完整状态快照
 func (t *Tool) getOverallStatus() StatusResult {
-	t.mu.Lock()
-	if t.cachedPorts == nil {
+	t.mu.RLock()
+	needScan := t.cachedPorts == nil
+	t.mu.RUnlock()
+
+	if needScan {
 		ports, _ := serial.GetPortsList()
 		if ports == nil {
 			ports = []string{}
 		}
-		t.cachedPorts = ports
+		t.mu.Lock()
+		if t.cachedPorts == nil {
+			t.cachedPorts = ports
+		}
+		t.mu.Unlock()
 	}
+
+	t.mu.RLock()
 	portsCopy := make([]string, len(t.cachedPorts))
 	copy(portsCopy, t.cachedPorts)
 
@@ -175,6 +218,6 @@ func (t *Tool) getOverallStatus() StatusResult {
 		TxBytes:   atomic.LoadInt64(&t.txBytes),
 		Logs:      logsCopy,
 	}
-	t.mu.Unlock()
+	t.mu.RUnlock()
 	return res
 }
