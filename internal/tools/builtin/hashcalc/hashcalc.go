@@ -103,7 +103,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return t.calcTextHash(p.Text, p.Salt, p.SaltPos), nil
 
 	case ActionCalcFile:
-		return t.calcFileHash(p.FilePath)
+		return t.calcFileHash(ctx, p.FilePath)
 
 	case ActionSelectFile:
 		return t.selectFile(ctx, p.FilePath)
@@ -165,7 +165,21 @@ func (t *Tool) calcTextHash(rawText, salt, saltPos string) TextHashResult {
 	}
 }
 
-func (t *Tool) calcFileHash(filePath string) (*FileHashResult, error) {
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (cr *ctxReader) Read(p []byte) (int, error) {
+	if cr.ctx != nil {
+		if err := cr.ctx.Err(); err != nil {
+			return 0, err
+		}
+	}
+	return cr.r.Read(p)
+}
+
+func (t *Tool) calcFileHash(ctx context.Context, filePath string) (*FileHashResult, error) {
 	if strings.TrimSpace(filePath) == "" {
 		return nil, fmt.Errorf("文件路径不能为空")
 	}
@@ -197,7 +211,7 @@ func (t *Tool) calcFileHash(filePath string) (*FileHashResult, error) {
 	mw := io.MultiWriter(hMD5, hSHA1, hSHA224, hSHA256, hSHA384, hSHA512, hCRC32)
 
 	buf := make([]byte, 64*1024) // 64KB 缓冲区
-	if _, err := io.CopyBuffer(mw, file, buf); err != nil {
+	if _, err := io.CopyBuffer(mw, &ctxReader{ctx: ctx, r: file}, buf); err != nil {
 		return nil, fmt.Errorf("计算文件哈希出错: %w", err)
 	}
 

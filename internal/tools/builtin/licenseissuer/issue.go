@@ -55,8 +55,8 @@ func handleIssue(p *Payload) (any, error) {
 
 	expireAtStr := "permanent"
 	if !p.IsPermanent {
-		if p.Days <= 0 {
-			return nil, fmt.Errorf("指定有限天数时，有效天数必须大于 0")
+		if p.Days <= 0 || p.Days > 36500 {
+			return nil, fmt.Errorf("指定有限天数时，有效天数必须在 1 到 36500 天之间")
 		}
 		expireAtStr = now.AddDate(0, 0, p.Days).Format(time.RFC3339)
 	}

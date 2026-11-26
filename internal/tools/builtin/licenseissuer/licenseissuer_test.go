@@ -88,14 +88,16 @@ func TestLicenseIssuer_Run(t *testing.T) {
 		t.Fatalf("期望 SignedByCustom=true")
 	}
 
-	// 6. 非永久授权 days<=0 应报错
-	invalidDaysBytes, _ := json.Marshal(Payload{
-		Action:      ActionIssue,
-		Customer:    "BadDays",
-		IsPermanent: false,
-		Days:        0,
-	})
-	if _, err := tool.Run(context.Background(), string(invalidDaysBytes)); err == nil {
-		t.Fatalf("非永久授权 days<=0 应返回错误")
+	// 6. 非永久授权 days<=0 或超上限应报错
+	for _, badDays := range []int{0, -1, 36501} {
+		invalidDaysBytes, _ := json.Marshal(Payload{
+			Action:      ActionIssue,
+			Customer:    "BadDays",
+			IsPermanent: false,
+			Days:        badDays,
+		})
+		if _, err := tool.Run(context.Background(), string(invalidDaysBytes)); err == nil {
+			t.Fatalf("非永久授权 days=%d 应返回错误", badDays)
+		}
 	}
 }

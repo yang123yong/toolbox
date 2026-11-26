@@ -1,5 +1,5 @@
 // Hash 计算器集中状态管理、防抖计算与哈希一致性比对 Composable
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { loadHashCalcPrefs, saveHashCalcPrefs } from '../utils/hashCalcPrefs.js'
@@ -52,6 +52,14 @@ export function useHashCalcState() {
 
   let debounceTimer = null
   let textReqSeq = 0
+  let fileReqSeq = 0
+
+  onUnmounted(() => {
+    if (debounceTimer) clearTimeout(debounceTimer)
+    if (copiedTimer) clearTimeout(copiedTimer)
+    textReqSeq++
+    fileReqSeq++
+  })
 
   function triggerCalcText() {
     if (debounceTimer) clearTimeout(debounceTimer)
@@ -114,19 +122,23 @@ export function useHashCalcState() {
 
   async function calcFileHash() {
     if (!fileState.filePath.trim()) return
+    const seq = ++fileReqSeq
     fileState.loading = true
     fileState.error = ''
     fileState.result = null
 
     try {
       const res = await run({ action: 'calc-file', filePath: fileState.filePath }, '计算文件哈希')
+      if (seq !== fileReqSeq) return
       if (res) {
         fileState.result = res
       } else {
         fileState.error = runner.error || '计算文件摘要失败'
       }
     } finally {
-      fileState.loading = false
+      if (seq === fileReqSeq) {
+        fileState.loading = false
+      }
     }
   }
 

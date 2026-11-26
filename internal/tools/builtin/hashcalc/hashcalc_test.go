@@ -151,4 +151,14 @@ func TestHashCalcErrors(t *testing.T) {
 	if _, err := tool.Run(ctx, string(payloadFile)); err == nil {
 		t.Error("expected error for empty file path, got nil")
 	}
+
+	// 4. 上下文取消应中断文件哈希计算
+	cancelCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	tmpFile := filepath.Join(t.TempDir(), "cancel.bin")
+	_ = os.WriteFile(tmpFile, []byte("abc"), 0644)
+	cancelPayload, _ := json.Marshal(Payload{Action: ActionCalcFile, FilePath: tmpFile})
+	if _, err := tool.Run(cancelCtx, string(cancelPayload)); err == nil {
+		t.Error("expected error when context is canceled")
+	}
 }
