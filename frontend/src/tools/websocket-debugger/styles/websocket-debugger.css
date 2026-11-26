@@ -151,6 +151,11 @@
     overflow: visible;
   }
 
+  .ws-client-panel .send-input-wrap,
+  .ws-server-panel .send-input-wrap {
+    min-height: 110px;
+  }
+
   .ws-stream-wrapper {
     min-height: 280px;
   }

@@ -3,10 +3,11 @@
 .ws-server-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .ws-server-panel .server-fields-row {
@@ -67,10 +68,10 @@
   background: var(--bg-card, #223047);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
   border-radius: 8px;
-  padding: 8px 12px;
+  padding: 6px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
@@ -89,8 +90,8 @@
 .client-cards-scroll {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 132px;
+  gap: 4px;
+  max-height: 98px;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -111,7 +112,7 @@
   gap: 8px;
   width: 100%;
   box-sizing: border-box;
-  padding: 6px 10px;
+  padding: 4px 8px;
   background: var(--bg-input, #16202e);
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   border-radius: 6px;

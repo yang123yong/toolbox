@@ -194,13 +194,6 @@ function handleKeydown(e) {
             <span>压缩</span>
           </button>
         </div>
-
-        <div class="toolbar-right">
-          <label class="auto-clear-toggle">
-            <input v-model="sendState.autoClearOnSend" type="checkbox" />
-            <span>发送后清空</span>
-          </label>
-        </div>
       </div>
 
       <div class="send-input-wrap">
@@ -208,13 +201,19 @@ function handleKeydown(e) {
           v-model="sendState.data"
           class="ws-textarea send-textarea"
           :placeholder="sendState.dataType === 'hex' ? '输入 Hex 字节流，空格分隔 (如: 01 03 00 00 00 02 C4 0B)' : '输入要推送给客户端的文本或 JSON 报文...'"
-          rows="4"
+          rows="3"
           @keydown="handleKeydown"
         ></textarea>
       </div>
 
       <div class="send-footer-bar">
-        <span class="shortcut-tip">提示：按 Ctrl+Enter 快速发送</span>
+        <div class="toolbar-left">
+          <label class="auto-clear-toggle">
+            <input v-model="sendState.autoClearOnSend" type="checkbox" />
+            <span>发送后清空</span>
+          </label>
+          <span class="shortcut-tip">Ctrl+Enter 发送</span>
+        </div>
 
         <button
           class="ws-btn-primary send-submit-btn"
