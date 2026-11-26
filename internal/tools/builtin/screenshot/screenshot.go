@@ -12,7 +12,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -175,8 +174,8 @@ func hasWailsWindow(ctx context.Context) bool {
 	if ctx == nil {
 		return false
 	}
-	// Wails v2 runtime context 含有内部 bridge；无 GUI 测试传 context.Background() 时为 nil
-	return ctx.Value("frontend") != nil || runtime.GOOS != "nonexistent" && ctx != context.Background() && ctx != context.TODO()
+	// Wails v2 runtime context 含有内部 "frontend" bridge；单测无前端运行时跳过 WindowHide/Show
+	return ctx.Value("frontend") != nil
 }
 
 func handleCopyImage(dataURL string) (any, error) {

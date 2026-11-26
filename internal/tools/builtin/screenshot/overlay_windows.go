@@ -8,6 +8,7 @@ import (
 	"image"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 )
@@ -33,6 +34,8 @@ var (
 	procGetCursorPos      = modUser32.NewProc("GetCursorPos")
 	procSetForegroundWin  = modUser32.NewProc("SetForegroundWindow")
 	procSetFocus          = modUser32.NewProc("SetFocus")
+	procShowWindow        = modUser32.NewProc("ShowWindow")
+	procUpdateWindow      = modUser32.NewProc("UpdateWindow")
 	procGetModuleHandleW  = modKernel32.NewProc("GetModuleHandleW")
 )
 
@@ -41,6 +44,7 @@ const (
 	wsVisible       = 0x10000000
 	wsExTopmost     = 0x00000008
 	wsExToolWindow  = 0x00000080
+	swShow          = 5
 	csDblClks       = 0x0008
 	csOwnDC         = 0x0020
 	idcCross        = 32515
@@ -135,6 +139,7 @@ type overlaySession struct {
 	selRect   image.Rectangle
 	confirmed bool
 	cancelled bool
+	panicErr  error
 }
 
 var (
@@ -145,15 +150,22 @@ var (
 )
 
 func init() {
-	overlayWndProc = syscall.NewCallback(func(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
+	overlayWndProc = syscall.NewCallback(func(hwnd, msg, wparam, lparam uintptr) uintptr {
 		activeOverlayMu.Lock()
 		s := activeOverlay
 		activeOverlayMu.Unlock()
 		if s == nil {
-			ret, _, _ := procDefWindowProcW.Call(hwnd, uintptr(msg), wparam, lparam)
+			ret, _, _ := procDefWindowProcW.Call(hwnd, msg, wparam, lparam)
 			return ret
 		}
-		return s.handleMessage(hwnd, msg, wparam, lparam)
+		defer func() {
+			if r := recover(); r != nil {
+				s.panicErr = fmt.Errorf("截屏窗口回调异常: %v", r)
+				s.cancelled = true
+				procDestroyWindow.Call(hwnd)
+			}
+		}()
+		return s.handleMessage(hwnd, uint32(msg), wparam, lparam)
 	})
 }
 
@@ -184,8 +196,11 @@ func captureRegionWithOverlay(ctx context.Context, setCancel func(func()), autoC
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
+		defer func() {
+			if r := recover(); r != nil {
+				runErr = fmt.Errorf("截屏渲染异常: %v", r)
+			}
+		}()
 		rect, confirmed, runErr = s.runLoop(ctx, setCancel)
 	}()
 	<-done
@@ -302,6 +317,10 @@ func createDIBWithPixels(refDC uintptr, w, h int, pixels []byte) (uintptr, uintp
 }
 
 func (s *overlaySession) runLoop(ctx context.Context, setCancel func(func())) (image.Rectangle, bool, error) {
+	// Win32 窗口消息队列绑定到创建它的 OS 线程，必须在整个消息循环期间锁定 OS 线程
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
 	if err := s.initGDI(); err != nil {
 		s.cleanupGDI()
 		return image.Rectangle{}, false, err
@@ -318,7 +337,10 @@ func (s *overlaySession) runLoop(ctx context.Context, setCancel func(func())) (i
 		HCursor:       s.hCursor,
 		LpszClassName: clsName,
 	}
-	procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
+	atom, _, regErr := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc)))
+	if atom == 0 && regErr != syscall.Errno(1410) {
+		return image.Rectangle{}, false, fmt.Errorf("注册截屏遮罩窗口类失败: %w", regErr)
+	}
 	defer procUnregisterClassW.Call(uintptr(unsafe.Pointer(clsName)), hInst)
 
 	activeOverlayMu.Lock()
@@ -347,12 +369,14 @@ func (s *overlaySession) runLoop(ctx context.Context, setCancel func(func())) (i
 	if hwnd == 0 {
 		return image.Rectangle{}, false, fmt.Errorf("创建截屏选区窗口失败: %w", err)
 	}
-	s.hwnd = hwnd
+	atomic.StoreUintptr(&s.hwnd, hwnd)
 
 	var gp winPoint
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&gp)))
 	s.curPt = winPoint{X: gp.X - int32(s.vx), Y: gp.Y - int32(s.vy)}
 
+	procShowWindow.Call(hwnd, swShow)
+	procUpdateWindow.Call(hwnd)
 	procSetForegroundWin.Call(hwnd)
 	procSetFocus.Call(hwnd)
 
@@ -383,6 +407,9 @@ func (s *overlaySession) runLoop(ctx context.Context, setCancel func(func())) (i
 		procDispatchMessageW.Call(uintptr(unsafe.Pointer(&msg)))
 	}
 
+	if s.panicErr != nil {
+		return image.Rectangle{}, false, s.panicErr
+	}
 	return s.selRect, s.confirmed && !s.cancelled, nil
 }
 

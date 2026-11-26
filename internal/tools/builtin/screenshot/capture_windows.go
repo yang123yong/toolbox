@@ -40,7 +40,7 @@ var (
 	procSetBkColor           = modGdi32.NewProc("SetBkColor")
 	procSetTextColor         = modGdi32.NewProc("SetTextColor")
 	procCreateSolidBrush     = modGdi32.NewProc("CreateSolidBrush")
-	procFillRect             = modGdi32.NewProc("FillRect")
+	procFillRect             = modUser32.NewProc("FillRect")
 	procStretchBlt           = modGdi32.NewProc("StretchBlt")
 	procMoveToEx             = modGdi32.NewProc("MoveToEx")
 	procLineTo               = modGdi32.NewProc("LineTo")
@@ -118,7 +118,7 @@ func getVirtualScreenBounds() (x, y, w, h int) {
 func listDisplaysNative() ([]DisplayInfo, error) {
 	ensurePerMonitorDPIAwareness()
 	var displays []DisplayInfo
-	cb := syscall.NewCallback(func(hMon, hdcMon uintptr, lprc *winRect, lparam uintptr) uintptr {
+	cb := syscall.NewCallback(func(hMon, hdcMon, lprc, lparam uintptr) uintptr {
 		var mi monitorInfoExW
 		mi.CbSize = uint32(unsafe.Sizeof(mi))
 		ret, _, _ := procGetMonitorInfoW.Call(hMon, uintptr(unsafe.Pointer(&mi)))
