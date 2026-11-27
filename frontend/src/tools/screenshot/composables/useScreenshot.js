@@ -93,15 +93,28 @@ export function useScreenshot() {
       if (!okToProceed || !isMounted || seq !== captureSeq) return
 
       runner.status = 'running'
-      runner.statusText = mode === 'region' ? '请在桌面框选截图区域...' : '正在捕获屏幕...'
+      runner.statusText =
+        mode === 'region'
+          ? '请在桌面框选截图区域...'
+          : mode === 'scroll'
+            ? '请在桌面框选滚动区域（松手自动滚轮拼接，底部浮窗可暂停或完成）...'
+            : '正在捕获屏幕...'
+
+      const action =
+        mode === 'region'
+          ? 'capture-region'
+          : mode === 'scroll'
+            ? 'capture-scroll'
+            : 'capture-fullscreen'
 
       const res = await silentRun(
         {
-          action: mode === 'region' ? 'capture-region' : 'capture-fullscreen',
+          action,
           hideWindow: hideWindow.value,
           delayMs: 0,
           autoCopy: autoCopy.value,
           autoConfirm: autoConfirm.value,
+          scrollMode: 'auto',
           displayIndex,
         },
         { throwOnError: true }
@@ -122,15 +135,18 @@ export function useScreenshot() {
         height: res.height,
         x: res.x || 0,
         y: res.y || 0,
+        frameCount: res.frameCount || 0,
         capturedAt: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
       }
 
       history.value = [entry, ...history.value].slice(0, MAX_HISTORY)
       activeCaptureId.value = id
 
-      const msg = res.clipboardCopied
-        ? `截图成功 (${res.width}×${res.height})，已自动复制到剪贴板`
-        : `截图成功 (${res.width}×${res.height})`
+      const baseLabel =
+        res.frameCount > 1
+          ? `长截屏成功 (${res.width}×${res.height}，拼接 ${res.frameCount} 帧)`
+          : `截图成功 (${res.width}×${res.height})`
+      const msg = res.clipboardCopied ? `${baseLabel}，已自动复制到剪贴板` : baseLabel
       runner.status = 'ok'
       runner.statusText = msg
       showToast(msg, 'success')

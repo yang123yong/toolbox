@@ -35,10 +35,10 @@ func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          ToolID,
 		Name:        "屏幕截图",
-		Description: "原生框选截屏与图像标注工具：支持桌面冻结框选、局部放大镜、多显示器、箭头/马赛克/文字标注及一键复制剪贴板",
+		Description: "原生框选/长截屏与图像标注工具：支持桌面冻结框选、滚动长截屏拼接、局部放大镜、多显示器、箭头/马赛克/文字标注及一键复制剪贴板",
 		Category:    tools.CatSystem,
-		Tags:        []string{"截图", "截屏", "框选", "标注", "马赛克", "剪贴板", "screenshot", "capture"},
-		Keywords:    []string{"截图", "截屏", "框选", "屏幕", "取色", "标注", "打码", "马赛克", "screenshot", "capture", "snip"},
+		Tags:        []string{"截图", "截屏", "长截图", "滚动截屏", "框选", "标注", "马赛克", "剪贴板", "screenshot", "capture"},
+		Keywords:    []string{"截图", "截屏", "长图", "长截屏", "滚动", "框选", "屏幕", "取色", "标注", "打码", "马赛克", "screenshot", "capture", "snip"},
 		Icon:        "crop",
 		Order:       30,
 		Runtime:     tools.RuntimeBackend,
@@ -83,10 +83,13 @@ func (t *Tool) Run(ctx context.Context, payloadStr string) (any, error) {
 		return map[string]any{"displays": displays}, nil
 
 	case ActionCaptureRegion:
-		return t.handleCapture(ctx, &p, true)
+		return t.handleCapture(ctx, &p, "region")
 
 	case ActionCaptureFullscreen:
-		return t.handleCapture(ctx, &p, false)
+		return t.handleCapture(ctx, &p, "fullscreen")
+
+	case ActionCaptureScroll:
+		return t.handleCapture(ctx, &p, "scroll")
 
 	case ActionCopyImage:
 		return handleCopyImage(p.DataURL)
@@ -99,7 +102,7 @@ func (t *Tool) Run(ctx context.Context, payloadStr string) (any, error) {
 	}
 }
 
-func (t *Tool) handleCapture(ctx context.Context, p *Payload, interactive bool) (*CaptureResult, error) {
+func (t *Tool) handleCapture(ctx context.Context, p *Payload, mode string) (*CaptureResult, error) {
 	if p.DelayMs < 0 || p.DelayMs > 30000 {
 		return nil, errors.New("延迟时间必须在 0 到 30000 毫秒之间")
 	}
@@ -143,9 +146,12 @@ func (t *Tool) handleCapture(ctx context.Context, p *Payload, interactive bool) 
 	start := time.Now()
 	var res *CaptureResult
 	var err error
-	if interactive {
+	switch mode {
+	case "region":
 		res, err = captureRegionWithOverlay(ctx, t.setCancelHook, p.AutoConfirm)
-	} else {
+	case "scroll":
+		res, err = captureScrollWithOverlay(ctx, t.setCancelHook, p.ScrollMode)
+	default:
 		res, err = captureScreenRect(p.DisplayIndex)
 	}
 	t.setCancelHook(nil)

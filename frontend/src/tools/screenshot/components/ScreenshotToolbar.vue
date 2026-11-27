@@ -15,6 +15,7 @@ defineProps({
 
 defineEmits([
   'capture-region',
+  'capture-scroll',
   'capture-fullscreen',
   'cancel-capture',
   'update:hideWindow',
@@ -37,6 +38,17 @@ defineEmits([
       >
         <IconBase name="crop" :size="13" />
         <span>{{ countdown > 0 ? `框选 (${countdown}s)` : '框选截屏' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="shot-btn"
+        :disabled="capturing"
+        title="框选可滚动区域后自动/手动向下滚轮并无缝拼接长图"
+        @click="$emit('capture-scroll')"
+      >
+        <IconBase name="scroll" :size="13" />
+        <span>长截屏</span>
       </button>
 
       <button

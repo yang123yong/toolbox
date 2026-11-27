@@ -91,6 +91,7 @@ function handleSendToBase64() {
         :displays="displays"
         :has-capture="history.length > 0"
         @capture-region="runCapture('region', -1)"
+        @capture-scroll="runCapture('scroll', -1)"
         @capture-fullscreen="runCapture('fullscreen', $event)"
         @cancel-capture="cancelPendingCapture"
         @clear-history="clearHistory"
@@ -120,6 +121,7 @@ function handleSendToBase64() {
         :countdown="countdown"
         :annotation="annotation"
         @capture-region="runCapture('region', -1)"
+        @capture-scroll="runCapture('scroll', -1)"
         @capture-fullscreen="runCapture('fullscreen', $event)"
       />
 

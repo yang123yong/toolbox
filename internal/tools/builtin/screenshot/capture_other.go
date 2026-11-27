@@ -37,6 +37,13 @@ func captureScreenRect(displayIndex int) (*CaptureResult, error) {
 	return runExternalCapture(context.Background(), false)
 }
 
+func captureScrollWithOverlay(ctx context.Context, setCancel func(func()), scrollMode string) (*CaptureResult, error) {
+	_ = ctx
+	_ = setCancel
+	_ = scrollMode
+	return nil, errors.New("滚动长截屏目前仅支持 Windows 桌面环境")
+}
+
 func runExternalCapture(ctx context.Context, region bool) (*CaptureResult, error) {
 	tmpFile := filepath.Join(os.TempDir(), fmt.Sprintf("toolbox_shot_%d.png", os.Getpid()))
 	defer os.Remove(tmpFile)

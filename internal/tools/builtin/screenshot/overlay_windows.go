@@ -115,6 +115,7 @@ type overlaySession struct {
 	bgra           []byte
 	nrgba          *image.NRGBA
 	autoConfirm    bool
+	badgeSuffix    string
 
 	screenDC  uintptr
 	brightDC  uintptr
@@ -169,14 +170,14 @@ func init() {
 	})
 }
 
-func captureRegionWithOverlay(ctx context.Context, setCancel func(func()), autoConfirm bool) (*CaptureResult, error) {
+func selectRegionWithOverlay(ctx context.Context, setCancel func(func()), autoConfirm bool, badgeSuffix string) (image.Rectangle, *image.NRGBA, bool, error) {
 	overlayRunMu.Lock()
 	defer overlayRunMu.Unlock()
 
 	vx, vy, vw, vh := getVirtualScreenBounds()
 	bgra, nrgba, err := captureRectBGRA(vx, vy, vw, vh)
 	if err != nil {
-		return nil, err
+		return image.Rectangle{}, nil, false, err
 	}
 
 	s := &overlaySession{
@@ -187,6 +188,7 @@ func captureRegionWithOverlay(ctx context.Context, setCancel func(func()), autoC
 		bgra:        bgra,
 		nrgba:       nrgba,
 		autoConfirm: autoConfirm,
+		badgeSuffix: badgeSuffix,
 	}
 
 	var rect image.Rectangle
@@ -206,13 +208,25 @@ func captureRegionWithOverlay(ctx context.Context, setCancel func(func()), autoC
 	<-done
 
 	if runErr != nil {
-		return nil, runErr
+		return image.Rectangle{}, nil, false, runErr
 	}
 	if !confirmed || rect.Empty() {
-		return &CaptureResult{Cancelled: true}, nil
+		return image.Rectangle{}, nil, true, nil
 	}
 
+	absRect := image.Rect(vx+rect.Min.X, vy+rect.Min.Y, vx+rect.Max.X, vy+rect.Max.Y)
 	cropped := cropNRGBA(nrgba, rect)
+	return absRect, cropped, false, nil
+}
+
+func captureRegionWithOverlay(ctx context.Context, setCancel func(func()), autoConfirm bool) (*CaptureResult, error) {
+	absRect, cropped, cancelled, err := selectRegionWithOverlay(ctx, setCancel, autoConfirm, "")
+	if err != nil {
+		return nil, err
+	}
+	if cancelled || cropped == nil {
+		return &CaptureResult{Cancelled: true}, nil
+	}
 	dataURL, err := encodeNRGBAToDataURL(cropped)
 	if err != nil {
 		return nil, err
@@ -220,10 +234,10 @@ func captureRegionWithOverlay(ctx context.Context, setCancel func(func()), autoC
 	return &CaptureResult{
 		Cancelled: false,
 		DataURL:   dataURL,
-		Width:     rect.Dx(),
-		Height:    rect.Dy(),
-		X:         vx + rect.Min.X,
-		Y:         vy + rect.Min.Y,
+		Width:     absRect.Dx(),
+		Height:    absRect.Dy(),
+		X:         absRect.Min.X,
+		Y:         absRect.Min.Y,
 	}, nil
 }
 
@@ -555,7 +569,9 @@ func (s *overlaySession) paint(hwnd uintptr) {
 
 		// 绘制尺寸标签
 		infoText := fmt.Sprintf(" %d × %d px ", r.Dx(), r.Dy())
-		if !s.autoConfirm && !s.dragging {
+		if s.badgeSuffix != "" {
+			infoText += s.badgeSuffix
+		} else if !s.autoConfirm && !s.dragging {
 			infoText += "· 双击/Enter确认 · 右键/Esc取消 "
 		}
 		s.drawBadge(s.backDC, r.Min.X, r.Min.Y-26, infoText)
@@ -669,17 +685,4 @@ func normalizeRect(a, b winPoint, maxW, maxH int) image.Rectangle {
 	maxX := clampInt(int(max(a.X, b.X)), 0, maxW)
 	maxY := clampInt(int(max(a.Y, b.Y)), 0, maxH)
 	return image.Rect(minX, minY, maxX, maxY)
-}
-
-func clampInt(v, lo, hi int) int {
-	if hi < lo {
-		return lo
-	}
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
 }

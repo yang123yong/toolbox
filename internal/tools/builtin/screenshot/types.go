@@ -9,6 +9,7 @@ const ToolID = "screenshot"
 const (
 	ActionCaptureRegion     = "capture-region"
 	ActionCaptureFullscreen = "capture-fullscreen"
+	ActionCaptureScroll     = "capture-scroll"
 	ActionListDisplays      = "list-displays"
 	ActionCopyImage         = "copy-image"
 	ActionSaveImage         = "save-image"
@@ -21,6 +22,7 @@ type Payload struct {
 	DelayMs      int    `json:"delayMs,omitempty"`
 	AutoCopy     bool   `json:"autoCopy,omitempty"`
 	AutoConfirm  bool   `json:"autoConfirm,omitempty"`
+	ScrollMode   string `json:"scrollMode,omitempty"`   // auto | manual
 	DisplayIndex int    `json:"displayIndex,omitempty"` // -1 表示全部虚拟桌面，>=0 表示指定显示器序号
 	DataURL      string `json:"dataUrl,omitempty"`
 	Format       string `json:"format,omitempty"` // png | jpeg
@@ -46,6 +48,7 @@ type CaptureResult struct {
 	Height          int           `json:"height"`
 	X               int           `json:"x"`
 	Y               int           `json:"y"`
+	FrameCount      int           `json:"frameCount,omitempty"`
 	DurationMs      int64         `json:"durationMs"`
 	ClipboardCopied bool          `json:"clipboardCopied"`
 	Displays        []DisplayInfo `json:"displays,omitempty"`

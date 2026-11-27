@@ -11,12 +11,12 @@ const props = defineProps({
   annotation: { type: Object, required: true },
 })
 
-const emit = defineEmits(['capture-region', 'capture-fullscreen', 'copy-image'])
+const emit = defineEmits(['capture-region', 'capture-scroll', 'capture-fullscreen', 'copy-image'])
 
 const scrollContainerRef = ref(null)
 const canvasRef = ref(null)
 const textInputRef = ref(null)
-const fitMode = ref(true)
+const viewMode = ref('auto') // 'auto' | 'actual' | 'fit-page'
 const naturalSize = ref({ width: 0, height: 0 })
 const containerSize = ref({ width: 0, height: 0 })
 const hoverMovableCursor = ref(false)
@@ -31,13 +31,20 @@ let startY = 0
 let isComposing = false
 let ignoreBlurUntil = 0
 
+const isTallShot = computed(() => {
+  const nw = naturalSize.value.width || props.capture?.width || 0
+  const nh = naturalSize.value.height || props.capture?.height || 0
+  const availH = Math.max(120, (containerSize.value.height || 500) - 24)
+  return nw > 0 && nh > nw * 1.75 && nh > availH
+})
+
 const displayMetrics = computed(() => {
   const nw = naturalSize.value.width || props.capture?.width || 0
   const nh = naturalSize.value.height || props.capture?.height || 0
   if (!nw || !nh) {
     return { width: 0, height: 0, scale: 1 }
   }
-  if (!fitMode.value) {
+  if (viewMode.value === 'actual') {
     return { width: nw, height: nh, scale: 1 }
   }
   const cw = containerSize.value.width
@@ -47,12 +54,33 @@ const displayMetrics = computed(() => {
   }
   const availW = Math.max(120, cw - 24)
   const availH = Math.max(120, ch - 24)
-  const scale = Math.min(1, availW / nw, availH / nh)
+  const scale =
+    viewMode.value === 'auto' && isTallShot.value
+      ? Math.min(1, availW / nw)
+      : Math.min(1, availW / nw, availH / nh)
   return {
     width: Math.max(1, Math.round(nw * scale)),
     height: Math.max(1, Math.round(nh * scale)),
     scale,
   }
+})
+
+function cycleViewMode() {
+  if (isTallShot.value) {
+    viewMode.value =
+      viewMode.value === 'auto' ? 'actual' : viewMode.value === 'actual' ? 'fit-page' : 'auto'
+  } else {
+    viewMode.value = viewMode.value === 'actual' ? 'auto' : 'actual'
+  }
+}
+
+const viewModeBtnLabel = computed(() => {
+  if (isTallShot.value) {
+    if (viewMode.value === 'auto') return '切换 100% 原图'
+    if (viewMode.value === 'actual') return '缩略全览'
+    return '适应宽度'
+  }
+  return viewMode.value === 'actual' ? '适应窗口' : '100% 原始尺寸'
 })
 
 const scalePercent = computed(() => Math.round(displayMetrics.value.scale * 100))
@@ -92,12 +120,15 @@ function syncContainerBounds() {
 watch(
   () => props.capture?.id,
   () => {
-    fitMode.value = true
+    viewMode.value = 'auto'
     isDrawing = false
     dragShapeIndex = -1
     hoverMovableCursor.value = false
     nextTick(() => {
       syncContainerBounds()
+      if (scrollContainerRef.value) {
+        scrollContainerRef.value.scrollTop = 0
+      }
       props.annotation.loadBaseImage(props.capture?.dataUrl || '', canvasRef.value, (meta) => {
         naturalSize.value = { width: meta.width, height: meta.height }
         nextTick(syncContainerBounds)
@@ -460,13 +491,17 @@ defineExpose({
             <IconBase name="crop" :size="15" />
             <span>{{ countdown > 0 ? `正在倒计时 ${countdown}s...` : '开始框选截屏' }}</span>
           </button>
+          <button type="button" class="shot-btn lg" :disabled="capturing" @click="$emit('capture-scroll')">
+            <IconBase name="scroll" :size="15" />
+            <span>长截屏</span>
+          </button>
           <button type="button" class="shot-btn lg" :disabled="capturing" @click="$emit('capture-fullscreen', -1)">
             <IconBase name="monitor" :size="15" />
             <span>捕获全屏</span>
           </button>
         </div>
         <div class="shot-hints">
-          <span>框选操作：鼠标左键拖拽 · 拖动选区可移动 · <b>Enter / 双击</b>确认 · <b>Esc / 右键</b>取消</span>
+          <span>框选：拖拽选区 · <b>长截屏</b>：框选后自动/手动滚轮去重拼接（<b>Esc</b> 中止）</span>
         </div>
       </div>
     </div>
@@ -543,11 +578,12 @@ defineExpose({
 
       <div class="shot-canvas-meta">
         <span>尺寸: <b>{{ capture.width }}×{{ capture.height }}</b> px</span>
+        <span v-if="capture.frameCount > 1">拼接: <b>{{ capture.frameCount }} 帧</b></span>
         <span>起点: ({{ capture.x }}, {{ capture.y }})</span>
         <span>比例: <b>{{ scalePercent }}%</b></span>
         <span class="shot-meta-tip">移至线条或文字上可直接拖动 · 双击文字可编辑 · Ctrl+Z 撤销</span>
-        <button type="button" class="shot-link-btn" @click="fitMode = !fitMode">
-          {{ fitMode ? '100% 原始尺寸' : '适应窗口' }}
+        <button type="button" class="shot-link-btn" @click="cycleViewMode">
+          {{ viewModeBtnLabel }}
         </button>
       </div>
     </div>

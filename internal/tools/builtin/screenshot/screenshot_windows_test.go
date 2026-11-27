@@ -7,10 +7,12 @@ import (
 	"encoding/binary"
 	"image"
 	"image/color"
+	"runtime"
 	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 )
 
 func TestWin32ProcsFindWindows(t *testing.T) {
@@ -70,6 +72,12 @@ func TestWin32ProcsFindWindows(t *testing.T) {
 		procShowWindow,
 		procUpdateWindow,
 		procGetModuleHandleW,
+		procSetCursorPos,
+		procSendInput,
+		procGetAsyncKeyState,
+		procSetWindowPos,
+		procGetWindowRect,
+		procCreateCompatibleBitmap,
 	}
 	for _, p := range procs {
 		if err := p.Find(); err != nil {
@@ -154,5 +162,67 @@ func TestOverlayLifecycleWindows(t *testing.T) {
 	}
 	if !confirmed || rect != image.Rect(20, 20, 150, 120) {
 		t.Fatalf("expected confirmed rect (20,20)-(150,120), got confirmed=%v rect=%+v", confirmed, rect)
+	}
+}
+
+func TestMouseInputStructSizeWindows(t *testing.T) {
+	if runtime.GOARCH == "amd64" || runtime.GOARCH == "arm64" {
+		if sz := unsafe.Sizeof(winMouseInput{}); sz != 40 {
+			t.Fatalf("expected 64-bit INPUT struct size 40, got %d", sz)
+		}
+	}
+}
+
+func TestScrollCtrlWindowLifecycleWindows(t *testing.T) {
+	sc := &scrollCtrlSession{
+		absRect:     image.Rect(40, 40, 340, 240),
+		ctrlRect:    image.Rect(40, 248, 40+scrollCtrlW, 248+scrollCtrlH),
+		autoMode:    true,
+		stitchedW:   300,
+		stitchedH:   200,
+		frameCount:  1,
+		statusLabel: "自动滚动",
+		stopCh:      make(chan struct{}),
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	var uiErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		uiErr = sc.runControlLoop(ctx, func(fn func()) {})
+	}()
+
+	var hwnd uintptr
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		hwnd = atomic.LoadUintptr(&sc.ctrlHwnd)
+		if hwnd != 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if hwnd == 0 {
+		t.Fatal("scroll control hwnd not initialized")
+	}
+
+	// 触发重绘 + 切换模式 + 点击完成按钮（固定坐标 {332..400, 7..35} 中心 366,21）
+	sc.updateStats(300, 520, 3, "自动滚动")
+	procPostMessageW.Call(hwnd, wmPaint, 0, 0)
+	sc.toggleMode()
+	procPostMessageW.Call(hwnd, wmPaint, 0, 0)
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((21<<16)|366))
+
+	<-done
+	if uiErr != nil {
+		t.Fatalf("runControlLoop failed: %v", uiErr)
+	}
+	if sc.panicErr != nil {
+		t.Fatalf("scroll ctrl panic: %v", sc.panicErr)
+	}
+	if !sc.finished {
+		t.Fatal("expected scroll ctrl finished flag to be set on finish click")
 	}
 }

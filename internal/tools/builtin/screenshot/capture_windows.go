@@ -24,9 +24,16 @@ var (
 	procEmptyClipboard            = modUser32.NewProc("EmptyClipboard")
 	procSetClipboardData          = modUser32.NewProc("SetClipboardData")
 	procSetProcessDpiAwareContext = modUser32.NewProc("SetProcessDpiAwarenessContext")
+	procSetCursorPos              = modUser32.NewProc("SetCursorPos")
+	procSendInput                 = modUser32.NewProc("SendInput")
+	procGetAsyncKeyState          = modUser32.NewProc("GetAsyncKeyState")
+	procSetWindowPos              = modUser32.NewProc("SetWindowPos")
+	procGetWindowRect             = modUser32.NewProc("GetWindowRect")
+	procSetWindowDisplayAffinity  = modUser32.NewProc("SetWindowDisplayAffinity")
 
-	modGdi32                 = syscall.NewLazyDLL("gdi32.dll")
-	procCreateCompatibleDC   = modGdi32.NewProc("CreateCompatibleDC")
+	modGdi32                   = syscall.NewLazyDLL("gdi32.dll")
+	procCreateCompatibleDC     = modGdi32.NewProc("CreateCompatibleDC")
+	procCreateCompatibleBitmap = modGdi32.NewProc("CreateCompatibleBitmap")
 	procDeleteDC             = modGdi32.NewProc("DeleteDC")
 	procSelectObject         = modGdi32.NewProc("SelectObject")
 	procDeleteObject         = modGdi32.NewProc("DeleteObject")
@@ -236,18 +243,6 @@ func bgraToNRGBA(bgra []byte, w, h int) *image.NRGBA {
 		pix[i+3] = 255       // 桌面截图不透明
 	}
 	return img
-}
-
-func cropNRGBA(src *image.NRGBA, rect image.Rectangle) *image.NRGBA {
-	rect = rect.Intersect(src.Bounds())
-	w, h := rect.Dx(), rect.Dy()
-	out := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for row := 0; row < h; row++ {
-		srcStart := (rect.Min.Y+row)*src.Stride + rect.Min.X*4
-		dstStart := row * out.Stride
-		copy(out.Pix[dstStart:dstStart+w*4], src.Pix[srcStart:srcStart+w*4])
-	}
-	return out
 }
 
 func captureScreenRect(displayIndex int) (*CaptureResult, error) {
