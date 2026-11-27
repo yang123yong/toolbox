@@ -1,6 +1,6 @@
 <!-- ScreenshotTool.vue: 屏幕截图与标注主入口组件 -->
 <script setup>
-import { ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import ScreenshotToolbar from './components/ScreenshotToolbar.vue'
 import AnnotationBar from './components/AnnotationBar.vue'
@@ -76,12 +76,39 @@ function handleSendToBase64() {
   if (dataUrl) sendToImageBase64(dataUrl)
 }
 
-function startRegionCapture() {
+function startRegionCapture(skipDelay = false) {
   runCapture('region', -1, {
     color: annotation.strokeColor.value,
     strokeWidth: annotation.strokeWidth.value,
+    skipDelay: skipDelay === true,
   })
 }
+
+function handleHotkeyCaptureEvent() {
+  window.__pendingScreenshotHotkeyAt = 0
+  startRegionCapture(true)
+}
+
+onMounted(async () => {
+  window.addEventListener('toolbox:screenshot-hotkey', handleHotkeyCaptureEvent)
+  const pendingAt = Number(window.__pendingScreenshotHotkeyAt || 0)
+  if (pendingAt > 0 && Date.now() - pendingAt < 3000) {
+    window.__pendingScreenshotHotkeyAt = 0
+    startRegionCapture(true)
+  }
+  try {
+    const status = await window.go?.main?.App?.GetScreenshotHotkeyStatus?.()
+    if (status && status.registered === false && status.error) {
+      runner.statusText = `${status.error}（应用窗口聚焦时仍支持 Alt+Q）`
+    }
+  } catch {
+    // 非 Wails 环境或忽略查询失败
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('toolbox:screenshot-hotkey', handleHotkeyCaptureEvent)
+})
 
 function handleColorChange(color) {
   annotation.strokeColor.value = color

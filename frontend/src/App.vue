@@ -18,7 +18,7 @@ import {useToast} from '@/composables/useToast.js'
 import {useLicense} from '@/composables/useLicense.js'
 import {bootstrapSQLiteStore, refreshSQLiteSnapshot, syncKVToSQLite} from '@/utils/sqliteStore.js'
 import {CreateDesktopShortcut, GetStartupTool, HasDesktopShortcut} from '@wailsjs/go/main/App'
-import {WindowSetTitle} from '@wailsjs/runtime/runtime'
+import {EventsOff, EventsOn, WindowSetTitle} from '@wailsjs/runtime/runtime'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
 const {allCatalog, catalog, navGroups, byId, error, load, search} = useCatalog()
@@ -485,6 +485,15 @@ function onKeydown(event) {
         }
     }
 
+    // 6.5 Alt + Q: 应用内快捷键保底触发框选截屏（全局热键被占用或非 Windows 时仍可用）
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && String(event.key).toLowerCase() === 'q') {
+        if (!isPetMode.value) {
+            event.preventDefault()
+            triggerScreenshotHotkeyCapture()
+            return
+        }
+    }
+
     // 7. Escape: 关闭弹层或让输入失焦
     if (event.key !== 'Escape') {
         return
@@ -524,16 +533,28 @@ async function handleWindowFocus() {
     }
 }
 
+function triggerScreenshotHotkeyCapture() {
+    if (isPetMode.value) return
+    if (isStandalone.value && parsedInitial.toolId !== 'screenshot') return
+    if (activeId.value !== 'screenshot') {
+        openTool('screenshot')
+    }
+    window.__pendingScreenshotHotkeyAt = Date.now()
+    window.dispatchEvent(new CustomEvent('toolbox:screenshot-hotkey', { detail: { mode: 'region' } }))
+}
+
 onMounted(() => {
     window.addEventListener('keydown', onKeydown)
     window.addEventListener('toolbox:data-restored', handleDataRestored)
     window.addEventListener('focus', handleWindowFocus)
     window.addEventListener('toolbox:open-tool', (e) => { if (e.detail?.id) openTool(e.detail.id) })
+    EventsOn?.('toolbox:hotkey-screenshot', triggerScreenshotHotkeyCapture)
 })
 onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown)
     window.removeEventListener('toolbox:data-restored', handleDataRestored)
     window.removeEventListener('focus', handleWindowFocus)
+    EventsOff?.('toolbox:hotkey-screenshot')
 })
 </script>
 

@@ -33,11 +33,12 @@ defineEmits([
         type="button"
         class="shot-btn primary"
         :disabled="capturing"
-        title="冻结桌面并使用鼠标拖拽框选区域截图"
+        title="冻结桌面并使用鼠标拖拽框选区域截图（全局快捷键 Alt+Q）"
         @click="$emit('capture-region')"
       >
         <IconBase name="crop" :size="13" />
         <span>{{ countdown > 0 ? `框选 (${countdown}s)` : '框选截屏' }}</span>
+        <kbd v-if="countdown === 0" class="shot-kbd">Alt+Q</kbd>
       </button>
 
       <button

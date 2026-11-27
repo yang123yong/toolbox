@@ -535,7 +535,7 @@ defineExpose({
         <div class="shot-empty-actions">
           <button type="button" class="shot-btn primary lg" :disabled="capturing" @click="$emit('capture-region')">
             <IconBase name="crop" :size="15" />
-            <span>{{ countdown > 0 ? `正在倒计时 ${countdown}s...` : '开始框选截屏' }}</span>
+            <span>{{ countdown > 0 ? `正在倒计时 ${countdown}s...` : '开始框选截屏 (Alt+Q)' }}</span>
           </button>
           <button type="button" class="shot-btn lg" :disabled="capturing" @click="$emit('capture-scroll')">
             <IconBase name="scroll" :size="15" />
@@ -547,7 +547,7 @@ defineExpose({
           </button>
         </div>
         <div class="shot-hints">
-          <span>框选：拖拽选区 · <b>长截屏</b>：框选后手动向下滚轮去重拼接，浮窗可切自动滚动（<b>Esc</b> 取消）</span>
+          <span><b>Alt+Q</b> 全局随时呼出框选 · <b>长截屏</b>：框选后滚轮去重拼接 · 悬浮栏支持桌面直编与贴图置顶（<b>Esc</b> 取消）</span>
         </div>
       </div>
     </div>

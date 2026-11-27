@@ -29,14 +29,15 @@ var embeddedDocs embed.FS
 
 // App struct
 type App struct {
-	ctx           context.Context
-	registry      *tools.Registry
-	startupTool   string
-	startupFile   string
-	startupAction string
-	startupFiles  []string
-	aiService     *ai.Service
-	mu            sync.Mutex
+	ctx              context.Context
+	registry         *tools.Registry
+	startupTool      string
+	startupFile      string
+	startupAction    string
+	startupFiles     []string
+	aiService        *ai.Service
+	screenshotHotkey *globalHotkeyListener
+	mu               sync.Mutex
 }
 
 // NewApp creates a new App application struct
@@ -73,11 +74,46 @@ func (a *App) startup(ctx context.Context) {
 				}
 			}
 		}()
+		return
 	}
+	if a.startupTool == "" || a.startupTool == "screenshot" {
+		a.screenshotHotkey = startGlobalScreenshotHotkey(func() {
+			a.TriggerScreenshotHotkey()
+		})
+	}
+}
+
+// TriggerScreenshotHotkey 由全局快捷键 Alt+Q 或前端快捷键触发，广播至前端开启框选截屏
+func (a *App) TriggerScreenshotHotkey() {
+	if a.registry != nil {
+		if t, ok := a.registry.Get("screenshot"); ok {
+			if capChecker, ok := t.(interface{ IsCapturing() bool }); ok && capChecker.IsCapturing() {
+				return
+			}
+		}
+	}
+	a.mu.Lock()
+	ctx := a.ctx
+	a.mu.Unlock()
+	if ctx != nil {
+		runtime.EventsEmit(ctx, "toolbox:hotkey-screenshot", map[string]any{
+			"mode":     "region",
+			"shortcut": "Alt+Q",
+		})
+	}
+}
+
+// GetScreenshotHotkeyStatus 返回全局截屏快捷键 Alt+Q 的注册状态
+func (a *App) GetScreenshotHotkeyStatus() map[string]any {
+	return a.screenshotHotkey.Status()
 }
 
 // shutdown flushes and closes active tools and the local SQLite configuration store gracefully.
 func (a *App) shutdown(ctx context.Context) {
+	if a.screenshotHotkey != nil {
+		a.screenshotHotkey.Close()
+		a.screenshotHotkey = nil
+	}
 	if a.registry != nil {
 		a.registry.CloseAll()
 	}

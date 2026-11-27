@@ -66,6 +66,14 @@ func (t *Tool) setCancelHook(fn func()) {
 	t.mu.Unlock()
 }
 
+// IsCapturing 返回当前是否正处于桌面框选或长截屏捕获流程中，供全局热键防重入校验
+func (t *Tool) IsCapturing() bool {
+	t.mu.Lock()
+	busy := t.activeClose != nil
+	t.mu.Unlock()
+	return busy
+}
+
 func (t *Tool) Run(ctx context.Context, payloadStr string) (any, error) {
 	if strings.TrimSpace(payloadStr) == "" {
 		return nil, errors.New("参数不能为空")

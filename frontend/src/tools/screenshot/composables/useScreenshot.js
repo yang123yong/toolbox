@@ -91,7 +91,7 @@ export function useScreenshot() {
     capturing.value = true
 
     try {
-      const okToProceed = await waitDelayIfNeeded()
+      const okToProceed = opts.skipDelay ? true : await waitDelayIfNeeded()
       if (!okToProceed || !isMounted || seq !== captureSeq) return
 
       runner.status = 'running'

@@ -78,6 +78,20 @@
   color: #ffffff;
 }
 
+.shot-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  height: 16px;
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.2);
+  color: inherit;
+}
+
 .shot-btn.danger {
   border-color: rgba(248, 81, 73, 0.45);
   background: transparent;
