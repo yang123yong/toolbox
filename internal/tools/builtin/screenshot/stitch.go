@@ -9,11 +9,11 @@ import (
 const (
 	defaultMaxScrollFrames = 60
 	defaultMaxScrollHeight = 18000
-	scrollbarTrimRightPx   = 18
+	matchChunks            = 8
 )
 
 // scrollStitcher 负责将连续滚动捕获的同宽桌面帧去重拼接为无缝长图。
-// 内部自动处理浏览器/IM 常见吸顶导航栏与吸底悬浮栏，避免固定区域在长图中重复出现。
+// 采用分块局域梯度锚点与分段截尾均值匹配：无需界面存在滚动条，也能适配大面积纯白/纯灰背景的聊天窗口与文档。
 type scrollStitcher struct {
 	width         int
 	frameHeight   int
@@ -52,7 +52,6 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 		return 0, false, false, errors.New("截图帧尺寸无效")
 	}
 
-	// 规范化为 (0,0)-(w,h) 紧密视图
 	norm := normalizeTopLeftNRGBA(frame)
 
 	if s.prevFrame == nil {
@@ -74,7 +73,6 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 
 	dy, stickyT, stickyB, ok := matchScrollShift(s.prevFrame, norm, s.stickyTop, s.stickyBottom)
 	if !ok || dy <= 0 {
-		// 未找到可靠向上位移（可能反向滚动、大幅跳跃或整屏纯动态干扰）
 		return 0, true, false, nil
 	}
 
@@ -90,10 +88,8 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 		bodyBottomInFrame = h
 	}
 
-	// 新内容位于当前帧的 [bodyBottomInFrame - dy .. bodyBottomInFrame)，以及需要保留在最底端的吸底栏 [bodyBottomInFrame .. h)
 	newBodyStart := bodyBottomInFrame - dy
 	if newBodyStart < s.stickyTop {
-		// 滚动步长超过可滚动视口高度时的保守回退
 		newBodyStart = s.stickyTop
 		dy = bodyBottomInFrame - newBodyStart
 	}
@@ -101,7 +97,6 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 		return 0, true, false, nil
 	}
 
-	// 允许上限截断
 	if s.totalHeight+dy > s.maxHeight {
 		dy = s.maxHeight - s.totalHeight
 		if dy <= 0 {
@@ -110,7 +105,6 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 		limitReached = true
 	}
 
-	// 从已拼接图底部回退 stickyBottom 行（覆盖上一帧遗留的悬浮底栏），追加当前帧 [bodyBottomInFrame-dy .. h)
 	bodyPrefixHeight := s.totalHeight - s.stickyBottom
 	if bodyPrefixHeight < 0 {
 		bodyPrefixHeight = s.totalHeight
@@ -179,40 +173,34 @@ func normalizeTopLeftNRGBA(img *image.NRGBA) *image.NRGBA {
 	return out
 }
 
-func effectiveMatchWidth(w int) int {
-	if w > 120 {
-		return w - scrollbarTrimRightPx
-	}
-	return w
-}
-
-func sampleStepX(effW int) int {
-	step := effW / 96
+func sampleStepX(w int) int {
+	step := w / 128
 	if step < 1 {
 		return 1
 	}
 	return step
 }
 
+// framesNearlyEqual 兼容大留白稀疏文字界面（如聊天窗/文档）：
+// 仅当整体采样变化不足 10 个点或占比 <= 0.08% 时才视为静止帧，避免因空白背景过宽漏掉正常滚动。
 func framesNearlyEqual(a, b *image.NRGBA) bool {
 	w, h := a.Bounds().Dx(), a.Bounds().Dy()
-	effW := effectiveMatchWidth(w)
-	stepX := sampleStepX(effW)
+	stepX := sampleStepX(w)
 	stepY := 2
-	if h > 600 {
+	if h > 900 {
 		stepY = 3
 	}
 	var totalSamples, diffSamples int
 	for y := 0; y < h; y += stepY {
 		rowA := a.Pix[y*a.Stride:]
 		rowB := b.Pix[y*b.Stride:]
-		for x := 0; x < effW; x += stepX {
+		for x := 0; x < w; x += stepX {
 			off := x * 4
 			dr := absInt(int(rowA[off]) - int(rowB[off]))
 			dg := absInt(int(rowA[off+1]) - int(rowB[off+1]))
 			db := absInt(int(rowA[off+2]) - int(rowB[off+2]))
 			totalSamples++
-			if dr+dg+db > 18 {
+			if dr+dg+db > 14 {
 				diffSamples++
 			}
 		}
@@ -220,81 +208,141 @@ func framesNearlyEqual(a, b *image.NRGBA) bool {
 	if totalSamples == 0 {
 		return true
 	}
-	return float64(diffSamples)/float64(totalSamples) <= 0.006
+	if diffSamples < 10 {
+		return true
+	}
+	return float64(diffSamples)/float64(totalSamples) <= 0.0008
 }
 
-// rowMeanAbsDiff 计算两帧指定行（忽略最右侧滚动条区）平均单通道像素误差 (0~255)
-func rowMeanAbsDiff(a *image.NRGBA, rowA int, b *image.NRGBA, rowB int, effW, stepX int) float64 {
+// rowTrimmedMeanAbsDiff 分 8 段计算两行平均单通道差异，并在较宽区域自动剔除差异最大的 1 段：
+// 既不盲裁右侧内容，又能天然抵抗左右滚动条滑块移动、闪烁角标或动图头像干扰。
+func rowTrimmedMeanAbsDiff(a *image.NRGBA, rowA int, b *image.NRGBA, rowB int, w, stepX int) float64 {
 	pixA := a.Pix[rowA*a.Stride:]
 	pixB := b.Pix[rowB*b.Stride:]
-	var sum, count int
-	for x := 0; x < effW; x += stepX {
-		off := x * 4
-		sum += absInt(int(pixA[off]) - int(pixB[off]))
-		sum += absInt(int(pixA[off+1]) - int(pixB[off+1]))
-		sum += absInt(int(pixA[off+2]) - int(pixB[off+2]))
-		count += 3
+
+	if w < 160 {
+		var sum, count int
+		for x := 0; x < w; x += stepX {
+			off := x * 4
+			sum += absInt(int(pixA[off]) - int(pixB[off]))
+			sum += absInt(int(pixA[off+1]) - int(pixB[off+1]))
+			sum += absInt(int(pixA[off+2]) - int(pixB[off+2]))
+			count += 3
+		}
+		if count == 0 {
+			return 0
+		}
+		return float64(sum) / float64(count)
 	}
-	if count == 0 {
+
+	var chunkSum [matchChunks]int
+	var chunkCnt [matchChunks]int
+	for x := 0; x < w; x += stepX {
+		ci := (x * matchChunks) / w
+		if ci >= matchChunks {
+			ci = matchChunks - 1
+		}
+		off := x * 4
+		chunkSum[ci] += absInt(int(pixA[off]) - int(pixB[off]))
+		chunkSum[ci] += absInt(int(pixA[off+1]) - int(pixB[off+1]))
+		chunkSum[ci] += absInt(int(pixA[off+2]) - int(pixB[off+2]))
+		chunkCnt[ci] += 3
+	}
+
+	var totalSum, totalCnt int
+	maxChunkAvg := -1.0
+	maxChunkIdx := -1
+	for i := 0; i < matchChunks; i++ {
+		if chunkCnt[i] == 0 {
+			continue
+		}
+		avg := float64(chunkSum[i]) / float64(chunkCnt[i])
+		if avg > maxChunkAvg {
+			maxChunkAvg = avg
+			maxChunkIdx = i
+		}
+		totalSum += chunkSum[i]
+		totalCnt += chunkCnt[i]
+	}
+
+	if maxChunkIdx >= 0 && totalCnt > chunkCnt[maxChunkIdx] {
+		totalSum -= chunkSum[maxChunkIdx]
+		totalCnt -= chunkCnt[maxChunkIdx]
+	}
+	if totalCnt == 0 {
 		return 0
 	}
-	return float64(sum) / float64(count)
+	return float64(totalSum) / float64(totalCnt)
 }
 
-// rowHorizontalEnergy 计算一行的水平渐变能量，用于避开纯白/纯色空白条带作为锚点
-func rowHorizontalEnergy(img *image.NRGBA, row, effW, stepX int) float64 {
+// rowPeakChunkEnergy 按水平分块计算一行中最活跃分块的水平梯度能量。
+// 即使整行 85% 是纯白/纯灰背景、只有角落有一条短聊天气泡，也能准确识别出有效内容行。
+func rowPeakChunkEnergy(img *image.NRGBA, row, w, stepX int) float64 {
 	pix := img.Pix[row*img.Stride:]
-	var sum, count int
+	var chunkSum [matchChunks]int
+	var chunkCnt [matchChunks]int
+
 	prevOff := 0
-	for x := stepX; x < effW; x += stepX {
+	for x := stepX; x < w; x += stepX {
+		ci := (x * matchChunks) / w
+		if ci >= matchChunks {
+			ci = matchChunks - 1
+		}
 		off := x * 4
-		sum += absInt(int(pix[off]) - int(pix[prevOff]))
-		sum += absInt(int(pix[off+1]) - int(pix[prevOff+1]))
-		sum += absInt(int(pix[off+2]) - int(pix[prevOff+2]))
+		chunkSum[ci] += absInt(int(pix[off]) - int(pix[prevOff]))
+		chunkSum[ci] += absInt(int(pix[off+1]) - int(pix[prevOff+1]))
+		chunkSum[ci] += absInt(int(pix[off+2]) - int(pix[prevOff+2]))
+		chunkCnt[ci] += 3
 		prevOff = off
-		count += 3
 	}
-	if count == 0 {
-		return 0
+
+	var peak float64
+	for i := 0; i < matchChunks; i++ {
+		if chunkCnt[i] == 0 {
+			continue
+		}
+		avg := float64(chunkSum[i]) / float64(chunkCnt[i])
+		if avg > peak {
+			peak = avg
+		}
 	}
-	return float64(sum) / float64(count)
+	return peak
 }
 
-// matchScrollShift 搜索 prev 下移（内容上移）dy 像素后与 curr 对齐的最佳偏移量。
-// 同时自动探测吸顶/吸底固定边栏像素高度 stickyTop / stickyBottom。
 func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestDy, stickyTop, stickyBot int, ok bool) {
 	w, h := prev.Bounds().Dx(), prev.Bounds().Dy()
-	effW := effectiveMatchWidth(w)
-	stepX := sampleStepX(effW)
+	stepX := sampleStepX(w)
 
 	if h < 24 {
 		return 0, 0, 0, false
 	}
 
-	minSafeTop := knownTop
-	minSafeBot := knownBot
-	if minSafeTop == 0 && minSafeBot == 0 {
-		// 允许首次搜索从中间安全区挑选高信息量锚点带
-		minSafeTop = 0
-		minSafeBot = 0
-	}
-
 	stripH := h / 7
-	if stripH < 20 {
-		stripH = 20
+	if stripH < 18 {
+		stripH = 18
 	}
-	if stripH > 64 {
-		stripH = 64
+	if stripH > 56 {
+		stripH = 56
 	}
 	if stripH > h/2 {
 		stripH = h / 3
 	}
 
-	// 在中下部优先选取有视觉纹理的特征条作为锚点（避开吸底栏与纯白空白区）
-	searchLo := h/4
-	searchHi := h - minSafeBot - stripH - 4
+	// 预先计算每行局域纹理能量，便于锚点挑选与有效行加权验证
+	rowEnergies := make([]float64, h)
+	informativeTotal := 0
+	for y := 0; y < h; y++ {
+		e := rowPeakChunkEnergy(prev, y, w, stepX)
+		rowEnergies[y] = e
+		if e >= 2.0 {
+			informativeTotal++
+		}
+	}
+
+	searchLo := maxInt(knownTop+4, h/6)
+	searchHi := h - knownBot - stripH - 4
 	if searchHi <= searchLo {
-		searchLo = 8
+		searchLo = 4
 		searchHi = h - stripH - 4
 	}
 
@@ -302,83 +350,120 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestDy, 
 		y      int
 		energy float64
 	}
+	// 在全可滚动区按高->中->低分段挑选分布均匀的高纹理锚点带，避免大幅滚动或大留白丢失锚点
 	var anchors []anchor
-	for y := searchHi; y >= searchLo; y -= maxInt(6, stripH/3) {
-		var eSum float64
-		var cnt int
-		for r := 0; r < stripH; r += 3 {
-			eSum += rowHorizontalEnergy(prev, y+r, effW, stepX)
-			cnt++
+	stepYAnchor := maxInt(8, stripH/3)
+	for y := searchHi; y >= searchLo; y -= stepYAnchor {
+		var peakE float64
+		var actRows int
+		for r := 0; r < stripH; r += 2 {
+			e := rowEnergies[y+r]
+			if e > peakE {
+				peakE = e
+			}
+			if e >= 2.0 {
+				actRows++
+			}
 		}
-		avgE := eSum / float64(maxInt(1, cnt))
-		if avgE > 1.2 {
-			anchors = append(anchors, anchor{y: y, energy: avgE})
-		}
-		if len(anchors) >= 5 {
-			break
+		if actRows >= 3 || peakE >= 3.0 {
+			anchors = append(anchors, anchor{y: y, energy: peakE})
 		}
 	}
+	// 下采样保留最多 8 条分布均匀的锚点
+	if len(anchors) > 8 {
+		picked := make([]anchor, 0, 8)
+		for i := 0; i < 8; i++ {
+			idx := (i * (len(anchors) - 1)) / 7
+			picked = append(picked, anchors[idx])
+		}
+		anchors = picked
+	}
 	if len(anchors) == 0 {
-		// 退化兜底：若页面极度稀疏，取中部 3 条等距锚点
-		for _, frac := range []float64{0.68, 0.52, 0.36} {
+		for _, frac := range []float64{0.72, 0.56, 0.40, 0.25} {
 			ay := clampInt(int(float64(h)*frac)-stripH/2, 4, maxInt(4, h-stripH-4))
 			anchors = append(anchors, anchor{y: ay, energy: 1})
+		}
+	}
+
+	minOverlap := minInt(32, maxInt(12, h/6))
+	maxDy := h - minOverlap - knownTop - knownBot
+	if maxDy < 4 {
+		maxDy = h - 10
+	}
+	if maxDy < 2 {
+		return 0, 0, 0, false
+	}
+
+	// 使用确定性布尔数组收集候选 dy（允许 >= 2px 慢速滚轮，避免 Go map 遍历随机性）
+	candidates := make([]bool, maxDy+1)
+	for _, anc := range anchors {
+		maxAncDy := minInt(maxDy, anc.y-2)
+		for dy := 2; dy <= maxAncDy; dy++ {
+			currY := anc.y - dy
+			var stripDiff float64
+			var samples int
+			for r := 0; r < stripH; r += 3 {
+				stripDiff += rowTrimmedMeanAbsDiff(prev, anc.y+r, curr, currY+r, w, stepX)
+				samples++
+			}
+			if samples > 0 && stripDiff/float64(samples) <= 9.5 {
+				candidates[dy] = true
+			}
 		}
 	}
 
 	bestScore := math.MaxFloat64
 	bestDy = 0
 
-	minOverlap := minInt(32, maxInt(12, h/5))
-	maxDy := h - minOverlap - minSafeTop - minSafeBot
-	if maxDy < 6 {
-		maxDy = h - 12
-	}
-
-	// 收集候选 dy（先按每个锚点搜索局部最优 dy）
-	candidateDys := make(map[int]struct{})
-	for _, anc := range anchors {
-		maxAncDy := minInt(maxDy, anc.y-4)
-		for dy := 4; dy <= maxAncDy; dy++ {
-			currY := anc.y - dy
-			var stripDiff float64
-			var samples int
-			for r := 0; r < stripH; r += 3 {
-				stripDiff += rowMeanAbsDiff(prev, anc.y+r, curr, currY+r, effW, stepX)
-				samples++
-			}
-			avg := stripDiff / float64(maxInt(1, samples))
-			if avg < 7.5 {
-				candidateDys[dy] = struct{}{}
-			}
+	for dy := 2; dy <= maxDy; dy++ {
+		if !candidates[dy] {
+			continue
 		}
-	}
-
-	// 对候选 dy 进行跨完整重叠带的精验证
-	for dy := range candidateDys {
-		topProbe, botProbe := estimateStickyForShift(prev, curr, dy, effW, stepX, knownTop, knownBot)
+		topProbe, botProbe := estimateStickyForShift(prev, curr, dy, w, stepX, knownTop, knownBot, rowEnergies)
 		ovStart := topProbe + dy
 		ovEnd := h - botProbe
 		if ovEnd-ovStart < minOverlap {
 			continue
 		}
-		var sumDiff float64
-		var rows int
+
+		var allSum, activeSum float64
+		var allRows, activeRows int
 		stepY := 2
-		if ovEnd-ovStart > 280 {
+		if ovEnd-ovStart > 320 {
 			stepY = 3
 		}
 		for py := ovStart; py < ovEnd; py += stepY {
-			sumDiff += rowMeanAbsDiff(prev, py, curr, py-dy, effW, stepX)
-			rows++
+			d := rowTrimmedMeanAbsDiff(prev, py, curr, py-dy, w, stepX)
+			allSum += d
+			allRows++
+			if rowEnergies[py] >= 2.0 {
+				activeSum += d
+				activeRows++
+			}
 		}
-		if rows == 0 {
+		if allRows == 0 {
 			continue
 		}
-		meanErr := sumDiff / float64(rows)
-		// 对极大重叠与过小偏移略微平衡（避免 4px 伪高频周期重复匹配）
-		if meanErr < bestScore && meanErr <= 7.0 {
-			bestScore = meanErr
+
+		allMean := allSum / float64(allRows)
+		score := allMean
+
+		// 若原图本身存在有效文字/气泡纹理，则严厉校验活跃行对齐误差，杜绝纯空白带误对齐
+		if informativeTotal >= 8 {
+			if activeRows < 2 {
+				continue
+			}
+			activeMean := activeSum / float64(activeRows)
+			if activeMean > 10.5 || allMean > 8.5 {
+				continue
+			}
+			score = activeMean*0.75 + allMean*0.25
+		} else if allMean > 6.5 {
+			continue
+		}
+
+		if score < bestScore {
+			bestScore = score
 			bestDy = dy
 			stickyTop = topProbe
 			stickyBot = botProbe
@@ -391,7 +476,7 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestDy, 
 	return bestDy, stickyTop, stickyBot, true
 }
 
-func estimateStickyForShift(prev, curr *image.NRGBA, dy, effW, stepX, knownTop, knownBot int) (top, bot int) {
+func estimateStickyForShift(prev, curr *image.NRGBA, dy, w, stepX, knownTop, knownBot int, rowEnergies []float64) (top, bot int) {
 	if knownTop > 0 || knownBot > 0 {
 		return knownTop, knownBot
 	}
@@ -399,19 +484,16 @@ func estimateStickyForShift(prev, curr *image.NRGBA, dy, effW, stepX, knownTop, 
 	maxTop := h / 3
 	maxBot := h / 3
 
-	// 从顶部向下扫描：固定栏特点是原位差异极小（<=2.5）且明显小于按 dy 位移后的差异
 	top = 0
 	for y := 0; y < maxTop && y+dy < h; y++ {
-		staticErr := rowMeanAbsDiff(prev, y, curr, y, effW, stepX)
-		energy := rowHorizontalEnergy(prev, y, effW, stepX)
-		if energy < 0.8 {
-			// 纯色间隔带，若处于已确认的固定顶部紧邻范围内则暂且计入，避免截断固定栏边框
+		staticErr := rowTrimmedMeanAbsDiff(prev, y, curr, y, w, stepX)
+		if rowEnergies[y] < 1.5 {
 			if staticErr <= 1.5 {
 				continue
 			}
 			break
 		}
-		shiftErr := rowMeanAbsDiff(prev, y+dy, curr, y, effW, stepX)
+		shiftErr := rowTrimmedMeanAbsDiff(prev, y+dy, curr, y, w, stepX)
 		if staticErr <= 2.5 && staticErr+3.0 < shiftErr {
 			top = y + 1
 		} else {
@@ -419,18 +501,16 @@ func estimateStickyForShift(prev, curr *image.NRGBA, dy, effW, stepX, knownTop, 
 		}
 	}
 
-	// 从底部向上扫描：固定底栏原位差异极小且明显小于位移匹配差异
 	bot = 0
 	for y := h - 1; y >= h-maxBot && y-dy >= 0; y-- {
-		staticErr := rowMeanAbsDiff(prev, y, curr, y, effW, stepX)
-		energy := rowHorizontalEnergy(prev, y, effW, stepX)
-		if energy < 0.8 {
+		staticErr := rowTrimmedMeanAbsDiff(prev, y, curr, y, w, stepX)
+		if rowEnergies[y] < 1.5 {
 			if staticErr <= 1.5 {
 				continue
 			}
 			break
 		}
-		shiftErr := rowMeanAbsDiff(prev, y, curr, y-dy, effW, stepX)
+		shiftErr := rowTrimmedMeanAbsDiff(prev, y, curr, y-dy, w, stepX)
 		if staticErr <= 2.5 && staticErr+3.0 < shiftErr {
 			bot = h - y
 		} else {

@@ -122,3 +122,63 @@ func TestScrollStitcherWithStickyHeaderAndFooter(t *testing.T) {
 		t.Fatalf("body pixel mismatch at %d: got=%+v want=%+v", sampleBodyY, got, want)
 	}
 }
+
+func TestScrollStitcherSparseChatWithoutScrollbar(t *testing.T) {
+	// 模拟无滚动条、大面积纯灰留白的 QQ/微信风格聊天窗口（约 85% 面积为纯 #F5F5F5，仅局部存在小气泡）
+	w, totalH := 640, 960
+	bg := color.NRGBA{R: 245, G: 245, B: 245, A: 255}
+	page := image.NewNRGBA(image.Rect(0, 0, w, totalH))
+	for y := 0; y < totalH; y++ {
+		for x := 0; x < w; x++ {
+			page.SetNRGBA(x, y, bg)
+		}
+	}
+
+	// 每隔 130px 放一个窄聊天气泡（无右侧滚动条）
+	drawBubble := func(x0, y0, bw, bh int, c color.NRGBA, seed int) {
+		for y := y0; y < y0+bh && y < totalH; y++ {
+			for x := x0; x < x0+bw && x < w; x++ {
+				if (x+y*3+seed)%5 == 0 {
+					page.SetNRGBA(x, y, color.NRGBA{R: 30, G: 30, B: 30, A: 255})
+				} else {
+					page.SetNRGBA(x, y, c)
+				}
+			}
+		}
+	}
+	for i := 0; i < 7; i++ {
+		by := 24 + i*130
+		if i%2 == 0 {
+			drawBubble(28, by, 130, 44, color.NRGBA{R: 255, G: 255, B: 255, A: 255}, i*17)
+		} else {
+			drawBubble(w-170, by, 140, 44, color.NRGBA{R: 149, G: 236, B: 105, A: 255}, i*29)
+		}
+	}
+
+	vh := 380
+	st := newScrollStitcher(w, vh)
+	offsets := []int{0, 140, 290, 440, 580}
+	for i, off := range offsets {
+		frame := cropNRGBA(page, image.Rect(0, off, w, off+vh))
+		added, unchanged, _, err := st.AddFrame(frame)
+		if err != nil {
+			t.Fatalf("chat frame %d failed: %v", i, err)
+		}
+		if unchanged || added <= 0 {
+			t.Fatalf("sparse chat frame %d was skipped: added=%d unchanged=%v", i, added, unchanged)
+		}
+	}
+
+	res := st.Result()
+	if res.Bounds().Dx() != w || res.Bounds().Dy() != totalH {
+		t.Fatalf("expected sparse chat stitched height %d, got %d", totalH, res.Bounds().Dy())
+	}
+
+	// 核对最后一条气泡像素准确对齐
+	lastBubbleY := 24 + 6*130 + 12
+	got := res.NRGBAAt(w-100, lastBubbleY)
+	want := page.NRGBAAt(w-100, lastBubbleY)
+	if got != want {
+		t.Fatalf("sparse chat pixel mismatch at y=%d: got=%+v want=%+v", lastBubbleY, got, want)
+	}
+}
