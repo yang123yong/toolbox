@@ -28,7 +28,7 @@ const (
 	idcSizewe   = 32644
 	idcSizens   = 32645
 
-	overlayTbW = 478
+	overlayTbW = 508
 	overlayTbH = 68
 )
 
@@ -216,6 +216,7 @@ func (s *overlaySession) buildToolbarItems() (image.Rectangle, []tbItem) {
 		w    int
 		hint string
 	}{
+		{"pin", 28, "贴图置顶到桌面 (Ctrl+P)"},
 		{"save", 28, "另存为文件 (Ctrl+S)"},
 		{"cancel", 26, "退出截图 (Esc)"},
 		{"copy", 58, "完成并复制到剪贴板 (Enter / Ctrl+C)"},
@@ -444,6 +445,11 @@ func paintVectorIcon(hdc uintptr, buf []byte, w, h int, clip image.Rectangle, id
 		drawLineAA(buf, w, h, clip, cx, cy-5.5, cx, cy+2, 1.7, fg)
 		fillPolygonAA(buf, w, h, clip, []winPointF{{cx, cy + 3.5}, {cx - 3.5, cy - 0.5}, {cx + 3.5, cy - 0.5}}, fg)
 		drawLineAA(buf, w, h, clip, cx-5, cy+5, cx+5, cy+5, 1.7, fg)
+	case "pin":
+		// 图钉/置顶图标
+		fillRoundedRectAA(buf, w, h, clip, cx-3.5, cy-5.5, 7, 2.2, 1, fg)
+		fillPolygonAA(buf, w, h, clip, []winPointF{{cx - 2.5, cy - 3.3}, {cx + 2.5, cy - 3.3}, {cx + 4.2, cy + 1.5}, {cx - 4.2, cy + 1.5}}, fg)
+		drawLineAA(buf, w, h, clip, cx, cy+1.5, cx, cy+6.2, 1.8, fg)
 	case "cancel":
 		drawLineAA(buf, w, h, clip, cx-4, cy-4, cx+4, cy+4, 1.8, fg)
 		drawLineAA(buf, w, h, clip, cx+4, cy-4, cx-4, cy+4, 1.8, fg)
@@ -499,6 +505,11 @@ func (s *overlaySession) handleToolbarAction(it *tbItem, hwnd uintptr) {
 			s.undoAnnotation()
 		case "redo":
 			s.redoAnnotation()
+		case "pin":
+			s.pinAfter = true
+			s.confirmed = true
+			procDestroyWindow.Call(hwnd)
+			return
 		case "save":
 			s.saveAfter = true
 			s.confirmed = true

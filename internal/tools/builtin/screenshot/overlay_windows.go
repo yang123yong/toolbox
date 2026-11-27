@@ -161,6 +161,7 @@ type overlaySession struct {
 	cancelled bool
 	forceCopy bool
 	saveAfter bool
+	pinAfter  bool
 	panicErr  error
 
 	// 桌面直编标注与工具条状态
@@ -313,6 +314,7 @@ type overlayCaptureOutcome struct {
 	cancelled bool
 	forceCopy bool
 	saveAfter bool
+	pinAfter  bool
 }
 
 func captureRegionWithOverlayOutcome(ctx context.Context, setCancel func(func()), p *Payload) (*overlayCaptureOutcome, error) {
@@ -385,6 +387,7 @@ func captureRegionWithOverlayOutcome(ctx context.Context, setCancel func(func())
 		cropped:   cropped,
 		forceCopy: s.forceCopy,
 		saveAfter: s.saveAfter,
+		pinAfter:  s.pinAfter,
 	}, nil
 }
 
@@ -395,6 +398,12 @@ func captureRegionWithPayload(ctx context.Context, setCancel func(func()), p *Pa
 	}
 	if out.cancelled || out.cropped == nil {
 		return &CaptureResult{Cancelled: true}, false, false, nil
+	}
+	pinned := false
+	if out.pinAfter {
+		if pinErr := pinImageNative(out.cropped, out.absRect.Min.X-1, out.absRect.Min.Y-1); pinErr == nil {
+			pinned = true
+		}
 	}
 	dataURL, err := encodeNRGBAToDataURL(out.cropped)
 	if err != nil {
@@ -407,6 +416,7 @@ func captureRegionWithPayload(ctx context.Context, setCancel func(func()), p *Pa
 		Height:    out.absRect.Dy(),
 		X:         out.absRect.Min.X,
 		Y:         out.absRect.Min.Y,
+		Pinned:    pinned,
 	}, out.forceCopy, out.saveAfter, nil
 }
 
@@ -730,6 +740,12 @@ func (s *overlaySession) handleKeyDown(hwnd uintptr, vk uintptr) uintptr {
 		case 'S':
 			s.commitTextEditor(true)
 			s.saveAfter = true
+			s.confirmed = true
+			procDestroyWindow.Call(hwnd)
+			return 0
+		case 'P':
+			s.commitTextEditor(true)
+			s.pinAfter = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return 0

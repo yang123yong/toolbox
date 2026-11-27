@@ -13,6 +13,7 @@ const (
 	ActionListDisplays      = "list-displays"
 	ActionCopyImage         = "copy-image"
 	ActionSaveImage         = "save-image"
+	ActionPinImage          = "pin-image"
 )
 
 // Payload 定义前端传入截图工具的 JSON 请求参数
@@ -56,5 +57,6 @@ type CaptureResult struct {
 	ClipboardCopied bool          `json:"clipboardCopied"`
 	SavedFileName   string        `json:"savedFileName,omitempty"`
 	SavedPath       string        `json:"savedPath,omitempty"`
+	Pinned          bool          `json:"pinned,omitempty"`
 	Displays        []DisplayInfo `json:"displays,omitempty"`
 }

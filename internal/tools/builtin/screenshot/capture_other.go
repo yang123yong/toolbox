@@ -117,3 +117,10 @@ func writeImageToClipboardNative(img image.Image) error {
 	_ = img
 	return errors.New("当前平台暂不支持原生写入图像到剪贴板，请使用「保存图片」或「转 Base64」")
 }
+
+func pinImageNative(img image.Image, x, y int) error {
+	_, _, _ = img, x, y
+	return errors.New("桌面置顶贴图目前仅支持 Windows 桌面环境")
+}
+
+func closeAllPinWindows() {}

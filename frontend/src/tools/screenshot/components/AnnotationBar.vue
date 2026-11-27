@@ -26,6 +26,7 @@ defineEmits([
   'clear-annotations',
   'copy-image',
   'save-image',
+  'pin-image',
   'send-base64',
 ])
 
@@ -138,6 +139,11 @@ const WIDTHS = [2, 4, 6]
       <button type="button" class="shot-btn" title="另存为本地图片文件" @click="$emit('save-image')">
         <IconBase name="download" :size="13" />
         <span>保存</span>
+      </button>
+
+      <button type="button" class="shot-btn" title="将当前标注图独立置顶贴在桌面上（支持滚轮缩放/拖拽/右键调节）" @click="$emit('pin-image')">
+        <IconBase name="pin" :size="13" />
+        <span>贴图</span>
       </button>
 
       <button type="button" class="shot-btn subtle" title="发送到「图片 Base64 编码」工具" @click="$emit('send-base64')">

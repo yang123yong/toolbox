@@ -35,6 +35,7 @@ const {
   cancelPendingCapture,
   copyImage,
   saveImage,
+  pinImage,
   sendToImageBase64,
   removeHistoryItem,
   clearHistory,
@@ -63,6 +64,11 @@ function handleCopyAnnotated() {
 function handleSaveAnnotated() {
   const dataUrl = getAnnotatedOutput(exportFormat.value)
   if (dataUrl) saveImage(dataUrl)
+}
+
+function handlePinAnnotated() {
+  const dataUrl = getAnnotatedOutput('png')
+  if (dataUrl) pinImage(dataUrl)
 }
 
 function handleSendToBase64() {
@@ -136,6 +142,7 @@ function handleWidthChange(width) {
         @clear-annotations="annotation.clearAnnotations(getCanvasEl())"
         @copy-image="handleCopyAnnotated"
         @save-image="handleSaveAnnotated"
+        @pin-image="handlePinAnnotated"
         @send-base64="handleSendToBase64"
       />
 

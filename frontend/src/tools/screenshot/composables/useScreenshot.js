@@ -155,6 +155,7 @@ export function useScreenshot() {
           ? `长截屏成功 (${res.width}×${res.height}，拼接 ${res.frameCount} 帧)`
           : `截图成功 (${res.width}×${res.height})`
       const parts = [baseLabel]
+      if (res.pinned) parts.push('已置顶贴在桌面（支持拖拽与滚轮缩放）')
       if (res.savedFileName) parts.push(`已保存至 ${res.savedFileName}`)
       if (res.clipboardCopied) parts.push('已复制到剪贴板')
       const msg = parts.join('，')
@@ -216,6 +217,18 @@ export function useScreenshot() {
     }
   }
 
+  async function pinImage(dataUrl) {
+    if (!dataUrl) return
+    try {
+      await silentRun({ action: 'pin-image', dataUrl }, { throwOnError: true })
+      runner.status = 'ok'
+      runner.statusText = '截图已置顶贴在桌面'
+      showToast('已置顶贴图到桌面：左键拖动、滚轮缩放、双击/Esc 关闭', 'success')
+    } catch (err) {
+      showToast(`桌面置顶贴图失败: ${err?.message || err}`, 'error')
+    }
+  }
+
   function sendToImageBase64(dataUrl) {
     if (!dataUrl) return
     setPendingImageBase64(dataUrl)
@@ -268,6 +281,7 @@ export function useScreenshot() {
     cancelPendingCapture,
     copyImage,
     saveImage,
+    pinImage,
     sendToImageBase64,
     removeHistoryItem,
     clearHistory,

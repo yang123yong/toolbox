@@ -48,7 +48,7 @@ func (t *Tool) Info() tools.Info {
 	}
 }
 
-// Close 在应用退出时中止可能仍在等待的截屏遮罩窗口
+// Close 在应用退出时中止可能仍在等待的截屏遮罩窗口与桌面贴图
 func (t *Tool) Close() error {
 	t.mu.Lock()
 	fn := t.activeClose
@@ -56,6 +56,7 @@ func (t *Tool) Close() error {
 	if fn != nil {
 		fn()
 	}
+	closeAllPinWindows()
 	return nil
 }
 
@@ -96,6 +97,9 @@ func (t *Tool) Run(ctx context.Context, payloadStr string) (any, error) {
 
 	case ActionSaveImage:
 		return handleSaveImage(ctx, &p)
+
+	case ActionPinImage:
+		return handlePinImage(p.DataURL)
 
 	default:
 		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
@@ -217,6 +221,27 @@ func handleCopyImage(dataURL string) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"copied": true}, nil
+}
+
+func handlePinImage(dataURL string) (any, error) {
+	decoded, err := decodeDataURLImage(dataURL)
+	if err != nil {
+		return nil, err
+	}
+	b := decoded.Bounds()
+	nrgba, ok := decoded.(*image.NRGBA)
+	if !ok {
+		nrgba = image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+		for y := 0; y < b.Dy(); y++ {
+			for x := 0; x < b.Dx(); x++ {
+				nrgba.Set(x, y, decoded.At(b.Min.X+x, b.Min.Y+y))
+			}
+		}
+	}
+	if err := pinImageNative(nrgba, 0, 0); err != nil {
+		return nil, err
+	}
+	return map[string]any{"pinned": true}, nil
 }
 
 func handleSaveImage(ctx context.Context, p *Payload) (any, error) {

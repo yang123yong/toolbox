@@ -103,6 +103,12 @@ func TestWin32ProcsFindWindows(t *testing.T) {
 		procMoveWindow,
 		procSendMessageW,
 		procGetFocus,
+		procSetLayeredWindowAttributes,
+		procCreatePopupMenu,
+		procAppendMenuW,
+		procTrackPopupMenu,
+		procDestroyMenu,
+		procSetStretchBltMode,
 	}
 	for _, p := range procs {
 		if err := p.Find(); err != nil {
@@ -424,5 +430,58 @@ func TestOverlayAnnotationsHistoryAndResize(t *testing.T) {
 	s.applyResizeHandle(handleSE, winPoint{X: 350, Y: 290})
 	if s.selRect != image.Rect(50, 50, 350, 290) {
 		t.Fatalf("unexpected SE resized rect: %+v", s.selRect)
+	}
+}
+
+func TestPinWindowLifecycleWindows(t *testing.T) {
+	img := makeSyntheticLongPage(160, 100)
+	ps1, err := spawnPinWindow(img, 80, 80)
+	if err != nil {
+		t.Fatalf("spawnPinWindow #1 failed: %v", err)
+	}
+	ps2, err := spawnPinWindow(img, 260, 80)
+	if err != nil {
+		closeAllPinWindows()
+		t.Fatalf("spawnPinWindow #2 failed: %v", err)
+	}
+
+	if activePinWindowCount() < 2 {
+		closeAllPinWindows()
+		t.Fatalf("expected >= 2 active pin windows, got %d", activePinWindowCount())
+	}
+
+	// 滚轮向上放大 + 重绘
+	hwnd1 := atomic.LoadUintptr(&ps1.hwnd)
+	procPostMessageW.Call(hwnd1, wmMouseWheel, uintptr(uint32(120)<<16), 0)
+	procPostMessageW.Call(hwnd1, wmPaint, 0, 0)
+
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) && ps1.scale <= 1.0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if ps1.scale <= 1.0 {
+		closeAllPinWindows()
+		t.Fatalf("expected wheel zoom scale > 1.0, got %.2f", ps1.scale)
+	}
+
+	// 双击关闭第一个，closeAllPinWindows 关闭其余
+	procPostMessageW.Call(hwnd1, wmLButtonDblClk, 0, 0)
+	waitOne := time.Now().Add(time.Second)
+	for time.Now().Before(waitOne) && atomic.LoadUintptr(&ps1.hwnd) != 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if atomic.LoadUintptr(&ps1.hwnd) != 0 {
+		closeAllPinWindows()
+		t.Fatal("expected pin window #1 to close on double click")
+	}
+
+	_ = ps2
+	closeAllPinWindows()
+	waitAll := time.Now().Add(time.Second)
+	for time.Now().Before(waitAll) && activePinWindowCount() > 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if activePinWindowCount() != 0 {
+		t.Fatalf("expected 0 active pin windows after closeAllPinWindows, got %d", activePinWindowCount())
 	}
 }
