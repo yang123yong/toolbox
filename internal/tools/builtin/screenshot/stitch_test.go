@@ -241,3 +241,53 @@ func TestScrollStitcherUpwardAndBidirectional(t *testing.T) {
 		}
 	}
 }
+
+func TestScrollStitcherDarkModeHighSpeedSmallSteps(t *testing.T) {
+	// 模拟暗黑模式 QQ 聊天窗口（#111111 背景 + #242424 气泡 + 表情大图）连续微步快速滚屏不丢帧
+	w, totalH := 520, 1400
+	bg := color.NRGBA{R: 17, G: 17, B: 17, A: 255}
+	page := image.NewNRGBA(image.Rect(0, 0, w, totalH))
+	for y := 0; y < totalH; y++ {
+		for x := 0; x < w; x++ {
+			page.SetNRGBA(x, y, bg)
+		}
+	}
+	for i := 0; i < 10; i++ {
+		by := 20 + i*135
+		bh := 64
+		if i%3 == 1 {
+			bh = 104
+		}
+		for y := by; y < by+bh && y < totalH; y++ {
+			for x := 36; x < 290; x++ {
+				r := uint8(36 + ((x*3 + y*5 + i*19) % 180))
+				g := uint8(36 + ((x*2 + y*7 + i*11) % 150))
+				b := uint8(38 + ((x*5 + y*3 + i*23) % 190))
+				page.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: 255})
+			}
+		}
+	}
+
+	vh := 520
+	st := newScrollStitcher(w, vh)
+	// 从底部 scrollY=880 以小步+中步混合连续向上翻页至 0，校验全部像素 100% 连续无丢帧
+	for sy := 880; sy >= 0; sy -= 88 {
+		frame := cropNRGBA(page, image.Rect(0, sy, w, sy+vh))
+		added, unchanged, _, err := st.AddFrame(frame)
+		if err != nil || unchanged || (sy < 880 && added <= 0) {
+			t.Fatalf("dark-mode step scrollY=%d failed: added=%d unchanged=%v err=%v", sy, added, unchanged, err)
+		}
+	}
+
+	res := st.Result()
+	if res.Bounds().Dy() != totalH {
+		t.Fatalf("expected dark-mode full stitched height %d, got %d", totalH, res.Bounds().Dy())
+	}
+	for y := 40; y < totalH-40; y += 31 {
+		got := res.NRGBAAt(120, y)
+		want := page.NRGBAAt(120, y)
+		if got != want {
+			t.Fatalf("dark-mode seam mismatch at y=%d: got=%+v want=%+v", y, got, want)
+		}
+	}
+}

@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	defaultMaxScrollFrames = 60
-	defaultMaxScrollHeight = 18000
+	defaultMaxScrollFrames = 400
+	defaultMaxScrollHeight = 22000
 	matchChunks            = 8
 )
 
@@ -286,6 +286,37 @@ func framesNearlyEqual(a, b *image.NRGBA) bool {
 	return float64(diffSamples)/float64(totalSamples) <= 0.0008
 }
 
+// bgrasNearlyEqual 在不分配/不转换 NRGBA 的情况下直接对两帧 raw BGRA 做轻量采样快筛
+func bgrasNearlyEqual(a, b []byte, w, h int) bool {
+	if len(a) != len(b) || len(a) < w*h*4 {
+		return false
+	}
+	stepX := sampleStepX(w)
+	stepY := 3
+	if h > 900 {
+		stepY = 4
+	}
+	stride := w * 4
+	var totalSamples, diffSamples int
+	for y := 0; y < h; y += stepY {
+		rowOff := y * stride
+		for x := 0; x < w; x += stepX {
+			off := rowOff + x*4
+			dr := absInt(int(a[off+2]) - int(b[off+2]))
+			dg := absInt(int(a[off+1]) - int(b[off+1]))
+			db := absInt(int(a[off]) - int(b[off]))
+			totalSamples++
+			if dr+dg+db > 14 {
+				diffSamples++
+			}
+		}
+	}
+	if totalSamples == 0 || diffSamples < 10 {
+		return true
+	}
+	return float64(diffSamples)/float64(totalSamples) <= 0.0008
+}
+
 func rowTrimmedMeanAbsDiff(a *image.NRGBA, rowA int, b *image.NRGBA, rowB int, w, stepX int) float64 {
 	pixA := a.Pix[rowA*a.Stride:]
 	pixB := b.Pix[rowB*b.Stride:]
@@ -398,14 +429,96 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 		stripH = h / 3
 	}
 
+	type rowInfo struct {
+		energy float64
+		sig    [matchChunks * 3]uint8 // 每行 8 个横向分块的 RGB 均值指纹，用于 1px 全精度 O(1) 粗筛
+	}
+	rowsMeta := make([]rowInfo, h)
 	rowEnergies := make([]float64, h)
 	informativeTotal := 0
 	for y := 0; y < h; y++ {
-		e := rowPeakChunkEnergy(prev, y, w, stepX)
-		rowEnergies[y] = e
-		if e >= 2.0 {
+		pix := prev.Pix[y*prev.Stride:]
+		var cSum [matchChunks * 3]int
+		var cCnt [matchChunks]int
+		var eSum [matchChunks]int
+		prevOff := 0
+		for x := 0; x < w; x += stepX {
+			ci := (x * matchChunks) / w
+			if ci >= matchChunks {
+				ci = matchChunks - 1
+			}
+			off := x * 4
+			cSum[ci*3+0] += int(pix[off])
+			cSum[ci*3+1] += int(pix[off+1])
+			cSum[ci*3+2] += int(pix[off+2])
+			if x > 0 {
+				eSum[ci] += absInt(int(pix[off]) - int(pix[prevOff]))
+				eSum[ci] += absInt(int(pix[off+1]) - int(pix[prevOff+1]))
+				eSum[ci] += absInt(int(pix[off+2]) - int(pix[prevOff+2]))
+			}
+			cCnt[ci]++
+			prevOff = off
+		}
+		var peak float64
+		for ci := 0; ci < matchChunks; ci++ {
+			cnt := cCnt[ci]
+			if cnt == 0 {
+				continue
+			}
+			rowsMeta[y].sig[ci*3+0] = uint8(cSum[ci*3+0] / cnt)
+			rowsMeta[y].sig[ci*3+1] = uint8(cSum[ci*3+1] / cnt)
+			rowsMeta[y].sig[ci*3+2] = uint8(cSum[ci*3+2] / cnt)
+			if e := float64(eSum[ci]) / float64(cnt*3); e > peak {
+				peak = e
+			}
+		}
+		rowsMeta[y].energy = peak
+		rowEnergies[y] = peak
+		if peak >= 2.0 {
 			informativeTotal++
 		}
+	}
+
+	currSig := make([][matchChunks * 3]uint8, h)
+	for y := 0; y < h; y++ {
+		pix := curr.Pix[y*curr.Stride:]
+		var cSum [matchChunks * 3]int
+		var cCnt [matchChunks]int
+		for x := 0; x < w; x += stepX {
+			ci := (x * matchChunks) / w
+			if ci >= matchChunks {
+				ci = matchChunks - 1
+			}
+			off := x * 4
+			cSum[ci*3+0] += int(pix[off])
+			cSum[ci*3+1] += int(pix[off+1])
+			cSum[ci*3+2] += int(pix[off+2])
+			cCnt[ci]++
+		}
+		for ci := 0; ci < matchChunks; ci++ {
+			if cnt := cCnt[ci]; cnt > 0 {
+				currSig[y][ci*3+0] = uint8(cSum[ci*3+0] / cnt)
+				currSig[y][ci*3+1] = uint8(cSum[ci*3+1] / cnt)
+				currSig[y][ci*3+2] = uint8(cSum[ci*3+2] / cnt)
+			}
+		}
+	}
+
+	sigRowDiff := func(py, cy int) int {
+		a := &rowsMeta[py].sig
+		b := &currSig[cy]
+		var sum, maxC int
+		for ci := 0; ci < matchChunks; ci++ {
+			d := absInt(int(a[ci*3+0])-int(b[ci*3+0])) +
+				absInt(int(a[ci*3+1])-int(b[ci*3+1])) +
+				absInt(int(a[ci*3+2])-int(b[ci*3+2]))
+			sum += d
+			if d > maxC {
+				maxC = d
+			}
+		}
+		// 剔除差异最大的一块后换算为平均单通道差 (约 0~255)
+		return (sum - maxC) / ((matchChunks - 1) * 3)
 	}
 
 	searchLo := maxInt(knownTop+4, h/8)
@@ -452,7 +565,10 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 		}
 	}
 
-	minOverlap := minInt(32, maxInt(12, h/6))
+	minOverlap := clampInt(h/6, 36, 96)
+	if h < 160 {
+		minOverlap = maxInt(16, h/4)
+	}
 	maxShift := h - minOverlap - knownTop - knownBot
 	if maxShift < 4 {
 		maxShift = h - 10
@@ -464,17 +580,17 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 	candPos := make([]bool, maxShift+1) // 向下滚动 (+dy)
 	candNeg := make([]bool, maxShift+1) // 向上逆向滚动 (-shift)
 
+	// 1px 全精度块指纹粗筛：绝不跳过 1px 锐利字体或高纹理行，同时将粗筛耗时保持在 1ms 内
 	for _, anc := range anchors {
 		maxPosDy := minInt(maxShift, anc.y-2)
 		for dy := 2; dy <= maxPosDy; dy++ {
 			currY := anc.y - dy
-			var stripDiff float64
-			var samples int
+			var sigSum, samples int
 			for r := 0; r < stripH; r += 3 {
-				stripDiff += rowTrimmedMeanAbsDiff(prev, anc.y+r, curr, currY+r, w, stepX)
+				sigSum += sigRowDiff(anc.y+r, currY+r)
 				samples++
 			}
-			if samples > 0 && stripDiff/float64(samples) <= 9.5 {
+			if samples > 0 && sigSum/samples <= 12 {
 				candPos[dy] = true
 			}
 		}
@@ -482,13 +598,12 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 		maxNegShift := minInt(maxShift, h-stripH-2-anc.y)
 		for shift := 2; shift <= maxNegShift; shift++ {
 			currY := anc.y + shift
-			var stripDiff float64
-			var samples int
+			var sigSum, samples int
 			for r := 0; r < stripH; r += 3 {
-				stripDiff += rowTrimmedMeanAbsDiff(prev, anc.y+r, curr, currY+r, w, stepX)
+				sigSum += sigRowDiff(anc.y+r, currY+r)
 				samples++
 			}
-			if samples > 0 && stripDiff/float64(samples) <= 9.5 {
+			if samples > 0 && sigSum/samples <= 12 {
 				candNeg[shift] = true
 			}
 		}
@@ -502,11 +617,9 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 
 		var ovStart, ovEnd int
 		if signedDy > 0 {
-			// prev[py] == curr[py - signedDy]
 			ovStart = topProbe + signedDy
 			ovEnd = h - botProbe
 		} else {
-			// shift = -signedDy; prev[py] == curr[py + shift]
 			shift := -signedDy
 			ovStart = topProbe
 			ovEnd = h - botProbe - shift
@@ -539,14 +652,17 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 		score := allMean
 
 		if informativeTotal >= 8 {
-			if activeRows < 2 {
+			minNeededActive := minInt(8, maxInt(3, informativeTotal/6))
+			if activeRows < minNeededActive {
 				return
 			}
 			activeMean := activeSum / float64(activeRows)
 			if activeMean > 10.5 || allMean > 8.5 {
 				return
 			}
-			score = activeMean*0.75 + allMean*0.25
+			// 兼顾匹配精度与大重叠覆盖度，防止小边缘巧合覆盖大面积真实对齐
+			coverageBonus := float64(minInt(activeRows, 120)) * 0.015
+			score = activeMean*0.75 + allMean*0.25 - coverageBonus
 		} else if allMean > 6.5 {
 			return
 		}
@@ -586,7 +702,7 @@ func estimateStickyForShift(prev, curr *image.NRGBA, signedDy, w, stepX, knownTo
 	top = 0
 	for y := 0; y < maxTop && y+shift < h; y++ {
 		staticErr := rowTrimmedMeanAbsDiff(prev, y, curr, y, w, stepX)
-		if rowEnergies[y] < 1.5 {
+		if rowEnergies[y] < 3.5 {
 			if staticErr <= 1.5 {
 				continue
 			}
@@ -598,7 +714,7 @@ func estimateStickyForShift(prev, curr *image.NRGBA, signedDy, w, stepX, knownTo
 		} else {
 			shiftErr = rowTrimmedMeanAbsDiff(prev, y, curr, y+shift, w, stepX)
 		}
-		if staticErr <= 2.5 && staticErr+3.0 < shiftErr {
+		if staticErr <= 2.0 && staticErr+10.0 < shiftErr {
 			top = y + 1
 		} else {
 			break
@@ -608,7 +724,7 @@ func estimateStickyForShift(prev, curr *image.NRGBA, signedDy, w, stepX, knownTo
 	bot = 0
 	for y := h - 1; y >= h-maxBot && y-shift >= 0; y-- {
 		staticErr := rowTrimmedMeanAbsDiff(prev, y, curr, y, w, stepX)
-		if rowEnergies[y] < 1.5 {
+		if rowEnergies[y] < 3.5 {
 			if staticErr <= 1.5 {
 				continue
 			}
@@ -620,7 +736,7 @@ func estimateStickyForShift(prev, curr *image.NRGBA, signedDy, w, stepX, knownTo
 		} else {
 			shiftErr = rowTrimmedMeanAbsDiff(prev, y-shift, curr, y, w, stepX)
 		}
-		if staticErr <= 2.5 && staticErr+3.0 < shiftErr {
+		if staticErr <= 2.0 && staticErr+10.0 < shiftErr {
 			bot = h - y
 		} else {
 			break

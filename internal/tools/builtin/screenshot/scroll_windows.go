@@ -301,7 +301,8 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 
 	staleAutoCount := 0
 	var prevAutoTick time.Time
-	ticker := time.NewTicker(90 * time.Millisecond)
+	var lastRawBGRA []byte
+	ticker := time.NewTicker(35 * time.Millisecond)
 	defer ticker.Stop()
 
 	for {
@@ -382,11 +383,17 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 				return
 			}
 		} else {
-			// 手动滚轮模式：定时采集当前选区，发现上移变化自动拼接
-			_, frame, err := captureRectBGRA(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
-			if err != nil || frame == nil {
+			// 手动滚轮模式 (~28 FPS 高频抓帧)：先做 O(1) 级 BGRA 采样快筛，画面真发生变化才做 NRGBA 转码与拼接，防止快滚掉帧
+			rawBGRA, err := captureRectRawBGRA(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+			if err != nil || len(rawBGRA) == 0 {
 				continue
 			}
+			if len(lastRawBGRA) == len(rawBGRA) && bgrasNearlyEqual(lastRawBGRA, rawBGRA, r.Dx(), r.Dy()) {
+				continue
+			}
+			frame := bgraToNRGBA(rawBGRA, r.Dx(), r.Dy())
+			lastRawBGRA = rawBGRA
+
 			added, unchanged, limit, err := stitcher.AddFrame(frame)
 			if err == nil && !unchanged && added > 0 {
 				sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "手动滚轮")

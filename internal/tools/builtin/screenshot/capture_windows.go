@@ -165,21 +165,21 @@ func listDisplaysNative() ([]DisplayInfo, error) {
 	return displays, nil
 }
 
-// captureRectBGRA 使用 GDI BitBlt + 32bpp Top-Down DIBSection 截取指定虚拟桌面矩形
-func captureRectBGRA(x, y, w, h int) ([]byte, *image.NRGBA, error) {
+// captureRectRawBGRA 仅截取虚拟桌面指定矩形的 32bpp BGRA 原始像素，避免静止帧探测时无意义转码开销
+func captureRectRawBGRA(x, y, w, h int) ([]byte, error) {
 	if w <= 0 || h <= 0 {
-		return nil, nil, errors.New("截图宽高必须大于 0")
+		return nil, errors.New("截图宽高必须大于 0")
 	}
 
 	screenDC, _, _ := procGetDC.Call(0)
 	if screenDC == 0 {
-		return nil, nil, errors.New("无法获取桌面设备上下文 (GetDC)")
+		return nil, errors.New("无法获取桌面设备上下文 (GetDC)")
 	}
 	defer procReleaseDC.Call(0, screenDC)
 
 	memDC, _, _ := procCreateCompatibleDC.Call(screenDC)
 	if memDC == 0 {
-		return nil, nil, errors.New("无法创建兼容内存 DC")
+		return nil, errors.New("无法创建兼容内存 DC")
 	}
 	defer procDeleteDC.Call(memDC)
 
@@ -204,7 +204,7 @@ func captureRectBGRA(x, y, w, h int) ([]byte, *image.NRGBA, error) {
 		0,
 	)
 	if hBitmap == 0 || bits == nil {
-		return nil, nil, fmt.Errorf("创建 DIBSection 失败: %w", err)
+		return nil, fmt.Errorf("创建 DIBSection 失败: %w", err)
 	}
 	defer procDeleteObject.Call(hBitmap)
 
@@ -221,16 +221,23 @@ func captureRectBGRA(x, y, w, h int) ([]byte, *image.NRGBA, error) {
 		srccopy|captureblt,
 	)
 	if ret == 0 {
-		return nil, nil, fmt.Errorf("桌面屏幕像素捕获失败 (BitBlt): %w", bitErr)
+		return nil, fmt.Errorf("桌面屏幕像素捕获失败 (BitBlt): %w", bitErr)
 	}
 
 	totalBytes := w * h * 4
 	bgra := make([]byte, totalBytes)
 	srcSlice := unsafe.Slice((*byte)(bits), totalBytes)
 	copy(bgra, srcSlice)
+	return bgra, nil
+}
 
-	nrgba := bgraToNRGBA(bgra, w, h)
-	return bgra, nrgba, nil
+// captureRectBGRA 使用 GDI BitBlt + 32bpp Top-Down DIBSection 截取指定虚拟桌面矩形
+func captureRectBGRA(x, y, w, h int) ([]byte, *image.NRGBA, error) {
+	bgra, err := captureRectRawBGRA(x, y, w, h)
+	if err != nil {
+		return nil, nil, err
+	}
+	return bgra, bgraToNRGBA(bgra, w, h), nil
 }
 
 func bgraToNRGBA(bgra []byte, w, h int) *image.NRGBA {
