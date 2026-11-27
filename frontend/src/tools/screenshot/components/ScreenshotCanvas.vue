@@ -19,12 +19,12 @@ const textInputRef = ref(null)
 const fitMode = ref(true)
 const naturalSize = ref({ width: 0, height: 0 })
 const containerSize = ref({ width: 0, height: 0 })
-const hoverTextCursor = ref(false)
+const hoverMovableCursor = ref(false)
 
 let resizeObserver = null
 let isDrawing = false
-let dragTextIndex = -1
-let dragTextOffset = { x: 0, y: 0 }
+let dragShapeIndex = -1
+let dragLastPt = { x: 0, y: 0 }
 let currentPenPoints = []
 let startX = 0
 let startY = 0
@@ -94,7 +94,8 @@ watch(
   () => {
     fitMode.value = true
     isDrawing = false
-    dragTextIndex = -1
+    dragShapeIndex = -1
+    hoverMovableCursor.value = false
     nextTick(() => {
       syncContainerBounds()
       props.annotation.loadBaseImage(props.capture?.dataUrl || '', canvasRef.value, (meta) => {
@@ -112,9 +113,9 @@ watch(
     if (nextTool !== 'text' && props.annotation.textEditor.value.visible) {
       commitTextBox()
     }
-    if (nextTool !== 'text' && nextTool !== 'select' && props.annotation.hoveredTextIndex.value !== -1) {
-      props.annotation.hoveredTextIndex.value = -1
-      hoverTextCursor.value = false
+    if (props.annotation.hoveredShapeIndex.value !== -1) {
+      props.annotation.hoveredShapeIndex.value = -1
+      hoverMovableCursor.value = false
       props.annotation.renderCanvas(canvasRef.value)
     }
   }
@@ -247,25 +248,36 @@ function handleTextKeydown(e) {
   }
 }
 
+const MOVABLE_TOOLS = new Set(['select', 'rect', 'ellipse', 'arrow', 'pen', 'text'])
+
+function getHitTolerance() {
+  const scale = displayMetrics.value.scale || 1
+  return Math.max(6, 7 / scale)
+}
+
 function handlePointerDown(e) {
   if (!props.capture || !canvasRef.value) return
   const tool = props.annotation.activeTool.value
   const pt = toCanvasPoint(e)
 
-  if (tool === 'text') {
-    const hitIdx = props.annotation.findTextShapeAt(canvasRef.value, pt.x, pt.y)
+  if (MOVABLE_TOOLS.has(tool)) {
+    const hitIdx = props.annotation.findMovableShapeAt(canvasRef.value, pt.x, pt.y, getHitTolerance(), {
+      includeMosaic: tool === 'select',
+    })
     if (hitIdx >= 0) {
-      // 鼠标移入已有文字时：单击按住可拖动移动位置，双击触发重新编辑
       if (props.annotation.textEditor.value.visible) {
         commitTextBox()
       }
-      const s = props.annotation.shapes.value[hitIdx]
-      dragTextIndex = hitIdx
-      dragTextOffset = { x: pt.x - s.x1, y: pt.y - s.y1 }
+      dragShapeIndex = hitIdx
+      dragLastPt = { x: pt.x, y: pt.y }
+      props.annotation.hoveredShapeIndex.value = hitIdx
+      hoverMovableCursor.value = true
       canvasRef.value.setPointerCapture?.(e.pointerId)
       return
     }
+  }
 
+  if (tool === 'text') {
     // 空白区域点击：阻止默认 pointerdown 抢回焦点，新建文字输入框
     e.preventDefault()
     if (props.annotation.textEditor.value.visible) {
@@ -276,13 +288,6 @@ function handlePointerDown(e) {
   }
 
   if (tool === 'select') {
-    const hitIdx = props.annotation.findTextShapeAt(canvasRef.value, pt.x, pt.y)
-    if (hitIdx >= 0) {
-      const s = props.annotation.shapes.value[hitIdx]
-      dragTextIndex = hitIdx
-      dragTextOffset = { x: pt.x - s.x1, y: pt.y - s.y1 }
-      canvasRef.value.setPointerCapture?.(e.pointerId)
-    }
     return
   }
 
@@ -317,27 +322,29 @@ function handlePointerMove(e) {
   if (!canvasRef.value) return
   const pt = toCanvasPoint(e)
 
-  if (dragTextIndex >= 0) {
-    const nextX = Math.max(0, Math.min(canvasRef.value.width - 20, pt.x - dragTextOffset.x))
-    const nextY = Math.max(0, Math.min(canvasRef.value.height - 16, pt.y - dragTextOffset.y))
-    props.annotation.hoveredTextIndex.value = dragTextIndex
-    props.annotation.moveTextShape(dragTextIndex, nextX, nextY, canvasRef.value)
+  if (dragShapeIndex >= 0) {
+    const dx = pt.x - dragLastPt.x
+    const dy = pt.y - dragLastPt.y
+    const moved = props.annotation.moveShapeBy(dragShapeIndex, dx, dy, canvasRef.value)
+    dragLastPt = { x: dragLastPt.x + moved.dx, y: dragLastPt.y + moved.dy }
     return
   }
 
   if (!isDrawing) {
     const tool = props.annotation.activeTool.value
-    if (tool === 'select' || tool === 'text') {
-      const hitIdx = props.annotation.findTextShapeAt(canvasRef.value, pt.x, pt.y)
-      hoverTextCursor.value = hitIdx >= 0
-      if (props.annotation.hoveredTextIndex.value !== hitIdx) {
-        props.annotation.hoveredTextIndex.value = hitIdx
+    if (MOVABLE_TOOLS.has(tool)) {
+      const hitIdx = props.annotation.findMovableShapeAt(canvasRef.value, pt.x, pt.y, getHitTolerance(), {
+        includeMosaic: tool === 'select',
+      })
+      hoverMovableCursor.value = hitIdx >= 0
+      if (props.annotation.hoveredShapeIndex.value !== hitIdx) {
+        props.annotation.hoveredShapeIndex.value = hitIdx
         props.annotation.renderCanvas(canvasRef.value)
       }
     } else {
-      hoverTextCursor.value = false
-      if (props.annotation.hoveredTextIndex.value !== -1) {
-        props.annotation.hoveredTextIndex.value = -1
+      hoverMovableCursor.value = false
+      if (props.annotation.hoveredShapeIndex.value !== -1) {
+        props.annotation.hoveredShapeIndex.value = -1
         props.annotation.renderCanvas(canvasRef.value)
       }
     }
@@ -357,17 +364,17 @@ function handlePointerMove(e) {
 }
 
 function handlePointerLeave() {
-  if (dragTextIndex >= 0 || isDrawing) return
-  if (hoverTextCursor.value || props.annotation.hoveredTextIndex.value !== -1) {
-    hoverTextCursor.value = false
-    props.annotation.hoveredTextIndex.value = -1
+  if (dragShapeIndex >= 0 || isDrawing) return
+  if (hoverMovableCursor.value || props.annotation.hoveredShapeIndex.value !== -1) {
+    hoverMovableCursor.value = false
+    props.annotation.hoveredShapeIndex.value = -1
     props.annotation.renderCanvas(canvasRef.value)
   }
 }
 
 function handlePointerUp(e) {
-  if (dragTextIndex >= 0) {
-    dragTextIndex = -1
+  if (dragShapeIndex >= 0) {
+    dragShapeIndex = -1
     canvasRef.value?.releasePointerCapture?.(e.pointerId)
     return
   }
@@ -472,7 +479,7 @@ defineExpose({
           :class="{
             'is-drawing': annotation.activeTool.value !== 'select' && annotation.activeTool.value !== 'text',
             'is-text-mode': annotation.activeTool.value === 'text',
-            'is-text-hover': hoverTextCursor && (annotation.activeTool.value === 'text' || annotation.activeTool.value === 'select'),
+            'is-shape-hover': hoverMovableCursor,
           }"
         >
           <canvas
@@ -538,7 +545,7 @@ defineExpose({
         <span>尺寸: <b>{{ capture.width }}×{{ capture.height }}</b> px</span>
         <span>起点: ({{ capture.x }}, {{ capture.y }})</span>
         <span>比例: <b>{{ scalePercent }}%</b></span>
-        <span class="shot-meta-tip">文字工具：移至文字可拖动，双击可编辑，空白处继续输入</span>
+        <span class="shot-meta-tip">移至线条或文字上可直接拖动 · 双击文字可编辑 · Ctrl+Z 撤销</span>
         <button type="button" class="shot-link-btn" @click="fitMode = !fitMode">
           {{ fitMode ? '100% 原始尺寸' : '适应窗口' }}
         </button>

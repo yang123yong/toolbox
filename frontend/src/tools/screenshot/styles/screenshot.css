@@ -374,7 +374,7 @@
   cursor: text;
 }
 
-.shot-canvas-frame.is-text-hover {
+.shot-canvas-frame.is-shape-hover {
   cursor: move;
 }
 
