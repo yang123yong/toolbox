@@ -174,16 +174,22 @@ func TestMouseInputStructSizeWindows(t *testing.T) {
 }
 
 func TestScrollCtrlWindowLifecycleWindows(t *testing.T) {
+	st := newScrollStitcher(300, 200)
+	_, _, _, _ = st.AddFrame(makeSyntheticLongPage(300, 200))
+
 	sc := &scrollCtrlSession{
-		absRect:     image.Rect(40, 40, 340, 240),
-		ctrlRect:    image.Rect(40, 248, 40+scrollCtrlW, 248+scrollCtrlH),
-		autoMode:    true,
-		stitchedW:   300,
-		stitchedH:   200,
-		frameCount:  1,
-		statusLabel: "自动滚动",
-		stopCh:      make(chan struct{}),
+		absRect:        image.Rect(40, 40, 340, 240),
+		ctrlRect:       image.Rect(40, 248, 40+scrollCtrlW, 248+scrollCtrlH),
+		previewRect:    image.Rect(350, 40, 350+scrollPreviewW, 300),
+		previewMaxImgH: 220,
+		autoMode:       true,
+		stitchedW:      300,
+		stitchedH:      200,
+		frameCount:     1,
+		statusLabel:    "自动滚动",
+		stopCh:         make(chan struct{}),
 	}
+	sc.updatePreviewSnapshot(st)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -195,21 +201,24 @@ func TestScrollCtrlWindowLifecycleWindows(t *testing.T) {
 		uiErr = sc.runControlLoop(ctx, func(fn func()) {})
 	}()
 
-	var hwnd uintptr
+	var hwnd, phwnd uintptr
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
 		hwnd = atomic.LoadUintptr(&sc.ctrlHwnd)
-		if hwnd != 0 {
+		phwnd = atomic.LoadUintptr(&sc.previewHwnd)
+		if hwnd != 0 && phwnd != 0 {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if hwnd == 0 {
-		t.Fatal("scroll control hwnd not initialized")
+	if hwnd == 0 || phwnd == 0 {
+		t.Fatalf("scroll windows not initialized: ctrl=%v preview=%v", hwnd, phwnd)
 	}
 
-	// 触发重绘 + 切换模式 + 点击完成按钮（固定坐标 {332..400, 7..35} 中心 366,21）
+	// 触发重绘 + 预览刷新 + 切换模式 + 点击完成按钮（固定坐标 {332..400, 7..35} 中心 366,21）
 	sc.updateStats(300, 520, 3, "自动滚动")
+	sc.updatePreviewSnapshot(st)
+	procPostMessageW.Call(phwnd, wmPaint, 0, 0)
 	procPostMessageW.Call(hwnd, wmPaint, 0, 0)
 	sc.toggleMode()
 	procPostMessageW.Call(hwnd, wmPaint, 0, 0)

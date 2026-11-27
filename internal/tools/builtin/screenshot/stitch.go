@@ -12,9 +12,15 @@ const (
 	matchChunks            = 8
 )
 
+// stitchStrip 存储一次滚动新增的一段紧密 NRGBA 行像素，避免过程期重复分配整张大图。
+type stitchStrip struct {
+	rows int
+	pix  []byte // rows * width * 4
+}
+
 // scrollStitcher 负责将连续滚动捕获的同宽桌面帧去重拼接为无缝长图。
-// 支持双向滚屏（向下滚动追加到底部 / 向上逆向滚动历史消息追加到顶部），
-// 并在来回微调滚动时通过视口坐标追踪自动去重，同时处理吸顶与吸底固定栏。
+// 过程期采用头尾增量切片链（O(N) 内存零重复拷贝），仅在最终 Result() 时一次性合成整张长图，
+// 并支持直接从切片链快速采样生成实时桌面缩略预览。
 type scrollStitcher struct {
 	width              int
 	frameHeight        int
@@ -29,8 +35,12 @@ type scrollStitcher struct {
 	lastDirection      int // +1=向下滚(内容上移), -1=向上逆向滚(内容下移)
 	unmatchedStreak    int // 连续发生变化但无法与旧基准对齐的次数，达阈值触发断点重同步防死锁
 
+	stickyHeader []byte        // stickyTop * width * 4
+	stickyFooter []byte        // stickyBottom * width * 4
+	headStrips   []stitchStrip // 向上逆向滚动前置片断（倒序存储：越靠后的元素位于越上方）
+	tailStrips   []stitchStrip // 初始帧及向下滚动追加片断（正序存储）
+
 	prevFrame *image.NRGBA
-	canvas    *image.NRGBA
 }
 
 func newScrollStitcher(width, frameHeight int) *scrollStitcher {
@@ -40,6 +50,60 @@ func newScrollStitcher(width, frameHeight int) *scrollStitcher {
 		maxFrames:   defaultMaxScrollFrames,
 		maxHeight:   defaultMaxScrollHeight,
 	}
+}
+
+func makeStripCopy(src *image.NRGBA, startY, rows, width int) stitchStrip {
+	rowBytes := width * 4
+	buf := make([]byte, rows*rowBytes)
+	for i := 0; i < rows; i++ {
+		y := startY + i
+		copy(buf[i*rowBytes:(i+1)*rowBytes], src.Pix[y*src.Stride:y*src.Stride+rowBytes])
+	}
+	return stitchStrip{rows: rows, pix: buf}
+}
+
+func copyRectRows(src *image.NRGBA, startY, rows, width int) []byte {
+	if rows <= 0 {
+		return nil
+	}
+	rowBytes := width * 4
+	buf := make([]byte, rows*rowBytes)
+	for i := 0; i < rows; i++ {
+		y := startY + i
+		copy(buf[i*rowBytes:(i+1)*rowBytes], src.Pix[y*src.Stride:y*src.Stride+rowBytes])
+	}
+	return buf
+}
+
+// applyStickyBoundsFirstTime 在首次确认吸顶/吸底栏像素高度时，从初始整帧切片中拆出固定头尾，零全图拷贝。
+func (s *scrollStitcher) applyStickyBoundsFirstTime(stickyT, stickyB int) {
+	s.stickyTop = stickyT
+	s.stickyBottom = stickyB
+	s.stickyChecked = true
+	s.prevBodyStartInDoc = stickyT
+
+	if (stickyT == 0 && stickyB == 0) || len(s.tailStrips) != 1 {
+		return
+	}
+	base := &s.tailStrips[0]
+	if stickyT+stickyB >= base.rows {
+		s.stickyTop = 0
+		s.stickyBottom = 0
+		s.prevBodyStartInDoc = 0
+		return
+	}
+	rowBytes := s.width * 4
+	if stickyT > 0 {
+		s.stickyHeader = make([]byte, stickyT*rowBytes)
+		copy(s.stickyHeader, base.pix[:stickyT*rowBytes])
+	}
+	if stickyB > 0 {
+		s.stickyFooter = make([]byte, stickyB*rowBytes)
+		copy(s.stickyFooter, base.pix[(base.rows-stickyB)*rowBytes:])
+	}
+	bodyRows := base.rows - stickyT - stickyB
+	base.pix = base.pix[stickyT*rowBytes : (stickyT+bodyRows)*rowBytes]
+	base.rows = bodyRows
 }
 
 // AddFrame 追加一帧并尝试双向垂直拼接，返回本次新增的像素高度、是否与上一帧几乎相同、以及是否达到拼接上限。
@@ -59,8 +123,7 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 	norm := normalizeTopLeftNRGBA(frame)
 
 	if s.prevFrame == nil {
-		s.canvas = image.NewNRGBA(image.Rect(0, 0, w, h))
-		copy(s.canvas.Pix, norm.Pix)
+		s.tailStrips = append(s.tailStrips, makeStripCopy(norm, 0, h, w))
 		s.prevFrame = norm
 		s.frameCount = 1
 		s.totalHeight = h
@@ -76,11 +139,9 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 		return 0, true, false, nil
 	}
 
-	// signedDy > 0: 向下滚动（内容上移）；signedDy < 0: 向上逆向滚动（内容下移）
 	signedDy, stickyT, stickyB, ok := matchScrollShift(s.prevFrame, norm, s.stickyTop, s.stickyBottom)
 	if !ok || signedDy == 0 {
 		s.unmatchedStreak++
-		// 若连续多帧（如瞬间拖动滚动条跨过整屏、完全丧失物理重合）都无法对上旧帧，自动重同步新视口，防止后续计数永久卡死
 		if s.unmatchedStreak >= 14 {
 			added := s.resyncFrame(norm)
 			if added > 0 {
@@ -93,11 +154,7 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 	s.unmatchedStreak = 0
 
 	if !s.stickyChecked {
-		s.stickyTop = stickyT
-		s.stickyBottom = stickyB
-		s.stickyChecked = true
-		// 首次检测到吸顶栏后，prevFrame 主体首行位于 stickyTop
-		s.prevBodyStartInDoc = s.stickyTop
+		s.applyStickyBoundsFirstTime(stickyT, stickyB)
 	}
 
 	bodyLen := h - s.stickyTop - s.stickyBottom
@@ -108,17 +165,13 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 		bodyLen = h
 	}
 
-	rowBytes := w * 4
-
 	if signedDy > 0 {
-		// 向下滚动：内容上移 signedDy，视口主体在长图中的新起点下移
 		s.lastDirection = 1
 		newBodyStart := s.prevBodyStartInDoc + signedDy
 		curBodyEnd := s.totalHeight - s.stickyBottom
 		newBodyEnd := newBodyStart + bodyLen
 
 		if newBodyEnd <= curBodyEnd {
-			// 仍在已拼接区域内部来回微调滚动，仅更新视口位置不重复追加
 			s.prevBodyStartInDoc = newBodyStart
 			s.prevFrame = norm
 			return 0, false, false, nil
@@ -136,45 +189,28 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 			limitReached = true
 		}
 
-		nextTotalHeight := s.totalHeight + extra
-		nextCanvas := image.NewNRGBA(image.Rect(0, 0, w, nextTotalHeight))
-		// 复制已有主体部分 [0 .. curBodyEnd)
-		for y := 0; y < curBodyEnd; y++ {
-			copy(
-				nextCanvas.Pix[y*nextCanvas.Stride:y*nextCanvas.Stride+rowBytes],
-				s.canvas.Pix[y*s.canvas.Stride:y*s.canvas.Stride+rowBytes],
-			)
-		}
-		// 追加新增底部主体 [h-stickyBottom-extra .. h)（含最新的底栏）
 		srcStartY := h - s.stickyBottom - extra
-		appendLen := extra + s.stickyBottom
-		for i := 0; i < appendLen; i++ {
-			dstY := curBodyEnd + i
-			srcY := srcStartY + i
-			copy(
-				nextCanvas.Pix[dstY*nextCanvas.Stride:dstY*nextCanvas.Stride+rowBytes],
-				norm.Pix[srcY*norm.Stride:srcY*norm.Stride+rowBytes],
-			)
+		s.tailStrips = append(s.tailStrips, makeStripCopy(norm, srcStartY, extra, w))
+		if s.stickyBottom > 0 {
+			s.stickyFooter = copyRectRows(norm, h-s.stickyBottom, s.stickyBottom, w)
 		}
 
-		s.canvas = nextCanvas
 		s.prevBodyStartInDoc = newBodyStart
 		s.prevFrame = norm
 		s.frameCount++
-		s.totalHeight = nextTotalHeight
+		s.totalHeight += extra
 		if s.frameCount >= s.maxFrames || s.totalHeight >= s.maxHeight {
 			limitReached = true
 		}
 		return extra, false, limitReached, nil
 	}
 
-	// signedDy < 0：向上逆向滚动，新历史内容从顶部进入
+	// signedDy < 0：向上逆向滚动，新历史内容仅分配 extra 行追加到 headStrips
 	shift := -signedDy
 	s.lastDirection = -1
 	newBodyStart := s.prevBodyStartInDoc - shift
 
 	if newBodyStart >= s.stickyTop {
-		// 仍在已拼接区域内部回滚，不重复前置
 		s.prevBodyStartInDoc = newBodyStart
 		s.prevFrame = norm
 		return 0, false, false, nil
@@ -192,44 +228,22 @@ func (s *scrollStitcher) AddFrame(frame *image.NRGBA) (addedRows int, unchanged 
 		limitReached = true
 	}
 
-	nextTotalHeight := s.totalHeight + extra
-	nextCanvas := image.NewNRGBA(image.Rect(0, 0, w, nextTotalHeight))
-
-	// 1. 写入当前帧的吸顶栏 + 新增顶部历史主体 [0 .. stickyTop + extra)
-	topCopyLen := s.stickyTop + extra
-	for y := 0; y < topCopyLen; y++ {
-		copy(
-			nextCanvas.Pix[y*nextCanvas.Stride:y*nextCanvas.Stride+rowBytes],
-			norm.Pix[y*norm.Stride:y*norm.Stride+rowBytes],
-		)
-	}
-	// 2. 紧接原拼接图主体及底栏 [stickyTop .. s.totalHeight)
-	remainLen := s.totalHeight - s.stickyTop
-	for i := 0; i < remainLen; i++ {
-		dstY := topCopyLen + i
-		srcY := s.stickyTop + i
-		copy(
-			nextCanvas.Pix[dstY*nextCanvas.Stride:dstY*nextCanvas.Stride+rowBytes],
-			s.canvas.Pix[srcY*s.canvas.Stride:srcY*s.canvas.Stride+rowBytes],
-		)
+	s.headStrips = append(s.headStrips, makeStripCopy(norm, s.stickyTop, extra, w))
+	if s.stickyTop > 0 {
+		s.stickyHeader = copyRectRows(norm, 0, s.stickyTop, w)
 	}
 
-	s.canvas = nextCanvas
 	s.prevBodyStartInDoc = s.stickyTop
 	s.prevFrame = norm
 	s.frameCount++
-	s.totalHeight = nextTotalHeight
+	s.totalHeight += extra
 	if s.frameCount >= s.maxFrames || s.totalHeight >= s.maxHeight {
 		limitReached = true
 	}
 	return extra, false, limitReached, nil
 }
 
-func (s *scrollStitcher) Result() *image.NRGBA {
-	return s.canvas
-}
-
-// resyncFrame 在发生整屏瞬移导致 0% 重合时，将新帧按最近滚动方向平滑接入长图并推进 prevFrame 游标
+// resyncFrame 在发生整屏瞬移导致 0% 重合时，按最近滚动方向插入新切片并推进 prevFrame 游标
 func (s *scrollStitcher) resyncFrame(norm *image.NRGBA) int {
 	s.unmatchedStreak = 0
 	w, h := s.width, s.frameHeight
@@ -247,57 +261,150 @@ func (s *scrollStitcher) resyncFrame(norm *image.NRGBA) int {
 		return 0
 	}
 
-	rowBytes := w * 4
-	nextTotalHeight := s.totalHeight + bodyLen
-	nextCanvas := image.NewNRGBA(image.Rect(0, 0, w, nextTotalHeight))
-
 	if s.lastDirection < 0 {
-		topCopyLen := s.stickyTop + bodyLen
-		for y := 0; y < topCopyLen; y++ {
-			copy(
-				nextCanvas.Pix[y*nextCanvas.Stride:y*nextCanvas.Stride+rowBytes],
-				norm.Pix[y*norm.Stride:y*norm.Stride+rowBytes],
-			)
-		}
-		remainLen := s.totalHeight - s.stickyTop
-		for i := 0; i < remainLen; i++ {
-			dstY := topCopyLen + i
-			srcY := s.stickyTop + i
-			copy(
-				nextCanvas.Pix[dstY*nextCanvas.Stride:dstY*nextCanvas.Stride+rowBytes],
-				s.canvas.Pix[srcY*s.canvas.Stride:srcY*s.canvas.Stride+rowBytes],
-			)
+		s.headStrips = append(s.headStrips, makeStripCopy(norm, s.stickyTop, bodyLen, w))
+		if s.stickyTop > 0 {
+			s.stickyHeader = copyRectRows(norm, 0, s.stickyTop, w)
 		}
 		s.prevBodyStartInDoc = s.stickyTop
 	} else {
 		curBodyEnd := s.totalHeight - s.stickyBottom
-		for y := 0; y < curBodyEnd; y++ {
-			copy(
-				nextCanvas.Pix[y*nextCanvas.Stride:y*nextCanvas.Stride+rowBytes],
-				s.canvas.Pix[y*s.canvas.Stride:y*s.canvas.Stride+rowBytes],
-			)
-		}
-		srcStart := s.stickyTop
-		appendLen := bodyLen + s.stickyBottom
-		for i := 0; i < appendLen && curBodyEnd+i < nextTotalHeight; i++ {
-			dstY := curBodyEnd + i
-			srcY := srcStart + i
-			if srcY >= h {
-				break
-			}
-			copy(
-				nextCanvas.Pix[dstY*nextCanvas.Stride:dstY*nextCanvas.Stride+rowBytes],
-				norm.Pix[srcY*norm.Stride:srcY*norm.Stride+rowBytes],
-			)
+		s.tailStrips = append(s.tailStrips, makeStripCopy(norm, s.stickyTop, bodyLen, w))
+		if s.stickyBottom > 0 {
+			s.stickyFooter = copyRectRows(norm, h-s.stickyBottom, s.stickyBottom, w)
 		}
 		s.prevBodyStartInDoc = curBodyEnd
 	}
 
-	s.canvas = nextCanvas
 	s.prevFrame = norm
 	s.frameCount++
-	s.totalHeight = nextTotalHeight
+	s.totalHeight += bodyLen
 	return bodyLen
+}
+
+// Result 仅在长截屏完成时一次性分配总画布并将所有增量切片顺序拷贝合成为 *image.NRGBA。
+func (s *scrollStitcher) Result() *image.NRGBA {
+	if s.prevFrame == nil || s.totalHeight <= 0 || s.width <= 0 {
+		return nil
+	}
+	out := image.NewNRGBA(image.Rect(0, 0, s.width, s.totalHeight))
+	rowBytes := s.width * 4
+	dstY := 0
+
+	appendBytes := func(pix []byte, rows int) {
+		if rows <= 0 || len(pix) == 0 {
+			return
+		}
+		for i := 0; i < rows && dstY < s.totalHeight; i++ {
+			copy(out.Pix[dstY*out.Stride:dstY*out.Stride+rowBytes], pix[i*rowBytes:(i+1)*rowBytes])
+			dstY++
+		}
+	}
+
+	if s.stickyTop > 0 {
+		appendBytes(s.stickyHeader, s.stickyTop)
+	}
+	for i := len(s.headStrips) - 1; i >= 0; i-- {
+		appendBytes(s.headStrips[i].pix, s.headStrips[i].rows)
+	}
+	for i := 0; i < len(s.tailStrips); i++ {
+		appendBytes(s.tailStrips[i].pix, s.tailStrips[i].rows)
+	}
+	if s.stickyBottom > 0 {
+		appendBytes(s.stickyFooter, s.stickyBottom)
+	}
+	return out
+}
+
+// rowAtY 按绝对 Y 坐标从切片链中 O(strips) 定位行像素（无需拼接整张大图即可预览）
+func (s *scrollStitcher) rowAtY(y int) ([]byte, int) {
+	rowBytes := s.width * 4
+	if y < 0 || y >= s.totalHeight {
+		return nil, 0
+	}
+	cur := 0
+	if s.stickyTop > 0 {
+		if y < cur+s.stickyTop && len(s.stickyHeader) >= s.stickyTop*rowBytes {
+			off := (y - cur) * rowBytes
+			return s.stickyHeader[off : off+rowBytes], rowBytes
+		}
+		cur += s.stickyTop
+	}
+	for i := len(s.headStrips) - 1; i >= 0; i-- {
+		st := &s.headStrips[i]
+		if y < cur+st.rows {
+			off := (y - cur) * rowBytes
+			return st.pix[off : off+rowBytes], rowBytes
+		}
+		cur += st.rows
+	}
+	for i := 0; i < len(s.tailStrips); i++ {
+		st := &s.tailStrips[i]
+		if y < cur+st.rows {
+			off := (y - cur) * rowBytes
+			return st.pix[off : off+rowBytes], rowBytes
+		}
+		cur += st.rows
+	}
+	if s.stickyBottom > 0 && y < cur+s.stickyBottom && len(s.stickyFooter) >= s.stickyBottom*rowBytes {
+		off := (y - cur) * rowBytes
+		return s.stickyFooter[off : off+rowBytes], rowBytes
+	}
+	return nil, 0
+}
+
+// RenderPreviewBGRA 直接从增量切片按固定缩略图宽度采样生成 32bpp Top-Down BGRA 预览像素：
+// 当长图等比缩放高度超过 maxThumbH 时，自动锁定到当前正在增长的一端（向上滚锁顶部，向下滚锁底部），
+// 让每一条新增内容在预览窗内始终清晰可读。
+func (s *scrollStitcher) RenderPreviewBGRA(thumbW, maxThumbH int) (bgra []byte, outW, outH int, fullScaledH int, pinTop bool) {
+	if s.totalHeight <= 0 || s.width <= 0 || thumbW <= 0 || maxThumbH <= 0 {
+		return nil, 0, 0, 0, false
+	}
+	outW = thumbW
+	fullScaledH = maxInt(1, (s.totalHeight*thumbW+s.width/2)/s.width)
+	outH = minInt(fullScaledH, maxThumbH)
+	pinTop = s.lastDirection < 0
+
+	// 在源图上对应的纵坐标起止窗口 [srcYStart .. srcYEnd)
+	srcSpan := s.totalHeight
+	srcStart := 0
+	if fullScaledH > maxThumbH {
+		srcSpan = maxInt(1, (outH*s.width)/thumbW)
+		if srcSpan > s.totalHeight {
+			srcSpan = s.totalHeight
+		}
+		if pinTop {
+			srcStart = 0
+		} else {
+			srcStart = s.totalHeight - srcSpan
+		}
+	}
+
+	bgra = make([]byte, outW*outH*4)
+	for dy := 0; dy < outH; dy++ {
+		sy := srcStart + (dy*srcSpan)/outH
+		if sy >= s.totalHeight {
+			sy = s.totalHeight - 1
+		}
+		srcRow, rowLen := s.rowAtY(sy)
+		if len(srcRow) < rowLen || rowLen == 0 {
+			continue
+		}
+		dstOff := dy * outW * 4
+		for dx := 0; dx < outW; dx++ {
+			sx := (dx * s.width) / outW
+			if sx >= s.width {
+				sx = s.width - 1
+			}
+			si := sx * 4
+			di := dstOff + dx*4
+			bgra[di+0] = srcRow[si+2] // B
+			bgra[di+1] = srcRow[si+1] // G
+			bgra[di+2] = srcRow[si+0] // R
+			bgra[di+3] = 255
+		}
+	}
+	return bgra, outW, outH, fullScaledH, pinTop
 }
 
 func cropNRGBA(src *image.NRGBA, rect image.Rectangle) *image.NRGBA {
@@ -368,7 +475,6 @@ func framesNearlyEqual(a, b *image.NRGBA) bool {
 	return float64(diffSamples)/float64(totalSamples) <= 0.0008
 }
 
-// bgrasNearlyEqual 在不分配/不转换 NRGBA 的情况下直接对两帧 raw BGRA 做轻量采样快筛
 func bgrasNearlyEqual(a, b []byte, w, h int) bool {
 	if len(a) != len(b) || len(a) < w*h*4 {
 		return false
@@ -514,8 +620,6 @@ func rowPeakChunkEnergy(img *image.NRGBA, row, w, stepX int) float64 {
 	return peak
 }
 
-// matchScrollShift 双向搜索最佳垂直滚动位移：
-// 返回 signedDy > 0 表示向下滚动（内容上移）；signedDy < 0 表示向上逆向滚动（内容下移）。
 func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSignedDy, stickyTop, stickyBot int, ok bool) {
 	w, h := prev.Bounds().Dx(), prev.Bounds().Dy()
 	stepX := sampleStepX(w)
@@ -536,9 +640,9 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 	}
 
 	type rowInfo struct {
-		energy   float64
-		actMask  uint8                  // 标记哪些横向分块存在真实气泡/文字边缘（避免空白分块稀释误差）
-		sig      [matchChunks * 3]uint8 // 每行 8 个横向分块的 RGB 均值指纹，用于 1px 全精度 O(1) 粗筛
+		energy  float64
+		actMask uint8
+		sig     [matchChunks * 3]uint8
 	}
 	rowsMeta := make([]rowInfo, h)
 	rowEnergies := make([]float64, h)
@@ -620,6 +724,24 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 	sigRowDiff := func(py, cy int) int {
 		a := &rowsMeta[py].sig
 		b := &currSig[cy]
+		mask := rowsMeta[py].actMask
+		// 若该行只有部分分块存在真实气泡/文字，仅比对活跃分块，防止大片空白把错位气泡稀释进候选集
+		if mask != 0 && mask != 0xFF {
+			var sum, cnt int
+			for ci := 0; ci < matchChunks; ci++ {
+				if mask&(1<<ci) == 0 {
+					continue
+				}
+				d := absInt(int(a[ci*3+0])-int(b[ci*3+0])) +
+					absInt(int(a[ci*3+1])-int(b[ci*3+1])) +
+					absInt(int(a[ci*3+2])-int(b[ci*3+2]))
+				sum += d
+				cnt += 3
+			}
+			if cnt > 0 {
+				return sum / cnt
+			}
+		}
 		var sum, max1, max2 int
 		for ci := 0; ci < matchChunks; ci++ {
 			d := absInt(int(a[ci*3+0])-int(b[ci*3+0])) +
@@ -633,7 +755,6 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 				max2 = d
 			}
 		}
-		// 剔除差异最大的 2 块（容忍 25% 宽度的滚动条/动图表情）后换算为平均单通道差 (0~255)
 		return (sum - max1 - max2) / ((matchChunks - 2) * 3)
 	}
 
@@ -693,10 +814,9 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 		return 0, 0, 0, false
 	}
 
-	candPos := make([]bool, maxShift+1) // 向下滚动 (+dy)
-	candNeg := make([]bool, maxShift+1) // 向上逆向滚动 (-shift)
+	candPos := make([]bool, maxShift+1)
+	candNeg := make([]bool, maxShift+1)
 
-	// 1px 全精度块指纹粗筛：绝不跳过 1px 锐利字体或高纹理行，并容忍局部动图表情波动
 	for _, anc := range anchors {
 		maxPosDy := minInt(maxShift, anc.y-2)
 		for dy := 2; dy <= maxPosDy; dy++ {
@@ -759,7 +879,6 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 				inlierAllRows++
 			}
 			if rowEnergies[py] >= 2.0 {
-				// 仅在稀疏非空白分块上核验气泡/文字本身是否真对齐，避免大量空白分块把错位气泡稀释到及格线以下
 				dAct := d
 				if rowsMeta[py].actMask != 0 && rowsMeta[py].actMask != 0xFF {
 					dAct = rowMaskedMeanAbsDiff(prev, py, curr, cy, w, stepX, rowsMeta[py].actMask)
@@ -771,7 +890,7 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 				}
 			}
 		}
-		inlierAllRatio := float64(inlierAllRows) / float64(allRows)
+		inlierAllRatio := float64(inlierAllRows) / float64(maxInt(1, allRows))
 		if allRows == 0 || inlierAllRatio < 0.50 {
 			return
 		}
@@ -789,7 +908,6 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 			if inlierActMean > 9.5 || inlierAllMean > 8.5 {
 				return
 			}
-			// 误差精度 + 活跃行匹配率主导，轻微偏爱大重合打破平局
 			coverageBonus := float64(minInt(inlierActRows, 100)) * 0.005
 			score = inlierActMean*0.75 + inlierAllMean*0.25 + (1.0-inlierActRatio)*12.0 + (1.0-inlierAllRatio)*6.0 - coverageBonus
 		} else if inlierAllMean > 6.5 {

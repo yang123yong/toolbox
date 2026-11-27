@@ -29,6 +29,15 @@ const (
 
 	scrollCtrlW = 478
 	scrollCtrlH = 42
+
+	scrollPreviewW      = 144
+	scrollPreviewPad    = 6
+	scrollPreviewInnerW = scrollPreviewW - scrollPreviewPad*2
+	scrollPreviewHdrH   = 22
+	swpNoSize           = 0x0001
+	swpNoMove           = 0x0002
+	swpNoZOrder         = 0x0004
+	swpNoActivate       = 0x0010
 )
 
 // winMouseInput 对应 Win32 INPUT (INPUT_MOUSE) 在 64 位 Windows 上的精确 40 字节布局
@@ -47,12 +56,15 @@ type winMouseInput struct {
 }
 
 type scrollCtrlSession struct {
-	absRect   image.Rectangle
-	ctrlRect  image.Rectangle
-	ctrlHwnd  uintptr
-	borders   [4]uintptr
-	fontUI    uintptr
-	penBorder uintptr
+	absRect        image.Rectangle
+	ctrlRect       image.Rectangle
+	previewRect    image.Rectangle
+	previewMaxImgH int
+	ctrlHwnd       uintptr
+	previewHwnd    uintptr
+	borders        [4]uintptr
+	fontUI         uintptr
+	penBorder      uintptr
 
 	mu          sync.Mutex
 	autoMode    bool
@@ -64,6 +76,14 @@ type scrollCtrlSession struct {
 	reachedEnd  bool
 	statusLabel string
 
+	previewMu     sync.Mutex
+	previewBGRA   []byte
+	previewImgW   int
+	previewImgH   int
+	previewFullH  int
+	previewPinTop bool
+	previewTotalH int
+
 	btnModeRect   winRect
 	btnFinishRect winRect
 	btnCancelRect winRect
@@ -74,9 +94,10 @@ type scrollCtrlSession struct {
 }
 
 var (
-	activeScrollMu sync.Mutex
-	activeScroll   *scrollCtrlSession
-	scrollCtrlProc uintptr
+	activeScrollMu    sync.Mutex
+	activeScroll      *scrollCtrlSession
+	scrollCtrlProc    uintptr
+	scrollPreviewProc uintptr
 )
 
 func init() {
@@ -96,6 +117,22 @@ func init() {
 			}
 		}()
 		return sc.handleMessage(hwnd, uint32(msg), wparam, lparam)
+	})
+
+	scrollPreviewProc = syscall.NewCallback(func(hwnd, msg, wparam, lparam uintptr) uintptr {
+		activeScrollMu.Lock()
+		sc := activeScroll
+		activeScrollMu.Unlock()
+		if sc == nil {
+			ret, _, _ := procDefWindowProcW.Call(hwnd, msg, wparam, lparam)
+			return ret
+		}
+		defer func() {
+			if r := recover(); r != nil {
+				sc.panicErr = fmt.Errorf("长截屏预览窗异常: %v", r)
+			}
+		}()
+		return sc.handlePreviewMessage(hwnd, uint32(msg), wparam, lparam)
 	})
 }
 
@@ -145,6 +182,45 @@ func (sc *scrollCtrlSession) updateStats(w, h, frames int, label string) {
 	}
 }
 
+func (sc *scrollCtrlSession) updatePreviewSnapshot(stitcher *scrollStitcher) {
+	if stitcher == nil || sc.previewMaxImgH <= 0 {
+		return
+	}
+	bgra, pw, ph, fullScaledH, pinTop := stitcher.RenderPreviewBGRA(scrollPreviewInnerW, sc.previewMaxImgH)
+	if len(bgra) == 0 || pw <= 0 || ph <= 0 {
+		return
+	}
+	sc.previewMu.Lock()
+	sc.previewBGRA = bgra
+	sc.previewImgW = pw
+	sc.previewImgH = ph
+	sc.previewFullH = fullScaledH
+	sc.previewPinTop = pinTop
+	sc.previewTotalH = stitcher.totalHeight
+	sc.previewMu.Unlock()
+
+	if hwnd := atomic.LoadUintptr(&sc.previewHwnd); hwnd != 0 {
+		procPostMessageW.Call(hwnd, wmAppRefresh, 0, 0)
+	}
+}
+
+func computePreviewBounds(absRect image.Rectangle, vx, vy, vw, vh int) (rect image.Rectangle, maxImgH int) {
+	maxImgH = clampInt(maxInt(absRect.Dy(), 260), 200, minInt(480, maxInt(220, vh-90)))
+	maxCardH := scrollPreviewHdrH + maxImgH + scrollPreviewPad
+
+	px := absRect.Max.X + 10
+	if px+scrollPreviewW > vx+vw-6 {
+		leftX := absRect.Min.X - scrollPreviewW - 10
+		if leftX >= vx+6 {
+			px = leftX
+		} else {
+			px = vx + vw - scrollPreviewW - 10
+		}
+	}
+	py := clampInt(absRect.Min.Y, vy+8, maxInt(vy+8, vy+vh-maxCardH-8))
+	return image.Rect(px, py, px+scrollPreviewW, py+maxCardH), maxImgH
+}
+
 func computeCtrlBarBounds(absRect image.Rectangle, vx, vy, vw, vh int) image.Rectangle {
 	cx := absRect.Min.X + (absRect.Dx()-scrollCtrlW)/2
 	cx = clampInt(cx, vx+8, vx+vw-scrollCtrlW-8)
@@ -185,17 +261,20 @@ func captureScrollWithOverlay(ctx context.Context, setCancel func(func()), scrol
 
 	vx, vy, vw, vh := getVirtualScreenBounds()
 	ctrlBounds := computeCtrlBarBounds(absRect, vx, vy, vw, vh)
+	previewBounds, previewMaxImgH := computePreviewBounds(absRect, vx, vy, vw, vh)
 	startAuto := scrollMode == "auto"
 
 	sc := &scrollCtrlSession{
-		absRect:     absRect,
-		ctrlRect:    ctrlBounds,
-		autoMode:    startAuto,
-		stitchedW:   absRect.Dx(),
-		stitchedH:   absRect.Dy(),
-		frameCount:  1,
-		statusLabel: map[bool]string{true: "自动滚动", false: "手动滚轮"}[startAuto],
-		stopCh:      make(chan struct{}),
+		absRect:        absRect,
+		ctrlRect:       ctrlBounds,
+		previewRect:    previewBounds,
+		previewMaxImgH: previewMaxImgH,
+		autoMode:       startAuto,
+		stitchedW:      absRect.Dx(),
+		stitchedH:      absRect.Dy(),
+		frameCount:     1,
+		statusLabel:    map[bool]string{true: "自动滚动", false: "手动滚轮"}[startAuto],
+		stopCh:         make(chan struct{}),
 	}
 
 	stitcher := newScrollStitcher(absRect.Dx(), absRect.Dy())
@@ -205,6 +284,7 @@ func captureScrollWithOverlay(ctx context.Context, setCancel func(func()), scrol
 	} else {
 		_, _, _, _ = stitcher.AddFrame(firstCrop)
 	}
+	sc.updatePreviewSnapshot(stitcher)
 
 	var uiErr error
 	uiDone := make(chan struct{})
@@ -379,6 +459,7 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 				if err == nil && !unchanged {
 					if added > 0 {
 						sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "手动滚轮")
+						sc.updatePreviewSnapshot(stitcher)
 					} else {
 						sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "区域已覆盖")
 					}
@@ -461,6 +542,7 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 			} else {
 				staleAutoCount = 0
 				sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "自动滚动")
+				sc.updatePreviewSnapshot(stitcher)
 			}
 
 			if limit {
@@ -566,6 +648,20 @@ func (sc *scrollCtrlSession) runControlLoop(ctx context.Context, setCancel func(
 	}
 	defer procUnregisterClassW.Call(uintptr(unsafe.Pointer(ctrlCls)), hInst)
 
+	previewCls, _ := syscall.UTF16PtrFromString("ToolboxScrollPreviewWnd")
+	pwc := wndClassExW{
+		CbSize:        uint32(unsafe.Sizeof(wndClassExW{})),
+		Style:         csOwnDC,
+		LpfnWndProc:   scrollPreviewProc,
+		HInstance:     hInst,
+		LpszClassName: previewCls,
+	}
+	pAtom, _, pRegErr := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&pwc)))
+	if pAtom == 0 && pRegErr != syscall.Errno(1410) {
+		return fmt.Errorf("注册长截屏预览窗口类失败: %w", pRegErr)
+	}
+	defer procUnregisterClassW.Call(uintptr(unsafe.Pointer(previewCls)), hInst)
+
 	fontName, _ := syscall.UTF16PtrFromString("Segoe UI")
 	sc.fontUI, _, _ = procCreateFontW.Call(
 		uintptr(^uint32(13)), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 0, 0,
@@ -647,6 +743,42 @@ func (sc *scrollCtrlSession) runControlLoop(ctx context.Context, setCancel func(
 
 	procShowWindow.Call(hwnd, swShowNoAct)
 	procUpdateWindow.Call(hwnd)
+
+	// 创建实时预览缩略条窗口（WS_EX_TRANSPARENT|WS_EX_NOACTIVATE 且 WDA_EXCLUDEFROMCAPTURE 防入镜）
+	sc.previewMu.Lock()
+	initPreviewImgH := sc.previewImgH
+	sc.previewMu.Unlock()
+	if initPreviewImgH <= 0 {
+		initPreviewImgH = 120
+	}
+	initCardH := scrollPreviewHdrH + initPreviewImgH + scrollPreviewPad
+	if !sc.previewRect.Empty() {
+		previewTitle, _ := syscall.UTF16PtrFromString("Toolbox Scroll Preview")
+		phwnd, _, _ := procCreateWindowExW.Call(
+			wsExTopmost|wsExToolWindow|wsExNoActivate|wsExTransparent,
+			uintptr(unsafe.Pointer(previewCls)),
+			uintptr(unsafe.Pointer(previewTitle)),
+			wsPopup|wsVisible,
+			uintptr(int32(sc.previewRect.Min.X)),
+			uintptr(int32(sc.previewRect.Min.Y)),
+			uintptr(int32(scrollPreviewW)),
+			uintptr(int32(initCardH)),
+			0, 0, hInst, 0,
+		)
+		if phwnd != 0 {
+			atomic.StoreUintptr(&sc.previewHwnd, phwnd)
+			if procSetWindowDisplayAffinity.Find() == nil {
+				procSetWindowDisplayAffinity.Call(phwnd, wdaExcludeFromCapture)
+			}
+			procShowWindow.Call(phwnd, swShowNoAct)
+			procUpdateWindow.Call(phwnd)
+			defer func() {
+				if p := atomic.SwapUintptr(&sc.previewHwnd, 0); p != 0 {
+					procDestroyWindow.Call(p)
+				}
+			}()
+		}
+	}
 
 	if setCancel != nil {
 		setCancel(func() {
@@ -820,6 +952,141 @@ func drawWinText(dc uintptr, text string, rc *winRect, flags uintptr) {
 		return
 	}
 	procDrawTextW.Call(dc, uintptr(unsafe.Pointer(&u16[0])), uintptr(len(u16)-1), uintptr(unsafe.Pointer(rc)), flags)
+}
+
+func (sc *scrollCtrlSession) handlePreviewMessage(hwnd uintptr, msg uint32, wparam, lparam uintptr) uintptr {
+	switch msg {
+	case wmEraseBkgnd:
+		return 1
+
+	case wmMouseActivate:
+		return maNoActivate
+
+	case wmAppRefresh:
+		sc.previewMu.Lock()
+		imgH := sc.previewImgH
+		sc.previewMu.Unlock()
+		if imgH > 0 {
+			cardH := scrollPreviewHdrH + imgH + scrollPreviewPad
+			procSetWindowPos.Call(hwnd, 0, 0, 0, scrollPreviewW, uintptr(cardH), swpNoMove|swpNoZOrder|swpNoActivate)
+		}
+		procInvalidateRect.Call(hwnd, 0, 0)
+		return 0
+
+	case wmPaint:
+		sc.paintPreview(hwnd)
+		return 0
+
+	case wmClose:
+		procDestroyWindow.Call(hwnd)
+		return 0
+
+	case wmDestroy:
+		atomic.StoreUintptr(&sc.previewHwnd, 0)
+		return 0
+	}
+
+	ret, _, _ := procDefWindowProcW.Call(hwnd, uintptr(msg), wparam, lparam)
+	return ret
+}
+
+func (sc *scrollCtrlSession) paintPreview(hwnd uintptr) {
+	var ps paintStruct
+	hdc, _, _ := procBeginPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+	if hdc == 0 {
+		return
+	}
+	defer procEndPaint.Call(hwnd, uintptr(unsafe.Pointer(&ps)))
+
+	sc.previewMu.Lock()
+	bgra := sc.previewBGRA
+	pw := sc.previewImgW
+	ph := sc.previewImgH
+	fullH := sc.previewFullH
+	pinTop := sc.previewPinTop
+	totalH := sc.previewTotalH
+	sc.previewMu.Unlock()
+
+	if ph <= 0 {
+		ph = 120
+	}
+	cardH := scrollPreviewHdrH + ph + scrollPreviewPad
+
+	memDC, _, _ := procCreateCompatibleDC.Call(hdc)
+	if memDC == 0 {
+		return
+	}
+	defer procDeleteDC.Call(memDC)
+
+	memBmp, _, _ := procCreateCompatibleBitmap.Call(hdc, scrollPreviewW, uintptr(cardH))
+	if memBmp == 0 {
+		return
+	}
+	defer procDeleteObject.Call(memBmp)
+	oldBmp, _, _ := procSelectObject.Call(memDC, memBmp)
+	defer procSelectObject.Call(memDC, oldBmp)
+
+	// 深色底板 + 天蓝细框
+	bgBrush, _, _ := procCreateSolidBrush.Call(0x00221B16)
+	rcFull := winRect{Left: 0, Top: 0, Right: scrollPreviewW, Bottom: int32(cardH)}
+	procFillRect.Call(memDC, uintptr(unsafe.Pointer(&rcFull)), bgBrush)
+	procDeleteObject.Call(bgBrush)
+
+	hollowBrush, _, _ := procGetStockObject.Call(nullBrush)
+	oldBrush, _, _ := procSelectObject.Call(memDC, hollowBrush)
+	oldPen, _, _ := procSelectObject.Call(memDC, sc.penBorder)
+	procRectangle.Call(memDC, 0, 0, scrollPreviewW, uintptr(cardH))
+	procSelectObject.Call(memDC, oldPen)
+	procSelectObject.Call(memDC, oldBrush)
+
+	// 顶部标题行：实时高度与方向指示
+	oldFont, _, _ := procSelectObject.Call(memDC, sc.fontUI)
+	procSetBkMode.Call(memDC, transparentBk)
+	procSetTextColor.Call(memDC, 0x00F8BD38)
+	dirHint := "↓"
+	if pinTop {
+		dirHint = "↑"
+	}
+	hdrText := fmt.Sprintf("预览 %dpx %s", totalH, dirHint)
+	rcHdr := winRect{Left: 7, Top: 2, Right: scrollPreviewW - 7, Bottom: scrollPreviewHdrH}
+	drawWinText(memDC, hdrText, &rcHdr, dtLeft|dtVCenter|dtSingleLine)
+	procSelectObject.Call(memDC, oldFont)
+
+	// 绘制采样后的 Top-Down BGRA 预览缩略图
+	if len(bgra) >= pw*ph*4 && pw > 0 && ph > 0 {
+		thumbDC, thumbBmp, err := createDIBWithPixels(memDC, pw, ph, bgra)
+		if err == nil {
+			procBitBlt.Call(
+				memDC,
+				scrollPreviewPad, scrollPreviewHdrH, uintptr(pw), uintptr(ph),
+				thumbDC,
+				0, 0,
+				srccopy,
+			)
+			procDeleteObject.Call(thumbBmp)
+			procDeleteDC.Call(thumbDC)
+		}
+	}
+
+	// 长图超出预览窗口高度时，右侧显示比例指示滑块（反映当前处于长图顶部还是底部）
+	if fullH > ph && ph > 24 {
+		thumbH := clampInt((ph*ph)/fullH, 14, ph)
+		thumbY := scrollPreviewHdrH
+		if !pinTop {
+			thumbY = scrollPreviewHdrH + (ph - thumbH)
+		}
+		barBrush, _, _ := procCreateSolidBrush.Call(0x00F8BD38)
+		rcBar := winRect{
+			Left:   scrollPreviewW - 4,
+			Top:    int32(thumbY),
+			Right:  scrollPreviewW - 2,
+			Bottom: int32(thumbY + thumbH),
+		}
+		procFillRect.Call(memDC, uintptr(unsafe.Pointer(&rcBar)), barBrush)
+		procDeleteObject.Call(barBrush)
+	}
+
+	procBitBlt.Call(hdc, 0, 0, scrollPreviewW, uintptr(cardH), memDC, 0, 0, srccopy)
 }
 
 func pointInWinRect(pt winPoint, rc winRect) bool {

@@ -362,3 +362,43 @@ func TestScrollStitcherResyncAfterFullJump(t *testing.T) {
 		t.Fatalf("expected stitcher to resync after zero-overlap jump, got frameCount=%d", st.frameCount)
 	}
 }
+
+func TestScrollStitcherPreviewAndZeroCopyChain(t *testing.T) {
+	w, totalH := 300, 1000
+	page := makeSyntheticLongPage(w, totalH)
+	vh := 260
+
+	st := newScrollStitcher(w, vh)
+	// 先向下拼接至 480，验证底部预览；再逐步逆向滚回 60，覆盖 tailStrips + 回滚去重 + headStrips 混合链路
+	for _, off := range []int{200, 340, 480} {
+		_, _, _, err := st.AddFrame(cropNRGBA(page, image.Rect(0, off, w, off+vh)))
+		if err != nil {
+			t.Fatalf("AddFrame(off=%d) failed: %v", off, err)
+		}
+	}
+	_, _, _, _, pinTopDown := st.RenderPreviewBGRA(132, 220)
+	if pinTopDown {
+		t.Fatal("expected pinTop=false after downward scroll")
+	}
+
+	for _, off := range []int{340, 200, 60} {
+		_, _, _, err := st.AddFrame(cropNRGBA(page, image.Rect(0, off, w, off+vh)))
+		if err != nil {
+			t.Fatalf("AddFrame(off=%d) failed: %v", off, err)
+		}
+	}
+
+	bgra, pw, ph, fullH, pinTop := st.RenderPreviewBGRA(132, 220)
+	if pw != 132 || ph != 220 || len(bgra) != pw*ph*4 {
+		t.Fatalf("unexpected preview buffer pw=%d ph=%d len=%d", pw, ph, len(bgra))
+	}
+	if fullH <= ph || !pinTop {
+		t.Fatalf("expected overflow preview pinned to top after upward frame, got fullH=%d ph=%d pinTop=%v", fullH, ph, pinTop)
+	}
+	// 首行左上像素 BGRA 应当与 Result() 顶部第 0 行像素对齐
+	res := st.Result()
+	topWant := res.NRGBAAt(0, 0)
+	if bgra[0] != topWant.B || bgra[1] != topWant.G || bgra[2] != topWant.R || bgra[3] != 255 {
+		t.Fatalf("preview top-left BGRA mismatch: got=%v want={B:%d G:%d R:%d A:255}", bgra[:4], topWant.B, topWant.G, topWant.R)
+	}
+}
