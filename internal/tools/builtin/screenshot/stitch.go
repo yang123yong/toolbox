@@ -814,9 +814,19 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 		return 0, 0, 0, false
 	}
 
-	candPos := make([]bool, maxShift+1)
-	candNeg := make([]bool, maxShift+1)
+	type candScore struct {
+		dy    int
+		score int
+		hits  int
+	}
+	posTotSum := make([]int, maxShift+1)
+	posTotCnt := make([]int, maxShift+1)
+	posHits := make([]int, maxShift+1)
+	negTotSum := make([]int, maxShift+1)
+	negTotCnt := make([]int, maxShift+1)
+	negHits := make([]int, maxShift+1)
 
+	// 1px 全精度块指纹粗筛：累计同一位移在所有有效锚点下的总平均误差，防止单个弱锚点误入 Top-K
 	for _, anc := range anchors {
 		maxPosDy := minInt(maxShift, anc.y-2)
 		for dy := 2; dy <= maxPosDy; dy++ {
@@ -826,8 +836,12 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 				sigSum += sigRowDiff(anc.y+r, currY+r)
 				samples++
 			}
-			if samples > 0 && sigSum/samples <= 22 {
-				candPos[dy] = true
+			if samples > 0 {
+				posTotSum[dy] += sigSum
+				posTotCnt[dy] += samples
+				if sigSum/samples <= 24 {
+					posHits[dy]++
+				}
 			}
 		}
 
@@ -839,26 +853,65 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 				sigSum += sigRowDiff(anc.y+r, currY+r)
 				samples++
 			}
-			if samples > 0 && sigSum/samples <= 22 {
-				candNeg[shift] = true
+			if samples > 0 {
+				negTotSum[shift] += sigSum
+				negTotCnt[shift] += samples
+				if sigSum/samples <= 24 {
+					negHits[shift]++
+				}
 			}
 		}
 	}
+
+	pickTopK := func(sumArr, cntArr, hitsArr []int, sign, k int) []int {
+		var list []candScore
+		for s := 2; s <= maxShift; s++ {
+			if hitsArr[s] > 0 && cntArr[s] > 0 {
+				meanErr := sumArr[s] / cntArr[s]
+				if meanErr <= 26 {
+					list = append(list, candScore{dy: s * sign, score: meanErr, hits: hitsArr[s]})
+				}
+			}
+		}
+		if len(list) <= k {
+			out := make([]int, len(list))
+			for i, c := range list {
+				out[i] = c.dy
+			}
+			return out
+		}
+		for i := 0; i < k; i++ {
+			bestIdx := i
+			for j := i + 1; j < len(list); j++ {
+				if list[j].score < list[bestIdx].score ||
+					(list[j].score == list[bestIdx].score && list[j].hits > list[bestIdx].hits) {
+					bestIdx = j
+				}
+			}
+			list[i], list[bestIdx] = list[bestIdx], list[i]
+		}
+		out := make([]int, k)
+		for i := 0; i < k; i++ {
+			out[i] = list[i].dy
+		}
+		return out
+	}
+
+	topPos := pickTopK(posTotSum, posTotCnt, posHits, 1, 16)
+	topNeg := pickTopK(negTotSum, negTotCnt, negHits, -1, 16)
 
 	bestScore := math.MaxFloat64
 	bestSignedDy = 0
 
 	evalCandidate := func(signedDy int) {
-		topProbe, botProbe := estimateStickyForShift(prev, curr, signedDy, w, stepX, knownTop, knownBot, rowEnergies)
-
 		var ovStart, ovEnd int
 		if signedDy > 0 {
-			ovStart = topProbe + signedDy
-			ovEnd = h - botProbe
+			ovStart = knownTop + signedDy
+			ovEnd = h - knownBot
 		} else {
 			shift := -signedDy
-			ovStart = topProbe
-			ovEnd = h - botProbe - shift
+			ovStart = knownTop
+			ovEnd = h - knownBot - shift
 		}
 		if ovEnd-ovStart < minOverlap {
 			return
@@ -874,7 +927,7 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 			cy := py - signedDy
 			d := rowTrimmedMeanAbsDiff(prev, py, curr, cy, w, stepX)
 			allRows++
-			if d <= 12.0 {
+			if d <= 15.0 {
 				inlierAllSum += d
 				inlierAllRows++
 			}
@@ -884,7 +937,7 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 					dAct = rowMaskedMeanAbsDiff(prev, py, curr, cy, w, stepX, rowsMeta[py].actMask)
 				}
 				activeRows++
-				if dAct <= 13.5 {
+				if dAct <= 18.0 {
 					inlierActSum += dAct
 					inlierActRows++
 				}
@@ -905,35 +958,32 @@ func matchScrollShift(prev, curr *image.NRGBA, knownTop, knownBot int) (bestSign
 				return
 			}
 			inlierActMean := inlierActSum / float64(maxInt(1, inlierActRows))
-			if inlierActMean > 9.5 || inlierAllMean > 8.5 {
+			if inlierActMean > 13.5 || inlierAllMean > 11.0 {
 				return
 			}
 			coverageBonus := float64(minInt(inlierActRows, 100)) * 0.005
 			score = inlierActMean*0.75 + inlierAllMean*0.25 + (1.0-inlierActRatio)*12.0 + (1.0-inlierAllRatio)*6.0 - coverageBonus
-		} else if inlierAllMean > 6.5 {
+		} else if inlierAllMean > 7.5 {
 			return
 		}
 
 		if score < bestScore {
 			bestScore = score
 			bestSignedDy = signedDy
-			stickyTop = topProbe
-			stickyBot = botProbe
 		}
 	}
 
-	for s := 2; s <= maxShift; s++ {
-		if candPos[s] {
-			evalCandidate(s)
-		}
-		if candNeg[s] {
-			evalCandidate(-s)
-		}
+	for _, dy := range topPos {
+		evalCandidate(dy)
+	}
+	for _, dy := range topNeg {
+		evalCandidate(dy)
 	}
 
 	if bestSignedDy == 0 {
 		return 0, 0, 0, false
 	}
+	stickyTop, stickyBot = estimateStickyForShift(prev, curr, bestSignedDy, w, stepX, knownTop, knownBot, rowEnergies)
 	return bestSignedDy, stickyTop, stickyBot, true
 }
 

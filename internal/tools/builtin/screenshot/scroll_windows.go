@@ -384,8 +384,9 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 	ticker := time.NewTicker(80 * time.Millisecond)
 	defer ticker.Stop()
 
-	// 手动模式独立高频采集生产者（45 FPS 复用单块 DIBSection）：即使瞬间快速拨动滚轮，也不会因为拼接计算阻塞而漏抓中间重叠帧
-	manualFrameCh := make(chan []byte, 48)
+	// 手动模式独立高频采集生产者（~55 FPS 复用单块 DIBSection）+ 即时唤醒通道，零阻塞抓帧
+	manualFrameCh := make(chan []byte, 64)
+	manualNotifyCh := make(chan struct{}, 1)
 	manualStop := make(chan struct{})
 	defer close(manualStop)
 
@@ -397,7 +398,7 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 		defer capturer.Close()
 
 		var lastRaw []byte
-		capTicker := time.NewTicker(22 * time.Millisecond)
+		capTicker := time.NewTicker(18 * time.Millisecond)
 		defer capTicker.Stop()
 
 		for {
@@ -437,7 +438,6 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 			select {
 			case manualFrameCh <- snap:
 			default:
-				// 队列满时丢弃最老一帧以保留最新画面，绝不阻塞抓帧循环
 				select {
 				case <-manualFrameCh:
 				default:
@@ -447,10 +447,16 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 				default:
 				}
 			}
+			select {
+			case manualNotifyCh <- struct{}{}:
+			default:
+			}
 		}
 	}()
 
+	var lastPreviewAt time.Time
 	drainManualFrames := func() (hitLimit bool) {
+		anyAdded := false
 		for {
 			select {
 			case snap := <-manualFrameCh:
@@ -458,16 +464,24 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 				added, unchanged, limit, err := stitcher.AddFrame(frame)
 				if err == nil && !unchanged {
 					if added > 0 {
-						sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "手动滚轮")
-						sc.updatePreviewSnapshot(stitcher)
+						anyAdded = true
 					} else {
 						sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "区域已覆盖")
 					}
 				}
 				if limit {
+					sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "达高度上限")
+					sc.updatePreviewSnapshot(stitcher)
 					return true
 				}
 			default:
+				if anyAdded {
+					sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "手动滚轮")
+					if time.Since(lastPreviewAt) >= 45*time.Millisecond {
+						sc.updatePreviewSnapshot(stitcher)
+						lastPreviewAt = time.Now()
+					}
+				}
 				return false
 			}
 		}
@@ -480,6 +494,7 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 		case <-ctx.Done():
 			sc.signalCancel()
 			return
+		case <-manualNotifyCh:
 		case <-ticker.C:
 		}
 
