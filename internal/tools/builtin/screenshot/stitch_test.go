@@ -182,3 +182,62 @@ func TestScrollStitcherSparseChatWithoutScrollbar(t *testing.T) {
 		t.Fatalf("sparse chat pixel mismatch at y=%d: got=%+v want=%+v", lastBubbleY, got, want)
 	}
 }
+
+func TestScrollStitcherUpwardAndBidirectional(t *testing.T) {
+	// 模拟从聊天窗口底部开始向上逆向滚动历史消息（含吸顶标题与吸底输入框），中途轻微来回回滚不应产生重复拼接
+	w := 260
+	body := makeSyntheticLongPage(w, 520)
+	stickyTopH := 34
+	stickyBotH := 26
+	vh := 240
+	bodyWinH := vh - stickyTopH - stickyBotH // 180
+
+	makeViewFrame := func(scrollY int) *image.NRGBA {
+		frame := image.NewNRGBA(image.Rect(0, 0, w, vh))
+		for y := 0; y < stickyTopH; y++ {
+			for x := 0; x < w; x++ {
+				frame.SetNRGBA(x, y, color.NRGBA{R: 25, G: uint8(70 + (x*4)%120), B: uint8(190 + y), A: 255})
+			}
+		}
+		for y := 0; y < bodyWinH; y++ {
+			for x := 0; x < w; x++ {
+				frame.SetNRGBA(x, stickyTopH+y, body.NRGBAAt(x, scrollY+y))
+			}
+		}
+		for y := 0; y < stickyBotH; y++ {
+			for x := 0; x < w; x++ {
+				frame.SetNRGBA(x, vh-stickyBotH+y, color.NRGBA{R: uint8(50 + (x*5)%110), G: 45, B: 70, A: 255})
+			}
+		}
+		return frame
+	}
+
+	st := newScrollStitcher(w, vh)
+	// 从最底部 scrollY=340 开始逆向向上滚：340 -> 240 -> 270(轻微回滚30px) -> 160 -> 80 -> 0
+	scrollSeq := []int{340, 240, 270, 160, 80, 0}
+	for i, sy := range scrollSeq {
+		added, unchanged, _, err := st.AddFrame(makeViewFrame(sy))
+		if err != nil || unchanged {
+			t.Fatalf("upward frame %d (scrollY=%d) failed: added=%d unchanged=%v err=%v", i, sy, added, unchanged, err)
+		}
+		if i == 2 && added != 0 {
+			t.Fatalf("expected backtracking frame (240->270) to add 0 rows, got %d", added)
+		}
+	}
+
+	res := st.Result()
+	expectedH := stickyTopH + 520 + stickyBotH // 580
+	if res.Bounds().Dy() != expectedH {
+		t.Fatalf("expected bidirectional stitched height %d, got %d (stickyTop=%d stickyBot=%d)",
+			expectedH, res.Bounds().Dy(), st.stickyTop, st.stickyBottom)
+	}
+
+	// 核对最顶部最早消息与最底部最新消息像素都精确无重影
+	for _, sampleY := range []int{12, 195, 355, 505} {
+		got := res.NRGBAAt(70, stickyTopH+sampleY)
+		want := body.NRGBAAt(70, sampleY)
+		if got != want {
+			t.Fatalf("upward body mismatch at %d: got=%+v want=%+v", sampleY, got, want)
+		}
+	}
+}

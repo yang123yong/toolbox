@@ -348,7 +348,7 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 				time.Sleep(25 * time.Millisecond)
 			}
 
-			sendMouseWheelDown(wheelNotches)
+			sendMouseWheel(wheelNotches, stitcher.lastDirection)
 			prevAutoTick = time.Now()
 
 			// 等待滚动动画及窗口重绘稳定
@@ -430,11 +430,16 @@ func captureSettledFrame(r image.Rectangle, stopCh <-chan struct{}) *image.NRGBA
 	return prev
 }
 
-func sendMouseWheelDown(notches int) {
+func sendMouseWheel(notches int, direction int) {
 	if notches <= 0 {
 		notches = 3
 	}
-	delta := int32(-120 * notches)
+	// direction == -1 表示用户此前在向上逆向滚，自动模式顺着向上滚(+120)；否则向下滚(-120)
+	sign := int32(-1)
+	if direction < 0 {
+		sign = 1
+	}
+	delta := sign * int32(120*notches)
 	var inp winMouseInput
 	inp.Type = inputMouse
 	inp.Mi.MouseData = uint32(delta)
