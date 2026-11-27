@@ -109,6 +109,13 @@ func TestWin32ProcsFindWindows(t *testing.T) {
 		procTrackPopupMenu,
 		procDestroyMenu,
 		procSetStretchBltMode,
+		procEnumWindows,
+		procGetWindowThreadProcID,
+		procIsWindowVisible,
+		procIsIconic,
+		procGetWindow,
+		procGetWindowTextLenW,
+		procGetCurrentPID,
 	}
 	for _, p := range procs {
 		if err := p.Find(); err != nil {
@@ -372,8 +379,8 @@ func TestOverlayDirectEditLifecycleWindows(t *testing.T) {
 	if runErr != nil {
 		t.Fatalf("runLoop failed: %v", runErr)
 	}
-	if !confirmed || !s.forceCopy {
-		t.Fatalf("expected confirmed=true forceCopy=true, got confirmed=%v forceCopy=%v", confirmed, s.forceCopy)
+	if !confirmed || !s.forceCopy || !s.skipHistory {
+		t.Fatalf("expected confirmed=true forceCopy=true skipHistory=true, got confirmed=%v forceCopy=%v skipHistory=%v", confirmed, s.forceCopy, s.skipHistory)
 	}
 	if rect != image.Rect(40, 40, 440, 300) {
 		t.Fatalf("unexpected final rect: %+v", rect)

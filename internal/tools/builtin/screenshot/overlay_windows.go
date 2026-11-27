@@ -163,6 +163,7 @@ type overlaySession struct {
 	saveAfter   bool
 	pinAfter    bool
 	scrollAfter bool
+	skipHistory bool
 	panicErr    error
 
 	// 桌面直编标注与工具条状态
@@ -317,6 +318,7 @@ type overlayCaptureOutcome struct {
 	saveAfter   bool
 	pinAfter    bool
 	scrollAfter bool
+	skipHistory bool
 }
 
 func captureRegionWithOverlayOutcome(ctx context.Context, setCancel func(func()), p *Payload) (*overlayCaptureOutcome, error) {
@@ -391,6 +393,7 @@ func captureRegionWithOverlayOutcome(ctx context.Context, setCancel func(func())
 		saveAfter:   s.saveAfter,
 		pinAfter:    s.pinAfter,
 		scrollAfter: s.scrollAfter,
+		skipHistory: s.skipHistory,
 	}, nil
 }
 
@@ -412,6 +415,27 @@ func captureRegionWithPayload(ctx context.Context, setCancel func(func()), p *Pa
 			pinned = true
 		}
 	}
+
+	// 直接复制/贴图等静默动作：直接写入剪贴板且不回传工具箱（省去 PNG Base64 编码，且不弹出/写入工具箱）
+	if out.skipHistory {
+		copied := false
+		if out.forceCopy {
+			if copyErr := writeImageToClipboardNative(out.cropped); copyErr == nil {
+				copied = true
+			}
+		}
+		return &CaptureResult{
+			Cancelled:       false,
+			Width:           out.absRect.Dx(),
+			Height:          out.absRect.Dy(),
+			X:               out.absRect.Min.X,
+			Y:               out.absRect.Min.Y,
+			ClipboardCopied: copied,
+			Pinned:          pinned,
+			SkipHistory:     true,
+		}, false, false, nil
+	}
+
 	dataURL, err := encodeNRGBAToDataURL(out.cropped)
 	if err != nil {
 		return nil, false, false, err
@@ -741,6 +765,7 @@ func (s *overlaySession) handleKeyDown(hwnd uintptr, vk uintptr) uintptr {
 		case 'C':
 			s.commitTextEditor(true)
 			s.forceCopy = true
+			s.skipHistory = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return 0
@@ -753,6 +778,7 @@ func (s *overlaySession) handleKeyDown(hwnd uintptr, vk uintptr) uintptr {
 		case 'P':
 			s.commitTextEditor(true)
 			s.pinAfter = true
+			s.skipHistory = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return 0
@@ -785,6 +811,10 @@ func (s *overlaySession) handleKeyDown(hwnd uintptr, vk uintptr) uintptr {
 	case vkReturn, vkSpace:
 		if vk == vkReturn && s.hasSel && !s.selRect.Empty() {
 			s.commitTextEditor(true)
+			if s.editMode {
+				s.forceCopy = true
+				s.skipHistory = true
+			}
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return 0

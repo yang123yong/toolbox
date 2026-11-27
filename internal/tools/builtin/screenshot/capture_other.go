@@ -124,3 +124,7 @@ func pinImageNative(img image.Image, x, y int) error {
 }
 
 func closeAllPinWindows() {}
+
+func snapshotProcessWindowState() (uintptr, bool) { return 0, false }
+
+func restoreWindowMinimizedQuietly(hwnd uintptr) { _ = hwnd }

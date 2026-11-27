@@ -126,19 +126,27 @@ func (t *Tool) handleCapture(ctx context.Context, p *Payload, mode string) (*Cap
 	}
 
 	hidWindow := false
+	var targetHwnd uintptr
+	var wasMinimized bool
+	keepHiddenQuiet := false
 	if p.HideWindow && ctx != nil {
 		// 检查是否为 Wails 运行时上下文再调用 WindowHide/Show（单测无前端运行时跳过）
 		if hasWailsWindow(ctx) {
+			targetHwnd, wasMinimized = snapshotProcessWindowState()
 			wailsRuntime.WindowHide(ctx)
 			hidWindow = true
 			defer func() {
-				wailsRuntime.WindowShow(ctx)
+				if keepHiddenQuiet && targetHwnd != 0 {
+					restoreWindowMinimizedQuietly(targetHwnd)
+				} else {
+					wailsRuntime.WindowShow(ctx)
+				}
 			}()
 		}
 	}
 
 	waitMs := p.DelayMs
-	if hidWindow && waitMs < 240 {
+	if hidWindow && !wasMinimized && waitMs < 240 {
 		waitMs = 240
 	}
 	if waitMs > 0 {
@@ -172,8 +180,15 @@ func (t *Tool) handleCapture(ctx context.Context, p *Payload, mode string) (*Cap
 		return nil, err
 	}
 	if res.Cancelled {
+		if wasMinimized {
+			keepHiddenQuiet = true
+		}
 		res.DurationMs = time.Since(start).Milliseconds()
 		return res, nil
+	}
+
+	if res.SkipHistory {
+		keepHiddenQuiet = true
 	}
 
 	if (p.AutoCopy || forceCopy) && res.DataURL != "" {

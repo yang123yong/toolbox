@@ -30,6 +30,12 @@ var (
 	procSetWindowPos              = modUser32.NewProc("SetWindowPos")
 	procGetWindowRect             = modUser32.NewProc("GetWindowRect")
 	procSetWindowDisplayAffinity  = modUser32.NewProc("SetWindowDisplayAffinity")
+	procEnumWindows               = modUser32.NewProc("EnumWindows")
+	procGetWindowThreadProcID     = modUser32.NewProc("GetWindowThreadProcessId")
+	procIsWindowVisible           = modUser32.NewProc("IsWindowVisible")
+	procIsIconic                  = modUser32.NewProc("IsIconic")
+	procGetWindow                 = modUser32.NewProc("GetWindow")
+	procGetWindowTextLenW         = modUser32.NewProc("GetWindowTextLengthW")
 
 	modGdi32                   = syscall.NewLazyDLL("gdi32.dll")
 	procCreateCompatibleDC     = modGdi32.NewProc("CreateCompatibleDC")
@@ -53,11 +59,12 @@ var (
 	procLineTo               = modGdi32.NewProc("LineTo")
 	procDrawTextW            = modUser32.NewProc("DrawTextW")
 
-	modKernel32      = syscall.NewLazyDLL("kernel32.dll")
-	procGlobalAlloc  = modKernel32.NewProc("GlobalAlloc")
-	procGlobalLock   = modKernel32.NewProc("GlobalLock")
-	procGlobalUnlock = modKernel32.NewProc("GlobalUnlock")
-	procGlobalFree   = modKernel32.NewProc("GlobalFree")
+	modKernel32         = syscall.NewLazyDLL("kernel32.dll")
+	procGlobalAlloc     = modKernel32.NewProc("GlobalAlloc")
+	procGlobalLock      = modKernel32.NewProc("GlobalLock")
+	procGlobalUnlock    = modKernel32.NewProc("GlobalUnlock")
+	procGlobalFree      = modKernel32.NewProc("GlobalFree")
+	procGetCurrentPID   = modKernel32.NewProc("GetCurrentProcessId")
 )
 
 const (
@@ -452,4 +459,49 @@ func writeImageToClipboardNative(img image.Image) error {
 	}
 	// 写入成功后 hMem 所有权归系统剪贴板管理，禁止 GlobalFree
 	return nil
+}
+
+// snapshotProcessWindowState 查找当前进程的主顶级窗口及其隐藏前是否处于最小化状态
+func snapshotProcessWindowState() (uintptr, bool) {
+	curPID, _, _ := procGetCurrentPID.Call()
+	if curPID == 0 {
+		return 0, false
+	}
+	var found uintptr
+	cb := syscall.NewCallback(func(hwnd, lparam uintptr) uintptr {
+		var pid uint32
+		procGetWindowThreadProcID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+		if uintptr(pid) != curPID {
+			return 1
+		}
+		vis, _, _ := procIsWindowVisible.Call(hwnd)
+		if vis == 0 {
+			return 1
+		}
+		owner, _, _ := procGetWindow.Call(hwnd, 4) // GW_OWNER
+		if owner != 0 {
+			return 1
+		}
+		tLen, _, _ := procGetWindowTextLenW.Call(hwnd)
+		if tLen == 0 {
+			return 1
+		}
+		found = hwnd
+		return 0
+	})
+	procEnumWindows.Call(cb, 0)
+	if found == 0 {
+		return 0, false
+	}
+	iconic, _, _ := procIsIconic.Call(found)
+	return found, iconic != 0
+}
+
+// restoreWindowMinimizedQuietly 将先前隐藏的主窗口以最小化形式静默恢复到任务栏，绝不弹出或抢占当前焦点
+func restoreWindowMinimizedQuietly(hwnd uintptr) {
+	if hwnd == 0 {
+		return
+	}
+	const swShowMinNoActive = 7
+	procShowWindow.Call(hwnd, swShowMinNoActive)
 }

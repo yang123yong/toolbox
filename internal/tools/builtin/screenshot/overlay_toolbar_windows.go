@@ -28,7 +28,7 @@ const (
 	idcSizewe   = 32644
 	idcSizens   = 32645
 
-	overlayTbW = 538
+	overlayTbW = 568
 	overlayTbH = 68
 )
 
@@ -219,10 +219,11 @@ func (s *overlaySession) buildToolbarItems() (image.Rectangle, []tbItem) {
 		hint    string
 	}{
 		{"scroll", 28, canScroll, "转为长截屏滚动拼接该区域 (Ctrl+L)"},
-		{"pin", 28, true, "贴图置顶到桌面 (Ctrl+P)"},
-		{"save", 28, true, "另存为文件 (Ctrl+S)"},
+		{"pin", 28, true, "贴图置顶到桌面，不弹出工具箱 (Ctrl+P)"},
+		{"save", 28, true, "另存为本地图片 (Ctrl+S)"},
+		{"toolbox", 28, true, "完成并打开工具箱画板查看与存档"},
 		{"cancel", 26, true, "退出截图 (Esc)"},
-		{"copy", 58, true, "完成并复制到剪贴板 (Enter / Ctrl+C)"},
+		{"copy", 58, true, "直接复制到剪贴板，不弹出工具箱 (Ctrl+C / Enter)"},
 	}
 	for _, es := range expSpecs {
 		items = append(items, tbItem{
@@ -460,6 +461,15 @@ func paintVectorIcon(hdc uintptr, buf []byte, w, h int, clip image.Rectangle, id
 		fillRoundedRectAA(buf, w, h, clip, cx-3.5, cy-5.5, 7, 2.2, 1, fg)
 		fillPolygonAA(buf, w, h, clip, []winPointF{{cx - 2.5, cy - 3.3}, {cx + 2.5, cy - 3.3}, {cx + 4.2, cy + 1.5}, {cx - 4.2, cy + 1.5}}, fg)
 		drawLineAA(buf, w, h, clip, cx, cy+1.5, cx, cy+6.2, 1.8, fg)
+	case "toolbox":
+		// 发送到工具箱窗口图标（框 + 向右上展开箭头）
+		drawLineAA(buf, w, h, clip, cx-1, cy-4.5, cx-5, cy-4.5, 1.5, fg)
+		drawLineAA(buf, w, h, clip, cx-5, cy-4.5, cx-5, cy+5, 1.5, fg)
+		drawLineAA(buf, w, h, clip, cx-5, cy+5, cx+4.5, cy+5, 1.5, fg)
+		drawLineAA(buf, w, h, clip, cx+4.5, cy+5, cx+4.5, cy+1, 1.5, fg)
+		drawLineAA(buf, w, h, clip, cx-0.5, cy+0.5, cx+5, cy-5, 1.6, fg)
+		drawLineAA(buf, w, h, clip, cx+1.5, cy-5, cx+5, cy-5, 1.6, fg)
+		drawLineAA(buf, w, h, clip, cx+5, cy-5, cx+5, cy-1.5, 1.6, fg)
 	case "cancel":
 		drawLineAA(buf, w, h, clip, cx-4, cy-4, cx+4, cy+4, 1.8, fg)
 		drawLineAA(buf, w, h, clip, cx+4, cy-4, cx-4, cy+4, 1.8, fg)
@@ -522,11 +532,17 @@ func (s *overlaySession) handleToolbarAction(it *tbItem, hwnd uintptr) {
 			return
 		case "pin":
 			s.pinAfter = true
+			s.skipHistory = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return
 		case "save":
 			s.saveAfter = true
+			s.confirmed = true
+			procDestroyWindow.Call(hwnd)
+			return
+		case "toolbox":
+			s.skipHistory = false
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return
@@ -536,6 +552,7 @@ func (s *overlaySession) handleToolbarAction(it *tbItem, hwnd uintptr) {
 			return
 		case "copy":
 			s.forceCopy = true
+			s.skipHistory = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return

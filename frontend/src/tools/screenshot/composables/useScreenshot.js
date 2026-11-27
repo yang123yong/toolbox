@@ -135,6 +135,17 @@ export function useScreenshot() {
         return
       }
 
+      if (res.skipHistory || !res.dataUrl) {
+        const baseLabel = `已处理截图 (${res.width}×${res.height})`
+        const parts = [baseLabel]
+        if (res.pinned) parts.push('已置顶贴在桌面')
+        if (res.clipboardCopied) parts.push('已写入系统剪贴板，可直接 Ctrl+V 粘贴')
+        const msg = parts.join('，')
+        runner.status = 'ok'
+        runner.statusText = msg
+        return
+      }
+
       const id = `shot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
       const entry = {
         id,

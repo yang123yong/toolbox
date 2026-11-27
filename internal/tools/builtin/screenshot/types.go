@@ -58,5 +58,6 @@ type CaptureResult struct {
 	SavedFileName   string        `json:"savedFileName,omitempty"`
 	SavedPath       string        `json:"savedPath,omitempty"`
 	Pinned          bool          `json:"pinned,omitempty"`
+	SkipHistory     bool          `json:"skipHistory,omitempty"`
 	Displays        []DisplayInfo `json:"displays,omitempty"`
 }
