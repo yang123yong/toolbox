@@ -22,6 +22,9 @@ type Payload struct {
 	DelayMs      int    `json:"delayMs,omitempty"`
 	AutoCopy     bool   `json:"autoCopy,omitempty"`
 	AutoConfirm  bool   `json:"autoConfirm,omitempty"`
+	OverlayEdit  bool   `json:"overlayEdit,omitempty"`
+	Color        string `json:"color,omitempty"`
+	StrokeWidth  int    `json:"strokeWidth,omitempty"`
 	ScrollMode   string `json:"scrollMode,omitempty"`   // auto | manual
 	DisplayIndex int    `json:"displayIndex,omitempty"` // -1 表示全部虚拟桌面，>=0 表示指定显示器序号
 	DataURL      string `json:"dataUrl,omitempty"`
@@ -51,5 +54,7 @@ type CaptureResult struct {
 	FrameCount      int           `json:"frameCount,omitempty"`
 	DurationMs      int64         `json:"durationMs"`
 	ClipboardCopied bool          `json:"clipboardCopied"`
+	SavedFileName   string        `json:"savedFileName,omitempty"`
+	SavedPath       string        `json:"savedPath,omitempty"`
 	Displays        []DisplayInfo `json:"displays,omitempty"`
 }

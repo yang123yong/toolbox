@@ -145,10 +145,11 @@ func (t *Tool) handleCapture(ctx context.Context, p *Payload, mode string) (*Cap
 
 	start := time.Now()
 	var res *CaptureResult
+	var forceCopy, saveAfter bool
 	var err error
 	switch mode {
 	case "region":
-		res, err = captureRegionWithOverlay(ctx, t.setCancelHook, p.AutoConfirm)
+		res, forceCopy, saveAfter, err = captureRegionWithPayload(ctx, t.setCancelHook, p)
 	case "scroll":
 		res, err = captureScrollWithOverlay(ctx, t.setCancelHook, p.ScrollMode)
 	default:
@@ -163,7 +164,7 @@ func (t *Tool) handleCapture(ctx context.Context, p *Payload, mode string) (*Cap
 		return res, nil
 	}
 
-	if p.AutoCopy && res.DataURL != "" {
+	if (p.AutoCopy || forceCopy) && res.DataURL != "" {
 		if copyRes, copyErr := handleCopyImage(res.DataURL); copyErr == nil {
 			if m, ok := copyRes.(map[string]any); ok {
 				if copied, ok := m["copied"].(bool); ok {
@@ -172,6 +173,29 @@ func (t *Tool) handleCapture(ctx context.Context, p *Payload, mode string) (*Cap
 			}
 		}
 	}
+
+	if saveAfter && res.DataURL != "" {
+		if hidWindow {
+			wailsRuntime.WindowShow(ctx)
+			hidWindow = false
+		}
+		if saveRes, saveErr := handleSaveImage(ctx, &Payload{
+			DataURL: res.DataURL,
+			Format:  p.Format,
+		}); saveErr == nil {
+			if m, ok := saveRes.(map[string]any); ok {
+				if cancelled, _ := m["cancelled"].(bool); !cancelled {
+					if fn, ok := m["fileName"].(string); ok {
+						res.SavedFileName = fn
+					}
+					if sp, ok := m["path"].(string); ok {
+						res.SavedPath = sp
+					}
+				}
+			}
+		}
+	}
+
 	res.DurationMs = time.Since(start).Milliseconds()
 	return res, nil
 }

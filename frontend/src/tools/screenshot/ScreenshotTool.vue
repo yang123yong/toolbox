@@ -23,7 +23,7 @@ const {
   hideWindow,
   delaySec,
   autoCopy,
-  autoConfirm,
+  overlayEdit,
   exportFormat,
   displays,
   capturing,
@@ -70,6 +70,13 @@ function handleSendToBase64() {
   if (dataUrl) sendToImageBase64(dataUrl)
 }
 
+function startRegionCapture() {
+  runCapture('region', -1, {
+    color: annotation.strokeColor.value,
+    strokeWidth: annotation.strokeWidth.value,
+  })
+}
+
 function handleColorChange(color) {
   annotation.strokeColor.value = color
   if (!annotation.textEditor.value.visible) {
@@ -99,12 +106,12 @@ function handleWidthChange(width) {
         v-model:hideWindow="hideWindow"
         v-model:delaySec="delaySec"
         v-model:autoCopy="autoCopy"
-        v-model:autoConfirm="autoConfirm"
+        v-model:overlayEdit="overlayEdit"
         :capturing="capturing"
         :countdown="countdown"
         :displays="displays"
         :has-capture="history.length > 0"
-        @capture-region="runCapture('region', -1)"
+        @capture-region="startRegionCapture"
         @capture-scroll="runCapture('scroll', -1)"
         @capture-fullscreen="runCapture('fullscreen', $event)"
         @cancel-capture="cancelPendingCapture"
@@ -138,7 +145,7 @@ function handleWidthChange(width) {
         :capturing="capturing"
         :countdown="countdown"
         :annotation="annotation"
-        @capture-region="runCapture('region', -1)"
+        @capture-region="startRegionCapture"
         @capture-scroll="runCapture('scroll', -1)"
         @capture-fullscreen="runCapture('fullscreen', $event)"
       />

@@ -78,6 +78,31 @@ func TestWin32ProcsFindWindows(t *testing.T) {
 		procSetWindowPos,
 		procGetWindowRect,
 		procCreateCompatibleBitmap,
+		procGdiplusStartup,
+		procGdiplusShutdown,
+		procGdipCreateFromHDC,
+		procGdipDeleteGraphics,
+		procGdipSetSmoothingMode,
+		procGdipSetTextRenderHint,
+		procGdipSetClipRectI,
+		procGdipResetClip,
+		procGdipCreateSolidFill,
+		procGdipDeleteBrush,
+		procGdipCreateFontFromLFW,
+		procGdipDeleteFont,
+		procGdipCreateStringFormat,
+		procGdipDeleteStringFormat,
+		procGdipDrawString,
+		procGdipMeasureString,
+		procSetWindowLongPtrW,
+		procCallWindowProcW,
+		procGetKeyState,
+		procSetWindowTextW,
+		procGetWindowTextLengthW,
+		procGetWindowTextW,
+		procMoveWindow,
+		procSendMessageW,
+		procGetFocus,
 	}
 	for _, p := range procs {
 		if err := p.Find(); err != nil {
@@ -137,7 +162,7 @@ func TestOverlayLifecycleWindows(t *testing.T) {
 
 	// 等待窗口创建完毕后投递拖拽与释放事件，完整覆盖 WM_LBUTTONDOWN / WM_MOUSEMOVE / WM_LBUTTONUP / WM_PAINT / drawBadge / drawLoupe
 	var hwnd uintptr
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		hwnd = atomic.LoadUintptr(&s.hwnd)
 		if hwnd != 0 {
@@ -146,7 +171,7 @@ func TestOverlayLifecycleWindows(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if hwnd == 0 {
-		t.Fatalf("overlay hwnd not initialized")
+		t.Fatalf("overlay hwnd not initialized (runErr=%v)", runErr)
 	}
 	lpStart := uintptr((20 << 16) | 20)
 	lpMid := uintptr((120 << 16) | 150)
@@ -233,5 +258,171 @@ func TestScrollCtrlWindowLifecycleWindows(t *testing.T) {
 	}
 	if !sc.finished {
 		t.Fatal("expected scroll ctrl finished flag to be set on finish click")
+	}
+}
+
+func TestOverlayDirectEditLifecycleWindows(t *testing.T) {
+	w, h := 640, 480
+	bgra := make([]byte, w*h*4)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			off := (y*w + x) * 4
+			bgra[off+0] = 240
+			bgra[off+1] = 240
+			bgra[off+2] = 240
+			bgra[off+3] = 255
+		}
+	}
+	nrgba := bgraToNRGBA(bgra, w, h)
+	s := &overlaySession{
+		vx:                0,
+		vy:                0,
+		vw:                w,
+		vh:                h,
+		bgra:              bgra,
+		nrgba:             nrgba,
+		enableOverlayEdit: true,
+		activeTool:        annoSelect,
+		strokeColor:       "#ef4444",
+		strokeWidth:       4,
+		draggingShape:     -1,
+		selectedIdx:       -1,
+		hoveredIdx:        -1,
+		editingTextIdx:    -1,
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	var rect image.Rectangle
+	var confirmed bool
+	var runErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		rect, confirmed, runErr = s.runLoop(ctx, func(fn func()) {})
+	}()
+
+	var hwnd uintptr
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		hwnd = atomic.LoadUintptr(&s.hwnd)
+		if hwnd != 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if hwnd == 0 {
+		t.Fatalf("overlay hwnd not initialized (runErr=%v)", runErr)
+	}
+
+	// 1. 拉框选区 (40,40)-(440,300)，松手应进入桌面直编模式
+	procPostMessageW.Call(hwnd, wmLButtonDown, 1, uintptr((40<<16)|40))
+	procPostMessageW.Call(hwnd, wmMouseMove, 1, uintptr((300<<16)|440))
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((300<<16)|440))
+
+	// 等待 editMode 激活
+	waitEdit := time.Now().Add(time.Second)
+	for time.Now().Before(waitEdit) && !s.editMode {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !s.editMode {
+		t.Fatal("expected editMode to become true after drag selection release")
+	}
+
+	// 2. 构建工具栏并测试点击矩形工具 + 绘制矩形 + 放一个序号标 + 点击“✓ 复制”完成
+	_, items := s.buildToolbarItems()
+	var rectBtnPt, stepBtnPt, copyBtnPt image.Point
+	for _, it := range items {
+		cx, cy := (it.rect.Min.X+it.rect.Max.X)/2, (it.rect.Min.Y+it.rect.Max.Y)/2
+		switch it.id {
+		case annoRect:
+			rectBtnPt = image.Pt(cx, cy)
+		case annoStep:
+			stepBtnPt = image.Pt(cx, cy)
+		case "copy":
+			copyBtnPt = image.Pt(cx, cy)
+		}
+	}
+	// 选矩形工具并画框
+	procPostMessageW.Call(hwnd, wmLButtonDown, 1, uintptr((rectBtnPt.Y<<16)|rectBtnPt.X))
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((rectBtnPt.Y<<16)|rectBtnPt.X))
+	procPostMessageW.Call(hwnd, wmLButtonDown, 1, uintptr((80<<16)|80))
+	procPostMessageW.Call(hwnd, wmMouseMove, 1, uintptr((180<<16)|220))
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((180<<16)|220))
+
+	// 选序号工具并单击放置
+	procPostMessageW.Call(hwnd, wmLButtonDown, 1, uintptr((stepBtnPt.Y<<16)|stepBtnPt.X))
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((stepBtnPt.Y<<16)|stepBtnPt.X))
+	procPostMessageW.Call(hwnd, wmLButtonDown, 1, uintptr((120<<16)|300))
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((120<<16)|300))
+	procPostMessageW.Call(hwnd, wmPaint, 0, 0)
+
+	// 点击“✓ 复制”结束编辑
+	procPostMessageW.Call(hwnd, wmLButtonDown, 1, uintptr((copyBtnPt.Y<<16)|copyBtnPt.X))
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((copyBtnPt.Y<<16)|copyBtnPt.X))
+
+	<-done
+	if runErr != nil {
+		t.Fatalf("runLoop failed: %v", runErr)
+	}
+	if !confirmed || !s.forceCopy {
+		t.Fatalf("expected confirmed=true forceCopy=true, got confirmed=%v forceCopy=%v", confirmed, s.forceCopy)
+	}
+	if rect != image.Rect(40, 40, 440, 300) {
+		t.Fatalf("unexpected final rect: %+v", rect)
+	}
+	if len(s.shapes) != 2 || s.shapes[0].Type != annoRect || s.shapes[1].Type != annoStep || s.shapes[1].Number != 1 {
+		t.Fatalf("unexpected shapes recorded: %+v", s.shapes)
+	}
+
+	baked := s.bakeAnnotatedSelection()
+	if baked == nil || baked.Bounds().Dx() != 400 || baked.Bounds().Dy() != 260 {
+		t.Fatalf("unexpected baked image bounds: %+v", baked)
+	}
+	// 检查框边线像素是否确实被染成红色 (#ef4444 -> R=239, G=68, B=68)
+	px := baked.NRGBAAt(40, 40) // 绝对坐标 (80,80) 相对 selRect(40,40) 为 (40,40)
+	if px.R < 200 || px.G > 100 || px.B > 100 {
+		t.Fatalf("expected baked annotation red border pixel at (40,40), got %+v", px)
+	}
+}
+
+func TestOverlayAnnotationsHistoryAndResize(t *testing.T) {
+	s := &overlaySession{
+		vw: 500, vh: 400,
+		hasSel:      true,
+		selRect:     image.Rect(50, 50, 300, 250),
+		editMode:    true,
+		selectedIdx: -1,
+		hoveredIdx:  -1,
+	}
+	// 增量步骤与撤销/重做/单删/实时改色
+	s.pushUndoSnapshot()
+	s.shapes = append(s.shapes, overlayShape{Type: annoStep, X1: 100, Y1: 100, Color: "#ef4444", Width: 4, Number: s.nextStepNumber()})
+	s.pushUndoSnapshot()
+	s.shapes = append(s.shapes, overlayShape{Type: annoStep, X1: 140, Y1: 140, Color: "#ef4444", Width: 4, Number: s.nextStepNumber()})
+	s.selectedIdx = 0
+
+	if s.shapes[1].Number != 2 {
+		t.Fatalf("expected second step number 2, got %d", s.shapes[1].Number)
+	}
+	if !s.applyStyleToSelected("#3b82f6", 6) || s.shapes[0].Color != "#3b82f6" || s.shapes[0].Width != 6 {
+		t.Fatalf("expected live recolor/resize, got %+v", s.shapes[0])
+	}
+	if !s.deleteShapeAt(0) || len(s.shapes) != 1 || s.shapes[0].Number != 2 {
+		t.Fatalf("expected delete index 0 leaving step #2, got %+v", s.shapes)
+	}
+	if !s.undoAnnotation() || len(s.shapes) != 2 {
+		t.Fatalf("expected undo restoring 2 shapes, got %+v", s.shapes)
+	}
+	if !s.redoAnnotation() || len(s.shapes) != 1 {
+		t.Fatalf("expected redo deleting back to 1 shape, got %+v", s.shapes)
+	}
+
+	// 8 向手柄调整选区尺寸
+	s.resizeOrigRect = s.selRect
+	s.applyResizeHandle(handleSE, winPoint{X: 350, Y: 290})
+	if s.selRect != image.Rect(50, 50, 350, 290) {
+		t.Fatalf("unexpected SE resized rect: %+v", s.selRect)
 	}
 }

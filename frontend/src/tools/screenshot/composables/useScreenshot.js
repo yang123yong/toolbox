@@ -16,6 +16,7 @@ export function useScreenshot() {
   const delaySec = ref(initial.delaySec)
   const autoCopy = ref(initial.autoCopy)
   const autoConfirm = ref(initial.autoConfirm)
+  const overlayEdit = ref(initial.overlayEdit)
   const exportFormat = ref(initial.format)
 
   const displays = ref([])
@@ -28,12 +29,13 @@ export function useScreenshot() {
   let isMounted = true
   let captureSeq = 0
 
-  watch([hideWindow, delaySec, autoCopy, autoConfirm, exportFormat], () => {
+  watch([hideWindow, delaySec, autoCopy, autoConfirm, overlayEdit, exportFormat], () => {
     saveScreenshotPrefs({
       hideWindow: hideWindow.value,
       delaySec: delaySec.value,
       autoCopy: autoCopy.value,
       autoConfirm: autoConfirm.value,
+      overlayEdit: overlayEdit.value,
       format: exportFormat.value,
     })
   })
@@ -83,7 +85,7 @@ export function useScreenshot() {
     }
   }
 
-  async function runCapture(mode, displayIndex = -1) {
+  async function runCapture(mode, displayIndex = -1, opts = {}) {
     if (capturing.value) return
     const seq = ++captureSeq
     capturing.value = true
@@ -95,7 +97,9 @@ export function useScreenshot() {
       runner.status = 'running'
       runner.statusText =
         mode === 'region'
-          ? '请在桌面框选截图区域...'
+          ? overlayEdit.value
+            ? '请在桌面框选区域，松手后可直接在画面上标注与复制...'
+            : '请在桌面框选截图区域...'
           : mode === 'scroll'
             ? '请在桌面框选滚动区域（松手后支持手动向上/向下双向滚轮拼接，浮窗可切自动滚动或完成）...'
             : '正在捕获屏幕...'
@@ -113,7 +117,11 @@ export function useScreenshot() {
           hideWindow: hideWindow.value,
           delayMs: 0,
           autoCopy: autoCopy.value,
-          autoConfirm: autoConfirm.value,
+          autoConfirm: overlayEdit.value ? false : true,
+          overlayEdit: mode === 'region' ? overlayEdit.value : false,
+          color: opts.color || '',
+          strokeWidth: Number(opts.strokeWidth) || 0,
+          format: exportFormat.value,
           scrollMode: 'manual',
           displayIndex,
         },
@@ -146,7 +154,10 @@ export function useScreenshot() {
         res.frameCount > 1
           ? `长截屏成功 (${res.width}×${res.height}，拼接 ${res.frameCount} 帧)`
           : `截图成功 (${res.width}×${res.height})`
-      const msg = res.clipboardCopied ? `${baseLabel}，已自动复制到剪贴板` : baseLabel
+      const parts = [baseLabel]
+      if (res.savedFileName) parts.push(`已保存至 ${res.savedFileName}`)
+      if (res.clipboardCopied) parts.push('已复制到剪贴板')
+      const msg = parts.join('，')
       runner.status = 'ok'
       runner.statusText = msg
       showToast(msg, 'success')
@@ -245,6 +256,7 @@ export function useScreenshot() {
     delaySec,
     autoCopy,
     autoConfirm,
+    overlayEdit,
     exportFormat,
     displays,
     capturing,

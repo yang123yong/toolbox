@@ -9,7 +9,7 @@ defineProps({
   hideWindow: { type: Boolean, default: true },
   delaySec: { type: Number, default: 0 },
   autoCopy: { type: Boolean, default: true },
-  autoConfirm: { type: Boolean, default: true },
+  overlayEdit: { type: Boolean, default: true },
   hasCapture: { type: Boolean, default: false },
 })
 
@@ -21,7 +21,7 @@ defineEmits([
   'update:hideWindow',
   'update:delaySec',
   'update:autoCopy',
-  'update:autoConfirm',
+  'update:overlayEdit',
   'clear-history',
 ])
 </script>
@@ -123,14 +123,14 @@ defineEmits([
         <span>自动复制</span>
       </label>
 
-      <label class="shot-check-pill" :class="{ active: autoConfirm }" title="关闭后框选松手可拖动微调选区，双击或按 Enter 确认">
+      <label class="shot-check-pill" :class="{ active: overlayEdit }" title="开启后框选松手直接在桌面画面上画框/马赛克/文字/序号并复制；关闭则松手立即完成">
         <input
-          :checked="autoConfirm"
+          :checked="overlayEdit"
           type="checkbox"
           :disabled="capturing"
-          @change="$emit('update:autoConfirm', $event.target.checked)"
+          @change="$emit('update:overlayEdit', $event.target.checked)"
         />
-        <span>松手完成</span>
+        <span>桌面直编</span>
       </label>
 
       <button

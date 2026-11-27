@@ -22,6 +22,7 @@ export const DEFAULT_SCREENSHOT_PREFS = {
   delaySec: 0,
   autoCopy: true,
   autoConfirm: true,
+  overlayEdit: true,
   color: '#ef4444',
   strokeWidth: 4,
   format: 'png',
@@ -36,6 +37,7 @@ export function normalizeScreenshotPrefs(raw) {
     delaySec: VALID_DELAYS.has(delaySec) ? delaySec : DEFAULT_SCREENSHOT_PREFS.delaySec,
     autoCopy: typeof src.autoCopy === 'boolean' ? src.autoCopy : DEFAULT_SCREENSHOT_PREFS.autoCopy,
     autoConfirm: typeof src.autoConfirm === 'boolean' ? src.autoConfirm : DEFAULT_SCREENSHOT_PREFS.autoConfirm,
+    overlayEdit: typeof src.overlayEdit === 'boolean' ? src.overlayEdit : DEFAULT_SCREENSHOT_PREFS.overlayEdit,
     color: typeof src.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(src.color)
       ? src.color
       : DEFAULT_SCREENSHOT_PREFS.color,

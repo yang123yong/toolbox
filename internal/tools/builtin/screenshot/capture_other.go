@@ -32,6 +32,12 @@ func captureRegionWithOverlay(ctx context.Context, setCancel func(func()), autoC
 	return runExternalCapture(ctx, true)
 }
 
+func captureRegionWithPayload(ctx context.Context, setCancel func(func()), p *Payload) (*CaptureResult, bool, bool, error) {
+	_ = p
+	res, err := captureRegionWithOverlay(ctx, setCancel, false)
+	return res, false, false, err
+}
+
 func captureScreenRect(displayIndex int) (*CaptureResult, error) {
 	_ = displayIndex
 	return runExternalCapture(context.Background(), false)
