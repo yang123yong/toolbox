@@ -1,9 +1,16 @@
-// useAnnotationCanvas.js: 无损矢量/马赛克/可重编辑与可拖拽标注引擎，支持 Undo/Redo 与 1:1 原始像素导出
+// useAnnotationCanvas.js: 无损矢量/马赛克/序号圆标/可重编辑与可单删标注引擎，支持快照式 Undo/Redo 与 1:1 原始像素导出
 import { computed, ref, watch } from 'vue'
 import { computeArrowHead, loadScreenshotPrefs, normalizeRectCoords, saveScreenshotPrefs } from '../utils/screenshotPrefs.js'
 
 export function getTextFontSize(strokeWidth) {
   return Math.max(15, (Number(strokeWidth) || 4) * 3 + 6)
+}
+
+export function getStepRadius(strokeWidth) {
+  const w = Number(strokeWidth) || 4
+  if (w <= 2) return 12
+  if (w <= 4) return 15
+  return 18
 }
 
 export function distPointToSegment(px, py, x1, y1, x2, y2) {
@@ -37,18 +44,24 @@ function distToEllipseBorder(px, py, cx, cy, rx, ry) {
   return minD
 }
 
+function cloneShapes(list) {
+  return list.map((s) => (Array.isArray(s.points) ? { ...s, points: s.points.map((p) => ({ ...p })) } : { ...s }))
+}
+
 export function useAnnotationCanvas() {
   const prefs = loadScreenshotPrefs()
 
-  const activeTool = ref('rect') // 'select' | 'rect' | 'ellipse' | 'arrow' | 'pen' | 'mosaic' | 'text'
+  const activeTool = ref('rect') // 'select' | 'rect' | 'ellipse' | 'arrow' | 'pen' | 'mosaic' | 'text' | 'step'
   const strokeColor = ref(prefs.color)
   const strokeWidth = ref(prefs.strokeWidth)
   const zoom = ref(1)
 
   const shapes = ref([])
-  const redoStack = ref([])
+  const undoSnapshots = ref([])
+  const redoSnapshots = ref([])
   const draftShape = ref(null)
   const hoveredShapeIndex = ref(-1)
+  const selectedShapeIndex = ref(-1)
   const textEditor = ref({
     visible: false,
     editingIndex: -1,
@@ -62,6 +75,7 @@ export function useAnnotationCanvas() {
   let loadedImage = null
   let baseCanvasWidth = 0
   let baseCanvasHeight = 0
+  let pendingDragSnapshot = null
 
   watch([strokeColor, strokeWidth], () => {
     saveScreenshotPrefs({
@@ -70,14 +84,37 @@ export function useAnnotationCanvas() {
     })
   })
 
-  const canUndo = computed(() => shapes.value.length > 0)
-  const canRedo = computed(() => redoStack.value.length > 0)
+  const canUndo = computed(() => undoSnapshots.value.length > 0)
+  const canRedo = computed(() => redoSnapshots.value.length > 0)
+  const hasSelection = computed(
+    () => selectedShapeIndex.value >= 0 && selectedShapeIndex.value < shapes.value.length
+  )
+  const nextStepNumber = computed(() => {
+    let maxNum = 0
+    for (const s of shapes.value) {
+      if (s.type === 'step' && Number(s.number) > maxNum) {
+        maxNum = Number(s.number)
+      }
+    }
+    return maxNum + 1
+  })
+
+  function pushSnapshot(prevState) {
+    undoSnapshots.value.push(prevState)
+    if (undoSnapshots.value.length > 50) {
+      undoSnapshots.value.shift()
+    }
+    redoSnapshots.value = []
+  }
 
   function loadBaseImage(dataUrl, canvasEl, onLoaded) {
     shapes.value = []
-    redoStack.value = []
+    undoSnapshots.value = []
+    redoSnapshots.value = []
     draftShape.value = null
     hoveredShapeIndex.value = -1
+    selectedShapeIndex.value = -1
+    pendingDragSnapshot = null
     textEditor.value.visible = false
     textEditor.value.editingIndex = -1
     textEditor.value.value = ''
@@ -116,11 +153,12 @@ export function useAnnotationCanvas() {
 
     const hiddenIdx = textEditor.value.visible ? textEditor.value.editingIndex : -1
     const hoverIdx = options.forExport ? -1 : hoveredShapeIndex.value
+    const selIdx = options.forExport ? -1 : selectedShapeIndex.value
     for (let i = 0; i < shapes.value.length; i++) {
       if (i === hiddenIdx) continue
       const shape = shapes.value[i]
-      if (i === hoverIdx) {
-        drawHoverHighlight(ctx, shape, canvasEl.width, canvasEl.height)
+      if (i === hoverIdx || i === selIdx) {
+        drawFocusOutline(ctx, shape, canvasEl.width, canvasEl.height, i === selIdx)
       }
       drawShape(ctx, shape, canvasEl.width, canvasEl.height)
     }
@@ -151,23 +189,34 @@ export function useAnnotationCanvas() {
     }
   }
 
-  function drawHoverHighlight(ctx, shape, maxW, maxH) {
+  function drawFocusOutline(ctx, shape, maxW, maxH, isSelected) {
     ctx.save()
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)'
+    ctx.strokeStyle = isSelected ? 'rgba(59, 130, 246, 0.96)' : 'rgba(56, 189, 248, 0.92)'
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
 
     if (shape.type === 'text') {
       const box = measureTextShapeBox(ctx, shape)
-      ctx.lineWidth = 1.5
+      ctx.lineWidth = isSelected ? 2 : 1.5
       ctx.setLineDash([4, 3])
       ctx.strokeRect(box.x, box.y, box.width, box.height)
       ctx.restore()
       return
     }
 
-    ctx.lineWidth = (Number(shape.width) || 4) + 5
-    ctx.globalAlpha = 0.55
+    if (shape.type === 'step') {
+      const rad = getStepRadius(shape.width) + 4
+      ctx.lineWidth = isSelected ? 2.5 : 2
+      if (isSelected) ctx.setLineDash([4, 3])
+      ctx.beginPath()
+      ctx.arc(shape.x1, shape.y1, rad, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+      return
+    }
+
+    ctx.lineWidth = (Number(shape.width) || 4) + (isSelected ? 6 : 5)
+    ctx.globalAlpha = isSelected ? 0.65 : 0.5
     if (shape.type === 'rect' || shape.type === 'mosaic') {
       const r = normalizeRectCoords(shape.x1, shape.y1, shape.x2, shape.y2, maxW, maxH)
       ctx.strokeRect(r.x, r.y, r.width, r.height)
@@ -213,6 +262,9 @@ export function useAnnotationCanvas() {
       if (!shape.text) return false
       const box = measureTextShapeBox(ctx, shape)
       return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height
+    }
+    if (shape.type === 'step') {
+      return Math.hypot(x - shape.x1, y - shape.y1) <= getStepRadius(shape.width) + baseTol
     }
     if (shape.type === 'rect' || shape.type === 'mosaic') {
       const r = normalizeRectCoords(shape.x1, shape.y1, shape.x2, shape.y2, maxW, maxH)
@@ -277,6 +329,10 @@ export function useAnnotationCanvas() {
       const b = measureTextShapeBox(ctx, shape)
       return { minX: b.x, minY: b.y, maxX: b.x + b.width, maxY: b.y + b.height }
     }
+    if (shape.type === 'step') {
+      const rad = getStepRadius(shape.width)
+      return { minX: shape.x1 - rad, minY: shape.y1 - rad, maxX: shape.x1 + rad, maxY: shape.y1 + rad }
+    }
     if (shape.type === 'pen' && Array.isArray(shape.points) && shape.points.length > 0) {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
       for (const p of shape.points) {
@@ -299,6 +355,17 @@ export function useAnnotationCanvas() {
     return { minX: r.x, minY: r.y, maxX: r.x + r.width, maxY: r.y + r.height }
   }
 
+  function beginDragSnapshot() {
+    pendingDragSnapshot = cloneShapes(shapes.value)
+  }
+
+  function commitDragSnapshot(didMove) {
+    if (didMove && pendingDragSnapshot) {
+      pushSnapshot(pendingDragSnapshot)
+    }
+    pendingDragSnapshot = null
+  }
+
   function moveShapeBy(index, dx, dy, canvasEl) {
     const s = shapes.value[index]
     if (!s || !canvasEl) return { dx: 0, dy: 0 }
@@ -313,7 +380,7 @@ export function useAnnotationCanvas() {
     const clampedDx = Math.max(minDx, Math.min(maxDx, dx))
     const clampedDy = Math.max(minDy, Math.min(maxDy, dy))
 
-    if (s.type === 'text') {
+    if (s.type === 'text' || s.type === 'step') {
       s.x1 += clampedDx
       s.y1 += clampedDy
     } else if (s.type === 'pen' && Array.isArray(s.points)) {
@@ -407,24 +474,46 @@ export function useAnnotationCanvas() {
       lines.forEach((line, idx) => {
         ctx.fillText(line, shape.x1, shape.y1 + idx * lineHeight)
       })
+    } else if (shape.type === 'step') {
+      const rad = getStepRadius(shape.width)
+      const isWhiteFill = String(shape.color || '').toLowerCase() === '#ffffff'
+      ctx.shadowColor = 'rgba(0,0,0,0.35)'
+      ctx.shadowBlur = 4
+      ctx.beginPath()
+      ctx.arc(shape.x1, shape.y1, rad, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.shadowBlur = 0
+      ctx.lineWidth = 2
+      ctx.strokeStyle = isWhiteFill ? '#0f172a' : '#ffffff'
+      ctx.stroke()
+
+      const label = String(shape.number ?? 1)
+      const numFont = label.length >= 2 ? Math.round(rad * 0.96) : Math.round(rad * 1.15)
+      ctx.font = `700 ${numFont}px "Segoe UI", "Microsoft YaHei", sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = isWhiteFill ? '#0f172a' : '#ffffff'
+      ctx.fillText(label, shape.x1, shape.y1 + 0.5)
     }
 
     ctx.restore()
   }
 
   function undo(canvasEl) {
-    if (shapes.value.length === 0) return
-    const last = shapes.value.pop()
-    redoStack.value.push(last)
+    if (undoSnapshots.value.length === 0) return
+    redoSnapshots.value.push(cloneShapes(shapes.value))
+    shapes.value = undoSnapshots.value.pop()
     hoveredShapeIndex.value = -1
+    selectedShapeIndex.value = -1
     renderCanvas(canvasEl)
   }
 
   function redo(canvasEl) {
-    if (redoStack.value.length === 0) return
-    const item = redoStack.value.pop()
-    shapes.value.push(item)
+    if (redoSnapshots.value.length === 0) return
+    undoSnapshots.value.push(cloneShapes(shapes.value))
+    shapes.value = redoSnapshots.value.pop()
     hoveredShapeIndex.value = -1
+    selectedShapeIndex.value = -1
     renderCanvas(canvasEl)
   }
 
@@ -432,26 +521,69 @@ export function useAnnotationCanvas() {
     textEditor.value.visible = false
     textEditor.value.editingIndex = -1
     hoveredShapeIndex.value = -1
+    selectedShapeIndex.value = -1
     if (shapes.value.length === 0) return
+    pushSnapshot(cloneShapes(shapes.value))
     shapes.value = []
-    redoStack.value = []
     renderCanvas(canvasEl)
   }
 
   function commitShape(shape, canvasEl) {
+    pushSnapshot(cloneShapes(shapes.value))
     shapes.value.push(shape)
-    redoStack.value = []
+    selectedShapeIndex.value = -1
     renderCanvas(canvasEl)
   }
 
   function replaceShapeAt(index, nextShape, canvasEl) {
     if (index < 0 || index >= shapes.value.length) return
+    pushSnapshot(cloneShapes(shapes.value))
     if (!nextShape) {
       shapes.value.splice(index, 1)
+      if (selectedShapeIndex.value === index) {
+        selectedShapeIndex.value = -1
+      } else if (selectedShapeIndex.value > index) {
+        selectedShapeIndex.value -= 1
+      }
     } else {
       shapes.value[index] = nextShape
     }
-    redoStack.value = []
+    renderCanvas(canvasEl)
+  }
+
+  function deleteShapeAt(index, canvasEl) {
+    if (index < 0 || index >= shapes.value.length) return false
+    pushSnapshot(cloneShapes(shapes.value))
+    shapes.value.splice(index, 1)
+    if (hoveredShapeIndex.value === index) {
+      hoveredShapeIndex.value = -1
+    } else if (hoveredShapeIndex.value > index) {
+      hoveredShapeIndex.value -= 1
+    }
+    if (selectedShapeIndex.value === index) {
+      selectedShapeIndex.value = -1
+    } else if (selectedShapeIndex.value > index) {
+      selectedShapeIndex.value -= 1
+    }
+    renderCanvas(canvasEl)
+    return true
+  }
+
+  function deleteSelectedShape(canvasEl) {
+    if (!hasSelection.value) return false
+    return deleteShapeAt(selectedShapeIndex.value, canvasEl)
+  }
+
+  function applyStyleToSelected(patch, canvasEl) {
+    if (!hasSelection.value || !patch) return
+    const target = shapes.value[selectedShapeIndex.value]
+    if (!target) return
+    const changedColor = patch.color && target.color !== patch.color
+    const changedWidth = patch.width && target.width !== patch.width
+    if (!changedColor && !changedWidth) return
+    pushSnapshot(cloneShapes(shapes.value))
+    if (changedColor) target.color = patch.color
+    if (changedWidth) target.width = patch.width
     renderCanvas(canvasEl)
   }
 
@@ -472,6 +604,9 @@ export function useAnnotationCanvas() {
     shapes,
     draftShape,
     hoveredShapeIndex,
+    selectedShapeIndex,
+    hasSelection,
+    nextStepNumber,
     textEditor,
     canUndo,
     canRedo,
@@ -481,11 +616,16 @@ export function useAnnotationCanvas() {
     renderCanvas,
     findTextShapeAt,
     findMovableShapeAt,
+    beginDragSnapshot,
+    commitDragSnapshot,
     undo,
     redo,
     clearAnnotations,
     commitShape,
     replaceShapeAt,
+    deleteShapeAt,
+    deleteSelectedShape,
+    applyStyleToSelected,
     moveShapeBy,
     exportAnnotatedDataUrl,
   }

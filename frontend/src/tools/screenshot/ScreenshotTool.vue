@@ -69,6 +69,20 @@ function handleSendToBase64() {
   const dataUrl = getAnnotatedOutput('png')
   if (dataUrl) sendToImageBase64(dataUrl)
 }
+
+function handleColorChange(color) {
+  annotation.strokeColor.value = color
+  if (!annotation.textEditor.value.visible) {
+    annotation.applyStyleToSelected({ color }, getCanvasEl())
+  }
+}
+
+function handleWidthChange(width) {
+  annotation.strokeWidth.value = width
+  if (!annotation.textEditor.value.visible) {
+    annotation.applyStyleToSelected({ width }, getCanvasEl())
+  }
+}
 </script>
 
 <template>
@@ -99,15 +113,19 @@ function handleSendToBase64() {
 
       <AnnotationBar
         v-model:activeTool="annotation.activeTool.value"
-        v-model:strokeColor="annotation.strokeColor.value"
-        v-model:strokeWidth="annotation.strokeWidth.value"
+        :stroke-color="annotation.strokeColor.value"
+        :stroke-width="annotation.strokeWidth.value"
         v-model:exportFormat="exportFormat"
         :can-undo="annotation.canUndo.value"
         :can-redo="annotation.canRedo.value"
+        :has-selection="annotation.hasSelection.value"
         :has-annotations="annotation.shapes.value.length > 0"
         :has-capture="Boolean(currentCapture)"
+        @update:strokeColor="handleColorChange"
+        @update:strokeWidth="handleWidthChange"
         @undo="annotation.undo(getCanvasEl())"
         @redo="annotation.redo(getCanvasEl())"
+        @delete-selected="annotation.deleteSelectedShape(getCanvasEl())"
         @clear-annotations="annotation.clearAnnotations(getCanvasEl())"
         @copy-image="handleCopyAnnotated"
         @save-image="handleSaveAnnotated"

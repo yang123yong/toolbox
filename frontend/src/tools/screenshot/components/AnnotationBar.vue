@@ -10,6 +10,7 @@ defineProps({
   exportFormat: { type: String, default: 'png' },
   canUndo: { type: Boolean, default: false },
   canRedo: { type: Boolean, default: false },
+  hasSelection: { type: Boolean, default: false },
   hasAnnotations: { type: Boolean, default: false },
   hasCapture: { type: Boolean, default: false },
 })
@@ -21,6 +22,7 @@ defineEmits([
   'update:exportFormat',
   'undo',
   'redo',
+  'delete-selected',
   'clear-annotations',
   'copy-image',
   'save-image',
@@ -35,6 +37,7 @@ const TOOLS = [
   { id: 'pen', label: '画笔', icon: 'edit' },
   { id: 'mosaic', label: '马赛克', icon: 'grid' },
   { id: 'text', label: '文字', icon: 'type' },
+  { id: 'step', label: '序号', icon: 'step' },
 ]
 
 const WIDTHS = [2, 4, 6]
@@ -92,8 +95,18 @@ const WIDTHS = [2, 4, 6]
 
     <div class="anno-divider"></div>
 
-    <!-- 撤销 / 重做 / 清空标注 -->
+    <!-- 单删选中 / 撤销 / 重做 / 清空标注 -->
     <div class="anno-group actions">
+      <button
+        type="button"
+        class="anno-icon-btn danger-hover"
+        :disabled="!hasSelection"
+        title="删除选中标注 (Delete)"
+        @mousedown.prevent
+        @click="$emit('delete-selected')"
+      >
+        <IconBase name="delete-item" :size="13" />
+      </button>
       <button type="button" class="anno-icon-btn" :disabled="!canUndo" title="撤销 (Ctrl+Z)" @click="$emit('undo')">
         <IconBase name="undo" :size="13" />
       </button>

@@ -279,7 +279,8 @@ function handleTextKeydown(e) {
   }
 }
 
-const MOVABLE_TOOLS = new Set(['select', 'rect', 'ellipse', 'arrow', 'pen', 'text'])
+const MOVABLE_TOOLS = new Set(['select', 'rect', 'ellipse', 'arrow', 'pen', 'text', 'step'])
+let dragMoved = false
 
 function getHitTolerance() {
   const scale = displayMetrics.value.scale || 1
@@ -300,12 +301,22 @@ function handlePointerDown(e) {
         commitTextBox()
       }
       dragShapeIndex = hitIdx
+      dragMoved = false
       dragLastPt = { x: pt.x, y: pt.y }
+      props.annotation.beginDragSnapshot()
+      props.annotation.selectedShapeIndex.value = hitIdx
       props.annotation.hoveredShapeIndex.value = hitIdx
       hoverMovableCursor.value = true
+      props.annotation.renderCanvas(canvasRef.value)
       canvasRef.value.setPointerCapture?.(e.pointerId)
       return
     }
+  }
+
+  // 点击空白处清除当前选中态
+  if (props.annotation.selectedShapeIndex.value !== -1) {
+    props.annotation.selectedShapeIndex.value = -1
+    props.annotation.renderCanvas(canvasRef.value)
   }
 
   if (tool === 'text') {
@@ -315,6 +326,21 @@ function handlePointerDown(e) {
       commitTextBox()
     }
     openTextEditorAt(pt.x, pt.y, -1)
+    return
+  }
+
+  if (tool === 'step') {
+    props.annotation.commitShape(
+      {
+        type: 'step',
+        x1: pt.x,
+        y1: pt.y,
+        number: props.annotation.nextStepNumber.value,
+        color: props.annotation.strokeColor.value,
+        width: props.annotation.strokeWidth.value,
+      },
+      canvasRef.value
+    )
     return
   }
 
@@ -357,6 +383,9 @@ function handlePointerMove(e) {
     const dx = pt.x - dragLastPt.x
     const dy = pt.y - dragLastPt.y
     const moved = props.annotation.moveShapeBy(dragShapeIndex, dx, dy, canvasRef.value)
+    if (Math.abs(moved.dx) > 0.2 || Math.abs(moved.dy) > 0.2) {
+      dragMoved = true
+    }
     dragLastPt = { x: dragLastPt.x + moved.dx, y: dragLastPt.y + moved.dy }
     return
   }
@@ -406,6 +435,8 @@ function handlePointerLeave() {
 function handlePointerUp(e) {
   if (dragShapeIndex >= 0) {
     dragShapeIndex = -1
+    props.annotation.commitDragSnapshot(dragMoved)
+    dragMoved = false
     canvasRef.value?.releasePointerCapture?.(e.pointerId)
     return
   }
@@ -443,12 +474,27 @@ function handleDoubleClick(e) {
 function handleKeydown(e) {
   if (!props.capture) return
   if (props.annotation.textEditor.value.visible) return
+  const tag = document.activeElement?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault()
     props.annotation.undo(canvasRef.value)
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
     e.preventDefault()
     props.annotation.redo(canvasRef.value)
+  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    const targetIdx =
+      props.annotation.selectedShapeIndex.value >= 0
+        ? props.annotation.selectedShapeIndex.value
+        : props.annotation.hoveredShapeIndex.value
+    if (targetIdx >= 0) {
+      e.preventDefault()
+      props.annotation.deleteShapeAt(targetIdx, canvasRef.value)
+    }
+  } else if (e.key === 'Escape' && props.annotation.selectedShapeIndex.value >= 0) {
+    e.preventDefault()
+    props.annotation.selectedShapeIndex.value = -1
+    props.annotation.renderCanvas(canvasRef.value)
   }
 }
 
@@ -581,7 +627,7 @@ defineExpose({
         <span v-if="capture.frameCount > 1">拼接: <b>{{ capture.frameCount }} 帧</b></span>
         <span>起点: ({{ capture.x }}, {{ capture.y }})</span>
         <span>比例: <b>{{ scalePercent }}%</b></span>
-        <span class="shot-meta-tip">移至线条或文字上可直接拖动 · 双击文字可编辑 · Ctrl+Z 撤销</span>
+        <span class="shot-meta-tip">点选/悬停图形按 Delete 单删（可改色/改粗细）· 序号自动递增 ①②③ · 双击文字编辑</span>
         <button type="button" class="shot-link-btn" @click="cycleViewMode">
           {{ viewModeBtnLabel }}
         </button>
