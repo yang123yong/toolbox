@@ -231,6 +231,103 @@ func captureRectRawBGRA(x, y, w, h int) ([]byte, error) {
 	return bgra, nil
 }
 
+// persistentScreenCapturer 复用单个屏幕 DC、兼容 DC 与 32bpp DIBSection，支撑 40~50 FPS 高频无泄漏抓帧
+type persistentScreenCapturer struct {
+	x, y, w, h int
+	totalBytes int
+	screenDC   uintptr
+	memDC      uintptr
+	hBitmap    uintptr
+	oldObj     uintptr
+	bits       unsafe.Pointer
+}
+
+func newPersistentScreenCapturer(x, y, w, h int) (*persistentScreenCapturer, error) {
+	if w <= 0 || h <= 0 {
+		return nil, errors.New("截图宽高必须大于 0")
+	}
+	screenDC, _, _ := procGetDC.Call(0)
+	if screenDC == 0 {
+		return nil, errors.New("无法获取桌面设备上下文 (GetDC)")
+	}
+	memDC, _, _ := procCreateCompatibleDC.Call(screenDC)
+	if memDC == 0 {
+		procReleaseDC.Call(0, screenDC)
+		return nil, errors.New("无法创建兼容内存 DC")
+	}
+	bi := bitmapInfo{
+		BmiHeader: bitmapInfoHeader{
+			BiSize:        uint32(unsafe.Sizeof(bitmapInfoHeader{})),
+			BiWidth:       int32(w),
+			BiHeight:      -int32(h),
+			BiPlanes:      1,
+			BiBitCount:    32,
+			BiCompression: biRGB,
+		},
+	}
+	var bits unsafe.Pointer
+	hBitmap, _, err := procCreateDIBSection.Call(
+		memDC,
+		uintptr(unsafe.Pointer(&bi)),
+		dibRGB,
+		uintptr(unsafe.Pointer(&bits)),
+		0,
+		0,
+	)
+	if hBitmap == 0 || bits == nil {
+		procDeleteDC.Call(memDC)
+		procReleaseDC.Call(0, screenDC)
+		return nil, fmt.Errorf("创建复用 DIBSection 失败: %w", err)
+	}
+	oldObj, _, _ := procSelectObject.Call(memDC, hBitmap)
+	return &persistentScreenCapturer{
+		x:          x,
+		y:          y,
+		w:          w,
+		h:          h,
+		totalBytes: w * h * 4,
+		screenDC:   screenDC,
+		memDC:      memDC,
+		hBitmap:    hBitmap,
+		oldObj:     oldObj,
+		bits:       bits,
+	}, nil
+}
+
+func (c *persistentScreenCapturer) CaptureBitsView() ([]byte, error) {
+	ret, _, bitErr := procBitBlt.Call(
+		c.memDC,
+		0, 0, uintptr(c.w), uintptr(c.h),
+		c.screenDC,
+		uintptr(c.x), uintptr(c.y),
+		srccopy|captureblt,
+	)
+	if ret == 0 {
+		return nil, fmt.Errorf("桌面屏幕像素捕获失败 (BitBlt): %w", bitErr)
+	}
+	return unsafe.Slice((*byte)(c.bits), c.totalBytes), nil
+}
+
+func (c *persistentScreenCapturer) Close() {
+	if c.oldObj != 0 && c.memDC != 0 {
+		procSelectObject.Call(c.memDC, c.oldObj)
+		c.oldObj = 0
+	}
+	if c.hBitmap != 0 {
+		procDeleteObject.Call(c.hBitmap)
+		c.hBitmap = 0
+	}
+	if c.memDC != 0 {
+		procDeleteDC.Call(c.memDC)
+		c.memDC = 0
+	}
+	if c.screenDC != 0 {
+		procReleaseDC.Call(0, c.screenDC)
+		c.screenDC = 0
+	}
+	c.bits = nil
+}
+
 // captureRectBGRA 使用 GDI BitBlt + 32bpp Top-Down DIBSection 截取指定虚拟桌面矩形
 func captureRectBGRA(x, y, w, h int) ([]byte, *image.NRGBA, error) {
 	bgra, err := captureRectRawBGRA(x, y, w, h)

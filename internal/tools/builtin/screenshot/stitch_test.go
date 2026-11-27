@@ -291,3 +291,74 @@ func TestScrollStitcherDarkModeHighSpeedSmallSteps(t *testing.T) {
 		}
 	}
 }
+
+func TestScrollStitcherAnimatedStickerInliers(t *testing.T) {
+	// 模拟聊天窗内有动态 GIF 表情包在连续变化，其余区域正常滚动，内点比例匹配应仍能精准拼接不卡死
+	w, totalH := 480, 960
+	page := makeSyntheticLongPage(w, totalH)
+	vh := 480
+
+	st := newScrollStitcher(w, vh)
+	offsets := []int{0, 160, 320, 480}
+	for i, off := range offsets {
+		frame := cropNRGBA(page, image.Rect(0, off, w, off+vh))
+		// 在视口左侧画一个每帧剧烈闪烁变色的动态贴纸块 (~22% 宽, ~85px 高)
+		for y := 150; y < 235; y++ {
+			for x := 30; x < 135; x++ {
+				frame.SetNRGBA(x, y, color.NRGBA{
+					R: uint8((i*73 + x) % 255),
+					G: uint8((i*137 + y) % 255),
+					B: uint8((i*41 + x + y) % 255),
+					A: 255,
+				})
+			}
+		}
+		added, unchanged, _, err := st.AddFrame(frame)
+		if err != nil || unchanged || (i > 0 && added <= 0) {
+			t.Fatalf("animated sticker frame %d failed: added=%d unchanged=%v err=%v", i, added, unchanged, err)
+		}
+	}
+	if st.Result().Bounds().Dy() != totalH {
+		t.Fatalf("expected stitched height %d despite animated sticker, got %d", totalH, st.Result().Bounds().Dy())
+	}
+}
+
+func TestScrollStitcherResyncAfterFullJump(t *testing.T) {
+	// 模拟瞬间跨过整屏、0% 物理重合时连续输入新视口后应自动重同步，绝不永久锁死帧计数
+	w, vh := 240, 200
+	pageA := makeSyntheticLongPage(w, 200)
+	pageB := makeSyntheticLongPage(w, 600)
+	// 用截然不同位移后的全新区块模拟 0 重合跳跃
+	for y := 0; y < 600; y++ {
+		for x := 0; x < w; x++ {
+			pageB.SetNRGBA(x, y, color.NRGBA{R: uint8((y*13 + 90) % 220), G: uint8((x*7 + y*5) % 220), B: 180, A: 255})
+		}
+	}
+
+	st := newScrollStitcher(w, vh)
+	if _, _, _, err := st.AddFrame(pageA); err != nil {
+		t.Fatalf("init frame failed: %v", err)
+	}
+
+	resyncTriggered := false
+	for tick := 0; tick < 18; tick++ {
+		// 稍微改变一行像素模拟不同新视口稳定帧
+		f := cropNRGBA(pageB, image.Rect(0, 0, w, vh))
+		f.SetNRGBA(10, tick*3, color.NRGBA{R: 255, G: 0, B: 0, A: 255})
+		// 确保至少 12 个采样点变化以跳过 framesNearlyEqual
+		for k := 0; k < 20; k++ {
+			f.SetNRGBA(20+k*8, 40+(tick%5)*2, color.NRGBA{R: 255, G: uint8(tick * 12), B: 10, A: 255})
+		}
+		added, unchanged, _, err := st.AddFrame(f)
+		if err != nil {
+			t.Fatalf("resync tick %d error: %v", tick, err)
+		}
+		if !unchanged && added > 0 {
+			resyncTriggered = true
+			break
+		}
+	}
+	if !resyncTriggered || st.frameCount < 2 {
+		t.Fatalf("expected stitcher to resync after zero-overlap jump, got frameCount=%d", st.frameCount)
+	}
+}

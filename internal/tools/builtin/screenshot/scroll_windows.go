@@ -301,9 +301,96 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 
 	staleAutoCount := 0
 	var prevAutoTick time.Time
-	var lastRawBGRA []byte
-	ticker := time.NewTicker(35 * time.Millisecond)
+	ticker := time.NewTicker(80 * time.Millisecond)
 	defer ticker.Stop()
+
+	// 手动模式独立高频采集生产者（45 FPS 复用单块 DIBSection）：即使瞬间快速拨动滚轮，也不会因为拼接计算阻塞而漏抓中间重叠帧
+	manualFrameCh := make(chan []byte, 48)
+	manualStop := make(chan struct{})
+	defer close(manualStop)
+
+	go func() {
+		capturer, capErr := newPersistentScreenCapturer(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+		if capErr != nil || capturer == nil {
+			return
+		}
+		defer capturer.Close()
+
+		var lastRaw []byte
+		capTicker := time.NewTicker(22 * time.Millisecond)
+		defer capTicker.Stop()
+
+		for {
+			select {
+			case <-sc.stopCh:
+				return
+			case <-manualStop:
+				return
+			case <-ctx.Done():
+				return
+			case <-capTicker.C:
+			}
+
+			sc.mu.Lock()
+			isAuto := sc.autoMode
+			isDone := sc.finished || sc.cancelled
+			sc.mu.Unlock()
+			if isDone {
+				return
+			}
+			if isAuto {
+				lastRaw = nil
+				continue
+			}
+
+			bitsView, err := capturer.CaptureBitsView()
+			if err != nil || len(bitsView) == 0 {
+				continue
+			}
+			if len(lastRaw) == len(bitsView) && bgrasNearlyEqual(lastRaw, bitsView, r.Dx(), r.Dy()) {
+				continue
+			}
+			snap := make([]byte, len(bitsView))
+			copy(snap, bitsView)
+			lastRaw = snap
+
+			select {
+			case manualFrameCh <- snap:
+			default:
+				// 队列满时丢弃最老一帧以保留最新画面，绝不阻塞抓帧循环
+				select {
+				case <-manualFrameCh:
+				default:
+				}
+				select {
+				case manualFrameCh <- snap:
+				default:
+				}
+			}
+		}
+	}()
+
+	drainManualFrames := func() (hitLimit bool) {
+		for {
+			select {
+			case snap := <-manualFrameCh:
+				frame := bgraToNRGBA(snap, r.Dx(), r.Dy())
+				added, unchanged, limit, err := stitcher.AddFrame(frame)
+				if err == nil && !unchanged {
+					if added > 0 {
+						sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "手动滚轮")
+					} else {
+						sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "区域已覆盖")
+					}
+				}
+				if limit {
+					return true
+				}
+			default:
+				return false
+			}
+		}
+	}
 
 	for {
 		select {
@@ -383,22 +470,9 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 				return
 			}
 		} else {
-			// 手动滚轮模式 (~28 FPS 高频抓帧)：先做 O(1) 级 BGRA 采样快筛，画面真发生变化才做 NRGBA 转码与拼接，防止快滚掉帧
-			rawBGRA, err := captureRectRawBGRA(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
-			if err != nil || len(rawBGRA) == 0 {
-				continue
-			}
-			if len(lastRawBGRA) == len(rawBGRA) && bgrasNearlyEqual(lastRawBGRA, rawBGRA, r.Dx(), r.Dy()) {
-				continue
-			}
-			frame := bgraToNRGBA(rawBGRA, r.Dx(), r.Dy())
-			lastRawBGRA = rawBGRA
-
-			added, unchanged, limit, err := stitcher.AddFrame(frame)
-			if err == nil && !unchanged && added > 0 {
-				sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "手动滚轮")
-			}
-			if limit {
+			if drainManualFrames() {
+				sc.updateStats(stitcher.width, stitcher.totalHeight, stitcher.frameCount, "达高度上限")
+				time.Sleep(150 * time.Millisecond)
 				sc.signalFinish()
 				return
 			}
