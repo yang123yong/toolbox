@@ -249,6 +249,10 @@ func captureScrollWithOverlay(ctx context.Context, setCancel func(func()), scrol
 	if cancelled || firstCrop == nil {
 		return &CaptureResult{Cancelled: true}, nil
 	}
+	return captureScrollForRegion(ctx, setCancel, absRect, firstCrop, scrollMode)
+}
+
+func captureScrollForRegion(ctx context.Context, setCancel func(func()), absRect image.Rectangle, firstCrop *image.NRGBA, scrollMode string) (*CaptureResult, error) {
 	if absRect.Dx() < 24 || absRect.Dy() < 24 {
 		return &CaptureResult{Cancelled: true}, nil
 	}

@@ -485,3 +485,91 @@ func TestPinWindowLifecycleWindows(t *testing.T) {
 		t.Fatalf("expected 0 active pin windows after closeAllPinWindows, got %d", activePinWindowCount())
 	}
 }
+
+func TestOverlayScrollButtonActionWindows(t *testing.T) {
+	w, h := 620, 440
+	bgra := make([]byte, w*h*4)
+	s := &overlaySession{
+		vx:                0,
+		vy:                0,
+		vw:                w,
+		vh:                h,
+		bgra:              bgra,
+		nrgba:             bgraToNRGBA(bgra, w, h),
+		enableOverlayEdit: true,
+		activeTool:        annoSelect,
+		strokeColor:       "#ef4444",
+		strokeWidth:       4,
+		draggingShape:     -1,
+		selectedIdx:       -1,
+		hoveredIdx:        -1,
+		editingTextIdx:    -1,
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	var rect image.Rectangle
+	var confirmed bool
+	var runErr error
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		rect, confirmed, runErr = s.runLoop(ctx, func(fn func()) {})
+	}()
+
+	var hwnd uintptr
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		hwnd = atomic.LoadUintptr(&s.hwnd)
+		if hwnd != 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if hwnd == 0 {
+		t.Fatalf("overlay hwnd not initialized")
+	}
+
+	// 框选 300x200 区域进入直编状态
+	procPostMessageW.Call(hwnd, wmLButtonDown, 1, uintptr((30<<16)|30))
+	procPostMessageW.Call(hwnd, wmMouseMove, 1, uintptr((230<<16)|330))
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((230<<16)|330))
+
+	waitEdit := time.Now().Add(time.Second)
+	for time.Now().Before(waitEdit) && !s.editMode {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !s.editMode {
+		t.Fatal("expected editMode after selection")
+	}
+
+	_, items := s.buildToolbarItems()
+	var scrollPt image.Point
+	foundScroll := false
+	for _, it := range items {
+		if it.id == "scroll" {
+			foundScroll = it.enabled
+			scrollPt = image.Pt((it.rect.Min.X+it.rect.Max.X)/2, (it.rect.Min.Y+it.rect.Max.Y)/2)
+			break
+		}
+	}
+	if !foundScroll {
+		t.Fatal("expected enabled scroll action button in floating toolbar")
+	}
+
+	// 点击“长截屏”按钮应置位 scrollAfter 并结束选区遮罩
+	procPostMessageW.Call(hwnd, wmLButtonDown, 1, uintptr((scrollPt.Y<<16)|scrollPt.X))
+	procPostMessageW.Call(hwnd, wmLButtonUp, 0, uintptr((scrollPt.Y<<16)|scrollPt.X))
+
+	<-done
+	if runErr != nil {
+		t.Fatalf("runLoop failed: %v", runErr)
+	}
+	if !confirmed || !s.scrollAfter {
+		t.Fatalf("expected confirmed=true scrollAfter=true, got confirmed=%v scrollAfter=%v", confirmed, s.scrollAfter)
+	}
+	if rect != image.Rect(30, 30, 330, 230) {
+		t.Fatalf("unexpected rect: %+v", rect)
+	}
+}

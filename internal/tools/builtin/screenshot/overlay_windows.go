@@ -159,10 +159,11 @@ type overlaySession struct {
 	selRect   image.Rectangle
 	confirmed bool
 	cancelled bool
-	forceCopy bool
-	saveAfter bool
-	pinAfter  bool
-	panicErr  error
+	forceCopy   bool
+	saveAfter   bool
+	pinAfter    bool
+	scrollAfter bool
+	panicErr    error
 
 	// 桌面直编标注与工具条状态
 	editMode       bool
@@ -309,12 +310,13 @@ func selectRegionWithOverlay(ctx context.Context, setCancel func(func()), autoCo
 }
 
 type overlayCaptureOutcome struct {
-	absRect   image.Rectangle
-	cropped   *image.NRGBA
-	cancelled bool
-	forceCopy bool
-	saveAfter bool
-	pinAfter  bool
+	absRect     image.Rectangle
+	cropped     *image.NRGBA
+	cancelled   bool
+	forceCopy   bool
+	saveAfter   bool
+	pinAfter    bool
+	scrollAfter bool
 }
 
 func captureRegionWithOverlayOutcome(ctx context.Context, setCancel func(func()), p *Payload) (*overlayCaptureOutcome, error) {
@@ -383,11 +385,12 @@ func captureRegionWithOverlayOutcome(ctx context.Context, setCancel func(func())
 	}
 	absRect := image.Rect(vx+rect.Min.X, vy+rect.Min.Y, vx+rect.Max.X, vy+rect.Max.Y)
 	return &overlayCaptureOutcome{
-		absRect:   absRect,
-		cropped:   cropped,
-		forceCopy: s.forceCopy,
-		saveAfter: s.saveAfter,
-		pinAfter:  s.pinAfter,
+		absRect:     absRect,
+		cropped:     cropped,
+		forceCopy:   s.forceCopy,
+		saveAfter:   s.saveAfter,
+		pinAfter:    s.pinAfter,
+		scrollAfter: s.scrollAfter,
 	}, nil
 }
 
@@ -398,6 +401,10 @@ func captureRegionWithPayload(ctx context.Context, setCancel func(func()), p *Pa
 	}
 	if out.cancelled || out.cropped == nil {
 		return &CaptureResult{Cancelled: true}, false, false, nil
+	}
+	if out.scrollAfter {
+		res, scrollErr := captureScrollForRegion(ctx, setCancel, out.absRect, out.cropped, p.ScrollMode)
+		return res, false, false, scrollErr
 	}
 	pinned := false
 	if out.pinAfter {
@@ -748,6 +755,14 @@ func (s *overlaySession) handleKeyDown(hwnd uintptr, vk uintptr) uintptr {
 			s.pinAfter = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
+			return 0
+		case 'L':
+			if s.selRect.Dx() >= 24 && s.selRect.Dy() >= 24 {
+				s.commitTextEditor(true)
+				s.scrollAfter = true
+				s.confirmed = true
+				procDestroyWindow.Call(hwnd)
+			}
 			return 0
 		}
 	}

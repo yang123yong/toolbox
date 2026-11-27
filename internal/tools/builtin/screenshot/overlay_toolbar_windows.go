@@ -28,7 +28,7 @@ const (
 	idcSizewe   = 32644
 	idcSizens   = 32645
 
-	overlayTbW = 508
+	overlayTbW = 538
 	overlayTbH = 68
 )
 
@@ -211,15 +211,18 @@ func (s *overlaySession) buildToolbarItems() (image.Rectangle, []tbItem) {
 	}
 
 	x += 7
+	canScroll := s.selRect.Dx() >= 24 && s.selRect.Dy() >= 24
 	expSpecs := []struct {
-		id   string
-		w    int
-		hint string
+		id      string
+		w       int
+		enabled bool
+		hint    string
 	}{
-		{"pin", 28, "贴图置顶到桌面 (Ctrl+P)"},
-		{"save", 28, "另存为文件 (Ctrl+S)"},
-		{"cancel", 26, "退出截图 (Esc)"},
-		{"copy", 58, "完成并复制到剪贴板 (Enter / Ctrl+C)"},
+		{"scroll", 28, canScroll, "转为长截屏滚动拼接该区域 (Ctrl+L)"},
+		{"pin", 28, true, "贴图置顶到桌面 (Ctrl+P)"},
+		{"save", 28, true, "另存为文件 (Ctrl+S)"},
+		{"cancel", 26, true, "退出截图 (Esc)"},
+		{"copy", 58, true, "完成并复制到剪贴板 (Enter / Ctrl+C)"},
 	}
 	for _, es := range expSpecs {
 		items = append(items, tbItem{
@@ -227,7 +230,7 @@ func (s *overlaySession) buildToolbarItems() (image.Rectangle, []tbItem) {
 			kind:    "action",
 			rect:    image.Rect(x, y1, x+es.w, y1+26),
 			hint:    es.hint,
-			enabled: true,
+			enabled: es.enabled,
 		})
 		x += es.w + 3
 	}
@@ -445,6 +448,13 @@ func paintVectorIcon(hdc uintptr, buf []byte, w, h int, clip image.Rectangle, id
 		drawLineAA(buf, w, h, clip, cx, cy-5.5, cx, cy+2, 1.7, fg)
 		fillPolygonAA(buf, w, h, clip, []winPointF{{cx, cy + 3.5}, {cx - 3.5, cy - 0.5}, {cx + 3.5, cy - 0.5}}, fg)
 		drawLineAA(buf, w, h, clip, cx-5, cy+5, cx+5, cy+5, 1.7, fg)
+	case "scroll":
+		// 竖向双向滚动箭头 + 上下界框线
+		drawLineAA(buf, w, h, clip, cx-5, cy-6, cx+5, cy-6, 1.4, fg)
+		drawLineAA(buf, w, h, clip, cx-5, cy+6, cx+5, cy+6, 1.4, fg)
+		drawLineAA(buf, w, h, clip, cx, cy-3.5, cx, cy+3.5, 1.7, fg)
+		fillPolygonAA(buf, w, h, clip, []winPointF{{cx, cy - 4.8}, {cx - 2.8, cy - 1.6}, {cx + 2.8, cy - 1.6}}, fg)
+		fillPolygonAA(buf, w, h, clip, []winPointF{{cx, cy + 4.8}, {cx - 2.8, cy + 1.6}, {cx + 2.8, cy + 1.6}}, fg)
 	case "pin":
 		// 图钉/置顶图标
 		fillRoundedRectAA(buf, w, h, clip, cx-3.5, cy-5.5, 7, 2.2, 1, fg)
@@ -505,6 +515,11 @@ func (s *overlaySession) handleToolbarAction(it *tbItem, hwnd uintptr) {
 			s.undoAnnotation()
 		case "redo":
 			s.redoAnnotation()
+		case "scroll":
+			s.scrollAfter = true
+			s.confirmed = true
+			procDestroyWindow.Call(hwnd)
+			return
 		case "pin":
 			s.pinAfter = true
 			s.confirmed = true
