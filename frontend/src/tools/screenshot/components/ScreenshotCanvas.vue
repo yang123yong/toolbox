@@ -501,7 +501,7 @@ defineExpose({
           </button>
         </div>
         <div class="shot-hints">
-          <span>框选：拖拽选区 · <b>长截屏</b>：框选后自动/手动滚轮去重拼接（<b>Esc</b> 中止）</span>
+          <span>框选：拖拽选区 · <b>长截屏</b>：框选后手动向下滚轮去重拼接，浮窗可切自动滚动（<b>Esc</b> 取消）</span>
         </div>
       </div>
     </div>

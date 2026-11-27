@@ -44,7 +44,7 @@ defineEmits([
         type="button"
         class="shot-btn"
         :disabled="capturing"
-        title="框选可滚动区域后自动/手动向下滚轮并无缝拼接长图"
+        title="框选区域后手动向下滚轮拼接长图（浮窗可切自动滚动）"
         @click="$emit('capture-scroll')"
       >
         <IconBase name="scroll" :size="13" />

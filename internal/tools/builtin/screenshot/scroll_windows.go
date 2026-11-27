@@ -185,7 +185,7 @@ func captureScrollWithOverlay(ctx context.Context, setCancel func(func()), scrol
 
 	vx, vy, vw, vh := getVirtualScreenBounds()
 	ctrlBounds := computeCtrlBarBounds(absRect, vx, vy, vw, vh)
-	startAuto := scrollMode != "manual"
+	startAuto := scrollMode == "auto"
 
 	sc := &scrollCtrlSession{
 		absRect:     absRect,
@@ -706,10 +706,10 @@ func (sc *scrollCtrlSession) paint(hwnd uintptr) {
 	sc.btnFinishRect = winRect{Left: 332, Top: 7, Right: 400, Bottom: scrollCtrlH - 7}
 	sc.btnCancelRect = winRect{Left: 406, Top: 7, Right: scrollCtrlW - 10, Bottom: scrollCtrlH - 7}
 
-	modeText := "暂停自动"
+	modeText := "切换手动"
 	modeFill := uintptr(0x003D3228)
 	if !isAuto {
-		modeText = "继续自动"
+		modeText = "自动滚动"
 		modeFill = 0x007C531D
 	}
 	drawCtrlButton(memDC, sc.btnModeRect, modeText, modeFill, 0x00FFFFFF)

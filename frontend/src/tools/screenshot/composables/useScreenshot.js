@@ -97,7 +97,7 @@ export function useScreenshot() {
         mode === 'region'
           ? '请在桌面框选截图区域...'
           : mode === 'scroll'
-            ? '请在桌面框选滚动区域（松手自动滚轮拼接，底部浮窗可暂停或完成）...'
+            ? '请在桌面框选滚动区域（松手后手动向下滚轮拼接，浮窗可切自动滚动或点击完成）...'
             : '正在捕获屏幕...'
 
       const action =
@@ -114,7 +114,7 @@ export function useScreenshot() {
           delayMs: 0,
           autoCopy: autoCopy.value,
           autoConfirm: autoConfirm.value,
-          scrollMode: 'auto',
+          scrollMode: 'manual',
           displayIndex,
         },
         { throwOnError: true }
