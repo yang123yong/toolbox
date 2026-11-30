@@ -94,6 +94,10 @@ export function GetScreenWorkArea() {
   return window['go']['main']['App']['GetScreenWorkArea']();
 }
 
+export function GetScreenshotHotkeyStatus() {
+  return window['go']['main']['App']['GetScreenshotHotkeyStatus']();
+}
+
 export function GetStartupAction() {
   return window['go']['main']['App']['GetStartupAction']();
 }
@@ -268,6 +272,10 @@ export function SetStorageDir(arg1, arg2) {
 
 export function TestAIConnection(arg1) {
   return window['go']['main']['App']['TestAIConnection'](arg1);
+}
+
+export function TriggerScreenshotHotkey() {
+  return window['go']['main']['App']['TriggerScreenshotHotkey']();
 }
 
 export function UpdatePetReminders(arg1) {

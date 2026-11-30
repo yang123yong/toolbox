@@ -54,6 +54,8 @@ export function GetPetPosition():Promise<main.PetWindowRect>;
 
 export function GetScreenWorkArea():Promise<main.PetWindowRect>;
 
+export function GetScreenshotHotkeyStatus():Promise<Record<string, any>>;
+
 export function GetStartupAction():Promise<string>;
 
 export function GetStartupFile():Promise<string>;
@@ -141,5 +143,7 @@ export function SetPetPosition(arg1:number,arg2:number):Promise<boolean>;
 export function SetStorageDir(arg1:string,arg2:boolean):Promise<void>;
 
 export function TestAIConnection(arg1:ai.Config):Promise<string>;
+
+export function TriggerScreenshotHotkey():Promise<void>;
 
 export function UpdatePetReminders(arg1:pet.ReminderPreferences):Promise<pet.Snapshot>;
