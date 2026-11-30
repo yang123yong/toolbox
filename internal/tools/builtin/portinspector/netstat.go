@@ -33,7 +33,16 @@ func listPorts(ctx context.Context, payload Payload) (*ListResult, error) {
 		}
 	}
 
-	// 2. 降级方案（非 Windows 或 Win32 API 异常时）：调用系统 netstat 命令（带 5 秒超时保护与完整路径回退）
+	// 2. macOS 优先使用内置 lsof 机读输出（macOS 的 netstat 不支持 -tulnp 也不输出 PID）
+	if !nativeSuccess && runtime.GOOS == "darwin" {
+		lsofItems, err := getConnectionsFromLsofDarwin(ctx, procMap)
+		if err == nil {
+			items = lsofItems
+			nativeSuccess = true
+		}
+	}
+
+	// 3. 降级方案（非 Windows 或 Win32 API 异常时）：调用系统 netstat 命令（带 5 秒超时保护与完整路径回退）
 	if !nativeSuccess {
 		fallbackItems, err := getConnectionsFromNetstat(ctx, procMap)
 		if err != nil && len(items) == 0 {
@@ -311,4 +320,121 @@ func extractPort(addr string) int {
 	portStr := addr[idx+1:]
 	port, _ := strconv.Atoi(portStr)
 	return port
+}
+
+func getConnectionsFromLsofDarwin(ctx context.Context, procMap map[int]string) ([]PortItem, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(timeoutCtx, "lsof", "-i", "-P", "-n", "-F", "pcnPT")
+	out, err := cmd.Output()
+	if err != nil && len(out) == 0 {
+		return nil, err
+	}
+	return parseLsofOutput(string(out), procMap), nil
+}
+
+// parseLsofOutput 解析 macOS lsof -i -P -n -F pcnPT 输出
+func parseLsofOutput(raw string, procMap map[int]string) []PortItem {
+	var items []PortItem
+	seen := make(map[string]bool)
+
+	curPID := -1
+	curCmd := ""
+	curProto := ""
+	curName := ""
+	curState := ""
+
+	flushSocket := func() {
+		if curName == "" || (curProto != "TCP" && curProto != "UDP") {
+			curProto = ""
+			curName = ""
+			curState = ""
+			return
+		}
+		localAddr := curName
+		foreignAddr := "*:*"
+		if arrowIdx := strings.Index(curName, "->"); arrowIdx != -1 {
+			localAddr = strings.TrimSpace(curName[:arrowIdx])
+			foreignAddr = strings.TrimSpace(curName[arrowIdx+2:])
+		}
+		localPort := extractPort(localAddr)
+		if localPort <= 0 || localPort > 65535 {
+			curProto = ""
+			curName = ""
+			curState = ""
+			return
+		}
+		state := curState
+		if state == "" {
+			state = "-"
+		} else {
+			state = strings.ToUpper(state)
+			if state == "LISTEN" {
+				state = "LISTENING"
+			}
+		}
+
+		uniqueKey := fmt.Sprintf("%s:%s:%s:%d:%s", curProto, localAddr, foreignAddr, curPID, state)
+		if !seen[uniqueKey] {
+			seen[uniqueKey] = true
+			procName := curCmd
+			if procName == "" && curPID >= 0 {
+				procName = procMap[curPID]
+			}
+			if procName == "" {
+				procName = "-"
+			}
+			items = append(items, PortItem{
+				Protocol:    curProto,
+				LocalAddr:   localAddr,
+				LocalPort:   localPort,
+				ForeignAddr: foreignAddr,
+				State:       state,
+				PID:         curPID,
+				ProcessName: procName,
+				IsSystem:    curPID >= 0 && curPID <= 4,
+			})
+		}
+		curProto = ""
+		curName = ""
+		curState = ""
+	}
+
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if len(line) < 2 {
+			continue
+		}
+		tag := line[0]
+		val := line[1:]
+		switch tag {
+		case 'p':
+			flushSocket()
+			curPID, _ = strconv.Atoi(strings.TrimSpace(val))
+			curCmd = ""
+		case 'c':
+			curCmd = strings.TrimSpace(val)
+		case 'f':
+			flushSocket()
+		case 'P':
+			up := strings.ToUpper(strings.TrimSpace(val))
+			if up == "TCP" || up == "UDP" {
+				curProto = up
+			} else {
+				curProto = ""
+			}
+		case 'n':
+			curName = strings.TrimSpace(val)
+		case 'T':
+			if strings.HasPrefix(val, "ST=") {
+				curState = strings.TrimPrefix(val, "ST=")
+			}
+		}
+	}
+	flushSocket()
+	return items
 }

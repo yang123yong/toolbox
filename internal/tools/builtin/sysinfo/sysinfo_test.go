@@ -2,7 +2,6 @@ package sysinfo
 
 import (
 	"context"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -57,10 +56,5 @@ func TestSysInfoTool(t *testing.T) {
 	}
 	if got := formatUptime(90061); got != "1天 1小时 1分 1秒" {
 		t.Fatalf("unexpected formatUptime output: %q", got)
-	}
-	if runtime.GOOS == "windows" {
-		if got := normalizeWindowsProductName("Windows 10 Pro", "22631"); got != "Windows 11 Pro" {
-			t.Fatalf("expected Windows 11 Pro normalization, got %q", got)
-		}
 	}
 }

@@ -78,9 +78,17 @@ func (t *Tool) handlePingOnce(req Payload) (PingResult, error) {
 // execPingFallback 系统自带 ping 命令兜底
 func execPingFallback(host string, timeoutMs int, nowStr string) (PingResult, error) {
 	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		cmd = exec.Command("ping", "-n", "1", "-w", strconv.Itoa(timeoutMs), host)
-	} else {
+	case "darwin":
+		// macOS ping 的 -W 参数单位为毫秒
+		waitMs := timeoutMs
+		if waitMs < 100 {
+			waitMs = 100
+		}
+		cmd = exec.Command("ping", "-c", "1", "-W", strconv.Itoa(waitMs), host)
+	default:
 		timeoutSec := timeoutMs / 1000
 		if timeoutSec < 1 {
 			timeoutSec = 1
@@ -103,18 +111,9 @@ func execPingFallback(host string, timeoutMs int, nowStr string) (PingResult, er
 		}, nil
 	}
 
-	// 提取 TTL 和延时
-	ttl := 64
-	if strings.Contains(outStr, "TTL=") || strings.Contains(outStr, "ttl=") {
-		parts := strings.Fields(outStr)
-		for _, p := range parts {
-			if strings.HasPrefix(strings.ToUpper(p), "TTL=") {
-				val := strings.TrimPrefix(strings.ToUpper(p), "TTL=")
-				if v, e := strconv.Atoi(val); e == nil {
-					ttl = v
-				}
-			}
-		}
+	ttl, parsedRTT := parsePingCommandMetrics(outStr)
+	if parsedRTT > 0 {
+		rtt = parsedRTT
 	}
 
 	return PingResult{
@@ -126,4 +125,24 @@ func execPingFallback(host string, timeoutMs int, nowStr string) (PingResult, er
 		Bytes:   32,
 		Time:    nowStr,
 	}, nil
+}
+
+func parsePingCommandMetrics(outStr string) (ttl int, rttMs float64) {
+	ttl = 64
+	for _, token := range strings.Fields(outStr) {
+		upper := strings.ToUpper(token)
+		if strings.HasPrefix(upper, "TTL=") {
+			val := strings.TrimPrefix(upper, "TTL=")
+			if v, err := strconv.Atoi(val); err == nil {
+				ttl = v
+			}
+		} else if strings.HasPrefix(upper, "TIME=") {
+			val := strings.TrimPrefix(upper, "TIME=")
+			val = strings.TrimSuffix(val, "MS")
+			if v, err := strconv.ParseFloat(val, 64); err == nil && v > 0 {
+				rttMs = v
+			}
+		}
+	}
+	return ttl, rttMs
 }

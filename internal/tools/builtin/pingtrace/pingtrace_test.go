@@ -104,3 +104,11 @@ func TestSanitizeHostAndPort(t *testing.T) {
 		t.Fatal("超出范围的 TCP 端口应被拒绝")
 	}
 }
+
+func TestParsePingCommandMetricsDarwinAndLinux(t *testing.T) {
+	darwinOut := "PING 1.1.1.1 (1.1.1.1): 56 data bytes\n64 bytes from 1.1.1.1: icmp_seq=0 ttl=57 time=14.321 ms\n"
+	ttl, rtt := parsePingCommandMetrics(darwinOut)
+	if ttl != 57 || rtt < 14.3 || rtt > 14.4 {
+		t.Fatalf("expected ttl=57 rtt~14.321, got ttl=%d rtt=%.3f", ttl, rtt)
+	}
+}

@@ -114,8 +114,30 @@ func runExternalCapture(ctx context.Context, region bool) (*CaptureResult, error
 }
 
 func writeImageToClipboardNative(img image.Image) error {
-	_ = img
-	return errors.New("当前平台暂不支持原生写入图像到剪贴板，请使用「保存图片」或「转 Base64」")
+	if runtime.GOOS != "darwin" {
+		return errors.New("当前平台暂不支持原生写入图像到剪贴板，请使用「保存图片」或「转 Base64」")
+	}
+	if img == nil || img.Bounds().Empty() {
+		return errors.New("剪贴板图片不能为空")
+	}
+	tmpFile, err := os.CreateTemp("", "toolbox_clip_*.png")
+	if err != nil {
+		return fmt.Errorf("创建临时剪贴板文件失败: %w", err)
+	}
+	tmpPath := tmpFile.Name()
+	defer os.Remove(tmpPath)
+
+	if err := png.Encode(tmpFile, img); err != nil {
+		_ = tmpFile.Close()
+		return fmt.Errorf("PNG 编码失败: %w", err)
+	}
+	_ = tmpFile.Close()
+
+	script := fmt.Sprintf(`set the clipboard to (read (POSIX file %q) as «class PNGf»)`, tmpPath)
+	if out, err := exec.Command("osascript", "-e", script).CombinedOutput(); err != nil {
+		return fmt.Errorf("写入 macOS 剪贴板失败: %s (%w)", string(out), err)
+	}
+	return nil
 }
 
 func pinImageNative(img image.Image, x, y int) error {

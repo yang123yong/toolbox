@@ -52,3 +52,8 @@ func sendARPWin(ipStr string) (string, bool, int64) {
 
 	return "", false, -1
 }
+
+func lookupUnixARPMac(ipStr string) string {
+	_ = ipStr
+	return ""
+}

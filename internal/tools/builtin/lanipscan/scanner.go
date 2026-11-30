@@ -252,14 +252,31 @@ func probeHost(ctx context.Context, ip string, timeout time.Duration) HostResult
 		}
 	}
 
-	// 2. 非 Windows 系统快速 TCP 探测
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, "80"), timeout)
-	if err == nil {
-		conn.Close()
+	// 2. 非 Windows 系统（macOS / Linux）：多端口快速探测 + ARP 缓存补充 MAC 地址
+	ports := []string{"80", "443", "22", "445", "548", "8080"}
+	perTimeout := timeout / 2
+	if perTimeout < 120*time.Millisecond {
+		perTimeout = 120 * time.Millisecond
+	}
+	for _, port := range ports {
+		conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, port), perTimeout)
+		if err == nil {
+			conn.Close()
+			mac := lookupUnixARPMac(ip)
+			return HostResult{
+				IP:     ip,
+				Status: "online",
+				RTTMs:  time.Since(start).Milliseconds(),
+				MAC:    mac,
+			}
+		}
+	}
+	if mac := lookupUnixARPMac(ip); mac != "" {
 		return HostResult{
 			IP:     ip,
 			Status: "online",
 			RTTMs:  time.Since(start).Milliseconds(),
+			MAC:    mac,
 		}
 	}
 

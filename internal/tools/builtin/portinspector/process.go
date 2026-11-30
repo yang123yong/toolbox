@@ -28,7 +28,36 @@ func getProcessMap(ctx context.Context) map[int]string {
 		}
 	}
 
-	// 2. 降级方案：执行 tasklist，带绝对路径防丢失与 3 秒超时保护
+	// 2. macOS 使用 ps 快速获取 PID -> 进程名映射
+	if runtime.GOOS == "darwin" {
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		timeoutCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(timeoutCtx, "ps", "-ax", "-o", "pid=,comm=").Output()
+		if err == nil {
+			for _, line := range strings.Split(string(out), "\n") {
+				line = strings.TrimSpace(line)
+				if line == "" {
+					continue
+				}
+				fields := strings.Fields(line)
+				if len(fields) < 2 {
+					continue
+				}
+				pid, convErr := strconv.Atoi(fields[0])
+				if convErr != nil || pid < 0 {
+					continue
+				}
+				cmdPath := strings.TrimSpace(strings.TrimPrefix(line, fields[0]))
+				res[pid] = filepath.Base(cmdPath)
+			}
+		}
+		return res
+	}
+
+	// 3. 降级方案：Windows 执行 tasklist，带绝对路径防丢失与 3 秒超时保护
 	if runtime.GOOS != "windows" {
 		return res
 	}
@@ -99,6 +128,15 @@ func getProcessExePath(pid int) string {
 	if runtime.GOOS == "linux" {
 		if target, err := os.Readlink(fmt.Sprintf("/proc/%d/exe", pid)); err == nil {
 			return target
+		}
+	}
+	if runtime.GOOS == "darwin" {
+		out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "comm=").Output()
+		if err == nil {
+			p := strings.TrimSpace(string(out))
+			if strings.HasPrefix(p, "/") {
+				return p
+			}
 		}
 	}
 	return ""

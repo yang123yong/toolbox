@@ -184,8 +184,11 @@ func buildToolCommandArgs(cmdType, targetIP string) ([]string, error) {
 
 // ExecuteToolCommand 呼出系统原生终端/浏览器/共享文件服务执行调试工具
 func ExecuteToolCommand(cmdType, targetIP string) (map[string]string, error) {
+	if runtime.GOOS == "darwin" {
+		return executeDarwinToolCommand(cmdType, targetIP)
+	}
 	if runtime.GOOS != "windows" {
-		return nil, fmt.Errorf("该快捷命令当前仅支持在 Windows 系统下直接调起")
+		return nil, fmt.Errorf("该快捷命令当前仅支持 Windows 和 macOS")
 	}
 
 	args, err := buildToolCommandArgs(cmdType, targetIP)
@@ -199,4 +202,55 @@ func ExecuteToolCommand(cmdType, targetIP string) (map[string]string, error) {
 	}
 
 	return map[string]string{"status": "ok"}, nil
+}
+
+func executeDarwinToolCommand(cmdType, targetIP string) (map[string]string, error) {
+	runTerminal := func(scriptCmd string) error {
+		osa := fmt.Sprintf(`tell application "Terminal"
+	activate
+	do script %q
+end tell`, scriptCmd)
+		return exec.Command("osascript", "-e", osa).Start()
+	}
+
+	if cmdType == "netstat" {
+		if err := runTerminal("lsof -i -P -n"); err != nil {
+			return nil, fmt.Errorf("打开终端失败: %w", err)
+		}
+		return map[string]string{"status": "ok"}, nil
+	}
+
+	cleanIP := strings.TrimSpace(targetIP)
+	if cleanIP == "" {
+		return nil, fmt.Errorf("目标 IP 不能为空")
+	}
+	parsed := net.ParseIP(cleanIP)
+	if parsed == nil {
+		return nil, fmt.Errorf("非法的目标 IP 地址：%q", targetIP)
+	}
+	safeIP := parsed.String()
+
+	switch cmdType {
+	case "ping":
+		return map[string]string{"status": "ok"}, runTerminal("ping " + safeIP)
+	case "tracert":
+		return map[string]string{"status": "ok"}, runTerminal("traceroute " + safeIP)
+	case "telnet":
+		return map[string]string{"status": "ok"}, runTerminal("nc -vz " + safeIP + " 22 80 443")
+	case "arp":
+		return map[string]string{"status": "ok"}, runTerminal("arp -n " + safeIP)
+	case "share":
+		return map[string]string{"status": "ok"}, exec.Command("open", "smb://"+safeIP).Start()
+	case "browser":
+		host := safeIP
+		if parsed.To4() == nil {
+			host = "[" + safeIP + "]"
+		}
+		return map[string]string{"status": "ok"}, exec.Command("open", "http://"+host).Start()
+	case "portscan":
+		shellCmd := fmt.Sprintf("for p in 80 443 22 21 445 3389 8080 8443; do nc -z -G 1 %s $p && echo \"端口 $p [开放]\" || echo \"端口 $p [关闭]\"; done", safeIP)
+		return map[string]string{"status": "ok"}, runTerminal(shellCmd)
+	default:
+		return nil, fmt.Errorf("未知的命令类型: %s", cmdType)
+	}
 }

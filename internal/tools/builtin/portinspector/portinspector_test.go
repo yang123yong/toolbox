@@ -218,3 +218,35 @@ func TestFilteredEmptyItemsNonNil(t *testing.T) {
 		t.Fatalf("expected non-nil empty slice for filtered Items")
 	}
 }
+
+func TestParseLsofOutputDarwin(t *testing.T) {
+	mockLsof := `p123
+cGoogle Chrome
+f10
+PTCP
+n*:8080
+TST=LISTEN
+f11
+PTCP
+n127.0.0.1:5173->127.0.0.1:54321
+TST=ESTABLISHED
+p456
+cnode
+f8
+PUDP
+n*:5353
+`
+	items := parseLsofOutput(mockLsof, map[int]string{})
+	if len(items) != 3 {
+		t.Fatalf("expected 3 lsof items, got %d (%+v)", len(items), items)
+	}
+	if items[0].PID != 123 || items[0].ProcessName != "Google Chrome" || items[0].LocalPort != 8080 || items[0].State != "LISTENING" {
+		t.Errorf("lsof item 0 mismatch: %+v", items[0])
+	}
+	if items[1].ForeignAddr != "127.0.0.1:54321" || items[1].State != "ESTABLISHED" {
+		t.Errorf("lsof item 1 mismatch: %+v", items[1])
+	}
+	if items[2].Protocol != "UDP" || items[2].LocalPort != 5353 || items[2].ProcessName != "node" {
+		t.Errorf("lsof item 2 mismatch: %+v", items[2])
+	}
+}

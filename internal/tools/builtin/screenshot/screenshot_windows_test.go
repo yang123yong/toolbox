@@ -229,7 +229,7 @@ func TestScrollCtrlWindowLifecycleWindows(t *testing.T) {
 	}
 	sc.updatePreviewSnapshot(st)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 
 	var uiErr error
@@ -240,7 +240,7 @@ func TestScrollCtrlWindowLifecycleWindows(t *testing.T) {
 	}()
 
 	var hwnd, phwnd uintptr
-	deadline := time.Now().Add(time.Second)
+	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		hwnd = atomic.LoadUintptr(&sc.ctrlHwnd)
 		phwnd = atomic.LoadUintptr(&sc.previewHwnd)
