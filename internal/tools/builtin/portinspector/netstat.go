@@ -3,6 +3,7 @@ package portinspector
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -162,6 +163,8 @@ func getConnectionsFromNetstat(ctx context.Context, procMap map[int]string) ([]P
 			cmdPath = filepath.Join(sysRoot, "System32", "netstat.exe")
 		}
 		args = []string{"-ano"}
+	} else if runtime.GOOS == "darwin" {
+		args = []string{"-anv"}
 	} else {
 		args = []string{"-tulnp"}
 	}
@@ -332,6 +335,11 @@ func getConnectionsFromLsofDarwin(ctx context.Context, procMap map[int]string) (
 	cmd := exec.CommandContext(timeoutCtx, "lsof", "-i", "-P", "-n", "-F", "pcnPT")
 	out, err := cmd.Output()
 	if err != nil && len(out) == 0 {
+		// macOS 下没有匹配 socket 时 lsof 会以退出码 1 返回空输出，属于正常空列表而非系统错误
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+			return []PortItem{}, nil
+		}
 		return nil, err
 	}
 	return parseLsofOutput(string(out), procMap), nil

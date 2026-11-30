@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -46,6 +47,10 @@ func Resolve(root, relative string, allowRoot bool) (string, error) {
 	}
     // The root's ancestors may themselves be Windows directory junctions.
     for ancestor := base; ; ancestor = filepath.Dir(ancestor) {
+        if runtime.GOOS == "darwin" && (ancestor == "/var" || ancestor == "/tmp" || ancestor == "/etc") {
+            if parent := filepath.Dir(ancestor); parent == ancestor { break }
+            continue
+        }
         info, e := os.Lstat(ancestor)
         if e != nil && !errors.Is(e, os.ErrNotExist) { return "", e }
         if e == nil && info.Mode()&os.ModeSymlink != 0 { return "", errors.New("存储目录不能通过链接访问") }
