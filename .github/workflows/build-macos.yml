@@ -6,9 +6,12 @@ on:
       create_dmg:
         description: "Also package .dmg disk image alongside .zip"
         required: false
-        default: "true"
+        default: true
         type: boolean
   push:
+    branches:
+      - master
+      - main
     tags:
       - "v*"
 
@@ -64,7 +67,7 @@ jobs:
             exit 1
           fi
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" dist/toolbox-macos-universal.zip
-          if [ "${{ inputs.create_dmg }}" = "true" ] || [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+          if [ "${{ inputs.create_dmg }}" != "false" ]; then
             mkdir -p dist/dmg_root
             cp -R "$APP_PATH" dist/dmg_root/
             ln -s /Applications dist/dmg_root/Applications

@@ -1,6 +1,6 @@
 // useArchiver.js: 压缩与解压归档管理器核心逻辑 Composable
 import { ref, computed } from 'vue'
-import { useToast } from '@/composables/useToast.js'
+import { useToast } from '../../../composables/useToast.js'
 import { setPendingOpenFile } from '../../code-editor/composables/codeEditorBridge.js'
 import {
   loadArchiverPrefs,
