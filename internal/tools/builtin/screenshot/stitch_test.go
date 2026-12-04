@@ -402,3 +402,246 @@ func TestScrollStitcherPreviewAndZeroCopyChain(t *testing.T) {
 		t.Fatalf("preview top-left BGRA mismatch: got=%v want={B:%d G:%d R:%d A:255}", bgra[:4], topWant.B, topWant.G, topWant.R)
 	}
 }
+
+func TestScrollStitcherDarkDashboardSubPanel(t *testing.T) {
+	// 复现暗色大屏监控看板场景：上方 KPI 与左侧趋势图/时间线完全静止，仅右下角约 32% 宽度、37% 高度的报警列表独立向下滚动。
+	w, vh := 1280, 720
+	canvasBg := color.NRGBA{R: 30, G: 36, B: 46, A: 255}
+	cardBg := color.NRGBA{R: 37, G: 42, B: 52, A: 255}
+	borderC := color.NRGBA{R: 54, G: 62, B: 78, A: 255}
+	yellowC := color.NRGBA{R: 235, G: 190, B: 40, A: 255}
+
+	fillRect := func(img *image.NRGBA, x0, y0, x1, y1 int, c color.NRGBA) {
+		for y := y0; y < y1; y++ {
+			for x := x0; x < x1; x++ {
+				img.SetNRGBA(x, y, c)
+			}
+		}
+	}
+	drawBox := func(img *image.NRGBA, x0, y0, x1, y1 int) {
+		fillRect(img, x0, y0, x1, y1, cardBg)
+		for x := x0; x < x1; x++ {
+			img.SetNRGBA(x, y0, borderC)
+			img.SetNRGBA(x, y1-1, borderC)
+		}
+		for y := y0; y < y1; y++ {
+			img.SetNRGBA(x0, y, borderC)
+			img.SetNRGBA(x1-1, y, borderC)
+		}
+	}
+
+	// 构造右下方独立报警长列表内容（总高 620px，包含 7 张各具独立颜色标识和细文字纹路的报警卡片）
+	listW := 392 // x = 868..1260
+	listTotalH := 620
+	alarmList := image.NewNRGBA(image.Rect(0, 0, listW, listTotalH))
+	fillRect(alarmList, 0, 0, listW, listTotalH, cardBg)
+	for i := 0; i < 7; i++ {
+		cy0 := 6 + i*86
+		cy1 := cy0 + 78
+		if cy1 >= listTotalH {
+			cy1 = listTotalH - 2
+		}
+		// 卡片框与细横分隔线
+		for x := 6; x < listW-6; x++ {
+			alarmList.SetNRGBA(x, cy0, borderC)
+			alarmList.SetNRGBA(x, cy1, borderC)
+		}
+		for y := cy0; y <= cy1; y++ {
+			alarmList.SetNRGBA(6, y, borderC)
+			alarmList.SetNRGBA(listW-7, y, borderC)
+		}
+		// 卡片标题行与状态标签（每张卡独特 RGB 模式以便严格对齐验证）
+		for y := cy0 + 12; y < cy0+26 && y < cy1; y++ {
+			for x := 20; x < 170; x++ {
+				if (x+y*2+i*7)%3 == 0 {
+					alarmList.SetNRGBA(x, y, color.NRGBA{R: uint8(160 + (i*19)%80), G: 180, B: 205, A: 255})
+				}
+			}
+		}
+		// 状态角标
+		badgeC := color.NRGBA{R: 52, G: 168, B: 112, A: 255}
+		if i == 0 {
+			badgeC = color.NRGBA{R: 220, G: 78, B: 78, A: 255}
+		}
+		fillRect(alarmList, listW-76, cy0+12, listW-18, cy0+28, badgeC)
+		// 详情双行细文字纹理
+		for line := 0; line < 2; line++ {
+			ly := cy0 + 38 + line*16
+			for x := 20; x < listW-24; x++ {
+				if (x*5+ly*3+i*29+line*13)%7 == 0 {
+					alarmList.SetNRGBA(x, ly, color.NRGBA{R: uint8(130 + (i*17+x)%90), G: 145, B: 165, A: 255})
+				}
+			}
+		}
+	}
+
+	makeDashboardFrame := func(listScrollY int, tickNoise bool) *image.NRGBA {
+		frame := image.NewNRGBA(image.Rect(0, 0, w, vh))
+		fillRect(frame, 0, 0, w, vh, canvasBg)
+
+		// 顶部 KPI 行与中部卡片行（y = 14..372，完全静止）
+		for k := 0; k < 5; k++ {
+			drawBox(frame, 16+k*252, 14, 16+k*252+240, 96)
+			for x := 32 + k*252; x < 140+k*252; x += 2 {
+				for y := 34; y < 74; y += 3 {
+					frame.SetNRGBA(x, y, color.NRGBA{R: 185, G: 195, B: 210, A: 255})
+				}
+			}
+		}
+		drawBox(frame, 16, 110, 420, 372)
+		drawBox(frame, 434, 110, 846, 372)
+		drawBox(frame, 860, 110, 1264, 372)
+		for y := 140; y < 350; y += 22 {
+			for x := 36; x < 1230; x += 3 {
+				if x > 410 && x < 444 || x > 836 && x < 870 {
+					continue
+				}
+				if (x+y)%4 == 0 {
+					frame.SetNRGBA(x, y, color.NRGBA{R: 150, G: 165, B: 185, A: 255})
+				}
+			}
+		}
+		if tickNoise {
+			// 模拟顶部时钟秒数轻微跳动（约 20px 宽的局部变化），不应误判为全屏滚动
+			fillRect(frame, 1180, 142, 1220, 154, color.NRGBA{R: 220, G: 230, B: 245, A: 255})
+		}
+
+		// 下左：检测阶段气体趋势卡（y = 386..704，底部带亮黄色折线与 x 轴刻度，必须全程静止不重复切条）
+		drawBox(frame, 16, 386, 420, 704)
+		for x := 48; x < 388; x++ {
+			cy := 648 - ((x - 48) % 24)
+			if x%3 != 0 {
+				cy = 642 + (x%7)/3
+			}
+			frame.SetNRGBA(x, cy, yellowC)
+			frame.SetNRGBA(x, cy+1, yellowC)
+		}
+		// x 轴时间文本纹理（y = 668..678）
+		for y := 668; y < 678; y++ {
+			for x := 60; x < 370; x += 4 {
+				if (x/40)%2 == 0 {
+					frame.SetNRGBA(x, y, color.NRGBA{R: 145, G: 155, B: 170, A: 255})
+				}
+			}
+		}
+
+		// 下中：实时作业空白暗色卡片（y = 386..704，内部大面积暗灰+底边框）
+		drawBox(frame, 434, 386, 846, 704)
+
+		// 下右：安全报警中心（头部 y=386..436 静止，列表 y=436..694 随 listScrollY 滚动）
+		drawBox(frame, 860, 386, 1264, 704)
+		fillRect(frame, 880, 404, 1020, 416, color.NRGBA{R: 190, G: 200, B: 215, A: 255})
+		fillRect(frame, 880, 422, 1140, 428, color.NRGBA{R: 220, G: 110, B: 80, A: 255})
+		viewH := 258 // 436..694
+		for y := 0; y < viewH; y++ {
+			srcY := listScrollY + y
+			if srcY >= listTotalH {
+				break
+			}
+			for x := 0; x < listW; x++ {
+				frame.SetNRGBA(864+x, 436+y, alarmList.NRGBAAt(x, srcY))
+			}
+		}
+		return frame
+	}
+
+	st := newScrollStitcher(w, vh)
+	scrollSteps := []int{0, 82, 168, 254, 340}
+	for i, sy := range scrollSteps {
+		added, unchanged, _, err := st.AddFrame(makeDashboardFrame(sy, false))
+		if err != nil {
+			t.Fatalf("dashboard frame %d failed: %v", i, err)
+		}
+		if unchanged || added <= 0 {
+			t.Fatalf("dashboard frame %d (scrollY=%d) expected stitch progress, got added=%d unchanged=%v", i, sy, added, unchanged)
+		}
+	}
+
+	// 停止滚动后，顶部时钟跳变一帧（dy=0）必须被拒接，绝不可误切出额外条带
+	addedNoise, unchangedNoise, _, err := st.AddFrame(makeDashboardFrame(340, true))
+	if err != nil || !unchangedNoise || addedNoise != 0 {
+		t.Fatalf("expected static clock tick to be ignored, got added=%d unchanged=%v err=%v", addedNoise, unchangedNoise, err)
+	}
+
+	res := st.Result()
+	expectedH := vh + 340 // 720 + 340 = 1060
+	if res.Bounds().Dy() != expectedH {
+		t.Fatalf("expected stitched dashboard height %d, got %d (stickyTop=%d stickyBot=%d)",
+			expectedH, res.Bounds().Dy(), st.stickyTop, st.stickyBottom)
+	}
+
+	// 校验左侧趋势图在扩展区域（y = 706..expectedH-30）绝无任何重复切出的黄色曲线像素
+	yellowRepeats := 0
+	for y := 706; y < expectedH-30; y += 2 {
+		for x := 48; x < 388; x += 4 {
+			c := res.NRGBAAt(x, y)
+			if int(c.R)-int(c.B) > 100 && c.G > 140 {
+				yellowRepeats++
+			}
+		}
+	}
+	if yellowRepeats > 0 {
+		t.Fatalf("found %d repeated yellow chart pixels below left static card", yellowRepeats)
+	}
+
+	// 校验右下方第 6 张滚动卡片（索引 5）的徽章在最终长图中像素位置精准无切痕
+	targetCardSrcY := 6 + 5*86 + 18
+	targetDstY := 436 + targetCardSrcY
+	gotBadge := res.NRGBAAt(864+listW-40, targetDstY)
+	wantBadge := alarmList.NRGBAAt(listW-40, targetCardSrcY)
+	if gotBadge != wantBadge {
+		t.Fatalf("right alarm card #6 badge mismatch at y=%d: got=%+v want=%+v", targetDstY, gotBadge, wantBadge)
+	}
+}
+
+func TestScrollStitcherDarkLowContrastNoMicroSlice(t *testing.T) {
+	// 验证暗色低对比细边框页面：12px 小步长真实滚动可精准对齐，而仅有悬停边框微变的静止帧不会被误判成 2..9px 假位移。
+	w, totalH, vh := 960, 1200, 560
+	bg := color.NRGBA{R: 28, G: 33, B: 40, A: 255}
+	cardBg := color.NRGBA{R: 37, G: 43, B: 54, A: 255}
+	divC := color.NRGBA{R: 54, G: 63, B: 78, A: 255}
+
+	page := image.NewNRGBA(image.Rect(0, 0, w, totalH))
+	for y := 0; y < totalH; y++ {
+		for x := 0; x < w; x++ {
+			page.SetNRGBA(x, y, bg)
+		}
+	}
+	for i := 0; i < 12; i++ {
+		y0 := 20 + i*96
+		y1 := y0 + 82
+		for y := y0; y < y1 && y < totalH; y++ {
+			for x := 32; x < w-32; x++ {
+				c := cardBg
+				if y == y0 || y == y1-1 {
+					c = divC
+				} else if y > y0+14 && y < y0+68 && (x*3+y*7+i*31)%11 == 0 {
+					c = color.NRGBA{R: 138, G: 148, B: 162, A: 255}
+				}
+				page.SetNRGBA(x, y, c)
+			}
+		}
+	}
+
+	st := newScrollStitcher(w, vh)
+	for _, off := range []int{0, 72, 148, 160} {
+		added, unchanged, _, err := st.AddFrame(cropNRGBA(page, image.Rect(0, off, w, off+vh)))
+		if err != nil || unchanged || (off > 0 && added <= 0) {
+			t.Fatalf("low-contrast off=%d failed: added=%d unchanged=%v err=%v", off, added, unchanged, err)
+		}
+	}
+	if st.Result().Bounds().Dy() != vh+160 {
+		t.Fatalf("expected stitched height %d after 12px small step, got %d", vh+160, st.Result().Bounds().Dy())
+	}
+
+	// 在停稳末帧上叠一小块悬停微亮高亮框（dy=0），必须判定为静止而非切出微条带
+	hoverFrame := cropNRGBA(page, image.Rect(0, 160, w, 160+vh))
+	for x := 80; x < 240; x++ {
+		hoverFrame.SetNRGBA(x, 120, color.NRGBA{R: 72, G: 120, B: 180, A: 255})
+		hoverFrame.SetNRGBA(x, 156, color.NRGBA{R: 72, G: 120, B: 180, A: 255})
+	}
+	added, unchanged, _, err := st.AddFrame(hoverFrame)
+	if err != nil || !unchanged || added != 0 {
+		t.Fatalf("expected static hover highlight frame to be rejected, got added=%d unchanged=%v err=%v", added, unchanged, err)
+	}
+}
