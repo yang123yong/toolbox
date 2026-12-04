@@ -247,6 +247,8 @@ func main() {
 		OnDomReady: func(ctx context.Context) {
 			if isPetMode {
 				setupLinuxPetTransparency()
+			} else {
+				SetMainWindowIcon()
 			}
 		},
 		OnShutdown: app.shutdown,

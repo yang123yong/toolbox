@@ -223,12 +223,12 @@ func SetPetAppIdentity() {
 	}
 }
 
-// findCurrentProcessMainHwnd 按当前进程 PID 查找顶层 Wails 主窗口句柄。
-// 说明：Wails v2 初始化窗体时仅发送了 WM_SETICON(ICON_SMALL)，未设置 ICON_BIG 与类大图标，
-// 因此需要精准定位本进程顶层窗口（兼容主窗口与各独立子工具窗口标题）补全大小图标。
+// findCurrentProcessMainHwnd 按当前进程 PID 查找 Wails 主窗体句柄（严格匹配 wailsWindow 类）。
+// 说明：启动初期本进程内会存在系统注入的 UAC_InputIndicatorOverlayWnd 等不可控辅助可见窗口，
+// 若不做窗口类名过滤会误把图标打到系统辅助窗口上而提前结束轮询；
+// 同时不要求 IsWindowVisible，使主窗体在 ShowWindow 前即可完成 ICON_BIG 与 GCLP_HICON 注入。
 func findCurrentProcessMainHwnd() uintptr {
 	curPID, _, _ := procGetCurrentProcessId.Call()
-	var fallbackHwnd uintptr
 	var matchedHwnd uintptr
 
 	cb := syscall.NewCallback(func(hwnd uintptr, lparam uintptr) uintptr {
@@ -241,10 +241,6 @@ func findCurrentProcessMainHwnd() uintptr {
 		if owner != 0 {
 			return 1
 		}
-		vis, _, _ := procIsWindowVisible.Call(hwnd)
-		if vis == 0 {
-			return 1
-		}
 		var clsBuf [64]uint16
 		n, _, _ := procGetClassName.Call(hwnd, uintptr(unsafe.Pointer(&clsBuf[0])), uintptr(len(clsBuf)))
 		clsName := syscall.UTF16ToString(clsBuf[:n])
@@ -252,16 +248,10 @@ func findCurrentProcessMainHwnd() uintptr {
 			matchedHwnd = hwnd
 			return 0
 		}
-		if fallbackHwnd == 0 {
-			fallbackHwnd = hwnd
-		}
 		return 1
 	})
 	procEnumWindows.Call(cb, 0)
-	if matchedHwnd != 0 {
-		return matchedHwnd
-	}
-	return fallbackHwnd
+	return matchedHwnd
 }
 
 // applyWindowIcon 将内嵌的 .ico 图标字节写入临时缓存后，同时注入窗口大/小图标及窗口类图标，
