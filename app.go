@@ -76,6 +76,15 @@ func (a *App) startup(ctx context.Context) {
 		}()
 		return
 	}
+	// 主窗口及各独立工具窗口在首帧显现后补设显式 ICON_BIG/GCLP_HICON，防止任务栏显示空白白板图标
+	go func() {
+		for i := 0; i < 20; i++ {
+			time.Sleep(100 * time.Millisecond)
+			if SetMainWindowIcon() {
+				break
+			}
+		}
+	}()
 	if a.startupTool == "" || a.startupTool == "screenshot" {
 		a.screenshotHotkey = startGlobalScreenshotHotkey(func() {
 			a.TriggerScreenshotHotkey()

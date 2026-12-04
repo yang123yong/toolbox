@@ -116,6 +116,10 @@ func SetPetWindowIcon() bool {
 	return false
 }
 
+func SetMainWindowIcon() bool {
+	return false
+}
+
 func (a *App) SetPetIcon() bool {
 	return false
 }

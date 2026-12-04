@@ -14,12 +14,21 @@ import (
 //go:embed build/windows/pet_icon.ico
 var embeddedPetIcon []byte
 
+//go:embed build/windows/icon.ico
+var embeddedAppIcon []byte
+
 var (
+	kernel32                                    = syscall.NewLazyDLL("kernel32.dll")
+	procGetCurrentProcessId                     = kernel32.NewProc("GetCurrentProcessId")
 	user32                                      = syscall.NewLazyDLL("user32.dll")
 	procGetForegroundWin                        = user32.NewProc("GetForegroundWindow")
 	procGetWindowLongPtr                        = user32.NewProc("GetWindowLongPtrW")
 	procSetWindowLongPtr                        = user32.NewProc("SetWindowLongPtrW")
 	procFindWindow                              = user32.NewProc("FindWindowW")
+	procEnumWindows                             = user32.NewProc("EnumWindows")
+	procGetWindowThreadProcessId                = user32.NewProc("GetWindowThreadProcessId")
+	procGetWindow                               = user32.NewProc("GetWindow")
+	procGetClassName                            = user32.NewProc("GetClassNameW")
 	procGetWindowRect                           = user32.NewProc("GetWindowRect")
 	procSetWindowPos                            = user32.NewProc("SetWindowPos")
 	procShowWindow                              = user32.NewProc("ShowWindow")
@@ -57,6 +66,7 @@ const (
 	lrLoadFromFile   = 0x00000010
 	gclpHIcon        = uintptr(0xFFFFFFF2) // -14
 	gclpHIconSm      = uintptr(0xFFFFFFDE) // -34
+	gwOwner          = 4
 )
 
 type RECT struct {
@@ -213,16 +223,57 @@ func SetPetAppIdentity() {
 	}
 }
 
-// SetPetWindowIcon 为桌宠窗口单独设置萌宠头像图标
-func SetPetWindowIcon() bool {
-	hwnd := findPetHwnd()
-	if hwnd == 0 {
+// findCurrentProcessMainHwnd 按当前进程 PID 查找顶层 Wails 主窗口句柄。
+// 说明：Wails v2 初始化窗体时仅发送了 WM_SETICON(ICON_SMALL)，未设置 ICON_BIG 与类大图标，
+// 因此需要精准定位本进程顶层窗口（兼容主窗口与各独立子工具窗口标题）补全大小图标。
+func findCurrentProcessMainHwnd() uintptr {
+	curPID, _, _ := procGetCurrentProcessId.Call()
+	var fallbackHwnd uintptr
+	var matchedHwnd uintptr
+
+	cb := syscall.NewCallback(func(hwnd uintptr, lparam uintptr) uintptr {
+		var pid uint32
+		procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+		if uintptr(pid) != curPID {
+			return 1
+		}
+		owner, _, _ := procGetWindow.Call(hwnd, uintptr(gwOwner))
+		if owner != 0 {
+			return 1
+		}
+		vis, _, _ := procIsWindowVisible.Call(hwnd)
+		if vis == 0 {
+			return 1
+		}
+		var clsBuf [64]uint16
+		n, _, _ := procGetClassName.Call(hwnd, uintptr(unsafe.Pointer(&clsBuf[0])), uintptr(len(clsBuf)))
+		clsName := syscall.UTF16ToString(clsBuf[:n])
+		if clsName == "wailsWindow" {
+			matchedHwnd = hwnd
+			return 0
+		}
+		if fallbackHwnd == 0 {
+			fallbackHwnd = hwnd
+		}
+		return 1
+	})
+	procEnumWindows.Call(cb, 0)
+	if matchedHwnd != 0 {
+		return matchedHwnd
+	}
+	return fallbackHwnd
+}
+
+// applyWindowIcon 将内嵌的 .ico 图标字节写入临时缓存后，同时注入窗口大/小图标及窗口类图标，
+// 避免 Windows 11 任务栏因缺少 ICON_BIG/GCLP_HICON 或壳图标缓存陈旧而显示默认白板图标。
+func applyWindowIcon(hwnd uintptr, iconBytes []byte, cacheFileName string) bool {
+	if hwnd == 0 || len(iconBytes) == 0 {
 		return false
 	}
 
-	tempPath := filepath.Join(os.TempDir(), "toolbox_pet_avatar.ico")
-	if fi, err := os.Stat(tempPath); err != nil || fi.Size() != int64(len(embeddedPetIcon)) {
-		_ = os.WriteFile(tempPath, embeddedPetIcon, 0644)
+	tempPath := filepath.Join(os.TempDir(), cacheFileName)
+	if fi, err := os.Stat(tempPath); err != nil || fi.Size() != int64(len(iconBytes)) {
+		_ = os.WriteFile(tempPath, iconBytes, 0644)
 	}
 
 	pathPtr, err := syscall.UTF16PtrFromString(tempPath)
@@ -230,7 +281,7 @@ func SetPetWindowIcon() bool {
 		return false
 	}
 
-	// 加载大图标 (任务栏 / 任务切换预览)
+	// 加载大图标 (任务栏按钮 / Alt-Tab 切换预览)
 	hIconBig, _, _ := procLoadImage.Call(
 		0,
 		uintptr(unsafe.Pointer(pathPtr)),
@@ -240,7 +291,7 @@ func SetPetWindowIcon() bool {
 		uintptr(lrLoadFromFile),
 	)
 
-	// 加载小图标 (标题 / 任务栏辅助)
+	// 加载小图标 (标题栏 / 缩略图小图标)
 	hIconSmall, _, _ := procLoadImage.Call(
 		0,
 		uintptr(unsafe.Pointer(pathPtr)),
@@ -269,7 +320,17 @@ func SetPetWindowIcon() bool {
 		swpNoMove|swpNoSize|swpNoZOrder|swpNoActivate|swpFrameChanged,
 	)
 
-	return true
+	return hIconBig != 0 || hIconSmall != 0
+}
+
+// SetPetWindowIcon 为桌宠窗口单独设置萌宠头像图标
+func SetPetWindowIcon() bool {
+	return applyWindowIcon(findPetHwnd(), embeddedPetIcon, "toolbox_pet_avatar.ico")
+}
+
+// SetMainWindowIcon 为主工具箱及独立工具窗口设置显式大/小任务栏图标（修复任务栏白板图标问题）
+func SetMainWindowIcon() bool {
+	return applyWindowIcon(findCurrentProcessMainHwnd(), embeddedAppIcon, "toolbox_main_app.ico")
 }
 
 // RemovePetBorder 消除桌宠窗口在 Windows 上的外框与拖拽高亮白边，并注入专属萌宠头像图标
