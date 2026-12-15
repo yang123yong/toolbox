@@ -15,6 +15,7 @@ const KEY_VISIBLE_TOOLS = 'toolbox.preferences.visible_tools_v4'
 const KEY_KNOWN_TOOLS = 'toolbox.preferences.known_tools_v1'
 const KEY_COMPACT_HEADER = 'toolbox.preferences.compact_header'
 const KEY_CLOSE_ACTION = 'toolbox.preferences.close_action'
+const KEY_RESTORE_SESSION = 'toolbox.preferences.restore_session'
 
 // 最近使用最多保留的条数
 const RECENT_LIMIT = 12
@@ -91,6 +92,17 @@ function getInitialCloseAction() {
     return 'ask'
 }
 
+// 默认开启“启动时恢复上次打开的工具窗口”，除非用户显式设为 '0' 关闭。
+function getInitialRestoreSession() {
+    try {
+        const saved = window.localStorage.getItem(KEY_RESTORE_SESSION)
+        if (saved !== null) {
+            return saved !== '0'
+        }
+    } catch (e) {}
+    return true
+}
+
 const favorites = ref(readList(KEY_FAVORITES))
 const recent = ref(readList(KEY_RECENT))
 const visibleTools = ref(readVisibleTools())
@@ -99,6 +111,7 @@ const collapsed = ref(readFlag(KEY_COLLAPSED))
 const theme = ref(getInitialTheme())
 const compactHeader = ref(getInitialCompactHeader())
 const closeAction = ref(getInitialCloseAction())
+const restoreSession = ref(getInitialRestoreSession())
 
 // 模块初始化时立刻挂载主题属性
 applyTheme(theme.value)
@@ -129,10 +142,15 @@ watch(closeAction, (value) => {
         writeStorage('settings', KEY_CLOSE_ACTION, value)
     } catch (e) {}
 })
+watch(restoreSession, (value) => {
+    try {
+        writeStorage('settings', KEY_RESTORE_SESSION, value ? '1' : '0')
+    } catch (e) {}
+})
 
 if (typeof window !== 'undefined') {
     window.addEventListener('storage', event => {
-        if (event.key === null || [KEY_THEME, KEY_COMPACT_HEADER, KEY_COLLAPSED, KEY_FAVORITES, KEY_RECENT, KEY_VISIBLE_TOOLS].includes(event.key)) reloadPreferences()
+        if (event.key === null || [KEY_THEME, KEY_COMPACT_HEADER, KEY_COLLAPSED, KEY_FAVORITES, KEY_RECENT, KEY_VISIBLE_TOOLS, KEY_CLOSE_ACTION, KEY_RESTORE_SESSION].includes(event.key)) reloadPreferences()
     })
 }
 
@@ -145,6 +163,7 @@ export function reloadPreferences() {
     theme.value = getInitialTheme()
     compactHeader.value = getInitialCompactHeader()
     closeAction.value = getInitialCloseAction()
+    restoreSession.value = getInitialRestoreSession()
     applyTheme(theme.value)
 }
 
@@ -271,6 +290,9 @@ export function usePreferences() {
         toggleCompactHeader: () => { compactHeader.value = !compactHeader.value },
         closeAction,
         setCloseAction: (val) => { closeAction.value = val },
+        restoreSession,
+        setRestoreSession: (val) => { restoreSession.value = !!val },
+        toggleRestoreSession: () => { restoreSession.value = !restoreSession.value },
         toggleCollapsed,
     }
 }

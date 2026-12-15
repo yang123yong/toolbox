@@ -165,6 +165,7 @@ func main() {
 	minWidth := 1024
 	minHeight := 680
 	alwaysOnTop := false
+	windowStartState := options.Normal
 	bgColour := &options.RGBA{R: 27, G: 38, B: 54, A: 255}
 	webviewTransparent := false
 	linuxGpuPolicy := linux.WebviewGpuPolicyOnDemand
@@ -223,17 +224,20 @@ func main() {
 			minWidth = 480
 			minHeight = 360
 		}
+	} else {
+		width, height, windowStartState = loadMainWindowBounds(width, height, minWidth, minHeight)
 	}
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:       title,
-		Width:       width,
-		Height:      height,
-		Frameless:   true,
-		MinWidth:    minWidth,
-		MinHeight:   minHeight,
-		AlwaysOnTop: alwaysOnTop,
+		Title:            title,
+		Width:            width,
+		Height:           height,
+		Frameless:        true,
+		MinWidth:         minWidth,
+		MinHeight:        minHeight,
+		WindowStartState: windowStartState,
+		AlwaysOnTop:      alwaysOnTop,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
@@ -250,6 +254,12 @@ func main() {
 			} else {
 				SetMainWindowIcon()
 			}
+		},
+		OnBeforeClose: func(ctx context.Context) bool {
+			if !isPetMode && startupTool == "" && app != nil {
+				_ = app.SaveMainWindowBounds()
+			}
+			return false
 		},
 		OnShutdown: app.shutdown,
 		Bind: []interface{}{

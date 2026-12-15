@@ -6,6 +6,7 @@ import TabBar from '@/components/TabBar.vue'
 import ExitConfirmModal from '@/components/ExitConfirmModal.vue'
 import { usePreferences } from '@/composables/usePreferences.js'
 import { useLicense } from '@/composables/useLicense.js'
+import { flushSQLiteWrites } from '@/utils/sqliteStore.js'
 import {
   Quit,
   WindowIsMaximised,
@@ -104,6 +105,13 @@ async function handleLaunchPet() {
 
 async function confirmQuit() {
   showExitModal.value = false
+  try {
+    if (!isStandalone.value) {
+      window.dispatchEvent(new CustomEvent('toolbox:before-quit'))
+      await window?.go?.main?.App?.SaveMainWindowBounds?.()
+      await flushSQLiteWrites(500)
+    }
+  } catch (e) {}
   try {
     await Quit()
   } catch (e) {}

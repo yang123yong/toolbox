@@ -16,13 +16,14 @@ import {useCatalog} from '@/composables/useCatalog.js'
 import {reloadPreferences, usePreferences} from '@/composables/usePreferences.js'
 import {useToast} from '@/composables/useToast.js'
 import {useLicense} from '@/composables/useLicense.js'
-import {bootstrapSQLiteStore, refreshSQLiteSnapshot, syncKVToSQLite} from '@/utils/sqliteStore.js'
+import {bootstrapSQLiteStore, flushSQLiteWrites, refreshSQLiteSnapshot, syncKVToSQLite} from '@/utils/sqliteStore.js'
+import {loadWorkspaceSession, persistWorkspaceSession} from '@/utils/sessionState.js'
 import {CreateDesktopShortcut, GetStartupTool, HasDesktopShortcut} from '@wailsjs/go/main/App'
 import {EventsOff, EventsOn, WindowSetTitle} from '@wailsjs/runtime/runtime'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
 const {allCatalog, catalog, navGroups, byId, error, load, search} = useCatalog()
-const {favorites, recent, collapsed, isToolVisible, toggleFavorite, pushRecent, prune, toggleCollapsed, compactHeader} = usePreferences()
+const {favorites, recent, collapsed, isToolVisible, toggleFavorite, pushRecent, prune, toggleCollapsed, compactHeader, restoreSession} = usePreferences()
 const {toastMessage, toastType, toastVisible, showToast} = useToast()
 const {licenseStatus, loadLicenseStatus} = useLicense()
 
@@ -51,6 +52,8 @@ provide('subMode', subMode)
 
 // 启动就绪状态：在确定为主窗口或独立窗口前不提前渲染主界面骨架，彻底杜绝闪现
 const startupChecked = ref(false)
+// 会话恢复栅栏：在启动恢复完成前阻止 watcher 覆盖上次退出前保留的工具窗口状态
+const sessionRestored = ref(false)
 
 // 视图状态机：activeId 非空 -> 工具页；否则 home（欢迎页）| list（工具列表）
 const activeId = ref(parsedInitial.toolId)
@@ -203,13 +206,50 @@ onMounted(async () => {
         // 2. 主窗口正常启动加载流程
         await Promise.all([load(), loadLicenseStatus()])
         prune(allCatalog.value.map((item) => item.id))
+        restoreWorkspaceSessionIfNeeded()
+        sessionRestored.value = true
         startupChecked.value = true
         checkDesktopShortcutOnStartup()
     } catch (e) {
         console.error('初始化失败:', e)
+        sessionRestored.value = true
         startupChecked.value = true
     }
 })
+
+/**
+ * 在主窗口启动阶段，按上次退出前保留的会话状态恢复已打开的工具标签与当前窗口视图。
+ */
+function restoreWorkspaceSessionIfNeeded() {
+    if (isStandalone.value || isPetMode.value || !restoreSession.value) {
+        return
+    }
+    const saved = loadWorkspaceSession(byId.value)
+    if (!saved) {
+        return
+    }
+    const validIds = saved.openTabIds.filter((id) => Boolean(byId.value[id] && resolveToolComponent(id)))
+    if (validIds.length > 0) {
+        openTabs.value = validIds.map((id) => {
+            const tool = byId.value[id]
+            return {
+                id: tool.id,
+                name: tool.name,
+                icon: tool.icon || 'box',
+            }
+        })
+    }
+    view.value = saved.view
+    listMode.value = saved.listMode
+    activeCategory.value = saved.activeCategory
+    if (saved.activeTabId !== 'home' && validIds.includes(saved.activeTabId)) {
+        activeTabId.value = saved.activeTabId
+        activeId.value = saved.activeTabId
+    } else {
+        activeTabId.value = 'home'
+        activeId.value = ''
+    }
+}
 
 const activeTool = computed(() => (activeId.value ? byId.value[activeId.value] || null : null))
 const activeComponent = computed(() => resolveToolComponent(activeId.value))
@@ -543,17 +583,62 @@ function triggerScreenshotHotkeyCapture() {
     window.dispatchEvent(new CustomEvent('toolbox:screenshot-hotkey', { detail: { mode: 'region' } }))
 }
 
+function saveCurrentWorkspaceSession() {
+    if (!sessionRestored.value || isStandalone.value || isPetMode.value) return
+    persistWorkspaceSession({
+        openTabs: openTabs.value,
+        activeTabId: activeTabId.value,
+        view: view.value,
+        listMode: listMode.value,
+        activeCategory: activeCategory.value,
+    })
+}
+
+watch(
+    [openTabs, activeTabId, view, listMode, activeCategory],
+    () => {
+        saveCurrentWorkspaceSession()
+    },
+    { deep: true }
+)
+
+let resizeBoundsTimer = null
+function handleWindowResizeSave() {
+    if (!sessionRestored.value || isStandalone.value || isPetMode.value) return
+    if (resizeBoundsTimer) clearTimeout(resizeBoundsTimer)
+    resizeBoundsTimer = setTimeout(() => {
+        try {
+            window?.go?.main?.App?.SaveMainWindowBounds?.()
+        } catch {}
+    }, 450)
+}
+
+function handleBeforeUnload() {
+    saveCurrentWorkspaceSession()
+    try {
+        window?.go?.main?.App?.SaveMainWindowBounds?.()
+    } catch {}
+    flushSQLiteWrites(200)
+}
+
 onMounted(() => {
     window.addEventListener('keydown', onKeydown)
     window.addEventListener('toolbox:data-restored', handleDataRestored)
     window.addEventListener('focus', handleWindowFocus)
+    window.addEventListener('resize', handleWindowResizeSave)
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    window.addEventListener('toolbox:before-quit', saveCurrentWorkspaceSession)
     window.addEventListener('toolbox:open-tool', (e) => { if (e.detail?.id) openTool(e.detail.id) })
     EventsOn?.('toolbox:hotkey-screenshot', triggerScreenshotHotkeyCapture)
 })
 onUnmounted(() => {
+    if (resizeBoundsTimer) clearTimeout(resizeBoundsTimer)
     window.removeEventListener('keydown', onKeydown)
     window.removeEventListener('toolbox:data-restored', handleDataRestored)
     window.removeEventListener('focus', handleWindowFocus)
+    window.removeEventListener('resize', handleWindowResizeSave)
+    window.removeEventListener('beforeunload', handleBeforeUnload)
+    window.removeEventListener('toolbox:before-quit', saveCurrentWorkspaceSession)
     EventsOff?.('toolbox:hotkey-screenshot')
 })
 </script>

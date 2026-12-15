@@ -163,6 +163,29 @@ export function syncKVToSQLite(key, value) {
   return task
 }
 
+/**
+ * 等待所有待落盘的 SQLite 配置写入完成（带超时保护，用于退出主窗口前防止最后一次状态切换丢失）。
+ */
+export async function flushSQLiteWrites(timeoutMs = 500) {
+  const active = Array.from(pendingWrites.values())
+  if (active.length === 0) return true
+  let timer = null
+  try {
+    await Promise.race([
+      Promise.allSettled(active),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, timeoutMs)
+        if (timer && typeof timer.unref === 'function') {
+          timer.unref()
+        }
+      }),
+    ])
+    return true
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 export function deleteKVFromSQLite(key) {
   if (!key || SQLITE_SKIP_KEYS.has(key)) {
     return Promise.resolve(false)

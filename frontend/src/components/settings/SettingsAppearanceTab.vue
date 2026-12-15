@@ -20,7 +20,7 @@ defineProps({
 defineEmits(['set-theme', 'toggle-compact-header'])
 
 const { showToast } = useToast()
-const { closeAction, setCloseAction } = usePreferences()
+const { closeAction, setCloseAction, restoreSession, toggleRestoreSession } = usePreferences()
 const isCreating = ref(false)
 
 async function handleManualCreateShortcut() {
@@ -125,6 +125,21 @@ async function handleManualCreateShortcut() {
             type="checkbox"
             :checked="compactHeader"
             @change="$emit('toggle-compact-header')"
+          />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row-item">
+        <div class="setting-row-info">
+          <span class="setting-row-title">启动时恢复上次打开的工具窗口</span>
+          <span class="setting-row-desc">重新打开工具箱时，自动还原退出前已打开的工具标签页、当前激活工具及主窗口尺寸状态</span>
+        </div>
+        <label class="switch-control" :title="restoreSession ? '点击关闭启动会话恢复' : '点击开启启动会话恢复'">
+          <input
+            type="checkbox"
+            :checked="restoreSession"
+            @change="toggleRestoreSession()"
           />
           <span class="slider"></span>
         </label>

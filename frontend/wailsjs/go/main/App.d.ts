@@ -118,6 +118,8 @@ export function RunTool(arg1:string,arg2:string):Promise<any>;
 
 export function SaveAIConfig(arg1:ai.Config):Promise<void>;
 
+export function SaveMainWindowBounds():Promise<void>;
+
 export function SavePetProfile(arg1:ai.PetProfile):Promise<void>;
 
 export function SaveRestorePoint(arg1:string):Promise<void>;

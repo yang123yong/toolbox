@@ -222,6 +222,10 @@ export function SaveAIConfig(arg1) {
   return window['go']['main']['App']['SaveAIConfig'](arg1);
 }
 
+export function SaveMainWindowBounds() {
+  return window['go']['main']['App']['SaveMainWindowBounds']();
+}
+
 export function SavePetProfile(arg1) {
   return window['go']['main']['App']['SavePetProfile'](arg1);
 }
