@@ -13,6 +13,7 @@ defineProps({
   hasSelection: { type: Boolean, default: false },
   hasAnnotations: { type: Boolean, default: false },
   hasCapture: { type: Boolean, default: false },
+  ocrLoading: { type: Boolean, default: false },
 })
 
 defineEmits([
@@ -28,6 +29,7 @@ defineEmits([
   'save-image',
   'pin-image',
   'send-base64',
+  'recognize-ocr',
 ])
 
 const TOOLS = [
@@ -144,6 +146,17 @@ const WIDTHS = [2, 4, 6]
       <button type="button" class="shot-btn" title="将当前标注图独立置顶贴在桌面上（支持滚轮缩放/拖拽/右键调节）" @click="$emit('pin-image')">
         <IconBase name="pin" :size="13" />
         <span>贴图</span>
+      </button>
+
+      <button
+        type="button"
+        class="shot-btn"
+        :disabled="ocrLoading"
+        title="离线识别当前截图中的中英文文字 (Windows 原生 OCR)"
+        @click="$emit('recognize-ocr')"
+      >
+        <IconBase name="type" :size="13" />
+        <span>{{ ocrLoading ? '识别中...' : 'OCR识字' }}</span>
       </button>
 
       <button type="button" class="shot-btn subtle" title="发送到「图片 Base64 编码」工具" @click="$emit('send-base64')">

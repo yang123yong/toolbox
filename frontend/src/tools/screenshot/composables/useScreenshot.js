@@ -24,6 +24,11 @@ export function useScreenshot() {
   const countdown = ref(0)
   const history = ref([])
   const activeCaptureId = ref('')
+  const ocrLoading = ref(false)
+  const ocrOpen = ref(false)
+  const ocrText = ref('')
+  const ocrError = ref('')
+  const ocrMeta = ref({ engine: '', durationMs: 0, lineCount: 0 })
 
   let countdownTimer = null
   let isMounted = true
@@ -247,6 +252,70 @@ export function useScreenshot() {
     window.dispatchEvent(new CustomEvent('toolbox:image-base64-load', { detail: { dataUrl } }))
   }
 
+  // 调用后端原生离线 OCR（Windows.Media.Ocr）识别当前截图文字
+  async function recognizeOCR(dataUrl) {
+    if (!dataUrl || ocrLoading.value) return
+    ocrLoading.value = true
+    ocrOpen.value = true
+    ocrError.value = ''
+    runner.status = 'running'
+    runner.statusText = '正在离线识别截图文字...'
+    try {
+      const res = await silentRun({ action: 'ocr-image', dataUrl }, { throwOnError: true })
+      if (!isMounted) return
+      const text = String(res?.text || '')
+      const lines = Array.isArray(res?.lines) ? res.lines : []
+      ocrText.value = text
+      ocrMeta.value = {
+        engine: String(res?.engine || '本地离线 OCR'),
+        durationMs: Number(res?.durationMs || 0),
+        lineCount: lines.length,
+      }
+      if (lines.length === 0 || !text.trim()) {
+        runner.status = 'ok'
+        runner.statusText = '离线识别完成：未在截图中检测到文字'
+        showToast('未在当前截图中检测到可识别文字', 'info')
+      } else {
+        runner.status = 'ok'
+        runner.statusText = `离线识别完成：共 ${lines.length} 行 (${ocrMeta.value.durationMs}ms)`
+        showToast(`已识别 ${lines.length} 行文字 (${ocrMeta.value.durationMs}ms)`, 'success')
+      }
+    } catch (err) {
+      if (!isMounted) return
+      const msg = err?.message || String(err)
+      ocrError.value = msg
+      runner.status = 'error'
+      runner.statusText = msg
+      showToast(`文字识别失败: ${msg}`, 'error')
+    } finally {
+      if (isMounted) {
+        ocrLoading.value = false
+      }
+    }
+  }
+
+  async function copyOCRText(text = ocrText.value) {
+    const content = String(text || '')
+    if (!content) return
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(content)
+      } else {
+        const ta = document.createElement('textarea')
+        ta.value = content
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        document.body.removeChild(ta)
+      }
+      showToast('已复制识别文本到剪贴板', 'success')
+    } catch (err) {
+      showToast(`复制失败: ${err?.message || err}`, 'error')
+    }
+  }
+
   function removeHistoryItem(id) {
     const idx = history.value.findIndex((item) => item.id === id)
     if (idx === -1) return
@@ -294,6 +363,13 @@ export function useScreenshot() {
     saveImage,
     pinImage,
     sendToImageBase64,
+    ocrLoading,
+    ocrOpen,
+    ocrText,
+    ocrError,
+    ocrMeta,
+    recognizeOCR,
+    copyOCRText,
     removeHistoryItem,
     clearHistory,
   }

@@ -35,10 +35,10 @@ func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          ToolID,
 		Name:        "屏幕截图",
-		Description: "原生框选/长截屏与图像标注工具：支持桌面冻结框选、滚动长截屏拼接、局部放大镜、多显示器、箭头/马赛克/文字标注及一键复制剪贴板",
+		Description: "原生框选/长截屏、离线 OCR 文字识别与图像标注工具：支持桌面冻结框选、滚动长截屏拼接、局部放大镜、离线取词、贴图及一键复制剪贴板",
 		Category:    tools.CatSystem,
-		Tags:        []string{"截图", "截屏", "长截图", "滚动截屏", "框选", "标注", "马赛克", "剪贴板", "screenshot", "capture"},
-		Keywords:    []string{"截图", "截屏", "长图", "长截屏", "滚动", "框选", "屏幕", "取色", "标注", "打码", "马赛克", "screenshot", "capture", "snip"},
+		Tags:        []string{"截图", "截屏", "长截图", "滚动截屏", "框选", "标注", "马赛克", "OCR", "文字识别", "剪贴板", "screenshot", "capture"},
+		Keywords:    []string{"截图", "截屏", "长图", "长截屏", "滚动", "框选", "屏幕", "取色", "标注", "打码", "马赛克", "OCR", "识别", "提取文字", "screenshot", "capture", "snip"},
 		Icon:        "crop",
 		Order:       30,
 		Runtime:     tools.RuntimeBackend,
@@ -108,6 +108,9 @@ func (t *Tool) Run(ctx context.Context, payloadStr string) (any, error) {
 
 	case ActionPinImage:
 		return handlePinImage(p.DataURL)
+
+	case ActionRecognizeOCR:
+		return RecognizeImageOCR(p.DataURL)
 
 	default:
 		return nil, fmt.Errorf("不支持的操作: %q", p.Action)

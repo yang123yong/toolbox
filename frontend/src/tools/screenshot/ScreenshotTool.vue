@@ -2,6 +2,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
+import IconBase from '@/components/IconBase.vue'
 import ScreenshotToolbar from './components/ScreenshotToolbar.vue'
 import AnnotationBar from './components/AnnotationBar.vue'
 import ScreenshotCanvas from './components/ScreenshotCanvas.vue'
@@ -37,6 +38,13 @@ const {
   saveImage,
   pinImage,
   sendToImageBase64,
+  ocrLoading,
+  ocrOpen,
+  ocrText,
+  ocrError,
+  ocrMeta,
+  recognizeOCR,
+  copyOCRText,
   removeHistoryItem,
   clearHistory,
 } = useScreenshot()
@@ -74,6 +82,11 @@ function handlePinAnnotated() {
 function handleSendToBase64() {
   const dataUrl = getAnnotatedOutput('png')
   if (dataUrl) sendToImageBase64(dataUrl)
+}
+
+function handleRecognizeOCR() {
+  const dataUrl = currentCapture.value?.dataUrl || getAnnotatedOutput('png')
+  if (dataUrl) recognizeOCR(dataUrl)
 }
 
 function startRegionCapture(skipDelay = false) {
@@ -161,6 +174,7 @@ function handleWidthChange(width) {
         :has-selection="annotation.hasSelection.value"
         :has-annotations="annotation.shapes.value.length > 0"
         :has-capture="Boolean(currentCapture)"
+        :ocr-loading="ocrLoading"
         @update:strokeColor="handleColorChange"
         @update:strokeWidth="handleWidthChange"
         @undo="annotation.undo(getCanvasEl())"
@@ -171,18 +185,71 @@ function handleWidthChange(width) {
         @save-image="handleSaveAnnotated"
         @pin-image="handlePinAnnotated"
         @send-base64="handleSendToBase64"
+        @recognize-ocr="handleRecognizeOCR"
       />
 
-      <ScreenshotCanvas
-        ref="canvasCompRef"
-        :capture="currentCapture"
-        :capturing="capturing"
-        :countdown="countdown"
-        :annotation="annotation"
-        @capture-region="startRegionCapture"
-        @capture-scroll="runCapture('scroll', -1)"
-        @capture-fullscreen="runCapture('fullscreen', $event)"
-      />
+      <div class="shot-workspace-body">
+        <ScreenshotCanvas
+          ref="canvasCompRef"
+          :capture="currentCapture"
+          :capturing="capturing"
+          :countdown="countdown"
+          :annotation="annotation"
+          @capture-region="startRegionCapture"
+          @capture-scroll="runCapture('scroll', -1)"
+          @capture-fullscreen="runCapture('fullscreen', $event)"
+        />
+
+        <!-- 本地离线 OCR 识别结果侧边面板 -->
+        <aside v-if="ocrOpen" class="shot-ocr-panel">
+          <div class="shot-ocr-header">
+            <div class="shot-ocr-title-wrap">
+              <span class="shot-ocr-title">文字识别结果 (OCR)</span>
+              <span v-if="ocrMeta.engine" class="shot-ocr-badge">
+                {{ ocrMeta.engine }}<template v-if="ocrMeta.durationMs"> · {{ ocrMeta.durationMs }}ms</template>
+              </span>
+            </div>
+            <button
+              type="button"
+              class="shot-ocr-close"
+              title="关闭识别面板"
+              @click="ocrOpen = false"
+            >
+              <IconBase name="close" :size="13" />
+            </button>
+          </div>
+
+          <div v-if="ocrLoading" class="shot-ocr-loading">正在调用系统离线引擎识别中...</div>
+          <div v-else-if="ocrError" class="shot-ocr-error">{{ ocrError }}</div>
+          <textarea
+            v-else
+            v-model="ocrText"
+            class="shot-ocr-textarea custom-scroll"
+            placeholder="未识别到文字或可在此手动编辑识别内容..."
+            spellcheck="false"
+          />
+
+          <div class="shot-ocr-footer">
+            <button
+              type="button"
+              class="shot-btn primary"
+              :disabled="ocrLoading || !ocrText.trim()"
+              @click="copyOCRText()"
+            >
+              <IconBase name="copy" :size="13" />
+              <span>复制文本</span>
+            </button>
+            <button
+              type="button"
+              class="shot-btn"
+              :disabled="ocrLoading || !currentCapture"
+              @click="handleRecognizeOCR"
+            >
+              <span>重新识别</span>
+            </button>
+          </div>
+        </aside>
+      </div>
 
       <CaptureHistoryStrip
         :history="history"
