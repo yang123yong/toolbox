@@ -62,3 +62,54 @@ func TestRecognizeImageOCREndToEndWindows(t *testing.T) {
 	}
 	t.Logf("Recognized %q in %dms via %s", res.Text, res.DurationMs, res.Engine)
 }
+
+func TestRecognizeSmallUITableWindows(t *testing.T) {
+	// 模拟 892x486 资源管理器白底 13px 小字多列表格，验证 2x 灰度放大与同行表格合并效果
+	w, h := 892, 486
+	bg := make([]byte, w*h*4)
+	for i := 0; i < len(bg); i += 4 {
+		bg[i+0] = 255
+		bg[i+1] = 255
+		bg[i+2] = 255
+		bg[i+3] = 255
+	}
+	dc, bmp, bits, err := createDIBWithBits(0, w, h, bg)
+	if err != nil {
+		t.Fatalf("createDIBWithBits failed: %v", err)
+	}
+	defer func() {
+		procDeleteObject.Call(bmp)
+		procDeleteDC.Call(dc)
+	}()
+
+	black := overlayColor{R: 32, G: 32, B: 32, A: 255}
+	drawTextGdip(dc, "名称", "Microsoft YaHei", 13, false, black, 140, 24, nil)
+	drawTextGdip(dc, "修改日期", "Microsoft YaHei", 13, false, black, 360, 24, nil)
+	drawTextGdip(dc, "类型", "Microsoft YaHei", 13, false, black, 540, 24, nil)
+	drawTextGdip(dc, "大小", "Microsoft YaHei", 13, false, black, 690, 24, nil)
+
+	drawTextGdip(dc, "toolbox.exe", "Microsoft YaHei", 13, false, black, 140, 118, nil)
+	drawTextGdip(dc, "2026/12/16 9:43", "Microsoft YaHei", 13, false, black, 360, 118, nil)
+	drawTextGdip(dc, "应用程序", "Microsoft YaHei", 13, false, black, 540, 118, nil)
+	drawTextGdip(dc, "11,150 KB", "Microsoft YaHei", 13, false, black, 690, 118, nil)
+
+	rawBGRA := unsafe.Slice((*byte)(bits), w*h*4)
+	nrgba := bgraToNRGBA(rawBGRA, w, h)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, nrgba); err != nil {
+		t.Fatalf("png encode failed: %v", err)
+	}
+	dataURL := "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
+
+	res, err := RecognizeImageOCR(dataURL)
+	if err != nil {
+		if strings.Contains(err.Error(), "未安装可用的 Windows OCR 语言包") {
+			t.Skipf("no OCR language pack installed: %v", err)
+		}
+		t.Fatalf("RecognizeImageOCR failed: %v", err)
+	}
+	t.Logf("Small table OCR (%dms):\n%s", res.DurationMs, res.Text)
+	if !strings.Contains(res.Text, "box.exe") || !strings.Contains(res.Text, "2026/12/16") || !strings.Contains(res.Text, "应用程序") || !strings.Contains(res.Text, "150 KB") {
+		t.Fatalf("expected small table text 'box.exe', '2026/12/16', '应用程序' and '150 KB', got:\n%s", res.Text)
+	}
+}

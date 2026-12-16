@@ -156,7 +156,7 @@ const WIDTHS = [2, 4, 6]
         @click="$emit('recognize-ocr')"
       >
         <IconBase name="type" :size="13" />
-        <span>{{ ocrLoading ? '识别中...' : 'OCR识字' }}</span>
+        <span>{{ ocrLoading ? '识别中' : 'OCR' }}</span>
       </button>
 
       <button type="button" class="shot-btn subtle" title="发送到「图片 Base64 编码」工具" @click="$emit('send-base64')">

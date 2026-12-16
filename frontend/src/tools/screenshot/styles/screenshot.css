@@ -22,18 +22,42 @@
   flex-shrink: 0;
 }
 
+.shot-annotation-bar {
+  flex-wrap: nowrap;
+  gap: 5px;
+  padding: 5px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.shot-annotation-bar::-webkit-scrollbar {
+  display: none;
+}
+
 .shot-toolbar-left,
 .shot-toolbar-right,
 .anno-group,
 .anno-export-group {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.shot-toolbar-left,
+.shot-toolbar-right {
   flex-wrap: wrap;
   gap: 5px;
 }
 
 .anno-export-group {
   margin-left: auto;
+  flex-shrink: 0;
+}
+
+.shot-annotation-bar .shot-btn {
+  padding: 0 7px;
+  font-size: 11.5px;
 }
 
 .shot-btn {
@@ -171,15 +195,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   height: 26px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: 5px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 

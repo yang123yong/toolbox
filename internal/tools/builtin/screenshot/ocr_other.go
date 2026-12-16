@@ -17,7 +17,7 @@ import (
 // recognizeNativeOCR 在非 Windows 平台尝试调用系统原生离线 OCR：
 // - macOS: 通过 /usr/bin/swift 调用系统内置 Vision (VNRecognizeTextRequest)
 // - Linux: 若本机安装 tesseract 则自动调用 tesseract 离线识别
-func recognizeNativeOCR(img *image.NRGBA) ([]string, string, error) {
+func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 	if img == nil {
 		return nil, "", errors.New("OCR 输入图像不能为空")
 	}
@@ -60,7 +60,12 @@ print(lines.joined(separator: "\n"))`
 				if raw == "" {
 					return nil, "Apple Vision (离线)", nil
 				}
-				return strings.Split(raw, "\n"), "Apple Vision (离线)", nil
+				lines := strings.Split(raw, "\n")
+				outLines := make([]ocrTextLine, 0, len(lines))
+				for _, l := range lines {
+					outLines = append(outLines, ocrTextLine{text: l})
+				}
+				return outLines, "Apple Vision (离线)", nil
 			}
 		}
 		return nil, "", errors.New("当前 macOS 环境缺少 swift/Vision 命令行支持，暂无法执行本地离线 OCR")
@@ -83,7 +88,12 @@ print(lines.joined(separator: "\n"))`
 		if raw == "" {
 			return nil, "Tesseract OCR (离线)", nil
 		}
-		return strings.Split(raw, "\n"), "Tesseract OCR (离线)", nil
+		lines := strings.Split(raw, "\n")
+		outLines := make([]ocrTextLine, 0, len(lines))
+		for _, l := range lines {
+			outLines = append(outLines, ocrTextLine{text: l})
+		}
+		return outLines, "Tesseract OCR (离线)", nil
 	}
 
 	return nil, "", errors.New("当前系统未检测到本地 OCR 引擎（Linux 请安装 tesseract-ocr）")

@@ -161,8 +161,9 @@ func waitWinRTAsyncOp(asyncOp uintptr, outResult *uintptr) error {
 	return nil
 }
 
-// recognizeNativeOCR 在独立 MTA 线程上直调 Windows.Media.Ocr.OcrEngine 执行纯离线文字识别。
-func recognizeNativeOCR(img *image.NRGBA) ([]string, string, error) {
+// recognizeNativeOCR 在独立 MTA 线程上直调 Windows.Media.Ocr.OcrEngine 执行纯离线文字识别，
+// 并提取每行的包围盒坐标以支持多列表格按行还原。
+func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 	if img == nil {
 		return nil, "", errors.New("OCR 输入图像不能为空")
 	}
@@ -172,10 +173,14 @@ func recognizeNativeOCR(img *image.NRGBA) ([]string, string, error) {
 	}
 
 	type ocrWorkerRes struct {
-		lines []string
+		lines []ocrTextLine
 		err   error
 	}
 	ch := make(chan ocrWorkerRes, 1)
+
+	type winRect struct {
+		X, Y, Width, Height float32
+	}
 
 	// 使用独立锁线程的 MTA 协程初始化 WinRT，避免干扰 Wails 主窗口 STA 线程模型
 	go func() {
@@ -327,7 +332,7 @@ func recognizeNativeOCR(img *image.NRGBA) ([]string, string, error) {
 				txt := readHString(hsText)
 				freeHString(hsText)
 				if txt != "" {
-					ch <- ocrWorkerRes{lines: []string{txt}}
+					ch <- ocrWorkerRes{lines: []ocrTextLine{{text: txt}}}
 					return
 				}
 			}
@@ -345,7 +350,7 @@ func recognizeNativeOCR(img *image.NRGBA) ([]string, string, error) {
 			return
 		}
 
-		lines := make([]string, 0, lineCount)
+		lines := make([]ocrTextLine, 0, lineCount)
 		for i := uint32(0); i < lineCount; i++ {
 			var linePtr uintptr
 			// IVectorView<T>::GetAt(index, out item) 位于槽位 6
@@ -354,14 +359,71 @@ func recognizeNativeOCR(img *image.NRGBA) ([]string, string, error) {
 				continue
 			}
 			lineObj := (*comObj)(unsafe.Pointer(linePtr))
+			var lineText string
 			var hsLine uintptr
 			// IOcrLine::get_Text 位于槽位 7
 			hrLine, _, _ := syscall.SyscallN(lineObj.vtbl[7], linePtr, uintptr(unsafe.Pointer(&hsLine)))
 			if int32(hrLine) >= 0 && hsLine != 0 {
-				lines = append(lines, readHString(hsLine))
+				lineText = readHString(hsLine)
 				freeHString(hsLine)
 			}
+
+			// 从 IOcrLine::get_Words (槽位 6) 计算整行外接矩形，用于多列表格同行合并
+			var minX, minY, maxX, maxY float32
+			hasRect := false
+			var wordsView uintptr
+			hrWords, _, _ := syscall.SyscallN(lineObj.vtbl[6], linePtr, uintptr(unsafe.Pointer(&wordsView)))
+			if int32(hrWords) >= 0 && wordsView != 0 {
+				wVecObj := (*comObj)(unsafe.Pointer(wordsView))
+				var wordCount uint32
+				hrWC, _, _ := syscall.SyscallN(wVecObj.vtbl[7], wordsView, uintptr(unsafe.Pointer(&wordCount)))
+				if int32(hrWC) >= 0 {
+					for wi := uint32(0); wi < wordCount; wi++ {
+						var wordPtr uintptr
+						hrW, _, _ := syscall.SyscallN(wVecObj.vtbl[6], wordsView, uintptr(wi), uintptr(unsafe.Pointer(&wordPtr)))
+						if int32(hrW) >= 0 && wordPtr != 0 {
+							wordObj := (*comObj)(unsafe.Pointer(wordPtr))
+							var rc winRect
+							// IOcrWord::get_BoundingRect 位于槽位 6 (Win64 ABI 16 字节结构体通过隐藏指针返回)
+							hrRc, _, _ := syscall.SyscallN(wordObj.vtbl[6], wordPtr, uintptr(unsafe.Pointer(&rc)))
+							if int32(hrRc) >= 0 && rc.Width > 0 && rc.Height > 0 {
+								if !hasRect {
+									minX, minY = rc.X, rc.Y
+									maxX, maxY = rc.X+rc.Width, rc.Y+rc.Height
+									hasRect = true
+								} else {
+									if rc.X < minX {
+										minX = rc.X
+									}
+									if rc.Y < minY {
+										minY = rc.Y
+									}
+									if rc.X+rc.Width > maxX {
+										maxX = rc.X + rc.Width
+									}
+									if rc.Y+rc.Height > maxY {
+										maxY = rc.Y + rc.Height
+									}
+								}
+							}
+							comRelease(wordPtr)
+						}
+					}
+				}
+				comRelease(wordsView)
+			}
+
 			comRelease(linePtr)
+			if lineText != "" {
+				item := ocrTextLine{text: lineText}
+				if hasRect {
+					item.x = minX
+					item.y = minY
+					item.width = maxX - minX
+					item.height = maxY - minY
+				}
+				lines = append(lines, item)
+			}
 		}
 
 		ch <- ocrWorkerRes{lines: lines}
