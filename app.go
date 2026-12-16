@@ -384,6 +384,11 @@ func (a *App) AskPetAI(prompt, imageBase64, petContext string) (*ai.Response, er
 	return a.aiService.ChatWithContext(prompt, imageBase64, petContext)
 }
 
+// RecognizeScreenshotWithAI 调用已配置的多模态大模型对截图做高精度文字提取（不写入桌宠记忆）。
+func (a *App) RecognizeScreenshotWithAI(imageBase64 string) (string, error) {
+	return a.aiService.ExtractTextFromImage(imageBase64)
+}
+
 func (a *App) GetPetMemory() (*ai.PetMemory, error)       { return a.aiService.GetPetMemory() }
 func (a *App) SavePetProfile(profile ai.PetProfile) error { return a.aiService.SavePetProfile(profile) }
 func (a *App) ClearPetMemory(forgetProfile bool) error {

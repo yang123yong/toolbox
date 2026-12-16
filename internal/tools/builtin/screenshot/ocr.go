@@ -110,7 +110,7 @@ func preprocessOCRImage(src image.Image) *image.NRGBA {
 	}
 	invert := lumCnt > 0 && (lumSum/lumCnt) < 110
 
-	// 灰度化 + 反色 + 轻度对比度增强，消除 ClearType 彩边并加实 1px 细字体笔画
+	// 仅做纯净灰度化（消除 ClearType 彩边）与暗色反色，不对灰阶边缘做预压暗以免 12px 小字笔画粘连。
 	for y := 0; y < h; y++ {
 		row := nrgba.Pix[y*nrgba.Stride:]
 		for x := 0; x < w; x++ {
@@ -118,11 +118,6 @@ func preprocessOCRImage(src image.Image) *image.NRGBA {
 			lum := (int(row[off])*299 + int(row[off+1])*587 + int(row[off+2])*114) / 1000
 			if invert {
 				lum = 255 - lum
-			}
-			if lum >= 232 {
-				lum = 255
-			} else if lum < 165 {
-				lum = (lum * 72) / 100
 			}
 			g := uint8(clampInt(lum, 0, 255))
 			row[off] = g

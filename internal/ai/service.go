@@ -183,6 +183,26 @@ func (s *Service) Chat(prompt string, imageBase64 string) (*Response, error) {
 	return s.ChatWithContext(prompt, imageBase64, "")
 }
 
+// ExtractTextFromImage 使用用户已配置的多模态大模型精准提取截图文字，不写入桌宠聊天记忆。
+func (s *Service) ExtractTextFromImage(imageBase64 string) (string, error) {
+	if strings.TrimSpace(imageBase64) == "" {
+		return "", errors.New("截图数据不能为空")
+	}
+	cfg := s.GetConfig()
+	if strings.TrimSpace(cfg.APIKey) == "" {
+		return "", errors.New("尚未配置 AI 大模型 API Key，请先在「系统设置 → AI 大模型」中配置支持识图的模型")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+
+	prompt := "请精确提取这张截图中的所有文字，严格按原始行顺序和表格列对齐方式输出纯文本，不要添加解释、总结或 Markdown 代码块标记。"
+	res, err := s.sendChatRequest(ctx, cfg, prompt, imageBase64)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(res.Content), nil
+}
+
 func (s *Service) sendChatRequest(ctx context.Context, cfg *Config, prompt string, imageBase64 string) (*Response, error) {
 	return s.sendConversation(ctx, cfg, prompt, imageBase64, nil)
 }

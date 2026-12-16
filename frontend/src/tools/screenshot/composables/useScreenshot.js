@@ -316,6 +316,48 @@ export function useScreenshot() {
     }
   }
 
+  // 使用已配置的多模态大模型做高精度文字识别（适合 12px 极小代码/表格截图兜底）
+  async function recognizeOCRWithAI(dataUrl) {
+    if (!dataUrl || ocrLoading.value) return
+    const fn = window?.go?.main?.App?.RecognizeScreenshotWithAI
+    if (typeof fn !== 'function') {
+      showToast('当前环境不支持 AI 识图', 'warn')
+      return
+    }
+    ocrLoading.value = true
+    ocrOpen.value = true
+    ocrError.value = ''
+    runner.status = 'running'
+    runner.statusText = '正在调用 AI 大模型高精度识字...'
+    const t0 = Date.now()
+    try {
+      const text = String((await fn(dataUrl)) || '').trim()
+      if (!isMounted) return
+      const elapsed = Date.now() - t0
+      ocrText.value = text
+      const lineCount = text ? text.split(/\r?\n/).length : 0
+      ocrMeta.value = {
+        engine: 'AI 视觉高精度',
+        durationMs: elapsed,
+        lineCount,
+      }
+      runner.status = 'ok'
+      runner.statusText = `AI 识字完成：共 ${lineCount} 行 (${elapsed}ms)`
+      showToast(`AI 识字完成 (${elapsed}ms)`, 'success')
+    } catch (err) {
+      if (!isMounted) return
+      const msg = err?.message || String(err)
+      ocrError.value = msg
+      runner.status = 'error'
+      runner.statusText = msg
+      showToast(msg, 'error')
+    } finally {
+      if (isMounted) {
+        ocrLoading.value = false
+      }
+    }
+  }
+
   function removeHistoryItem(id) {
     const idx = history.value.findIndex((item) => item.id === id)
     if (idx === -1) return
@@ -369,6 +411,7 @@ export function useScreenshot() {
     ocrError,
     ocrMeta,
     recognizeOCR,
+    recognizeOCRWithAI,
     copyOCRText,
     removeHistoryItem,
     clearHistory,

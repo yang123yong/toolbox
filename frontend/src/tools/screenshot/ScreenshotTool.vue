@@ -44,6 +44,7 @@ const {
   ocrError,
   ocrMeta,
   recognizeOCR,
+  recognizeOCRWithAI,
   copyOCRText,
   removeHistoryItem,
   clearHistory,
@@ -87,6 +88,11 @@ function handleSendToBase64() {
 function handleRecognizeOCR() {
   const dataUrl = currentCapture.value?.dataUrl || getAnnotatedOutput('png')
   if (dataUrl) recognizeOCR(dataUrl)
+}
+
+function handleRecognizeOCRWithAI() {
+  const dataUrl = currentCapture.value?.dataUrl || getAnnotatedOutput('png')
+  if (dataUrl) recognizeOCRWithAI(dataUrl)
 }
 
 function startRegionCapture(skipDelay = false) {
@@ -246,6 +252,15 @@ function handleWidthChange(width) {
               @click="handleRecognizeOCR"
             >
               <span>重新识别</span>
+            </button>
+            <button
+              type="button"
+              class="shot-btn"
+              :disabled="ocrLoading || !currentCapture"
+              title="若本地离线 OCR 对极小字/复杂表格存在误差，可改用已配置的 AI 大模型高精度识字"
+              @click="handleRecognizeOCRWithAI"
+            >
+              <span>AI高精度</span>
             </button>
           </div>
         </aside>
