@@ -36,3 +36,20 @@
   height: 14px;
   flex-shrink: 0;
 }
+
+/* 允许在响应体、响应头、Cookies、耗时详情、错误详情及实际请求地址预览中自由划选复制文本 */
+.apifox-container .response-body-wrapper,
+.apifox-container .response-body-wrapper pre,
+.apifox-container .response-body-wrapper code,
+.apifox-container .response-body-wrapper td,
+.apifox-container .response-body-wrapper th,
+.apifox-container .response-error-card,
+.apifox-container .resolved-url-preview {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.apifox-container .code-pre,
+.apifox-container .code-pre code {
+  cursor: text;
+}
