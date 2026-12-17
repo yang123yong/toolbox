@@ -1,4 +1,0 @@
-$exeCandidates = @("$env:LOCALAPPDATA\Programs\Antigravity\Antigravity.exe", "$env:ProgramFiles\Antigravity\Antigravity.exe", "$env:ProgramFiles(x86)\Antigravity\Antigravity.exe")
-$exe = $exeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $exe) { Write-Host 'Antigravity executable not found'; exit 1 }
-Start-Process $exe -ArgumentList '--remote-debugging-port=51157' 
