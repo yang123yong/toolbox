@@ -70,8 +70,6 @@ export function GetStorageInfo():Promise<userstore.StorageInfo>;
 
 export function GetToolHistory(arg1:string,arg2:string,arg3:number,arg4:number):Promise<main.ToolHistoryPage>;
 
-export function Greet(arg1:string):Promise<string>;
-
 export function HasDesktopShortcut():Promise<boolean>;
 
 export function ImportLicense(arg1:string):Promise<license.LicenseStatus>;
@@ -99,6 +97,8 @@ export function OpenStorageDir():Promise<void>;
 export function OpenToolInNewWindow(arg1:string):Promise<void>;
 
 export function ReadDoc(arg1:string):Promise<string>;
+
+export function RecognizeScreenshotWithAI(arg1:string):Promise<string>;
 
 export function RelaunchAsAdmin():Promise<void>;
 

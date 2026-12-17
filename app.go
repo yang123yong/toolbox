@@ -208,11 +208,6 @@ func (a *App) OnIncomingPayload(p ipc.ForwardPayload) {
 	}
 }
 
-// Greet returns a greeting for the given name
-func (a *App) Greet(name string) string {
-	return fmt.Sprintf("Hello %s, It's show time!", name)
-}
-
 // ListTools 返回全部已注册工具模块的元信息，前端据此渲染侧边栏导航。
 func (a *App) ListTools() []tools.Info {
 	return a.registry.List()

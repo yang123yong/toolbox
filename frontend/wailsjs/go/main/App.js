@@ -126,10 +126,6 @@ export function GetToolHistory(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['GetToolHistory'](arg1, arg2, arg3, arg4);
 }
 
-export function Greet(arg1) {
-  return window['go']['main']['App']['Greet'](arg1);
-}
-
 export function HasDesktopShortcut() {
   return window['go']['main']['App']['HasDesktopShortcut']();
 }
@@ -184,6 +180,10 @@ export function OpenToolInNewWindow(arg1) {
 
 export function ReadDoc(arg1) {
   return window['go']['main']['App']['ReadDoc'](arg1);
+}
+
+export function RecognizeScreenshotWithAI(arg1) {
+  return window['go']['main']['App']['RecognizeScreenshotWithAI'](arg1);
 }
 
 export function RelaunchAsAdmin() {
