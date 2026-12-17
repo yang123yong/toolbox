@@ -3,8 +3,8 @@
 import {ai} from '../models';
 import {pet} from '../models';
 import {userstore} from '../models';
-import {license} from '../models';
 import {main} from '../models';
+import {license} from '../models';
 import {tools} from '../models';
 import {ipc} from '../models';
 
@@ -43,6 +43,8 @@ export function GetConfigSnapshot():Promise<Record<string, string>>;
 export function GetConfigValue(arg1:string):Promise<string>;
 
 export function GetDBStats():Promise<userstore.DBStats>;
+
+export function GetDiagnosticsInfo():Promise<main.DiagnosticsInfo>;
 
 export function GetLicenseStatus():Promise<license.LicenseStatus>;
 
@@ -92,11 +94,15 @@ export function OnIncomingPayload(arg1:ipc.ForwardPayload):Promise<void>;
 
 export function OpenDocFile(arg1:string):Promise<void>;
 
+export function OpenLogDir():Promise<void>;
+
 export function OpenStorageDir():Promise<void>;
 
 export function OpenToolInNewWindow(arg1:string):Promise<void>;
 
 export function ReadDoc(arg1:string):Promise<string>;
+
+export function ReadRecentLogs(arg1:number):Promise<string>;
 
 export function RecognizeScreenshotWithAI(arg1:string):Promise<string>;
 

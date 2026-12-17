@@ -6,7 +6,8 @@ import StatusBar from '@/components/StatusBar.vue'
 import {useClipboard} from '@/composables/useClipboard.js'
 import {usePreferences} from '@/composables/usePreferences.js'
 import {useStandaloneLauncher} from '@/composables/useStandaloneLauncher.js'
-import {useToolFeedback, getDiagnostics} from '@/composables/toolFeedback.js'
+import {useToolFeedback} from '@/composables/toolFeedback.js'
+import {collectDiagnosticsReport, downloadDiagnosticsReport} from '@/utils/diagnostics.js'
 
 // 工具页五段式容器：A 标题栏 / B 输入区 / C 操作栏 / D 输出区 / E 状态栏。
 //
@@ -60,14 +61,9 @@ const slots = useSlots()
 const feedback = computed(() => useToolFeedback(props.tool?.id))
 const displayStatus = computed(() => feedback.value.status === 'error' ? feedback.value.statusText : (props.status || feedback.value.statusText))
 const displayLevel = computed(() => feedback.value.status === 'error' ? 'error' : (props.statusLevel || feedback.value.status))
-function exportDiagnostics() {
-    const blob = new Blob([JSON.stringify(getDiagnostics(), null, 2)], {type: 'application/json'})
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'toolbox-diagnostics.json'
-    link.click()
-    URL.revokeObjectURL(url)
+async function exportDiagnostics() {
+    const report = await collectDiagnosticsReport()
+    downloadDiagnosticsReport(report)
 }
 const {favorites, toggleFavorite, theme, toggleTheme, compactHeader, toggleCompactHeader} = usePreferences()
 const {copied, copy} = useClipboard()

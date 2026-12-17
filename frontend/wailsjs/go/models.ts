@@ -190,6 +190,30 @@ export namespace license {
 
 export namespace main {
 	
+	export class DiagnosticsInfo {
+	    logPath: string;
+	    logDir: string;
+	    logExists: boolean;
+	    logSizeText: string;
+	    logUpdatedAt: string;
+	    rotatedCount: number;
+	    rotatedSize: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiagnosticsInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.logPath = source["logPath"];
+	        this.logDir = source["logDir"];
+	        this.logExists = source["logExists"];
+	        this.logSizeText = source["logSizeText"];
+	        this.logUpdatedAt = source["logUpdatedAt"];
+	        this.rotatedCount = source["rotatedCount"];
+	        this.rotatedSize = source["rotatedSize"];
+	    }
+	}
 	export class PetWindowRect {
 	    x: number;
 	    y: number;

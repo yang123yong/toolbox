@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:reliability": "node --test tests/reliability.test.mjs",
+    "test:diagnostics": "node --test tests/diagnostics.test.mjs",
     "test:database": "node test-db-client.mjs",
     "test:editor": "node --test tests/codeeditor.test.mjs",
     "test:archiver": "node --test tests/archiver.test.mjs",
@@ -20,7 +21,7 @@
     "test:ssh": "node --test tests/sshSnippets.test.mjs",
     "test:titlebar": "node --test tests/titleBarPetBinding.test.mjs",
     "test:session": "node --test tests/sessionState.test.mjs",
-    "test": "npm run test:pet && npm run test:reliability && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp && npm run test:fuzzy && npm run test:markdown && npm run test:ssh && npm run test:titlebar && npm run test:session",
+    "test": "npm run test:pet && npm run test:reliability && npm run test:diagnostics && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp && npm run test:fuzzy && npm run test:markdown && npm run test:ssh && npm run test:titlebar && npm run test:session",
     "check": "npm test && npm run build"
   },
   "dependencies": {

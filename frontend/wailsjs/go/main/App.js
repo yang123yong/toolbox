@@ -74,6 +74,10 @@ export function GetDBStats() {
   return window['go']['main']['App']['GetDBStats']();
 }
 
+export function GetDiagnosticsInfo() {
+  return window['go']['main']['App']['GetDiagnosticsInfo']();
+}
+
 export function GetLicenseStatus() {
   return window['go']['main']['App']['GetLicenseStatus']();
 }
@@ -170,6 +174,10 @@ export function OpenDocFile(arg1) {
   return window['go']['main']['App']['OpenDocFile'](arg1);
 }
 
+export function OpenLogDir() {
+  return window['go']['main']['App']['OpenLogDir']();
+}
+
 export function OpenStorageDir() {
   return window['go']['main']['App']['OpenStorageDir']();
 }
@@ -180,6 +188,10 @@ export function OpenToolInNewWindow(arg1) {
 
 export function ReadDoc(arg1) {
   return window['go']['main']['App']['ReadDoc'](arg1);
+}
+
+export function ReadRecentLogs(arg1) {
+  return window['go']['main']['App']['ReadRecentLogs'](arg1);
 }
 
 export function RecognizeScreenshotWithAI(arg1) {

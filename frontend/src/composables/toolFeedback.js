@@ -9,13 +9,16 @@ export function useToolFeedback(toolId = 'settings') {
   return feedback.get(toolId)
 }
 
-export function errorMessage(error) {
-  return String(error?.message || error || '操作失败，请重试')
+export function redactSensitiveText(text) {
+  return String(text ?? '')
     .replace(/((?:authorization|proxy-authorization)["'\s]*[:=]["'\s]*)(?:Bearer|Basic)\s+[^\s,"'}]+/gi, '$1[已隐藏]')
     .replace(/(["']?(?:password|passphrase|private[_-]?key|api[_-]?key|authorization|token)["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;"'}&]+)/gi, '$1[已隐藏]')
     .replace(/-----BEGIN [\s\S]*?PRIVATE KEY-----[\s\S]*?-----END [\s\S]*?PRIVATE KEY-----/g, '[私钥已隐藏]')
     .replace(/(\w+:\/\/[^\s:@/]+:)[^\s@/]+@/g, '$1[已隐藏]@')
-    .slice(0, 4000)
+}
+
+export function errorMessage(error) {
+  return redactSensitiveText(String(error?.message || error || '操作失败，请重试')).slice(0, 4000)
 }
 
 const diagnostics = []
@@ -24,6 +27,7 @@ export function recordToolError(toolId, action, error) {
   if (diagnostics.length > 100) diagnostics.shift()
 }
 export function getDiagnostics() { return diagnostics.map(entry => ({ ...entry })) }
+export function clearDiagnostics() { diagnostics.length = 0 }
 
 export function updateConnection(toolId, payload, result) {
   const state = useToolFeedback(toolId)
