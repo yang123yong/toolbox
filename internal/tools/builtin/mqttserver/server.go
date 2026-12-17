@@ -137,19 +137,68 @@ func (t *Tool) startServer(rawCfg Config) error {
 	if cfg.EnableWs {
 		wsDesc = fmt.Sprintf("，WebSocket: %d", cfg.WsPort)
 	}
-
-	t.appendLogLocked(LogMsg{
-		Type:     "connect",
-		ClientID: "server",
-		IsServer: true,
-		Detail:   fmt.Sprintf("MQTT Broker 已启动在 %s (TCP: %d%s，%s)", cfg.Host, cfg.Port, wsDesc, modeDesc),
-	})
 	t.mu.Unlock()
 
 	go func() {
 		_ = server.Serve()
 	}()
 
+	// mochi-mqtt 的监听器在 Serve 内部的 goroutine 中才真正开始监听（TCP 在 AddListener 时已绑定，
+	// WebSocket 的 http.Server 要等 ListenAndServe 才绑定）。这里等待全部监听端口可连通后再返回，
+	// 避免调用方（尤其是测试或前端启动后立即连接）遇到 connection refused。
+	addrs := []string{tcpAddr}
+	if cfg.EnableWs {
+		addrs = append(addrs, wsAddr)
+	}
+	if err := waitForListeners(addrs, listenerReadyTimeout); err != nil {
+		t.mu.Lock()
+		if t.server == server {
+			t.running = false
+			t.server = nil
+			t.clients = make(map[string]*trackedClient)
+		}
+		t.mu.Unlock()
+		_ = server.Close()
+		return fmt.Errorf("MQTT 监听端口未能就绪: %w", err)
+	}
+
+	t.appendLog(LogMsg{
+		Type:     "connect",
+		ClientID: "server",
+		IsServer: true,
+		Detail:   fmt.Sprintf("MQTT Broker 已启动在 %s (TCP: %d%s，%s)", cfg.Host, cfg.Port, wsDesc, modeDesc),
+	})
+
+	return nil
+}
+
+// listenerReadyTimeout 等待 Broker 全部监听端口进入可连接状态的最长时间。
+const listenerReadyTimeout = 2 * time.Second
+
+// waitForListeners 轮询探测给定地址，直到全部可建立 TCP 连接或超时。
+func waitForListeners(addrs []string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for _, addr := range addrs {
+		for {
+			remaining := time.Until(deadline)
+			if remaining <= 0 {
+				return fmt.Errorf("等待 %s 监听超时 (%v)", addr, timeout)
+			}
+			dialTimeout := 200 * time.Millisecond
+			if remaining < dialTimeout {
+				dialTimeout = remaining
+			}
+			conn, err := net.DialTimeout("tcp", addr, dialTimeout)
+			if err == nil {
+				_ = conn.Close()
+				break
+			}
+			if time.Until(deadline) <= 0 {
+				return fmt.Errorf("等待 %s 监听超时 (%v): %w", addr, timeout, err)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
 	return nil
 }
 

@@ -303,3 +303,77 @@ func TestMQTTServer_StopWhileConnectedAndRestart(t *testing.T) {
 		}
 	}
 }
+
+// TestMQTTServer_StartWaitsForWebsocketReady 验证 Start 返回后 TCP 与 WebSocket 端口已立即可连接（无需调用方额外等待）。
+func TestMQTTServer_StartWaitsForWebsocketReady(t *testing.T) {
+	tool := New()
+	defer tool.Close()
+
+	ln1, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc tcp port failed: %v", err)
+	}
+	tcpPort := ln1.Addr().(*net.TCPAddr).Port
+	_ = ln1.Close()
+
+	ln2, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc ws port failed: %v", err)
+	}
+	wsPort := ln2.Addr().(*net.TCPAddr).Port
+	_ = ln2.Close()
+
+	ctx := context.Background()
+	startReq, _ := json.Marshal(RequestPayload{
+		Action: ActionStart,
+		Config: Config{
+			Host:           "127.0.0.1",
+			Port:           tcpPort,
+			WsPort:         wsPort,
+			EnableWs:       true,
+			AllowAnonymous: true,
+		},
+	})
+
+	for round := 1; round <= 5; round++ {
+		if _, err := tool.Run(ctx, string(startReq)); err != nil {
+			t.Fatalf("round %d start failed: %v", round, err)
+		}
+
+		wsOpts := paho.NewClientOptions().
+			AddBroker(fmt.Sprintf("ws://127.0.0.1:%d/mqtt", wsPort)).
+			SetClientID(fmt.Sprintf("ready-ws-%d", round)).
+			SetConnectTimeout(2 * time.Second)
+		wsClient := paho.NewClient(wsOpts)
+		if tok := wsClient.Connect(); !tok.WaitTimeout(2*time.Second) || tok.Error() != nil {
+			t.Fatalf("round %d immediate ws connect after start failed: %v", round, tok.Error())
+		}
+		wsClient.Disconnect(50)
+
+		if _, err := tool.Run(ctx, `{"action":"stop"}`); err != nil {
+			t.Fatalf("round %d stop failed: %v", round, err)
+		}
+	}
+}
+
+func TestWaitForListeners(t *testing.T) {
+	closedLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc port failed: %v", err)
+	}
+	closedAddr := closedLn.Addr().String()
+	_ = closedLn.Close()
+
+	if err := waitForListeners([]string{closedAddr}, 100*time.Millisecond); err == nil {
+		t.Fatalf("expected timeout error for closed port %s", closedAddr)
+	}
+
+	readyLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("alloc ready port failed: %v", err)
+	}
+	defer readyLn.Close()
+	if err := waitForListeners([]string{readyLn.Addr().String()}, 500*time.Millisecond); err != nil {
+		t.Fatalf("expected ready listener %s, got %v", readyLn.Addr(), err)
+	}
+}
