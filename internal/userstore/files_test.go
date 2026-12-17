@@ -3,7 +3,9 @@ package userstore
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestResolveRejectsUnsafePaths(t *testing.T) {
@@ -20,8 +22,13 @@ func TestResolveRejectsUnsafePaths(t *testing.T) {
 
 func TestResolveRejectsLinkTraversal(t *testing.T) {
 	root, outside := t.TempDir(), t.TempDir()
-	if err := os.Symlink(outside, filepath.Join(root, "linked")); err != nil {
+	link := filepath.Join(root, "linked")
+	if err := os.Symlink(outside, link); err != nil {
 		t.Skipf("symlink permission unavailable: %v", err)
+	}
+	// 某些受限文件系统会静默忽略符号链接创建，此时测试前提不成立，跳过而非误报。
+	if _, err := os.Lstat(link); err != nil {
+		t.Skipf("symlink was not created: %v", err)
 	}
 	if _, err := Resolve(root, "linked/note.txt", false); err == nil {
 		t.Fatal("accepted symlink traversal")
@@ -54,6 +61,39 @@ func TestAtomicWritePreservesOriginalWhenReplacementFails(t *testing.T) {
 	}
 	if data, err := os.ReadFile(child); err != nil || string(data) != "keep" {
 		t.Fatalf("failed write damaged existing files: %v", err)
+	}
+}
+
+func TestLockSerializesConcurrentCreation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared.lock")
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	active, maxActive := 0, 0
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			unlock, err := Lock(path)
+			if err != nil {
+				t.Errorf("Lock failed: %v", err)
+				return
+			}
+			mu.Lock()
+			active++
+			if active > maxActive {
+				maxActive = active
+			}
+			mu.Unlock()
+			time.Sleep(5 * time.Millisecond)
+			mu.Lock()
+			active--
+			mu.Unlock()
+			unlock()
+		}()
+	}
+	wg.Wait()
+	if maxActive != 1 {
+		t.Fatalf("lock allowed %d concurrent holders", maxActive)
 	}
 }
 
@@ -91,4 +131,3 @@ func TestCustomStorageLifecycle(t *testing.T) {
 		t.Fatalf("expected reset to default %s, got %s", defDir, curDir)
 	}
 }
-
