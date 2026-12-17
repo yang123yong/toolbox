@@ -45,27 +45,30 @@ var (
 	iidIAsyncInfo        = winGUID{0x00000036, 0x0000, 0x0000, [8]byte{0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
 )
 
+// comObj 是 COM 接口指针的头部（vtable 指针）。
+// 接口指针统一用 unsafe.Pointer 保存：syscall 返回/写入的指针不再经过
+// uintptr -> unsafe.Pointer 转换，符合 go vet 的 unsafeptr 规则。
 type comObj struct {
 	vtbl *[64]uintptr
 }
 
-func comRelease(ptr uintptr) {
-	if ptr == 0 {
+func comRelease(ptr unsafe.Pointer) {
+	if ptr == nil {
 		return
 	}
-	obj := (*comObj)(unsafe.Pointer(ptr))
-	_, _, _ = syscall.SyscallN(obj.vtbl[2], ptr)
+	obj := (*comObj)(ptr)
+	_, _, _ = syscall.SyscallN(obj.vtbl[2], uintptr(ptr))
 }
 
-func comQueryInterface(ptr uintptr, iid *winGUID) (uintptr, error) {
-	if ptr == 0 {
-		return 0, errors.New("空 COM 接口指针")
+func comQueryInterface(ptr unsafe.Pointer, iid *winGUID) (unsafe.Pointer, error) {
+	if ptr == nil {
+		return nil, errors.New("空 COM 接口指针")
 	}
-	obj := (*comObj)(unsafe.Pointer(ptr))
-	var out uintptr
-	hr, _, _ := syscall.SyscallN(obj.vtbl[0], ptr, uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&out)))
+	obj := (*comObj)(ptr)
+	var out unsafe.Pointer
+	hr, _, _ := syscall.SyscallN(obj.vtbl[0], uintptr(ptr), uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&out)))
 	if int32(hr) < 0 {
-		return 0, fmt.Errorf("QueryInterface 失败: 0x%08X", uint32(hr))
+		return nil, fmt.Errorf("QueryInterface 失败: 0x%08X", uint32(hr))
 	}
 	return out, nil
 }
@@ -103,45 +106,48 @@ func readHString(hs uintptr) string {
 	if rawPtr == 0 || length == 0 {
 		return ""
 	}
-	buf := unsafe.Slice((*uint16)(unsafe.Pointer(rawPtr)), length)
+	// WindowsGetStringRawBuffer 通过返回值返回 PCWSTR，syscall 只能拿到 uintptr；
+	// 用 RtlMoveMemory 拷贝到 Go 缓冲区，避免 uintptr -> unsafe.Pointer 转换。
+	buf := make([]uint16, length)
+	procRtlMoveMemory.Call(uintptr(unsafe.Pointer(&buf[0])), rawPtr, uintptr(length)*2)
 	return syscall.UTF16ToString(buf)
 }
 
-func getActivationFactory(className string, iid *winGUID) (uintptr, error) {
+func getActivationFactory(className string, iid *winGUID) (unsafe.Pointer, error) {
 	hs, err := makeHString(className)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer freeHString(hs)
 
-	var factory uintptr
+	var factory unsafe.Pointer
 	hr, _, _ := procRoGetActivationFactory.Call(hs, uintptr(unsafe.Pointer(iid)), uintptr(unsafe.Pointer(&factory)))
 	if int32(hr) < 0 {
-		return 0, fmt.Errorf("RoGetActivationFactory(%s) 失败: 0x%08X", className, uint32(hr))
+		return nil, fmt.Errorf("RoGetActivationFactory(%s) 失败: 0x%08X", className, uint32(hr))
 	}
 	return factory, nil
 }
 
-func waitWinRTAsyncOp(asyncOp uintptr, outResult *uintptr) error {
+func waitWinRTAsyncOp(asyncOp unsafe.Pointer, outResult *unsafe.Pointer) error {
 	infoPtr, err := comQueryInterface(asyncOp, &iidIAsyncInfo)
 	if err != nil {
 		return err
 	}
 	defer comRelease(infoPtr)
 
-	infoObj := (*comObj)(unsafe.Pointer(infoPtr))
+	infoObj := (*comObj)(infoPtr)
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		var status uint32
 		// IAsyncInfo::get_Status 位于槽位 7
-		hr, _, _ := syscall.SyscallN(infoObj.vtbl[7], infoPtr, uintptr(unsafe.Pointer(&status)))
+		hr, _, _ := syscall.SyscallN(infoObj.vtbl[7], uintptr(infoPtr), uintptr(unsafe.Pointer(&status)))
 		if int32(hr) < 0 {
 			return fmt.Errorf("IAsyncInfo.Status 失败: 0x%08X", uint32(hr))
 		}
 		if status != asyncStatusStarted {
 			if status != asyncStatusComplete {
 				var errCode int32
-				_, _, _ = syscall.SyscallN(infoObj.vtbl[8], infoPtr, uintptr(unsafe.Pointer(&errCode)))
+				_, _, _ = syscall.SyscallN(infoObj.vtbl[8], uintptr(infoPtr), uintptr(unsafe.Pointer(&errCode)))
 				return fmt.Errorf("WinRT 异步任务未正常完成 (status=%d, err=0x%08X)", status, uint32(errCode))
 			}
 			break
@@ -152,9 +158,9 @@ func waitWinRTAsyncOp(asyncOp uintptr, outResult *uintptr) error {
 		time.Sleep(2 * time.Millisecond)
 	}
 
-	opObj := (*comObj)(unsafe.Pointer(asyncOp))
+	opObj := (*comObj)(asyncOp)
 	// IAsyncOperation<T>::GetResults 位于槽位 8
-	hr, _, _ := syscall.SyscallN(opObj.vtbl[8], asyncOp, uintptr(unsafe.Pointer(outResult)))
+	hr, _, _ := syscall.SyscallN(opObj.vtbl[8], uintptr(asyncOp), uintptr(unsafe.Pointer(outResult)))
 	if int32(hr) < 0 {
 		return fmt.Errorf("IAsyncOperation.GetResults 失败: 0x%08X", uint32(hr))
 	}
@@ -203,11 +209,11 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 		}
 		defer comRelease(ocrStatics)
 
-		ocrStaticsObj := (*comObj)(unsafe.Pointer(ocrStatics))
-		var ocrEngine uintptr
+		ocrStaticsObj := (*comObj)(ocrStatics)
+		var ocrEngine unsafe.Pointer
 		// IOcrEngineStatics::TryCreateFromUserProfileLanguages 位于槽位 10
-		hr, _, _ := syscall.SyscallN(ocrStaticsObj.vtbl[10], ocrStatics, uintptr(unsafe.Pointer(&ocrEngine)))
-		if int32(hr) < 0 || ocrEngine == 0 {
+		hr, _, _ := syscall.SyscallN(ocrStaticsObj.vtbl[10], uintptr(ocrStatics), uintptr(unsafe.Pointer(&ocrEngine)))
+		if int32(hr) < 0 || ocrEngine == nil {
 			ch <- ocrWorkerRes{err: errors.New("系统未安装可用的 Windows OCR 语言包，请在系统「设置 → 时间和语言」中添加中文或英文语言包")}
 			return
 		}
@@ -222,11 +228,11 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 		}
 		defer comRelease(bufFactory)
 
-		bufFactoryObj := (*comObj)(unsafe.Pointer(bufFactory))
-		var iBuffer uintptr
+		bufFactoryObj := (*comObj)(bufFactory)
+		var iBuffer unsafe.Pointer
 		// IBufferFactory::Create(capacity, out IBuffer) 位于槽位 6
-		hr, _, _ = syscall.SyscallN(bufFactoryObj.vtbl[6], bufFactory, uintptr(uint32(bufBytes)), uintptr(unsafe.Pointer(&iBuffer)))
-		if int32(hr) < 0 || iBuffer == 0 {
+		hr, _, _ = syscall.SyscallN(bufFactoryObj.vtbl[6], uintptr(bufFactory), uintptr(uint32(bufBytes)), uintptr(unsafe.Pointer(&iBuffer)))
+		if int32(hr) < 0 || iBuffer == nil {
 			ch <- ocrWorkerRes{err: fmt.Errorf("创建 WinRT Buffer 失败: 0x%08X", uint32(hr))}
 			return
 		}
@@ -239,16 +245,16 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 		}
 		defer comRelease(byteAccess)
 
-		byteAccessObj := (*comObj)(unsafe.Pointer(byteAccess))
-		var rawBufPtr uintptr
+		byteAccessObj := (*comObj)(byteAccess)
+		var rawBufPtr unsafe.Pointer
 		// IBufferByteAccess::Buffer(out *byte) 位于槽位 3（继承自 IUnknown）
-		hr, _, _ = syscall.SyscallN(byteAccessObj.vtbl[3], byteAccess, uintptr(unsafe.Pointer(&rawBufPtr)))
-		if int32(hr) < 0 || rawBufPtr == 0 {
+		hr, _, _ = syscall.SyscallN(byteAccessObj.vtbl[3], uintptr(byteAccess), uintptr(unsafe.Pointer(&rawBufPtr)))
+		if int32(hr) < 0 || rawBufPtr == nil {
 			ch <- ocrWorkerRes{err: fmt.Errorf("获取 WinRT Buffer 指针失败: 0x%08X", uint32(hr))}
 			return
 		}
 
-		dstPix := unsafe.Slice((*byte)(unsafe.Pointer(rawBufPtr)), bufBytes)
+		dstPix := unsafe.Slice((*byte)(rawBufPtr), bufBytes)
 		for y := 0; y < h; y++ {
 			srcRow := img.Pix[y*img.Stride:]
 			dstRow := dstPix[y*w*4:]
@@ -261,9 +267,9 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 			}
 		}
 
-		iBufferObj := (*comObj)(unsafe.Pointer(iBuffer))
+		iBufferObj := (*comObj)(iBuffer)
 		// IBuffer::put_Length(uint32) 位于槽位 8
-		_, _, _ = syscall.SyscallN(iBufferObj.vtbl[8], iBuffer, uintptr(uint32(bufBytes)))
+		_, _, _ = syscall.SyscallN(iBufferObj.vtbl[8], uintptr(iBuffer), uintptr(uint32(bufBytes)))
 
 		// 3. 通过 SoftwareBitmap.CreateCopyFromBuffer 构建 WinRT 位图
 		sbStatics, err := getActivationFactory("Windows.Graphics.Imaging.SoftwareBitmap", &iidISoftwareBmpStats)
@@ -273,19 +279,19 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 		}
 		defer comRelease(sbStatics)
 
-		sbStaticsObj := (*comObj)(unsafe.Pointer(sbStatics))
-		var softwareBmp uintptr
+		sbStaticsObj := (*comObj)(sbStatics)
+		var softwareBmp unsafe.Pointer
 		// ISoftwareBitmapStatics::CreateCopyFromBuffer(buffer, format, width, height, out) 位于槽位 9
 		hr, _, _ = syscall.SyscallN(
 			sbStaticsObj.vtbl[9],
-			sbStatics,
-			iBuffer,
+			uintptr(sbStatics),
+			uintptr(iBuffer),
 			uintptr(int32(bitmapPixelBgra8)),
 			uintptr(int32(w)),
 			uintptr(int32(h)),
 			uintptr(unsafe.Pointer(&softwareBmp)),
 		)
-		if int32(hr) < 0 || softwareBmp == 0 {
+		if int32(hr) < 0 || softwareBmp == nil {
 			ch <- ocrWorkerRes{err: fmt.Errorf("构建 WinRT SoftwareBitmap 失败: 0x%08X", uint32(hr))}
 			return
 		}
@@ -294,40 +300,40 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 		// 4. 调用 IOcrEngine::RecognizeAsync 识别文本
 		enginePtr := ocrEngine
 		// 保险起见确保接口指针为 IOcrEngine
-		if qiEngine, qErr := comQueryInterface(ocrEngine, &iidIOcrEngine); qErr == nil && qiEngine != 0 {
+		if qiEngine, qErr := comQueryInterface(ocrEngine, &iidIOcrEngine); qErr == nil && qiEngine != nil {
 			enginePtr = qiEngine
 			defer comRelease(qiEngine)
 		}
-		engineObj := (*comObj)(unsafe.Pointer(enginePtr))
-		var asyncOp uintptr
+		engineObj := (*comObj)(enginePtr)
+		var asyncOp unsafe.Pointer
 		// IOcrEngine::RecognizeAsync(bitmap, out IAsyncOperation<OcrResult>) 位于槽位 6
-		hr, _, _ = syscall.SyscallN(engineObj.vtbl[6], enginePtr, softwareBmp, uintptr(unsafe.Pointer(&asyncOp)))
-		if int32(hr) < 0 || asyncOp == 0 {
+		hr, _, _ = syscall.SyscallN(engineObj.vtbl[6], uintptr(enginePtr), uintptr(softwareBmp), uintptr(unsafe.Pointer(&asyncOp)))
+		if int32(hr) < 0 || asyncOp == nil {
 			ch <- ocrWorkerRes{err: fmt.Errorf("调用 OcrEngine.RecognizeAsync 失败: 0x%08X", uint32(hr))}
 			return
 		}
 		defer comRelease(asyncOp)
 
-		var ocrResult uintptr
+		var ocrResult unsafe.Pointer
 		if err := waitWinRTAsyncOp(asyncOp, &ocrResult); err != nil {
 			ch <- ocrWorkerRes{err: err}
 			return
 		}
-		if ocrResult == 0 {
+		if ocrResult == nil {
 			ch <- ocrWorkerRes{lines: nil}
 			return
 		}
 		defer comRelease(ocrResult)
 
 		// 5. 提取逐行结果 IOcrResult::get_Lines() -> IVectorView<OcrLine>
-		resObj := (*comObj)(unsafe.Pointer(ocrResult))
-		var linesView uintptr
+		resObj := (*comObj)(ocrResult)
+		var linesView unsafe.Pointer
 		// IOcrResult::get_Lines 位于槽位 6
-		hr, _, _ = syscall.SyscallN(resObj.vtbl[6], ocrResult, uintptr(unsafe.Pointer(&linesView)))
-		if int32(hr) < 0 || linesView == 0 {
+		hr, _, _ = syscall.SyscallN(resObj.vtbl[6], uintptr(ocrResult), uintptr(unsafe.Pointer(&linesView)))
+		if int32(hr) < 0 || linesView == nil {
 			// 回退读取 IOcrResult::get_Text (槽位 8)
 			var hsText uintptr
-			hrText, _, _ := syscall.SyscallN(resObj.vtbl[8], ocrResult, uintptr(unsafe.Pointer(&hsText)))
+			hrText, _, _ := syscall.SyscallN(resObj.vtbl[8], uintptr(ocrResult), uintptr(unsafe.Pointer(&hsText)))
 			if int32(hrText) >= 0 && hsText != 0 {
 				txt := readHString(hsText)
 				freeHString(hsText)
@@ -341,10 +347,10 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 		}
 		defer comRelease(linesView)
 
-		vecObj := (*comObj)(unsafe.Pointer(linesView))
+		vecObj := (*comObj)(linesView)
 		var lineCount uint32
 		// IVectorView<T>::get_Size 位于槽位 7
-		hr, _, _ = syscall.SyscallN(vecObj.vtbl[7], linesView, uintptr(unsafe.Pointer(&lineCount)))
+		hr, _, _ = syscall.SyscallN(vecObj.vtbl[7], uintptr(linesView), uintptr(unsafe.Pointer(&lineCount)))
 		if int32(hr) < 0 {
 			ch <- ocrWorkerRes{err: fmt.Errorf("读取 OCR 行数失败: 0x%08X", uint32(hr))}
 			return
@@ -352,17 +358,17 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 
 		lines := make([]ocrTextLine, 0, lineCount)
 		for i := uint32(0); i < lineCount; i++ {
-			var linePtr uintptr
+			var linePtr unsafe.Pointer
 			// IVectorView<T>::GetAt(index, out item) 位于槽位 6
-			hr, _, _ = syscall.SyscallN(vecObj.vtbl[6], linesView, uintptr(i), uintptr(unsafe.Pointer(&linePtr)))
-			if int32(hr) < 0 || linePtr == 0 {
+			hr, _, _ = syscall.SyscallN(vecObj.vtbl[6], uintptr(linesView), uintptr(i), uintptr(unsafe.Pointer(&linePtr)))
+			if int32(hr) < 0 || linePtr == nil {
 				continue
 			}
-			lineObj := (*comObj)(unsafe.Pointer(linePtr))
+			lineObj := (*comObj)(linePtr)
 			var lineText string
 			var hsLine uintptr
 			// IOcrLine::get_Text 位于槽位 7
-			hrLine, _, _ := syscall.SyscallN(lineObj.vtbl[7], linePtr, uintptr(unsafe.Pointer(&hsLine)))
+			hrLine, _, _ := syscall.SyscallN(lineObj.vtbl[7], uintptr(linePtr), uintptr(unsafe.Pointer(&hsLine)))
 			if int32(hrLine) >= 0 && hsLine != 0 {
 				lineText = readHString(hsLine)
 				freeHString(hsLine)
@@ -371,21 +377,21 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 			// 从 IOcrLine::get_Words (槽位 6) 计算整行外接矩形，用于多列表格同行合并
 			var minX, minY, maxX, maxY float32
 			hasRect := false
-			var wordsView uintptr
-			hrWords, _, _ := syscall.SyscallN(lineObj.vtbl[6], linePtr, uintptr(unsafe.Pointer(&wordsView)))
-			if int32(hrWords) >= 0 && wordsView != 0 {
-				wVecObj := (*comObj)(unsafe.Pointer(wordsView))
+			var wordsView unsafe.Pointer
+			hrWords, _, _ := syscall.SyscallN(lineObj.vtbl[6], uintptr(linePtr), uintptr(unsafe.Pointer(&wordsView)))
+			if int32(hrWords) >= 0 && wordsView != nil {
+				wVecObj := (*comObj)(wordsView)
 				var wordCount uint32
-				hrWC, _, _ := syscall.SyscallN(wVecObj.vtbl[7], wordsView, uintptr(unsafe.Pointer(&wordCount)))
+				hrWC, _, _ := syscall.SyscallN(wVecObj.vtbl[7], uintptr(wordsView), uintptr(unsafe.Pointer(&wordCount)))
 				if int32(hrWC) >= 0 {
 					for wi := uint32(0); wi < wordCount; wi++ {
-						var wordPtr uintptr
-						hrW, _, _ := syscall.SyscallN(wVecObj.vtbl[6], wordsView, uintptr(wi), uintptr(unsafe.Pointer(&wordPtr)))
-						if int32(hrW) >= 0 && wordPtr != 0 {
-							wordObj := (*comObj)(unsafe.Pointer(wordPtr))
+						var wordPtr unsafe.Pointer
+						hrW, _, _ := syscall.SyscallN(wVecObj.vtbl[6], uintptr(wordsView), uintptr(wi), uintptr(unsafe.Pointer(&wordPtr)))
+						if int32(hrW) >= 0 && wordPtr != nil {
+							wordObj := (*comObj)(wordPtr)
 							var rc winRect
 							// IOcrWord::get_BoundingRect 位于槽位 6 (Win64 ABI 16 字节结构体通过隐藏指针返回)
-							hrRc, _, _ := syscall.SyscallN(wordObj.vtbl[6], wordPtr, uintptr(unsafe.Pointer(&rc)))
+							hrRc, _, _ := syscall.SyscallN(wordObj.vtbl[6], uintptr(wordPtr), uintptr(unsafe.Pointer(&rc)))
 							if int32(hrRc) >= 0 && rc.Width > 0 && rc.Height > 0 {
 								if !hasRect {
 									minX, minY = rc.X, rc.Y

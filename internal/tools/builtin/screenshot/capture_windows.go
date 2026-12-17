@@ -65,6 +65,7 @@ var (
 	procGlobalUnlock  = modKernel32.NewProc("GlobalUnlock")
 	procGlobalFree    = modKernel32.NewProc("GlobalFree")
 	procGetCurrentPID = modKernel32.NewProc("GetCurrentProcessId")
+	procRtlMoveMemory = modKernel32.NewProc("RtlMoveMemory")
 )
 
 const (
@@ -440,8 +441,9 @@ func writeImageToClipboardNative(img image.Image) error {
 		procGlobalFree.Call(hMem)
 		return fmt.Errorf("锁定剪贴板内存失败: %w", lockErr)
 	}
-	dst := unsafe.Slice((*byte)(unsafe.Pointer(ptr)), len(dibBytes))
-	copy(dst, dibBytes)
+	// GlobalLock 返回的地址经 syscall 只能以 uintptr 传出；直接调用 RtlMoveMemory 拷贝，
+	// 避免 uintptr -> unsafe.Pointer 转换（go vet unsafeptr），也无需把原生内存伪装成 Go 切片。
+	procRtlMoveMemory.Call(ptr, uintptr(unsafe.Pointer(&dibBytes[0])), uintptr(len(dibBytes)))
 	procGlobalUnlock.Call(hMem)
 
 	opened, _, openErr := procOpenClipboard.Call(0)
