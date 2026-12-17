@@ -24,14 +24,14 @@ const (
 
 // ConnectOptions 存储连接选项
 type ConnectOptions struct {
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	Username string `json:"username"`
-	Password string `json:"password"`
-	DB       int    `json:"db"`
-	UseTLS   bool   `json:"useTls"`
-	SkipTLSVerify bool `json:"skipTlsVerify"`
-	Timeout  int    `json:"timeout"` // 毫秒
+	Host          string `json:"host"`
+	Port          int    `json:"port"`
+	Username      string `json:"username"`
+	Password      string `json:"password"`
+	DB            int    `json:"db"`
+	UseTLS        bool   `json:"useTls"`
+	SkipTLSVerify bool   `json:"skipTlsVerify"`
+	Timeout       int    `json:"timeout"` // 毫秒
 }
 
 // KeyItem 描述单条 Key 概要

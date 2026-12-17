@@ -16,8 +16,8 @@ type Growth struct {
 	Counts      map[string]int  `json:"counts"`
 	Traits      map[string]int  `json:"traits"`
 	Daily       map[string]int  `json:"daily"`
-	Day         string         `json:"day"`
-	Personality string         `json:"personality"`
+	Day         string          `json:"day"`
+	Personality string          `json:"personality"`
 	Diary       []DiaryEntry    `json:"diary"`
 	Milestones  map[string]bool `json:"milestones"`
 }

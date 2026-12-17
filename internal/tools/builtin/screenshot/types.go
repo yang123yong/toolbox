@@ -36,13 +36,13 @@ type Payload struct {
 
 // DisplayInfo 描述单个物理显示器的几何信息
 type DisplayInfo struct {
-	Index      int    `json:"index"`
-	Name       string `json:"name"`
-	X          int    `json:"x"`
-	Y          int    `json:"y"`
-	Width      int    `json:"width"`
-	Height     int    `json:"height"`
-	IsPrimary  bool   `json:"isPrimary"`
+	Index     int    `json:"index"`
+	Name      string `json:"name"`
+	X         int    `json:"x"`
+	Y         int    `json:"y"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	IsPrimary bool   `json:"isPrimary"`
 }
 
 // CaptureResult 返回截图编码结果或取消状态

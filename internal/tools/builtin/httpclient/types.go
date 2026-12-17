@@ -56,18 +56,18 @@ type ResponseCookie struct {
 
 // ResponseResult 描述返回给前端的完整响应信息。
 type ResponseResult struct {
-	Success      bool                `json:"success"`
-	ErrorMessage string              `json:"errorMessage,omitempty"`
-	StatusCode   int                 `json:"statusCode"`
-	StatusText   string              `json:"statusText"`
-	Proto        string              `json:"proto"`
-	Headers      map[string][]string `json:"headers"`
-	Cookies      []ResponseCookie    `json:"cookies"`
+	Success       bool                `json:"success"`
+	ErrorMessage  string              `json:"errorMessage,omitempty"`
+	StatusCode    int                 `json:"statusCode"`
+	StatusText    string              `json:"statusText"`
+	Proto         string              `json:"proto"`
+	Headers       map[string][]string `json:"headers"`
+	Cookies       []ResponseCookie    `json:"cookies"`
 	BodyText      string              `json:"bodyText"`
 	BodyBase64    string              `json:"bodyBase64,omitempty"`
 	BodyBytes     int64               `json:"bodyBytes"`
 	BodyTruncated bool                `json:"bodyTruncated,omitempty"`
 	ContentType   string              `json:"contentType"`
-	Timing       ResponseTiming      `json:"timing"`
-	ResolvedURL  string              `json:"resolvedUrl"`
+	Timing        ResponseTiming      `json:"timing"`
+	ResolvedURL   string              `json:"resolvedUrl"`
 }

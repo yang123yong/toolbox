@@ -15,9 +15,9 @@ type Config struct {
 
 // Response 描述 AI 回复与联动元数据
 type Response struct {
-	Content string `json:"content"`
-	Mood    string `json:"mood"` // "happy" | "shy" | "alert" | "working" | "normal"
-	Error   string `json:"error,omitempty"`
+	Content       string `json:"content"`
+	Mood          string `json:"mood"` // "happy" | "shy" | "alert" | "working" | "normal"
+	Error         string `json:"error,omitempty"`
 	MemoryWarning string `json:"memoryWarning,omitempty"`
 }
 

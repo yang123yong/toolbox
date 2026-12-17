@@ -34,7 +34,7 @@ type LifeState struct {
 
 type LifeClaim struct {
 	Event      *LifeEvent `json:"event"`
-	Attributes *Snapshot `json:"attributes"`
+	Attributes *Snapshot  `json:"attributes"`
 }
 
 type lifeOption struct {
@@ -43,7 +43,7 @@ type lifeOption struct {
 
 type lifeStory struct {
 	id, trait, title, text, animation string
-	options                          [2]lifeOption
+	options                           [2]lifeOption
 }
 
 // Small local stories reuse existing animations and never call a model.

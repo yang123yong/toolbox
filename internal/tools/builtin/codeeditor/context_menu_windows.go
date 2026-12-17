@@ -64,4 +64,3 @@ func UnregisterContextMenu() error {
 	_ = registry.DeleteKey(registry.CURRENT_USER, regSubKeyBase+`\command`)
 	return registry.DeleteKey(registry.CURRENT_USER, regSubKeyBase)
 }
-

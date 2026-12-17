@@ -1,11 +1,11 @@
 package quicknotepad
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-	"fmt"
 	"toolbox/internal/userstore"
 )
 
@@ -28,7 +28,9 @@ func (t *Tool) scanTrashDir() ([]Node, error) {
 	}
 
 	for _, e := range entries {
-		if e.Type()&os.ModeSymlink != 0 { return nil, fmt.Errorf("回收站含不允许的链接: %s", e.Name()) }
+		if e.Type()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("回收站含不允许的链接: %s", e.Name())
+		}
 		if strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
@@ -59,19 +61,31 @@ func (t *Tool) scanTrashDir() ([]Node, error) {
 // restoreFromTrash 还原回收站中的项。
 func (t *Tool) restoreFromTrash(trashID string) (StorageData, error) {
 
-	if filepath.Base(trashID) != trashID { return StorageData{}, fmt.Errorf("回收站项目无效") }
+	if filepath.Base(trashID) != trashID {
+		return StorageData{}, fmt.Errorf("回收站项目无效")
+	}
 	srcPath, err := userstore.Resolve(t.getTrashDir(), trashID, false)
-	if err != nil { return StorageData{}, err }
+	if err != nil {
+		return StorageData{}, err
+	}
 	originalName := trashID
 	if idx := strings.Index(trashID, "_"); idx != -1 {
 		originalName = trashID[idx+1:]
 	}
 
-	if !validName(originalName) { return StorageData{}, fmt.Errorf("还原文件名无效") }
+	if !validName(originalName) {
+		return StorageData{}, fmt.Errorf("还原文件名无效")
+	}
 	targetPath, err := userstore.Resolve(t.baseDir, originalName, false)
-	if err != nil { return StorageData{}, err }
-	if _, err = os.Stat(targetPath); !os.IsNotExist(err) { return StorageData{}, fmt.Errorf("同名笔记已存在，请先重命名或移走后再还原") }
-	if err = os.Rename(srcPath, targetPath); err != nil { return StorageData{}, err }
+	if err != nil {
+		return StorageData{}, err
+	}
+	if _, err = os.Stat(targetPath); !os.IsNotExist(err) {
+		return StorageData{}, fmt.Errorf("同名笔记已存在，请先重命名或移走后再还原")
+	}
+	if err = os.Rename(srcPath, targetPath); err != nil {
+		return StorageData{}, err
+	}
 
 	return t.scanAndBuildTree(originalName)
 }
@@ -79,8 +93,12 @@ func (t *Tool) restoreFromTrash(trashID string) (StorageData, error) {
 // emptyTrash 清空回收站。
 func (t *Tool) emptyTrash() (any, error) {
 
-	if err := os.RemoveAll(t.getTrashDir()); err != nil { return nil, err }
-	if err := os.MkdirAll(t.getTrashDir(), 0700); err != nil { return nil, err }
+	if err := os.RemoveAll(t.getTrashDir()); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(t.getTrashDir(), 0700); err != nil {
+		return nil, err
+	}
 
 	return map[string]bool{"success": true}, nil
 }
@@ -89,8 +107,12 @@ func (t *Tool) emptyTrash() (any, error) {
 func (t *Tool) hardDeleteNode(nodeID string) (StorageData, error) {
 
 	targetPath, err := userstore.Resolve(t.baseDir, nodeID, false)
-	if err != nil { return StorageData{}, err }
-	if err = os.RemoveAll(targetPath); err != nil { return StorageData{}, err }
+	if err != nil {
+		return StorageData{}, err
+	}
+	if err = os.RemoveAll(targetPath); err != nil {
+		return StorageData{}, err
+	}
 
 	delete(t.expandedStates, nodeID)
 	delete(t.pinnedStates, nodeID)

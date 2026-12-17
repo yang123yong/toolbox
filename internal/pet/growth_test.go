@@ -48,7 +48,7 @@ func TestDiaryMilestonesAreUniqueAndSeparateFromRecentEvents(t *testing.T) {
 		developCompanion(&r, "feed", now)
 	}
 	r.Affection = 81
-	r.CreatedAt = now.Add(-31*24*time.Hour).UnixMilli()
+	r.CreatedAt = now.Add(-31 * 24 * time.Hour).UnixMilli()
 	recordMilestones(&r, now)
 	length := len(r.Growth.Diary)
 	if recordMilestones(&r, now) || len(r.Growth.Diary) != length {
@@ -170,11 +170,11 @@ func TestNeedClaimsSerializedAndCooldownSurvivesRestart(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("duplicate claims: %d", count)
 	}
-	s.now = func() time.Time { return now.Add(31*time.Minute) }
+	s.now = func() time.Time { return now.Add(31 * time.Minute) }
 	if n, err := s.ClaimNeed(); err != nil || n != nil {
 		t.Fatal("same need repeated within an hour")
 	}
-	s.now = func() time.Time { return now.Add(61*time.Minute) }
+	s.now = func() time.Time { return now.Add(61 * time.Minute) }
 	if n, err := s.ClaimNeed(); err != nil || n == nil {
 		t.Fatal("need did not become eligible after cooldown")
 	}

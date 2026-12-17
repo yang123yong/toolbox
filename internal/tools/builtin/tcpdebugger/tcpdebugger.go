@@ -32,15 +32,15 @@ type Tool struct {
 	clientConnectSeq atomic.Int64
 
 	// 服务端相关
-	serverListener net.Listener
-	serverRunning  bool
-	serverHost     string
-	serverPort     int
-	serverAddr     string
-	serverClients  map[string]*internalClient
+	serverListener  net.Listener
+	serverRunning   bool
+	serverHost      string
+	serverPort      int
+	serverAddr      string
+	serverClients   map[string]*internalClient
 	serverClientSeq int64
-	serverRxBytes  int64
-	serverTxBytes  int64
+	serverRxBytes   int64
+	serverTxBytes   int64
 
 	// 日志相关
 	logIDCounter int64

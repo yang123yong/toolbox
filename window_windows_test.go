@@ -55,4 +55,3 @@ func TestPetIconLoading(t *testing.T) {
 		t.Logf("Successfully loaded hIconSmall: 0x%x", hIconSmall)
 	}
 }
-

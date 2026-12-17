@@ -16,7 +16,7 @@ func testMemoryService(t *testing.T, provider string, handler http.HandlerFunc) 
 	t.Cleanup(server.Close)
 	return &Service{
 		configPath: filepath.Join(t.TempDir(), "ai_config.json"),
-		config: &Config{Enabled: true, Provider: provider, APIKey: "test-key", URL: server.URL, SystemPrompt: companionPrompts.Default},
+		config:     &Config{Enabled: true, Provider: provider, APIKey: "test-key", URL: server.URL, SystemPrompt: companionPrompts.Default},
 		httpClient: server.Client(),
 	}
 }

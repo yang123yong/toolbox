@@ -12,9 +12,9 @@ func makeSyntheticLongPage(w, totalH int) *image.NRGBA {
 	for y := 0; y < totalH; y++ {
 		for x := 0; x < w; x++ {
 			// 带行特征和列特征，避免大面积同色假匹配
-			r := uint8((y*7 + x*3) % 230 + 15)
-			g := uint8((y*11 + x*5 + (y/17)*37) % 230 + 15)
-			b := uint8((y*13 + x*2 + (x/23)*41) % 230 + 15)
+			r := uint8((y*7+x*3)%230 + 15)
+			g := uint8((y*11+x*5+(y/17)*37)%230 + 15)
+			b := uint8((y*13+x*2+(x/23)*41)%230 + 15)
 			img.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: 255})
 		}
 	}

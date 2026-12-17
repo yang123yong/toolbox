@@ -44,4 +44,3 @@ func decodeTarEntryName(name string) string {
 	}
 	return name
 }
-

@@ -19,9 +19,9 @@ var (
 	procGetExtendedUdpTable = modIphlpapi.NewProc("GetExtendedUdpTable")
 
 	modKernel32                   = syscall.NewLazyDLL("kernel32.dll")
-	procCreateToolhelp32Snapshot = modKernel32.NewProc("CreateToolhelp32Snapshot")
-	procProcess32FirstW          = modKernel32.NewProc("Process32FirstW")
-	procProcess32NextW           = modKernel32.NewProc("Process32NextW")
+	procCreateToolhelp32Snapshot  = modKernel32.NewProc("CreateToolhelp32Snapshot")
+	procProcess32FirstW           = modKernel32.NewProc("Process32FirstW")
+	procProcess32NextW            = modKernel32.NewProc("Process32NextW")
 	procQueryFullProcessImageName = modKernel32.NewProc("QueryFullProcessImageNameW")
 )
 

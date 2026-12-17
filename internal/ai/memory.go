@@ -96,7 +96,9 @@ func (s *Service) writeMemoryLocked(memory PetMemory) error {
 
 func (s *Service) lockMemoryStore() (func(), error) {
 	dir := filepath.Dir(s.configPath)
-	if err := os.MkdirAll(dir, 0700); err != nil { return nil, err }
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
 	return userstore.Lock(filepath.Join(dir, ".pet_memory.lock"))
 }
 
@@ -104,7 +106,9 @@ func (s *Service) GetPetMemory() (*PetMemory, error) {
 	s.memoryMu.Lock()
 	defer s.memoryMu.Unlock()
 	unlock, err := s.lockMemoryStore()
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer unlock()
 	memory, err := s.readMemoryLocked()
 	return &memory, err
@@ -114,7 +118,9 @@ func (s *Service) SavePetProfile(profile PetProfile) error {
 	s.memoryMu.Lock()
 	defer s.memoryMu.Unlock()
 	unlock, err := s.lockMemoryStore()
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer unlock()
 	memory, err := s.readMemoryLocked()
 	if err != nil {
@@ -128,7 +134,9 @@ func (s *Service) ClearPetMemory(forgetProfile bool) error {
 	s.memoryMu.Lock()
 	defer s.memoryMu.Unlock()
 	unlock, err := s.lockMemoryStore()
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer unlock()
 	memory, err := s.readMemoryLocked()
 	if err != nil && !forgetProfile {
@@ -173,7 +181,10 @@ func (s *Service) ChatWithContext(prompt, imageBase64, contextText string) (*Res
 	}
 	s.memoryMu.Lock()
 	unlock, err := s.lockMemoryStore()
-	if err != nil { s.memoryMu.Unlock(); return nil, err }
+	if err != nil {
+		s.memoryMu.Unlock()
+		return nil, err
+	}
 	memory, err := s.readMemoryLocked()
 	revision := s.memoryRevision
 	unlock()
@@ -194,7 +205,9 @@ func (s *Service) ChatWithContext(prompt, imageBase64, contextText string) (*Res
 	s.memoryMu.Lock()
 	defer s.memoryMu.Unlock()
 	unlock, err = s.lockMemoryStore()
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer unlock()
 	if s.memoryRevision != revision {
 		return nil, errors.New("这段对话已经清空，旧回复已丢弃")

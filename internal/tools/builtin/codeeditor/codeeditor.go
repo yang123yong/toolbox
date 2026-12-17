@@ -107,4 +107,3 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
 	}
 }
-

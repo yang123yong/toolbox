@@ -16,29 +16,29 @@ import (
 )
 
 var (
-	procRegisterClassExW  = modUser32.NewProc("RegisterClassExW")
-	procUnregisterClassW  = modUser32.NewProc("UnregisterClassW")
-	procCreateWindowExW   = modUser32.NewProc("CreateWindowExW")
-	procDestroyWindow     = modUser32.NewProc("DestroyWindow")
-	procDefWindowProcW    = modUser32.NewProc("DefWindowProcW")
-	procGetMessageW       = modUser32.NewProc("GetMessageW")
-	procTranslateMessage  = modUser32.NewProc("TranslateMessage")
-	procDispatchMessageW  = modUser32.NewProc("DispatchMessageW")
-	procPostQuitMessage   = modUser32.NewProc("PostQuitMessage")
-	procPostMessageW      = modUser32.NewProc("PostMessageW")
-	procInvalidateRect    = modUser32.NewProc("InvalidateRect")
-	procBeginPaint        = modUser32.NewProc("BeginPaint")
-	procEndPaint          = modUser32.NewProc("EndPaint")
-	procLoadCursorW       = modUser32.NewProc("LoadCursorW")
-	procSetCursor         = modUser32.NewProc("SetCursor")
-	procSetCapture        = modUser32.NewProc("SetCapture")
-	procReleaseCapture    = modUser32.NewProc("ReleaseCapture")
-	procGetCursorPos      = modUser32.NewProc("GetCursorPos")
-	procSetForegroundWin  = modUser32.NewProc("SetForegroundWindow")
-	procSetFocus          = modUser32.NewProc("SetFocus")
-	procShowWindow        = modUser32.NewProc("ShowWindow")
-	procUpdateWindow      = modUser32.NewProc("UpdateWindow")
-	procGetModuleHandleW  = modKernel32.NewProc("GetModuleHandleW")
+	procRegisterClassExW = modUser32.NewProc("RegisterClassExW")
+	procUnregisterClassW = modUser32.NewProc("UnregisterClassW")
+	procCreateWindowExW  = modUser32.NewProc("CreateWindowExW")
+	procDestroyWindow    = modUser32.NewProc("DestroyWindow")
+	procDefWindowProcW   = modUser32.NewProc("DefWindowProcW")
+	procGetMessageW      = modUser32.NewProc("GetMessageW")
+	procTranslateMessage = modUser32.NewProc("TranslateMessage")
+	procDispatchMessageW = modUser32.NewProc("DispatchMessageW")
+	procPostQuitMessage  = modUser32.NewProc("PostQuitMessage")
+	procPostMessageW     = modUser32.NewProc("PostMessageW")
+	procInvalidateRect   = modUser32.NewProc("InvalidateRect")
+	procBeginPaint       = modUser32.NewProc("BeginPaint")
+	procEndPaint         = modUser32.NewProc("EndPaint")
+	procLoadCursorW      = modUser32.NewProc("LoadCursorW")
+	procSetCursor        = modUser32.NewProc("SetCursor")
+	procSetCapture       = modUser32.NewProc("SetCapture")
+	procReleaseCapture   = modUser32.NewProc("ReleaseCapture")
+	procGetCursorPos     = modUser32.NewProc("GetCursorPos")
+	procSetForegroundWin = modUser32.NewProc("SetForegroundWindow")
+	procSetFocus         = modUser32.NewProc("SetFocus")
+	procShowWindow       = modUser32.NewProc("ShowWindow")
+	procUpdateWindow     = modUser32.NewProc("UpdateWindow")
+	procGetModuleHandleW = modKernel32.NewProc("GetModuleHandleW")
 )
 
 const (
@@ -148,17 +148,17 @@ type overlaySession struct {
 	fontUI    uintptr
 	hCursor   uintptr
 
-	hwnd      uintptr
-	dragging  bool
-	moving    bool
-	startPt   winPoint
-	curPt     winPoint
-	moveOffX  int32
-	moveOffY  int32
-	hasSel    bool
-	selRect   image.Rectangle
-	confirmed bool
-	cancelled bool
+	hwnd        uintptr
+	dragging    bool
+	moving      bool
+	startPt     winPoint
+	curPt       winPoint
+	moveOffX    int32
+	moveOffY    int32
+	hasSel      bool
+	selRect     image.Rectangle
+	confirmed   bool
+	cancelled   bool
 	forceCopy   bool
 	saveAfter   bool
 	pinAfter    bool
@@ -167,10 +167,10 @@ type overlaySession struct {
 	panicErr    error
 
 	// 桌面直编标注与工具条状态
-	editMode       bool
-	activeTool     string
-	strokeColor    string
-	strokeWidth    int
+	editMode        bool
+	activeTool      string
+	strokeColor     string
+	strokeWidth     int
 	shapes          []overlayShape
 	undoStack       [][]overlayShape
 	redoStack       [][]overlayShape
@@ -1296,14 +1296,14 @@ func (s *overlaySession) commitTextEditor(apply bool) {
 		} else {
 			s.pushUndoSnapshot()
 			s.shapes = append(s.shapes, overlayShape{
-				Type:   annoText,
-				X1:     posX,
-				Y1:     posY,
-				Text:   norm,
-				Color:  s.strokeColor,
-				Width:  s.strokeWidth,
-				TextW:  tw,
-				TextH:  th,
+				Type:  annoText,
+				X1:    posX,
+				Y1:    posY,
+				Text:  norm,
+				Color: s.strokeColor,
+				Width: s.strokeWidth,
+				TextW: tw,
+				TextH: th,
 			})
 			s.selectedIdx = len(s.shapes) - 1
 		}

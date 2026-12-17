@@ -14,17 +14,17 @@ import (
 const MaxEditableFileSize = 50 * 1024 * 1024 // 50 MiB 保护上限
 
 type OpenFileResult struct {
-	Path        string `json:"path"`
-	Name        string `json:"name"`
-	Ext         string `json:"ext"`
-	Content     string `json:"content"`
-	Encoding    string `json:"encoding"`
-	LineEnding  string `json:"lineEnding"`
-	Size        int64  `json:"size"`
-	ModTime     string `json:"modTime"`
-	ReadOnly    bool   `json:"readOnly"`
-	IsBinary    bool   `json:"isBinary"`
-	TotalLines  int    `json:"totalLines"`
+	Path       string `json:"path"`
+	Name       string `json:"name"`
+	Ext        string `json:"ext"`
+	Content    string `json:"content"`
+	Encoding   string `json:"encoding"`
+	LineEnding string `json:"lineEnding"`
+	Size       int64  `json:"size"`
+	ModTime    string `json:"modTime"`
+	ReadOnly   bool   `json:"readOnly"`
+	IsBinary   bool   `json:"isBinary"`
+	TotalLines int    `json:"totalLines"`
 }
 
 type SaveFileResult struct {
@@ -83,17 +83,17 @@ func (t *Tool) openFile(filePath string) (*OpenFileResult, error) {
 	ext := strings.ToLower(filepath.Ext(cleanPath))
 
 	return &OpenFileResult{
-		Path:        cleanPath,
-		Name:        filepath.Base(cleanPath),
-		Ext:         ext,
-		Content:     content,
-		Encoding:    detectedEncoding,
-		LineEnding:  lineEnding,
-		Size:        info.Size(),
-		ModTime:     info.ModTime().Format("2006-01-02 15:04:05"),
-		ReadOnly:    readOnly,
-		IsBinary:    isBin,
-		TotalLines:  lineCount,
+		Path:       cleanPath,
+		Name:       filepath.Base(cleanPath),
+		Ext:        ext,
+		Content:    content,
+		Encoding:   detectedEncoding,
+		LineEnding: lineEnding,
+		Size:       info.Size(),
+		ModTime:    info.ModTime().Format("2006-01-02 15:04:05"),
+		ReadOnly:   readOnly,
+		IsBinary:   isBin,
+		TotalLines: lineCount,
 	}, nil
 }
 
@@ -226,4 +226,3 @@ func (t *Tool) selectSavePath(ctx context.Context, defaultDir, defaultName strin
 	absSelected, _ := filepath.Abs(selected)
 	return map[string]string{"filePath": absSelected}, nil
 }
-
