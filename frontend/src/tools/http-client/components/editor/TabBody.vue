@@ -1,8 +1,9 @@
 <!-- TabBody.vue: HTTP 客户端请求 Body 内容编辑器组件 -->
 <script setup>
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
-defineProps({
+const props = defineProps({
   currentReq: {
     type: Object,
     required: true,
@@ -14,6 +15,50 @@ defineProps({
 })
 
 const emit = defineEmits(['prettify-json-body', 'on-param-input', 'remove-table-row', 'add-table-row'])
+
+// 控制 JSON / Raw Body 编辑区是否进入全屏放大弹窗模式
+const isBodyExpanded = ref(false)
+const expandedTextareaRef = ref(null)
+
+const bodyStats = computed(() => {
+  const text = props.currentReq?.rawBody || ''
+  const lines = text ? text.split('\n').length : 0
+  return { lines, chars: text.length }
+})
+
+function openExpandedEditor() {
+  isBodyExpanded.value = true
+  nextTick(() => {
+    expandedTextareaRef.value?.focus()
+  })
+}
+
+function closeExpandedEditor() {
+  isBodyExpanded.value = false
+}
+
+/**
+ * 放大模式下按 Esc 优先关闭编辑浮层，并阻止事件继续冒泡到外层取消请求逻辑
+ */
+function handleExpandKeydown(e) {
+  if (e.key === 'Escape' && isBodyExpanded.value) {
+    e.preventDefault()
+    e.stopPropagation()
+    closeExpandedEditor()
+  }
+}
+
+watch(isBodyExpanded, (expanded) => {
+  if (expanded) {
+    window.addEventListener('keydown', handleExpandKeydown, true)
+  } else {
+    window.removeEventListener('keydown', handleExpandKeydown, true)
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleExpandKeydown, true)
+})
 </script>
 
 <template>
@@ -36,13 +81,25 @@ const emit = defineEmits(['prettify-json-body', 'on-param-input', 'remove-table-
       </label>
     </div>
 
-    <!-- JSON 编辑器 -->
+    <!-- JSON / Raw 编辑器 -->
     <div v-if="currentReq.bodyType === 'json' || currentReq.bodyType === 'raw'" class="json-editor-wrapper">
       <div class="editor-sub-bar">
-        <span>{{ currentReq.bodyType === 'json' ? 'JSON 文本内容' : 'Raw 纯文本' }}</span>
+        <span>
+          {{ currentReq.bodyType === 'json' ? 'JSON 文本内容' : 'Raw 纯文本' }}
+          <span class="body-stats-hint">({{ bodyStats.lines }} 行 · {{ bodyStats.chars }} 字符)</span>
+        </span>
         <div class="editor-sub-actions">
-          <button v-if="currentReq.bodyType === 'json'" class="mini-btn" @click="emit('prettify-json-body')">
+          <button v-if="currentReq.bodyType === 'json'" class="mini-btn" type="button" @click="emit('prettify-json-body')">
             美化 JSON (Prettify)
+          </button>
+          <button class="mini-btn expand-body-btn" type="button" title="放大编辑区 (按 Esc 退出)" @click="openExpandedEditor">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+            <span>放大编辑</span>
           </button>
           <span v-if="formatErrorMsg" class="format-err">{{ formatErrorMsg }}</span>
         </div>
@@ -53,6 +110,34 @@ const emit = defineEmits(['prettify-json-body', 'on-param-input', 'remove-table-
         placeholder="在此输入请求体内容..."
         spellcheck="false"
       />
+    </div>
+
+    <!-- 放大全屏编辑遮罩弹窗（保留在 .apifox-container 树内以直接继承亮/暗主题） -->
+    <div v-if="isBodyExpanded" class="body-expand-overlay" @click.self="closeExpandedEditor">
+      <div class="body-expand-modal">
+        <div class="body-expand-header">
+          <div class="body-expand-title">
+            <span>{{ currentReq.bodyType === 'json' ? 'JSON 请求体编辑' : 'Raw 请求体编辑' }}</span>
+            <span class="body-stats-hint">{{ bodyStats.lines }} 行 · {{ bodyStats.chars }} 字符</span>
+            <span v-if="formatErrorMsg" class="format-err">{{ formatErrorMsg }}</span>
+          </div>
+          <div class="editor-sub-actions">
+            <button v-if="currentReq.bodyType === 'json'" class="mini-btn" type="button" @click="emit('prettify-json-body')">
+              美化 JSON (Prettify)
+            </button>
+            <button class="mini-btn close-expand-btn" type="button" @click="closeExpandedEditor">
+              退出放大 (Esc)
+            </button>
+          </div>
+        </div>
+        <textarea
+          ref="expandedTextareaRef"
+          v-model="currentReq.rawBody"
+          class="body-textarea body-expand-textarea font-mono"
+          placeholder="在此输入请求体内容..."
+          spellcheck="false"
+        />
+      </div>
     </div>
 
     <!-- urlencoded 表格 -->

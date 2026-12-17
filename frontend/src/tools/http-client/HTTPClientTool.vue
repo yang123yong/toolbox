@@ -1,6 +1,6 @@
 <!-- HTTP 客户端主视图容器组件，负责项目流转、请求生命周期与界面编排 -->
 <script setup>
-import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { usePreferences } from '@/composables/usePreferences.js'
@@ -243,6 +243,83 @@ function handleCreateProject() {
   showNewProjectModal.value = false
 }
 
+// 请求区与响应区上下分栏高度持久化（默认 240px）
+const REQ_PANEL_HEIGHT_KEY = 'toolbox_http_req_panel_height'
+const DEFAULT_REQ_PANEL_HEIGHT = 240
+const mainWorkspaceRef = ref(null)
+const reqPanelHeight = ref(loadInitialReqPanelHeight())
+const isResizingVertical = ref(false)
+
+/**
+ * 读取持久化的请求配置区高度，异常或越界时回退默认值
+ */
+function loadInitialReqPanelHeight() {
+  try {
+    const saved = Number(localStorage.getItem(REQ_PANEL_HEIGHT_KEY))
+    if (Number.isFinite(saved) && saved >= 150 && saved <= 900) {
+      return saved
+    }
+  } catch {
+    // 忽略本地存储读取异常
+  }
+  return DEFAULT_REQ_PANEL_HEIGHT
+}
+
+const reqPanelStyle = computed(() => ({
+  height: `${reqPanelHeight.value}px`,
+}))
+
+/**
+ * 拖拽调整请求配置区与响应区的上下高度比例
+ */
+function startVerticalResize(e) {
+  if (e.button !== 0) return
+  e.preventDefault()
+  const startY = e.clientY
+  const startHeight = reqPanelHeight.value
+  const containerHeight = mainWorkspaceRef.value?.clientHeight || 700
+  // 为顶部工具栏/URL栏和底部响应区预留最小可用高度，防止面板被拖出可视区域
+  const maxHeight = Math.max(200, containerHeight - 240)
+
+  isResizingVertical.value = true
+  document.body.style.userSelect = 'none'
+  document.body.style.cursor = 'row-resize'
+
+  const onMouseMove = (moveEvt) => {
+    const deltaY = moveEvt.clientY - startY
+    const nextHeight = Math.min(maxHeight, Math.max(150, startHeight + deltaY))
+    reqPanelHeight.value = Math.round(nextHeight)
+  }
+
+  const onMouseUp = () => {
+    isResizingVertical.value = false
+    document.body.style.userSelect = ''
+    document.body.style.cursor = ''
+    window.removeEventListener('mousemove', onMouseMove)
+    window.removeEventListener('mouseup', onMouseUp)
+    try {
+      localStorage.setItem(REQ_PANEL_HEIGHT_KEY, String(reqPanelHeight.value))
+    } catch {
+      // 忽略本地存储写入异常
+    }
+  }
+
+  window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('mouseup', onMouseUp)
+}
+
+/**
+ * 双击分隔条恢复请求区默认高度
+ */
+function resetVerticalResize() {
+  reqPanelHeight.value = DEFAULT_REQ_PANEL_HEIGHT
+  try {
+    localStorage.setItem(REQ_PANEL_HEIGHT_KEY, String(DEFAULT_REQ_PANEL_HEIGHT))
+  } catch {
+    // 忽略本地存储写入异常
+  }
+}
+
 // 全局快捷键与生命周期绑定
 function handleGlobalKeydown(e) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -361,7 +438,7 @@ function handleBack() {
           </aside>
 
           <!-- 右侧主工作区 -->
-          <main class="apifox-main">
+          <main ref="mainWorkspaceRef" class="apifox-main">
             <!-- URL 顶部操作与地址栏 -->
             <UrlBar
               :current-req="currentReq"
@@ -380,6 +457,7 @@ function handleBack() {
             <!-- 请求参数配置 Tabs -->
             <RequestConfigPanel
               v-model:active-req-tab="activeReqTab"
+              :style="reqPanelStyle"
               :current-req="currentReq"
               :active-env="activeEnv"
               :active-project="activeProject"
@@ -394,6 +472,16 @@ function handleBack() {
               @body-param-remove="handleBodyParamRemove"
               @body-param-add="handleBodyParamAdd"
             />
+
+            <!-- 上下分栏拖拽调节条 -->
+            <div
+              :class="['vertical-pane-resizer', { active: isResizingVertical }]"
+              title="拖拽调整请求区 / 响应区高度（双击恢复默认）"
+              @mousedown="startVerticalResize"
+              @dblclick="resetVerticalResize"
+            >
+              <span class="resizer-grip" />
+            </div>
 
             <!-- 下半部分：响应区域 -->
             <ResponseViewer

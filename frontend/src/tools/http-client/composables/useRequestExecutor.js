@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { loadHttpClientPrefs, saveHttpClientPrefs } from '../utils/httpClientPrefs.js'
 import { base64ToUint8Array, guessDownloadFilename } from '../utils/httpHelpers.js'
 
@@ -15,11 +15,24 @@ export function useRequestExecutor({
   ensureTrailingEmptyRows,
 }) {
   const prefs = loadHttpClientPrefs()
-  const responseResult = ref(null)
+  // 按接口 ID 在内存中隔离每个请求的响应结果，避免切换接口时串台，同时不污染持久化存储
+  const responseCacheByApiId = reactive({})
   const responseTab = ref(prefs.responseTab) // 'body' | 'headers' | 'cookies' | 'timeline'
   const responseBodyView = ref(prefs.responseBodyView) // 'pretty' | 'raw' | 'preview'
   const copySuccessMsg = ref('')
   let activeRequestId = ''
+  let activeRequestApiKey = ''
+
+  function getApiCacheKey(apiId) {
+    return apiId || '__draft__'
+  }
+
+  const responseResult = computed({
+    get: () => responseCacheByApiId[getApiCacheKey(currentReq.id)] ?? null,
+    set: (val) => {
+      responseCacheByApiId[getApiCacheKey(currentReq.id)] = val
+    },
+  })
 
   watch([responseTab, responseBodyView], ([tab, view]) => {
     saveHttpClientPrefs({ responseTab: tab, responseBodyView: view })
@@ -60,7 +73,8 @@ export function useRequestExecutor({
 
   async function sendRequest() {
     if (runner.running) return
-    responseResult.value = null
+    const targetApiKey = getApiCacheKey(currentReq.id)
+    responseCacheByApiId[targetApiKey] = null
 
     const eff = buildEffectiveRequestData()
     const targetUrl = eff.targetUrl
@@ -71,6 +85,7 @@ export function useRequestExecutor({
 
     const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)
     activeRequestId = reqId
+    activeRequestApiKey = targetApiKey
 
     const payload = {
       requestId: reqId,
@@ -99,9 +114,11 @@ export function useRequestExecutor({
       return
     }
     activeRequestId = ''
+    activeRequestApiKey = ''
     if (!res) {
       const errMsg = runner.error || '请求发送失败，请检查网络或配置'
-      responseResult.value = {
+      // 写回发起请求时的接口缓存槽位，防止等待期间切换接口导致响应串台
+      responseCacheByApiId[targetApiKey] = {
         success: false,
         errorMessage: errMsg,
         statusCode: 0,
@@ -116,7 +133,7 @@ export function useRequestExecutor({
     if (res.bodyTruncated) {
       showToast('响应体超过 20MB 限制，已自动截断预览', 'info')
     }
-    responseResult.value = res
+    responseCacheByApiId[targetApiKey] = res
 
       const snap = JSON.parse(JSON.stringify(currentReq))
       if (snap.rawBody && snap.rawBody.length > 32768) {
@@ -158,7 +175,9 @@ export function useRequestExecutor({
   async function cancelRequest() {
     if (!runner.running) return
     const cancelId = activeRequestId
+    const cancelApiKey = activeRequestApiKey || getApiCacheKey(currentReq.id)
     activeRequestId = ''
+    activeRequestApiKey = ''
 
     if (typeof reset === 'function') {
       reset()
@@ -179,7 +198,7 @@ export function useRequestExecutor({
       console.warn('通知后端取消请求失败:', err)
     }
 
-    responseResult.value = {
+    responseCacheByApiId[cancelApiKey] = {
       success: false,
       errorMessage: '请求已由用户手动取消',
       statusCode: 0,
