@@ -4,6 +4,7 @@
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { marked } from 'marked'
 import IconBase from '@/components/IconBase.vue'
+import { sanitizeMarkdownHtml, escapeHtmlText } from '@/utils/markdown.js'
 import PetMemoryPanel from './PetMemoryPanel.vue'
 import { useAI } from '@/composables/useAI.js'
 import { usePetCare } from '../composables/usePetCare.js'
@@ -442,9 +443,11 @@ function renderMarkdown(rawText, isTyping = false) {
     if (isTyping) {
       html = html.replace(/▌(?=[^▌]*$)/, '<span class="typing-cursor">▌</span>')
     }
-    return html
+    // AI 回复属于远端内容，插入页面前必须净化，避免事件属性/脚本通过 v-html 进入 WebView
+    return sanitizeMarkdownHtml(html)
   } catch (e) {
-    return rawText + (isTyping ? '<span class="typing-cursor">▌</span>' : '')
+    // 解析异常时按纯文本转义回退，绝不直接拼接原始 HTML
+    return escapeHtmlText(rawText) + (isTyping ? '<span class="typing-cursor">▌</span>' : '')
   }
 }
 

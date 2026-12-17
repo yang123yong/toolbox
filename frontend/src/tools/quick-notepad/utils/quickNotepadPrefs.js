@@ -1,5 +1,8 @@
-// quickNotepadPrefs.js: quick-notepad 视图模式持久化（写入 toolbox.db）与 Markdown HTML 净化/任务行切换工具
+// quickNotepadPrefs.js: quick-notepad 视图模式持久化（写入 toolbox.db）与 Markdown 任务行切换工具
+// Markdown HTML 净化已抽到公共工具 src/utils/markdown.js，此处仅保留任务行切换逻辑。
 import { writeStorage } from '../../../utils/storage.js'
+
+export { sanitizeMarkdownHtml } from '../../../utils/markdown.js'
 
 export const QUICK_NOTEPAD_PREFS_STORAGE_KEY = 'toolbox.quick_notepad.prefs_v1'
 
@@ -26,14 +29,6 @@ export function saveQuickNotepadPrefs(patch) {
   if (!patch || typeof patch !== 'object') return
   const next = { ...loadQuickNotepadPrefs(), ...patch }
   writeStorage('quick-notepad', QUICK_NOTEPAD_PREFS_STORAGE_KEY, JSON.stringify(next))
-}
-
-export function sanitizeMarkdownHtml(html = '') {
-  return String(html)
-    .replace(/<\s*(script|style|iframe|object|embed|form|base|meta)\b[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, '')
-    .replace(/<\s*(iframe|object|embed|base|meta)\b[^>]*\/?>/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\b(href|src)\s*=\s*(["'])\s*(?:javascript:|vbscript:|data:text\/html)[^"']*\2/gi, '$1=$2#$2')
 }
 
 const TASK_LINE_RE = /^(\s*(?:[-*+]|\d+\.)\s+\[)[ xX](\])/

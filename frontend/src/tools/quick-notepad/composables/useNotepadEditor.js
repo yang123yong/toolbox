@@ -1,7 +1,8 @@
 // 快捷记事本编辑输入防抖、撤销重做历史栈与 Markdown 渲染 Composable
 import { computed, ref, watch } from 'vue'
 import { marked } from 'marked'
-import { sanitizeMarkdownHtml, toggleMarkdownTaskByIndex } from '../utils/quickNotepadPrefs.js'
+import { toggleMarkdownTaskByIndex } from '../utils/quickNotepadPrefs.js'
+import { sanitizeMarkdownHtml } from '../../../utils/markdown.js'
 
 let activeTaskIndex = 0
 
