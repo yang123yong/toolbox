@@ -16,7 +16,7 @@ func (a *App) GetCompanionBackup() (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
 	memoryUnlock, err := userstore.Lock(filepath.Join(dir, ".pet_memory.lock"))
@@ -57,12 +57,15 @@ func validateCompanionBackup(files map[string]string) error {
 		switch name {
 		case "pet_attributes.json":
 			var record pet.Record
-			if json.Unmarshal([]byte(data), &record) != nil || record.Version != 1 || record.CreatedAt <= 0 || record.UpdatedAt <= 0 {
+			if err := json.Unmarshal([]byte(data), &record); err != nil ||
+				record.Version != 1 ||
+				record.CreatedAt <= 0 ||
+				record.UpdatedAt <= 0 {
 				return errors.New("宠物成长存档无效")
 			}
 		case "pet_memory.json":
 			var memory ai.PetMemory
-			if json.Unmarshal([]byte(data), &memory) != nil {
+			if err := json.Unmarshal([]byte(data), &memory); err != nil {
 				return errors.New("宠物记忆存档无效")
 			}
 		default:
@@ -80,7 +83,7 @@ func (a *App) RestoreCompanionBackup(files map[string]string) error {
 	if err != nil {
 		return err
 	}
-	if err = os.MkdirAll(dir, 0700); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
 	memoryUnlock, err := userstore.Lock(filepath.Join(dir, ".pet_memory.lock"))
