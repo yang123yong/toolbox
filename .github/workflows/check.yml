@@ -18,6 +18,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Go format check
+        shell: bash
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "以下 Go 文件未通过 gofmt："
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Go vet
+        run: go vet ./...
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
