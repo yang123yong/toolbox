@@ -332,6 +332,17 @@
   color: var(--text, #f8fafc);
 }
 
+/* 运行日志与诊断样式 */
+.diag-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #f8fafc);
+}
+
 /* 浅色主题兼容 */
 [data-theme='light'] .storage-current-card,
 [data-theme='light'] .storage-edit-card {
@@ -367,3 +378,117 @@
   border-color: #bfdbfe;
 }
 
+/* 诊断日志与前端错误记录 */
+.diag-stat-small {
+  font-size: 13px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.pill-warn {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.diag-log-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diag-log-hint {
+  font-size: 11.5px;
+  color: var(--text-muted, #94a3b8);
+}
+
+.diag-log-viewer {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--bg-primary, #13131a);
+  border: 1px solid var(--border, #2d2d3b);
+  border-radius: 8px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-muted, #94a3b8);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diag-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-muted, #94a3b8);
+  background: var(--bg-primary, #13131a);
+  border: 1px dashed var(--border, #2d2d3b);
+  border-radius: 8px;
+}
+
+.diag-error-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.diag-error-item {
+  padding: 9px 12px;
+  background: var(--bg-primary, #13131a);
+  border: 1px solid var(--border, #2d2d3b);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.diag-error-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-muted, #94a3b8);
+}
+
+.diag-error-tool {
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--accent, #60a5fa);
+  font-family: var(--font-mono, monospace);
+}
+
+.diag-error-action {
+  font-family: var(--font-mono, monospace);
+}
+
+.diag-error-time {
+  margin-left: auto;
+}
+
+.diag-error-msg {
+  font-size: 12.5px;
+  color: var(--text, #f8fafc);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+[data-theme='light'] .diag-log-viewer,
+[data-theme='light'] .diag-empty,
+[data-theme='light'] .diag-error-item {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+[data-theme='light'] .diag-card-heading,
+[data-theme='light'] .diag-error-msg {
+  color: #1e293b;
+}

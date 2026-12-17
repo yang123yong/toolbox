@@ -13,7 +13,6 @@ import SettingsStorageTab from './settings/SettingsStorageTab.vue'
 import SettingsBackupTab from './settings/SettingsBackupTab.vue'
 import SettingsLicenseTab from './settings/SettingsLicenseTab.vue'
 import SettingsAITab from './settings/SettingsAITab.vue'
-import SettingsDiagnosticsTab from './settings/SettingsDiagnosticsTab.vue'
 import './settings/styles/settings-modal.css'
 
 const props = defineProps({
@@ -23,7 +22,7 @@ const props = defineProps({
   },
   defaultTab: {
     type: String,
-    default: 'appearance', // 'appearance' | 'tools' | 'storage' | 'backup' | 'ai' | 'diagnostics' | 'license'
+    default: 'appearance', // 'appearance' | 'tools' | 'storage' | 'backup' | 'ai' | 'license'
   },
   forceBlock: {
     type: Boolean,
@@ -111,7 +110,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <div>
             <h3 class="modal-title">系统偏好设置</h3>
             <p class="modal-desc">
-              个性化配置外观主题模式、工具侧边栏展示、数据存储、运行诊断及软件离线商业授权
+              个性化配置外观主题模式、工具侧边栏展示、数据存储与运行诊断及软件离线商业授权
             </p>
           </div>
         </div>
@@ -182,16 +181,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
         <button
           class="tab-item"
-          :class="{ active: currentTab === 'diagnostics', disabled: !isCanClose }"
-          type="button"
-          @click="switchTab('diagnostics')"
-        >
-          <IconBase name="activity" :size="14" />
-          <span class="tab-title">诊断</span>
-        </button>
-
-        <button
-          class="tab-item"
           :class="{ active: currentTab === 'license' }"
           type="button"
           @click="switchTab('license')"
@@ -251,10 +240,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         v-show="currentTab === 'ai'"
       />
 
-      <!-- ================= TAB 5: 运行诊断 ================= -->
-      <SettingsDiagnosticsTab v-show="currentTab === 'diagnostics'" />
-
-      <!-- ================= TAB 6: 软件授权许可证 ================= -->
+      <!-- ================= TAB 5: 软件授权许可证 ================= -->
       <SettingsLicenseTab
         v-show="currentTab === 'license'"
       />
@@ -267,7 +253,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <template v-else-if="currentTab === 'storage'"><IconBase name="folder" :size="12" /> 支持自定义数据路径与一键无损完整数据迁移</template>
           <template v-else-if="currentTab === 'backup'"><IconBase name="shield" :size="12" /> 支持 AES-256 强加密打包与一键增量合并/全量覆盖恢复</template>
           <template v-else-if="currentTab === 'ai'"><IconBase name="sparkle" :size="12" /> 开关切换与配置变更即刻自动保存生效</template>
-          <template v-else-if="currentTab === 'diagnostics'"><IconBase name="activity" :size="12" /> 统一查看后端运行日志与前端错误记录</template>
           <template v-else>采用 Ed25519 硬件绑定离线安全验签技术</template>
         </span>
         <button
