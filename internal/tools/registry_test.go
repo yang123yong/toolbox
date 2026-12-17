@@ -189,6 +189,39 @@ func TestCategoryOfUnknownKey(t *testing.T) {
 	}
 }
 
+// panicTool 用于验证 Registry.Run 对工具内部 panic 的恢复能力。
+type panicTool struct {
+	info Info
+}
+
+func (p panicTool) Info() Info { return p.info }
+
+func (p panicTool) Run(context.Context, string) (any, error) {
+	panic("模拟解析越界")
+}
+
+func TestRegistryRunRecoversPanic(t *testing.T) {
+	r := NewRegistry()
+	r.Register(panicTool{validInfo("panic-tool")})
+	r.Register(fakeTool{validInfo("healthy-tool")})
+
+	got, err := r.Run(context.Background(), "panic-tool", "{}")
+	if err == nil {
+		t.Fatal("工具 panic 后应返回错误，而不是继续正常返回")
+	}
+	if got != nil {
+		t.Fatalf("panic 恢复后返回值应为 nil，实际 %v", got)
+	}
+	if !strings.Contains(err.Error(), "panic-tool") || !strings.Contains(err.Error(), "模拟解析越界") {
+		t.Fatalf("错误信息应包含工具 ID 与 panic 内容，实际: %v", err)
+	}
+
+	// 恢复后注册中心仍应可用，不影响其它工具
+	if out, err := r.Run(context.Background(), "healthy-tool", "{}"); err != nil || out != "ok" {
+		t.Fatalf("panic 恢复后其它工具应正常执行: out=%v err=%v", out, err)
+	}
+}
+
 func TestRegistryGetAndRun(t *testing.T) {
 	r := NewRegistry()
 	r.Register(fakeTool{validInfo("run-tool")})

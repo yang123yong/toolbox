@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
+
+	"toolbox/internal/applog"
 )
 
 // idPattern 规定工具 ID 必须为 kebab-case（小写字母 / 数字，用连字符分隔）。
@@ -124,11 +127,26 @@ func validateInfo(info Info) {
 }
 
 // Run 执行指定 ID 的工具模块。
-func (r *Registry) Run(ctx context.Context, id, payload string) (any, error) {
+// 工具内部若发生 panic（例如协议解析遇到畸形字节导致越界），会被捕获并转为错误返回，
+// 避免单个工具的异常拖垮整个桌面进程；同时记录工具 ID 与调用栈便于排查。
+func (r *Registry) Run(ctx context.Context, id, payload string) (result any, err error) {
 	t, ok := r.Get(id)
 	if !ok {
 		return nil, fmt.Errorf("未找到工具模块: %s", id)
 	}
+
+	defer func() {
+		if rec := recover(); rec != nil {
+			applog.Error("工具执行 panic，已恢复",
+				"tool", id,
+				"panic", fmt.Sprint(rec),
+				"stack", string(debug.Stack()),
+			)
+			result = nil
+			err = fmt.Errorf("工具 %s 执行异常: %v", id, rec)
+		}
+	}()
+
 	return t.Run(ctx, payload)
 }
 

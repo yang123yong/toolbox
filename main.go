@@ -14,7 +14,9 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
+	"toolbox/internal/applog"
 	"toolbox/internal/ipc"
+	"toolbox/internal/userstore"
 )
 
 //go:embed all:frontend/dist
@@ -127,11 +129,22 @@ func main() {
 
 	var app *App
 
+	// 文件日志初始化（失败不影响启动，仅退化到无文件日志）
+	initAppLog()
+	applog.Info("应用启动",
+		"tool", startupTool,
+		"action", startupAction,
+		"petMode", isPetMode,
+		"hasFile", startupFile != "",
+	)
+
 	// 单实例校验与跨进程多选文件转发：
 	// 需求2：桌宠单实例，若桌宠已在运行，唤醒已有桌宠并直接退出
 	if isPetMode {
 		SetPetAppIdentity()
 		if ActivateWindowByTitle("Desktop Pet") {
+			applog.Info("桌宠已在运行，唤醒已有实例")
+			_ = applog.Close()
 			return
 		}
 	} else if startupTool == "archiver" || startupTool == "code-editor" {
@@ -144,6 +157,8 @@ func main() {
 		})
 		if err == nil && forwarded {
 			// 文件已成功转发给已存在的主窗口，当前辅助进程退出
+			applog.Info("文件已转发给已有实例", "tool", startupTool, "action", startupAction)
+			_ = applog.Close()
 			return
 		}
 		if ipcInst != nil {
@@ -152,6 +167,8 @@ func main() {
 	} else if startupTool == "" {
 		// 需求3：主工具箱单实例，若主窗口已在运行，激活置顶并不再重复打开
 		if ActivateWindowByTitle("Toolbox 工具箱") {
+			applog.Info("主窗口已在运行，唤醒已有实例")
+			_ = applog.Close()
 			return
 		}
 	}
@@ -279,6 +296,25 @@ func main() {
 	})
 
 	if err != nil {
+		applog.Error("wails.Run 异常退出", "err", err.Error())
 		println("Error:", err.Error())
+	}
+	applog.Info("应用主循环结束")
+	_ = applog.Close()
+}
+
+// initAppLog 初始化文件日志目录，优先使用用户数据目录（支持 TOOLBOX_DATA_DIR 覆盖），
+// 获取失败时回退到系统配置目录，再不行退回临时目录，确保不阻断应用启动。
+func initAppLog() {
+	dir, err := userstore.Dir()
+	if err != nil || dir == "" {
+		if base, cfgErr := os.UserConfigDir(); cfgErr == nil {
+			dir = filepath.Join(base, "Toolbox")
+		} else {
+			dir = os.TempDir()
+		}
+	}
+	if initErr := applog.Init(filepath.Join(dir, "logs")); initErr != nil {
+		println("init app log failed:", initErr.Error())
 	}
 }
