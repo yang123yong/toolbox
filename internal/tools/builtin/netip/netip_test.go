@@ -370,8 +370,8 @@ func TestInfoMetadata(t *testing.T) {
 	if info.Category != "network" {
 		t.Fatalf("工具分类 = %q，期望 network", info.Category)
 	}
-	if info.DocPath != "" {
-		t.Fatalf("本工具不应附带文档，实际 DocPath = %q", info.DocPath)
+	if info.DocPath != "docs/网络IP计算使用说明.md" {
+		t.Fatalf("DocPath = %q，期望 docs/网络IP计算使用说明.md", info.DocPath)
 	}
 	if len(info.Keywords) == 0 && len(info.Tags) == 0 {
 		t.Fatal("Keywords 与 Tags 不能同时为空")

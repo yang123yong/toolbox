@@ -13,51 +13,42 @@
 
 ```
 toolbox/
-├── main.go                      # 应用入口：窗口配置 + Wails 启动
-├── app.go                       # App 结构体：暴露给前端的绑定方法（ListTools / RunTool）
+├── main.go                      # 应用入口：窗口配置、单实例、启动参数与 Wails 启动
+├── app.go                       # App 核心：生命周期、注册中心、热键/IPC、RunTool 与退出清理
+├── app_ai.go / app_backup.go / app_config.go / app_diagnostics.go
+├── app_docs.go / app_license.go / app_storage.go / app_window.go
+├── hotkey_*.go / shortcut_*.go / window_*.go / relaunch_*.go  # Windows 热键、快捷方式、窗口与重启
 ├── go.mod / go.sum              # Go 依赖
-├── wails.json                   # Wails 项目配置（前端安装/构建/开发命令）
-├── build/                       # 打包资源目录
-│   ├── appicon.png              #   应用图标（png）
-│   ├── windows/                 #   Windows 平台资源
-│   │   ├── icon.ico             #     可执行文件图标
-│   │   ├── info.json            #     版本 / 公司 / 版权等元信息
-│   │   ├── wails.exe.manifest   #     清单文件（高 DPI 适配等）
-│   │   └── installer/           #     NSIS 安装包脚本
-│   └── darwin/                  #   macOS 平台资源
-├── docs/                        # 各工具使用说明（内嵌进应用，供应用内查看）
-│   └── 软件授权与许可证使用说明.md #   14天试用、Ed25519验签、机器码绑定与许可证签发指南
-├── docs_dev/                    # ★ 开发与设计文档（不内嵌）
-│   ├── 工具箱设计方案.md        #   分类 / 交互 / 元数据 / 职责边界 / 路线（设计基线）
-│   └── 工具箱开发指引.md        #   新增工具的步骤 / 注册方式 / 前后端约定 / 调试与发布
-├── internal/
-│   ├── license/                 # ★ 软件授权与许可证管理（机器码、验签、防回拨）
-│   └── tools/                   # ★ 工具模块目录（后端）
-│       ├── tool.go              #   Tool 接口 + Info 元信息定义
-│       ├── registry.go          #   工具注册中心（注册 / 查找 / 列表 / 调度）
-│       └── builtin/
-│           ├── builtin.go       #   内置工具统一注册入口
-│           └── jsonfmt/         #   示例工具：JSON 格式化 / 压缩
-│               ├── jsonfmt.go
-│               └── jsonfmt_test.go
+├── wails.json                   # Wails 项目配置（前端安装/构建/开发命令与构建钩子）
+├── Dockerfile.build             # Ubuntu 22.04 下的 Linux 打包镜像（可选）
+├── build/                       # 打包资源目录（图标、Windows 清单、NSIS 安装脚本等）
+├── docs/                        # 工具使用说明与授权说明（内嵌进应用，应用内可查看）
+├── docs_dev/                    # 开发、设计、排期与历史排查文档（不内嵌）
 ├── scripts/
-│   └── genlicense/              # ★ 管理员许可证签发 CLI 脚本
-└── frontend/                    # ★ 前端（Vite + Vue 3）
-    ├── index.html
-    ├── package.json
-    ├── vite.config.js           #   含 @ 与 @wailsjs 路径别名
-    ├── wailsjs/                 #   Wails 自动生成的 Go 绑定（勿手改）
+│   ├── genlicense/              # 管理员许可证签发 CLI
+│   ├── compress.ps1             # 发布前可执行文件压缩钩子（UPX）
+│   └── check_pet_assets.py / audit_pet_assets.py  # 桌宠素材检查脚本
+├── internal/
+│   ├── ai/                      # AI 对话服务、配置与桌宠记忆
+│   ├── applog/                  # 文件日志（轮转、尾部读取）
+│   ├── ipc/                     # 单实例唤醒与进程间文件转发
+│   ├── license/                 # 软件授权（机器码、Ed25519 验签、防时钟回拨）
+│   ├── pet/                     # 桌宠成长、需求、事件与存档
+│   ├── userstore/               # 配置/历史/凭据存储（SQLite + DPAPI 保护）
+│   └── tools/                   # 工具接口、注册中心与 builtin/ 下 32 个内置工具
+│       ├── tool.go / registry.go / categories.go
+│       └── builtin/             # 各工具独立 Go 包（jsonfmt、httpclient、screenshot 等）
+└── frontend/                    # 前端（Vite + Vue 3）
+    ├── index.html / package.json / vite.config.js / eslint.config.js
+    ├── wailsjs/                 # Wails 自动生成的 Go 绑定（勿手改）
+    ├── tests/                   # Node 单元测试（markdown、diagnostics、数据库组合函数等）
     └── src/
-        ├── main.js
-        ├── App.vue              #   整体布局：侧边栏 + 内容区
-        ├── style.css            #   全局样式
-        ├── components/
-        │   ├── SideBar.vue      #   工具导航侧边栏
-        │   └── WelcomeView.vue  #   默认欢迎页
-        └── tools/               # ★ 工具模块目录（前端）
-            ├── index.js         #   工具 ID -> 页面组件 的登记表
-            └── json-formatter/
-                └── JSONFormatter.vue   # 示例工具页
+        ├── main.js / App.vue / style.css
+        ├── components/          # 通用界面：TitleBar、SideBar、ToolLayout、设置弹窗等
+        ├── composables/         # 目录检索、工具运行器、偏好、备份、授权、诊断等
+        ├── pet/                 # 桌宠组件、状态、动画、样式与工具函数
+        ├── tools/               # 32 个工具页面（按工具 ID 分目录）
+        └── utils/               # Markdown 清洗、存储、模糊匹配、会话状态等
 ```
 
 ---
@@ -67,9 +58,9 @@ toolbox/
 | 组件      | 建议版本   | 说明                                                      |
 |-----------|-----------|-----------------------------------------------------------|
 | Go        | ≥ 1.26.0  | 与 go.mod 保持一致                                             |
-| Node.js   | ≥ 18      | 本机为 v24.11.0                                           |
+| Node.js   | ≥ 20      | 本机为 v24.11.0，CI 使用 Node 24                              |
 | npm       | 随 Node   | 本机为 11.6.1                                             |
-| Wails CLI | v2.x      | 本机为 v2.10.2，安装：`go install github.com/wailsapp/wails/v2/cmd/wails@latest` |
+| Wails CLI | v2.11.0   | 与 go.mod 中的 wails v2 版本保持一致，安装：`go install github.com/wailsapp/wails/v2/cmd/wails@v2.11.0` |
 
 ---
 
@@ -160,7 +151,7 @@ go test ./...
 | **加密与安全** | Hash 计算器 | `hash-calc` | [Hash计算器使用说明.md](docs/Hash计算器使用说明.md) |
 | **加密与安全** | 授权签发工具 | `license-issuer` | [授权签发工具使用说明.md](docs/授权签发工具使用说明.md) |
 | **笔记与文本** | 随手记 / 笔记本 | `quick-notepad` | [随手记笔记本使用说明.md](docs/随手记笔记本使用说明.md) |
-| **笔记与文本** | 代码与文件编辑器 | `code-editor` | — |
+| **笔记与文本** | 代码与文件编辑器 | `code-editor` | [代码编辑器使用说明.md](docs/代码编辑器使用说明.md) |
 | **笔记与文本** | 文本对比 | `text-diff` | [文本对比使用说明.md](docs/文本对比使用说明.md) |
 | **网络工具** | 静态文件服务器 | `static-server` | [本地静态服务使用说明.md](docs/本地静态服务使用说明.md) |
 | **网络工具** | 内嵌网页浏览器 | `web-browser` | [内嵌网页浏览器使用说明.md](docs/内嵌网页浏览器使用说明.md) |
@@ -169,7 +160,7 @@ go test ./...
 | **网络工具** | 网络抓包工具 | `socket-sniffer` | [Socket抓包分析使用说明.md](docs/Socket抓包分析使用说明.md) |
 | **网络工具** | Ping 与路由追踪 | `ping-trace` | [Ping与路由追踪使用说明.md](docs/Ping与路由追踪使用说明.md) |
 | **开发辅助** | Redis 调试工具 | `redis-client` | [Redis调试工具使用说明.md](docs/Redis调试工具使用说明.md) |
-| **开发辅助** | 数据库管理工具 | `database-client` | — |
+| **开发辅助** | 数据库管理工具 | `database-client` | [数据库客户端使用说明.md](docs/数据库客户端使用说明.md) |
 | **通信调试** | 串口调试工具 | `serial-debugger` | [串口调试工具使用说明.md](docs/串口调试工具使用说明.md) |
 | **通信调试** | TCP 调试工具 | `tcp-debugger` | [TCP调试工具使用说明.md](docs/TCP调试工具使用说明.md) |
 | **通信调试** | WebSocket 调试 | `websocket-debugger` | [WebSocket调试工具使用说明.md](docs/WebSocket调试工具使用说明.md) |
@@ -180,13 +171,12 @@ go test ./...
 | **协议调试** | HJ212 报文工具 | `hj212` | [HJ212报文工具使用说明.md](docs/HJ212报文工具使用说明.md) |
 | **协议调试** | Modbus 报文助手 | `modbus-debugger` | [Modbus报文工具使用说明.md](docs/Modbus报文工具使用说明.md) |
 | **协议调试** | 欧孚 W200P 腕表协议 | `w200p-watch` | [欧孚W200P手表调试使用说明.md](docs/欧孚W200P手表调试使用说明.md) |
-| **本地系统** | 压缩与解压 | `archiver` | — |
+| **本地系统** | 压缩与解压 | `archiver` | [压缩与解压使用说明.md](docs/压缩与解压使用说明.md) |
 | **本地系统** | 系统信息 | `sys-info` | [系统信息使用说明.md](docs/系统信息使用说明.md) |
 | **本地系统** | 端口占用排查 | `port-inspector` | [端口占用排查使用说明.md](docs/端口占用排查使用说明.md) |
-| **本地系统** | 屏幕截图 | `screenshot` | — |
+| **本地系统** | 屏幕截图 | `screenshot` | [截图工具使用说明.md](docs/截图工具使用说明.md) |
 | **本地系统** | 宠物小窝 | `pet-care` | [宠物小窝使用说明.md](docs/宠物小窝使用说明.md) |
 
-> 表中「—」表示该工具暂无独立使用说明文档（`code-editor`、`database-client`、`archiver`、`screenshot`）。
 > 各工具的名称 / ID / 分类以 Go 侧 `tools.Info` 为唯一真相；新增或调整工具时请同步本表。
 
 

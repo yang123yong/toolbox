@@ -84,7 +84,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "2.1.0",
-		DocPath:  "",
+		DocPath:  "docs/随手记笔记本使用说明.md",
 		Degraded: "笔记保存在当前用户的 Toolbox 数据目录，支持通过打开文件位置查看",
 	}
 }

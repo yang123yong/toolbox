@@ -67,6 +67,7 @@ func (t *Tool) Info() tools.Info {
 		Keywords:    []string{"串口", "serial", "com", "rs232", "rs485", "ttl", "波特率", "uart"},
 		Tags:        []string{"硬件", "嵌入式", "协议调试"},
 		Version:     "1.0.0",
+		DocPath:     "docs/串口调试工具使用说明.md",
 	}
 }
 

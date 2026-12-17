@@ -47,7 +47,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",
-		DocPath:  "",
+		DocPath:  "docs/本地静态服务使用说明.md",
 		Degraded: "启动后将在后台建立 HTTP 监听服务，允许同局域网设备通过 IP 访问选择的目录文件",
 	}
 }

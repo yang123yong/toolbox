@@ -44,6 +44,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:     tools.RuntimeBackend,
 		Stage:       tools.StageStable,
 		Version:     "1.0.0",
+		DocPath:     "docs/截图工具使用说明.md",
 		Degraded:    "纯本地系统桌面采集与 Canvas 标注，离线可完全正常使用",
 	}
 }

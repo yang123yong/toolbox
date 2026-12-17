@@ -55,6 +55,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:     tools.RuntimeBackend,
 		Stage:       tools.StageStable,
 		Version:     "1.1.0",
+		DocPath:     "docs/Redis调试工具使用说明.md",
 	}
 }
 

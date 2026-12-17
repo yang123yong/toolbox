@@ -38,6 +38,7 @@ func (t *HTTPClientTool) Info() tools.Info {
 		Runtime:     tools.RuntimeBackend,
 		Keywords:    []string{"http", "api", "rest", "curl", "request", "debug", "接口调试", "网络请求"},
 		Tags:        []string{"网络", "接口", "调试"},
+		DocPath:     "docs/HTTP接口调试使用说明.md",
 	}
 }
 

@@ -28,7 +28,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",
-		DocPath:  "",
+		DocPath:  "docs/欧孚W200P手表调试使用说明.md",
 		Degraded: "纯算法报文编解码，离线完全正常使用",
 	}
 }

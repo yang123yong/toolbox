@@ -43,6 +43,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.2.0",
+		DocPath:  "docs/局域网设备扫描使用说明.md",
 		Degraded: "",
 	}
 }

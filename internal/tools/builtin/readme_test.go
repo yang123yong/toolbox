@@ -16,8 +16,8 @@ var (
 	readmeLinkRe   = regexp.MustCompile(`\[[^\]]*\]\(([^)]+)\)`)
 )
 
-// TestReadmeToolsAndLinks 校验 README 内置工具表与后端注册结果一致，且本地文档链接有效，
-// 防止新增/重命名工具后 README 漂移或出现死链。
+// TestReadmeToolsAndLinks 校验 README 内置工具表与后端注册结果一致，每个工具都配置了存在的使用说明，
+// 且本地文档链接有效，防止新增/重命名工具后 README 漂移或出现死链。
 func TestReadmeToolsAndLinks(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
 	data, err := os.ReadFile(filepath.Join(root, "README.md"))
@@ -29,13 +29,35 @@ func TestReadmeToolsAndLinks(t *testing.T) {
 	r := tools.NewRegistry()
 	RegisterAll(r)
 	registered := make(map[string]bool)
+	docPaths := make(map[string]string)
 	for _, info := range r.List() {
 		registered[info.ID] = true
+		docPaths[info.ID] = info.DocPath
+		if strings.TrimSpace(info.DocPath) == "" {
+			t.Errorf("工具 %s 未配置 Info.DocPath（工具页将无法显示使用说明入口）", info.ID)
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(info.DocPath))); err != nil {
+			t.Errorf("工具 %s 的 DocPath 文档不存在: %s (%v)", info.ID, info.DocPath, err)
+		}
 	}
 
 	documented := make(map[string]bool)
-	for _, m := range readmeToolIDRe.FindAllStringSubmatch(text, -1) {
-		documented[m[1]] = true
+	for _, line := range strings.Split(text, "\n") {
+		m := readmeToolIDRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		id := m[1]
+		documented[id] = true
+		if want := docPaths[id]; want != "" {
+			lm := readmeLinkRe.FindStringSubmatch(line)
+			if lm == nil {
+				t.Errorf("README 工具 %s 缺少文档链接（应为 %s）", id, want)
+			} else if got := strings.TrimSpace(lm[1]); got != want {
+				t.Errorf("README 工具 %s 的文档链接为 %s，与 Info.DocPath(%s) 不一致", id, got, want)
+			}
+		}
 	}
 	var missing, extra []string
 	for id := range registered {

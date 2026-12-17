@@ -43,8 +43,9 @@ func (t *Tool) Info() tools.Info {
 			"系统信息", "操作系统", "硬件信息", "cpu", "内存", "ram", "磁盘", "硬盘",
 			"分区", "网卡", "mac", "主机名", "运行时间", "uptime", "systeminfo", "sysinfo",
 		},
-		Icon:  "monitor",
-		Order: 10,
+		Icon:    "monitor",
+		Order:   10,
+		DocPath: "docs/系统信息使用说明.md",
 	}
 }
 

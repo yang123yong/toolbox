@@ -82,6 +82,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:     tools.RuntimeBackend,
 		Stage:       tools.StageStable,
 		Version:     "1.0.0",
+		DocPath:     "docs/数据库客户端使用说明.md",
 	}
 }
 

@@ -92,6 +92,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "2.0.0",
+		DocPath:  "docs/Socket抓包分析使用说明.md",
 		Degraded: "支持 Windows 本机网卡混杂抓包及端口/数据块规则过滤分析",
 	}
 }

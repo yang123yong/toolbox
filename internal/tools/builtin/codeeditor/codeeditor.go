@@ -57,6 +57,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",
+		DocPath:  "docs/代码编辑器使用说明.md",
 		Degraded: "支持打开编辑本机任意路径的文本与代码文件，自动嗅探 GBK / UTF-8 编码与换行符",
 	}
 }

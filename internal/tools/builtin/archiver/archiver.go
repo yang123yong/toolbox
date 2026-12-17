@@ -35,6 +35,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",
+		DocPath:  "docs/压缩与解压使用说明.md",
 		Degraded: "支持免解压快速浏览压缩包结构、CRC32 校验、防越权路径解压与目录递归打包",
 	}
 }

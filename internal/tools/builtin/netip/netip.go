@@ -82,7 +82,7 @@ func (t *Tool) Info() tools.Info {
 		Runtime:  tools.RuntimeBackend, // 需要执行系统命令与网络请求，统一后端
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",
-		DocPath:  "", // 本工具不附带使用说明文档，工具页自动隐藏「使用说明」按钮
+		DocPath:  "docs/网络IP计算使用说明.md",
 		Degraded: "查询公网 IP、域名解析与 WHOIS 需要联网；离线时仅 ipconfig、IP 互转、本机 IP 列表可用",
 	}
 }
