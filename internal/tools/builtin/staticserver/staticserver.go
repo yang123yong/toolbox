@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"toolbox/internal/tools"
@@ -13,8 +12,8 @@ import (
 
 // New 创建「静态文件服务器」工具实例。
 func New() *Tool {
+	// 默认目录在启动服务时再创建，避免仅注册工具（如测试）就在当前目录产生空目录。
 	defaultDir := filepath.Join("data", "static")
-	_ = os.MkdirAll(defaultDir, 0755)
 	absDefaultDir, err := filepath.Abs(defaultDir)
 	if err != nil {
 		absDefaultDir = defaultDir
