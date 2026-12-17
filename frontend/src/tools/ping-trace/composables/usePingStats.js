@@ -157,7 +157,7 @@ export function usePingStats({ targetHost, protocol, tcpPort, timeoutMs, packetS
   function clearPingHistory(showNotification = true) {
     pingHistory.value = []
     nextSeq = 1
-    if (hoveredIndex) {
+    if (hoveredIndex.value !== null) {
       hoveredIndex.value = null
     }
     if (showNotification) {

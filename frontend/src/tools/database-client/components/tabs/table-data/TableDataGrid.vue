@@ -321,7 +321,7 @@ onUnmounted(() => {
             />
             <!-- 正常或已修改展示状态（单次计算复用，消除同一格重复计算） -->
             <template v-else>
-              <template v-for="cell in [resolveCellView(row, rowIdx, col)]" :key="col">
+              <template v-for="(cell, cellIdx) in [resolveCellView(row, rowIdx, col)]" :key="`${col}-${cellIdx}`">
                 <span v-if="cell.isNull" class="null-tag">NULL</span>
                 <span v-else-if="cell.isEmpty" class="empty-str-tag">(空文本)</span>
                 <span

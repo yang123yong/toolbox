@@ -49,7 +49,7 @@ const emit = defineEmits(['toggle-node', 'select-key'])
     <div v-if="expandedNodes.has(node.path)" class="tree-dir-children">
       <!-- 递归渲染子文件夹 -->
       <KeyTreeNode
-        v-for="(childNode, childName) in node.children"
+        v-for="childNode in node.children"
         :key="childNode.path"
         :node="childNode"
         :depth="depth + 1"

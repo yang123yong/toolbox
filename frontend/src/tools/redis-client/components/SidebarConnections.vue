@@ -196,7 +196,7 @@
             <!-- 树形模式 (递归多层级渲染，100% 对齐 ARDM 原版) -->
             <div v-else-if="isTreeView" class="keys-tree-view">
               <KeyTreeNode
-                v-for="(folderNode, folderName) in keyTree.children"
+                v-for="folderNode in keyTree.children"
                 :key="folderNode.path"
                 :node="folderNode"
                 :depth="0"
