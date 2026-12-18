@@ -81,12 +81,16 @@ func execTracerouteFallback(host string, maxHops int, timeoutMs int) (TraceFullR
 	if err != nil {
 		return TraceFullResult{Host: host}, err
 	}
+	return parseTracerouteOutput(host, string(out)), nil
+}
 
+// parseTracerouteOutput 解析系统 traceroute 命令输出为逐跳结果
+func parseTracerouteOutput(host, out string) TraceFullResult {
 	res := TraceFullResult{
 		Host: host,
 		Hops: make([]HopResult, 0),
 	}
-	lines := strings.Split(string(out), "\n")
+	lines := strings.Split(out, "\n")
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "traceroute") {
@@ -94,8 +98,14 @@ func execTracerouteFallback(host string, maxHops int, timeoutMs int) (TraceFullR
 		}
 		fields := strings.Fields(line)
 		if len(fields) >= 2 {
-			hopNum, _ := strconv.Atoi(fields[0])
+			hopNum, err := strconv.Atoi(fields[0])
+			if err != nil {
+				continue
+			}
 			ip := fields[1]
+			if ip == "*" {
+				continue
+			}
 			rtt := 0.0
 			if len(fields) >= 3 {
 				rttStr := strings.TrimSuffix(fields[2], "ms")
@@ -109,7 +119,7 @@ func execTracerouteFallback(host string, maxHops int, timeoutMs int) (TraceFullR
 			})
 		}
 	}
-	return res, nil
+	return res
 }
 
 // fastLookupHostname 快速反查主机名，超时 300ms，失败直接返回空字符串
