@@ -86,7 +86,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	switch req.Action {
 	case ActionStatus, "":
-		return t.getStatus(), nil
+		return t.getStatusSince(req.SinceLogID), nil
 
 	case ActionConnect:
 		if req.ConnConfig == nil {

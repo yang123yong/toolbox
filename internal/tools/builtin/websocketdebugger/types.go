@@ -52,10 +52,11 @@ type Payload struct {
 	Path string `json:"path,omitempty"`
 
 	// 发送参数
-	ClientID string `json:"clientId,omitempty"` // 服务端发送时指定的目标，"all" 或具体 ID
-	Data     string `json:"data,omitempty"`     // 文本或 Hex 字符串
-	DataType string `json:"dataType,omitempty"` // "text" | "binary" | "json"
-	IsPing   bool   `json:"isPing,omitempty"`
+	ClientID   string `json:"clientId,omitempty"` // 服务端发送时指定的目标，"all" 或具体 ID
+	Data       string `json:"data,omitempty"`     // 文本或 Hex 字符串
+	DataType   string `json:"dataType,omitempty"` // "text" | "binary" | "json"
+	IsPing     bool   `json:"isPing,omitempty"`
+	SinceLogID int64  `json:"sinceId,omitempty"` // 仅返回 ID 大于该值的增量日志（0 表示全量）
 }
 
 // LogMsg 单条消息/日志记录

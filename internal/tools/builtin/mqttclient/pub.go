@@ -170,6 +170,11 @@ func (t *Tool) appendSysLogLocked(content string) {
 
 // getStatus 汇总当前状态
 func (t *Tool) getStatus() OverallStatus {
+	return t.getStatusSince(0)
+}
+
+// getStatusSince 汇总当前状态；sinceID > 0 时仅返回新增日志，避免高频轮询重复传输历史大消息
+func (t *Tool) getStatusSince(sinceID int64) OverallStatus {
 	t.mu.Lock()
 	if t.client != nil {
 		t.connected = t.client.IsConnected()
@@ -193,8 +198,18 @@ func (t *Tool) getStatus() OverallStatus {
 		subs = append(subs, *s)
 	}
 
-	logsCopy := make([]LogMsg, len(t.logs))
-	copy(logsCopy, t.logs)
+	var logsCopy []LogMsg
+	if sinceID > 0 {
+		logsCopy = make([]LogMsg, 0, 8)
+		for _, l := range t.logs {
+			if l.ID > sinceID {
+				logsCopy = append(logsCopy, l)
+			}
+		}
+	} else {
+		logsCopy = make([]LogMsg, len(t.logs))
+		copy(logsCopy, t.logs)
+	}
 
 	brokerURL := ""
 	if t.config.Broker != "" {

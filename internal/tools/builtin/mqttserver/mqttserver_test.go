@@ -377,3 +377,31 @@ func TestWaitForListeners(t *testing.T) {
 		t.Fatalf("expected ready listener %s, got %v", readyLn.Addr(), err)
 	}
 }
+
+func TestMQTTServer_IncrementalLogs(t *testing.T) {
+	tool := New()
+	tool.appendLog(LogMsg{Type: "publish", Payload: "a"})
+	tool.appendLog(LogMsg{Type: "publish", Payload: "b"})
+	tool.appendLog(LogMsg{Type: "publish", Payload: "c"})
+
+	full := tool.getStatusSince(0)
+	if len(full.Logs) != 3 {
+		t.Fatalf("全量日志应为 3 条，实际 %d", len(full.Logs))
+	}
+	delta := tool.getStatusSince(full.Logs[1].ID)
+	if len(delta.Logs) != 1 || delta.Logs[0].ID != full.Logs[2].ID || delta.Logs[0].Payload != "c" {
+		t.Fatalf("增量日志应只返回最后一条，实际 %+v", delta.Logs)
+	}
+	if len(tool.getStatusSince(full.Logs[2].ID).Logs) != 0 {
+		t.Fatal("无新日志时增量结果应为空")
+	}
+
+	raw, err := tool.Run(context.Background(), fmt.Sprintf(`{"action":"status","sinceId":%d}`, full.Logs[0].ID))
+	if err != nil {
+		t.Fatalf("status sinceId 错误: %v", err)
+	}
+	got := raw.(ServerStatus)
+	if len(got.Logs) != 2 || got.Logs[0].ID != full.Logs[1].ID {
+		t.Fatalf("Run status sinceId 应返回 2 条增量日志，实际 %+v", got.Logs)
+	}
+}

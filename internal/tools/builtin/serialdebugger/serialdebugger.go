@@ -103,7 +103,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	case ActionSetRTS:
 		return t.handleSetRTS(req)
 	case ActionStatus:
-		return t.getOverallStatus(), nil
+		return t.getOverallStatusSince(req.SinceLogID), nil
 	default:
 		return nil, fmt.Errorf("未知操作类型: %s", action)
 	}

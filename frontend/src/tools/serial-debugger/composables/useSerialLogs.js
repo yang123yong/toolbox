@@ -11,6 +11,9 @@ export function useSerialLogs(runner) {
 
   const logs = ref([])
   const logsContainerEl = ref(null)
+  // 与后端 maxSerialLogs 保持一致；记录最新日志 ID 用于增量轮询
+  const MAX_LOGS = 500
+  let lastLogID = 0
 
   const receiveConfig = reactive({
     hexDisplay: prefs.hexDisplay,
@@ -25,8 +28,21 @@ export function useSerialLogs(runner) {
     }
   )
 
-  function updateLogs(newLogs) {
+  function updateLogs(newLogs, incremental = false) {
     if (!newLogs) return
+    if (incremental) {
+      // 增量响应：仅合并 ID 更新的新日志，并按上限裁剪
+      const fresh = newLogs.filter((l) => l.id > lastLogID)
+      if (fresh.length === 0) return
+      const prevCount = logs.value.length
+      const merged = logs.value.concat(fresh)
+      logs.value = merged.length > MAX_LOGS ? merged.slice(merged.length - MAX_LOGS) : merged
+      lastLogID = fresh[fresh.length - 1].id || lastLogID
+      if (receiveConfig.autoScroll && logs.value.length > prevCount) {
+        scrollToBottom()
+      }
+      return
+    }
     const lastOld = logs.value[logs.value.length - 1]
     const lastNew = newLogs[newLogs.length - 1]
     if (newLogs.length !== logs.value.length || lastOld?.id !== lastNew?.id) {
@@ -36,6 +52,11 @@ export function useSerialLogs(runner) {
         scrollToBottom()
       }
     }
+    lastLogID = newLogs.length ? (newLogs[newLogs.length - 1].id || 0) : 0
+  }
+
+  function getLastLogId() {
+    return lastLogID
   }
 
   function scrollToBottom() {
@@ -82,6 +103,7 @@ export function useSerialLogs(runner) {
     logsContainerEl,
     receiveConfig,
     updateLogs,
+    getLastLogId,
     scrollToBottom,
     clearLogs,
     exportLogs,

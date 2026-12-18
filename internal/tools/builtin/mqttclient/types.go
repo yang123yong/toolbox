@@ -86,4 +86,6 @@ type ActionRequest struct {
 	Retained bool   `json:"retained"`
 	Payload  string `json:"payload"`
 	Format   string `json:"format"` // "text" | "json" | "hex"
+	// Status 增量日志参数：仅返回 ID 大于该值的日志（0 表示全量）
+	SinceLogID int64 `json:"sinceId"`
 }

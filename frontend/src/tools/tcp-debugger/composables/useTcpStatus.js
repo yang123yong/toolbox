@@ -2,16 +2,20 @@
 import { computed } from 'vue'
 import { extractPortFromAddr } from '../utils/tcpHelpers.js'
 
+// 与后端 maxLogs 保持一致，增量合并时裁剪历史日志
+const MAX_LOGS = 300
+
 export function useTcpStatus({ tool, runner, silentRun, client, server, logs, autoScroll, scrollToBottom }) {
   let pollTimer = null
   let pollToken = 0
   let isFetching = false
   let isActiveRef = null
+  let lastLogID = 0
   const quickSyncTimers = new Set()
 
   const isBusy = computed(() => client.connected || server.running)
 
-  function applyStatus(res) {
+  function applyStatus(res, incremental = false) {
     if (!res) return
     if (res.client) {
       client.connected = res.client.connected
@@ -53,15 +57,30 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
       server.txBytes = res.server.txBytes
     }
     if (res.logs) {
-      const newLogs = res.logs || []
-      const lastOld = logs.value[logs.value.length - 1]
-      const lastNew = newLogs[newLogs.length - 1]
-      if (newLogs.length !== logs.value.length || lastOld?.id !== lastNew?.id) {
-        const prevCount = logs.value.length
-        logs.value = newLogs
-        if (autoScroll.value && newLogs.length > prevCount) {
-          scrollToBottom?.()
+      const incoming = res.logs || []
+      if (incremental) {
+        // 增量响应：只合并 ID 更新的新日志，并按上限裁剪，避免每次轮询重复传输/重建整份日志
+        const fresh = incoming.filter(l => l.id > lastLogID)
+        if (fresh.length > 0) {
+          const prevCount = logs.value.length
+          const merged = logs.value.concat(fresh)
+          logs.value = merged.length > MAX_LOGS ? merged.slice(merged.length - MAX_LOGS) : merged
+          lastLogID = fresh[fresh.length - 1].id || lastLogID
+          if (autoScroll.value && logs.value.length > prevCount) {
+            scrollToBottom?.()
+          }
         }
+      } else {
+        const lastOld = logs.value[logs.value.length - 1]
+        const lastNew = incoming[incoming.length - 1]
+        if (incoming.length !== logs.value.length || lastOld?.id !== lastNew?.id) {
+          const prevCount = logs.value.length
+          logs.value = incoming
+          if (autoScroll.value && incoming.length > prevCount) {
+            scrollToBottom?.()
+          }
+        }
+        lastLogID = incoming.length ? (incoming[incoming.length - 1].id || 0) : 0
       }
     }
   }
@@ -70,9 +89,10 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
     if (isFetching) return null
     isFetching = true
     try {
-      const res = await silentRun({ action: 'status' })
+      const sinceId = lastLogID
+      const res = await silentRun({ action: 'status', sinceId })
       if (res) {
-        applyStatus(res)
+        applyStatus(res, sinceId > 0)
       }
       return res
     } finally {

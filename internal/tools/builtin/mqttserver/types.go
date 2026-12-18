@@ -102,6 +102,8 @@ type RequestPayload struct {
 	Retained bool   `json:"retained"`           // 是否保留
 	Payload  string `json:"payload,omitempty"`  // 消息负载
 	Format   string `json:"format,omitempty"`   // 负载格式: text | hex | json
+	// Status 增量日志参数：仅返回 ID 大于该值的日志（0 表示全量）
+	SinceLogID int64 `json:"sinceId,omitempty"`
 }
 
 // trackedClient 内部维护的客户端在线状态

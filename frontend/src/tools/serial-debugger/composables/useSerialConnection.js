@@ -6,7 +6,7 @@ export const baudRateOptions = [
   1200, 2400, 4800, 9600, 14400, 19200, 38400, 57600, 115200, 128000, 230400, 256000, 460800, 921600
 ]
 
-export function useSerialConnection(runner) {
+export function useSerialConnection(runner, { getLogSinceId } = {}) {
   const { state: runnerState, run, silentRun } = runner
   const prefs = loadSerialDebuggerPrefs()
 
@@ -66,7 +66,7 @@ export function useSerialConnection(runner) {
     }
   )
 
-  function applyStatus(res, onLogsUpdate) {
+  function applyStatus(res, onLogsUpdate, incremental = false) {
     if (!res) return
     serialState.connected = Boolean(res.connected)
 
@@ -97,14 +97,15 @@ export function useSerialConnection(runner) {
     serialState.txBytes = res.txBytes || 0
 
     if (res.logs && typeof onLogsUpdate === 'function') {
-      onLogsUpdate(res.logs)
+      onLogsUpdate(res.logs, incremental)
     }
   }
 
   async function fetchStatus(onLogsUpdate) {
-    const res = await silentRun({ action: 'status' })
+    const sinceId = typeof getLogSinceId === 'function' ? (getLogSinceId() || 0) : 0
+    const res = await silentRun({ action: 'status', sinceId })
     if (res) {
-      applyStatus(res, onLogsUpdate)
+      applyStatus(res, onLogsUpdate, sinceId > 0)
     }
     return res
   }

@@ -362,6 +362,11 @@ func (t *Tool) appendLogLocked(msg LogMsg) {
 
 // getStatus 组装当前服务端的汇总快照
 func (t *Tool) getStatus() ServerStatus {
+	return t.getStatusSince(0)
+}
+
+// getStatusSince 组装当前服务端的汇总快照；sinceID > 0 时仅返回新增日志，避免轮询重复传输历史日志
+func (t *Tool) getStatusSince(sinceID int64) ServerStatus {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 
@@ -432,8 +437,18 @@ func (t *Tool) getStatus() ServerStatus {
 		return retainedList[i].Topic < retainedList[j].Topic
 	})
 
-	logsCopy := make([]LogMsg, len(t.logs))
-	copy(logsCopy, t.logs)
+	var logsCopy []LogMsg
+	if sinceID > 0 {
+		logsCopy = make([]LogMsg, 0, 8)
+		for _, l := range t.logs {
+			if l.ID > sinceID {
+				logsCopy = append(logsCopy, l)
+			}
+		}
+	} else {
+		logsCopy = make([]LogMsg, len(t.logs))
+		copy(logsCopy, t.logs)
+	}
 
 	return ServerStatus{
 		Running:          t.running,

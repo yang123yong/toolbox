@@ -2,7 +2,7 @@
 import { reactive, ref, onMounted, onUnmounted, watch } from 'vue'
 import { loadMqttClientPrefs, saveMqttClientPrefs } from '../utils/mqttClientPrefs.js'
 
-export function useMqttConnection({ run, silentRun, runnerState, isActive, showToast, onStatusSync, onDisconnectCleanup }) {
+export function useMqttConnection({ run, silentRun, runnerState, isActive, showToast, onStatusSync, onDisconnectCleanup, getLogSinceId }) {
   const prefs = loadMqttClientPrefs().connConfig
 
   // 快捷公共 Broker 预设
@@ -130,7 +130,7 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
   }
 
   // 处理状态回填
-  function applyStatus(res) {
+  function applyStatus(res, incremental = false) {
     if (!res) return
     const wasConnected = isConnected.value
     isConnected.value = !!res.connected
@@ -149,7 +149,7 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
     }
 
     if (typeof onStatusSync === 'function') {
-      onStatusSync(res)
+      onStatusSync(res, incremental)
     }
   }
 
@@ -162,9 +162,10 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
 
     isFetching = true
     try {
-      const res = await silentRun({ action: 'status' })
+      const sinceId = typeof getLogSinceId === 'function' ? (getLogSinceId() || 0) : 0
+      const res = await silentRun({ action: 'status', sinceId })
       if (res) {
-        applyStatus(res)
+        applyStatus(res, sinceId > 0)
       }
       if (manual && typeof showToast === 'function') {
         if (!res) {

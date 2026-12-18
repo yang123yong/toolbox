@@ -31,7 +31,7 @@ const { state: runnerState } = runner
 const logsManager = useSerialLogs(runner)
 const { logs, logsContainerEl, receiveConfig, updateLogs, clearLogs, exportLogs, formatBytes } = logsManager
 
-const connection = useSerialConnection(runner)
+const connection = useSerialConnection(runner, { getLogSinceId: logsManager.getLastLogId })
 const {
   serialState,
   portError,

@@ -90,7 +90,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	switch req.Action {
 	case ActionStatus, "":
-		return t.getStatus(), nil
+		return t.getStatusSince(req.SinceLogID), nil
 
 	case ActionStart:
 		if err := t.startServer(req.Config); err != nil {

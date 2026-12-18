@@ -28,6 +28,9 @@ export function useServerState({ runner, run, silentRun, isActive, showToast, on
   let pollToken = 0
   let isFetching = false
   let isUnmounted = false
+  // 与后端 maxLogs 保持一致；记录最新日志 ID 用于增量轮询
+  const MAX_LOGS = 800
+  let lastLogID = 0
 
   function scheduleNextPoll(delay = 1000) {
     stopPolling()
@@ -66,7 +69,7 @@ export function useServerState({ runner, run, silentRun, isActive, showToast, on
     return `${s}s`
   }
 
-  function applyStatus(res, { syncConfig = false } = {}) {
+  function applyStatus(res, { syncConfig = false, incremental = false } = {}) {
     if (!res) return
     state.running = Boolean(res.running)
     state.uptime = res.uptime || 0
@@ -94,15 +97,29 @@ export function useServerState({ runner, run, silentRun, isActive, showToast, on
     }
     if (Array.isArray(res.logs)) {
       const newLogs = res.logs
-      const lastOldId = state.logs.length > 0 ? state.logs[state.logs.length - 1].id : null
-      const lastNewId = newLogs.length > 0 ? newLogs[newLogs.length - 1].id : null
-
-      if (newLogs.length !== state.logs.length || lastNewId !== lastOldId) {
-        const isAppended = newLogs.length > state.logs.length || lastNewId !== lastOldId
-        state.logs = newLogs
-        if (isAppended && onNewLogs) {
-          onNewLogs()
+      if (incremental) {
+        // 增量响应：仅合并 ID 更新的新日志，并按上限裁剪
+        const fresh = newLogs.filter((l) => l.id > lastLogID)
+        if (fresh.length > 0) {
+          const merged = state.logs.concat(fresh)
+          state.logs = merged.length > MAX_LOGS ? merged.slice(merged.length - MAX_LOGS) : merged
+          lastLogID = fresh[fresh.length - 1].id || lastLogID
+          if (onNewLogs) {
+            onNewLogs()
+          }
         }
+      } else {
+        const lastOldId = state.logs.length > 0 ? state.logs[state.logs.length - 1].id : null
+        const lastNewId = newLogs.length > 0 ? newLogs[newLogs.length - 1].id : null
+
+        if (newLogs.length !== state.logs.length || lastNewId !== lastOldId) {
+          const isAppended = newLogs.length > state.logs.length || lastNewId !== lastOldId
+          state.logs = newLogs
+          if (isAppended && onNewLogs) {
+            onNewLogs()
+          }
+        }
+        lastLogID = lastNewId || 0
       }
     }
   }
@@ -111,9 +128,10 @@ export function useServerState({ runner, run, silentRun, isActive, showToast, on
     if (isFetching || isUnmounted) return
     isFetching = true
     try {
-      const res = await silentRun({ action: 'status' })
+      const sinceId = lastLogID
+      const res = await silentRun({ action: 'status', sinceId })
       if (res && !isUnmounted) {
-        applyStatus(res, { syncConfig: true })
+        applyStatus(res, { syncConfig: true, incremental: sinceId > 0 })
         if (state.running && isActive.value) {
           startPolling()
         } else {

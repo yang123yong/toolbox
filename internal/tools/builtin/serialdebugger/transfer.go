@@ -185,6 +185,11 @@ func (t *Tool) handleResetCounts() (any, error) {
 
 // getOverallStatus 获取串口调试器的当前完整状态快照
 func (t *Tool) getOverallStatus() StatusResult {
+	return t.getOverallStatusSince(0)
+}
+
+// getOverallStatusSince 获取状态快照；sinceID > 0 时仅返回新增日志，避免高频轮询重复传输历史大日志
+func (t *Tool) getOverallStatusSince(sinceID int64) StatusResult {
 	t.mu.RLock()
 	needScan := t.cachedPorts == nil
 	t.mu.RUnlock()
@@ -205,8 +210,18 @@ func (t *Tool) getOverallStatus() StatusResult {
 	portsCopy := make([]string, len(t.cachedPorts))
 	copy(portsCopy, t.cachedPorts)
 
-	logsCopy := make([]LogMsg, len(t.logs))
-	copy(logsCopy, t.logs)
+	var logsCopy []LogMsg
+	if sinceID > 0 {
+		logsCopy = make([]LogMsg, 0, 8)
+		for _, l := range t.logs {
+			if l.ID > sinceID {
+				logsCopy = append(logsCopy, l)
+			}
+		}
+	} else {
+		logsCopy = make([]LogMsg, len(t.logs))
+		copy(logsCopy, t.logs)
+	}
 
 	res := StatusResult{
 		Connected: t.connected,

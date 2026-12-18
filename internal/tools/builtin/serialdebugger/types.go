@@ -62,4 +62,5 @@ type RequestPayload struct {
 	DataType   string  `json:"dataType"` // "text" | "hex"
 	Data       string  `json:"data"`
 	AppendCrlf bool    `json:"appendCrlf"`
+	SinceLogID int64   `json:"sinceId"` // 仅返回 ID 大于该值的增量日志（0 表示全量）
 }

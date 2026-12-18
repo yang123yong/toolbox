@@ -84,14 +84,15 @@ const conn = useMqttConnection({
   runnerState,
   isActive,
   showToast,
-  onStatusSync: (res) => {
+  onStatusSync: (res, incremental = false) => {
     if (res.subs) {
       subs.setSubscriptions(res.subs)
     }
     if (res.logs) {
-      msgs.setLogs(res.logs)
+      msgs.setLogs(res.logs, incremental)
     }
   },
+  getLogSinceId: () => msgs.getLastLogId(),
   onDisconnectCleanup: () => {
     pub.stopAutoPublish()
   },

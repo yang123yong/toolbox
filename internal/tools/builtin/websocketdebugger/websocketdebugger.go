@@ -115,7 +115,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	switch action {
 	case ActionStatus:
-		return t.getOverallStatus(), nil
+		return t.getOverallStatusSince(p.SinceLogID), nil
 
 	case ActionClientConnect:
 		return t.connectClient(p)
@@ -161,13 +161,23 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 // getOverallStatus 组装整体汇总状态（带读锁）
 func (t *Tool) getOverallStatus() OverallStatus {
+	return t.getOverallStatusSince(0)
+}
+
+// getOverallStatusSince 按 sinceID 返回全量或增量日志状态（带读锁）
+func (t *Tool) getOverallStatusSince(sinceID int64) OverallStatus {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
-	return t.getOverallStatusLocked()
+	return t.getOverallStatusLockedSince(sinceID)
 }
 
 // getOverallStatusLocked 组装整体汇总状态（假设已持有锁）
 func (t *Tool) getOverallStatusLocked() OverallStatus {
+	return t.getOverallStatusLockedSince(0)
+}
+
+// getOverallStatusLockedSince 组装整体汇总状态；sinceID > 0 时仅拷贝新增日志，避免高频轮询重复传输历史大日志
+func (t *Tool) getOverallStatusLockedSince(sinceID int64) OverallStatus {
 	clientStat := ClientStatus{
 		Connected:          t.clientConnected,
 		TargetURL:          t.clientTargetURL,
@@ -215,9 +225,19 @@ func (t *Tool) getOverallStatusLocked() OverallStatus {
 		LastError:   t.serverLastError,
 	}
 
-	// 浅拷贝 logs 切片以保证并发只读安全
-	logCopies := make([]LogMsg, len(t.logs))
-	copy(logCopies, t.logs)
+	// 浅拷贝 logs 切片以保证并发只读安全；增量轮询时只返回新增日志
+	var logCopies []LogMsg
+	if sinceID > 0 {
+		logCopies = make([]LogMsg, 0, 8)
+		for _, l := range t.logs {
+			if l.ID > sinceID {
+				logCopies = append(logCopies, l)
+			}
+		}
+	} else {
+		logCopies = make([]LogMsg, len(t.logs))
+		copy(logCopies, t.logs)
+	}
 
 	return OverallStatus{
 		Client: clientStat,

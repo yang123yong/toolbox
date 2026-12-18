@@ -7,6 +7,9 @@ export function useMqttMessages({ copy, showToast, run, runnerState, matchMqttTo
   const prefs = loadMqttClientPrefs().messages
 
   const logs = ref([])
+  // 与后端 maxLogs 保持一致；记录最新日志 ID 用于增量轮询
+  const MAX_LOGS = 600
+  let lastLogID = 0
   const filterDirection = ref(prefs.filterDirection)
   const filterTopic = ref(prefs.filterTopic)
   const filterKeyword = ref(prefs.filterKeyword)
@@ -26,8 +29,23 @@ export function useMqttMessages({ copy, showToast, run, runnerState, matchMqttTo
   // 消息卡片展开状态与显示模式: { [msgId]: 'json' | 'text' | 'hex' }
   const payloadViewModes = ref({})
 
-  function setLogs(newLogs) {
-    logs.value = newLogs || []
+  function setLogs(newLogs, incremental = false) {
+    const incoming = newLogs || []
+    if (incremental) {
+      // 增量响应：仅合并 ID 更新的新消息，并按上限裁剪
+      const fresh = incoming.filter((l) => l.id > lastLogID)
+      if (fresh.length === 0) return
+      const merged = logs.value.concat(fresh)
+      logs.value = merged.length > MAX_LOGS ? merged.slice(merged.length - MAX_LOGS) : merged
+      lastLogID = fresh[fresh.length - 1].id || lastLogID
+      return
+    }
+    logs.value = incoming
+    lastLogID = incoming.length ? (incoming[incoming.length - 1].id || 0) : 0
+  }
+
+  function getLastLogId() {
+    return lastLogID
   }
 
   // 过滤后的日志列表
@@ -122,6 +140,7 @@ export function useMqttMessages({ copy, showToast, run, runnerState, matchMqttTo
     autoScroll,
     filteredLogs,
     setLogs,
+    getLastLogId,
     getPayloadMode,
     setPayloadMode,
     copyPayload,

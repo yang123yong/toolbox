@@ -82,6 +82,7 @@ type Payload struct {
 	DataType   string `json:"dataType"`   // "text" 或 "hex"
 	AppendCRLF bool   `json:"appendCrlf"` // 是否追加 \r\n
 	ClientID   string `json:"clientId"`   // 服务端发送的目标客户端 ID ("all" 表示全员)
+	SinceLogID int64  `json:"sinceId"`    // 仅返回 ID 大于该值的增量日志（0 表示全量）
 }
 
 // internalClient 代表服务端维护的一个连入客户端连接
