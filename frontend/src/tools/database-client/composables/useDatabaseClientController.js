@@ -1,5 +1,5 @@
 // useDatabaseClientController.js: 数据库客户端顶层状态总线与全生命周期控制器组合式函数
-import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
@@ -10,6 +10,9 @@ import { useTableDesigner } from './useTableDesigner.js'
 import { useTableData } from './useTableData.js'
 import { useSqlConsole } from './useSqlConsole.js'
 import { useTableActions } from './useTableActions.js'
+import { createDatabaseClientHandlers } from './databaseClientHandlers.js'
+import { setupDatabaseClientLifecycle } from './databaseClientLifecycle.js'
+import { buildWorkspaceContentProps, buildDatabaseModalsProps } from './databaseClientProps.js'
 
 export function useDatabaseClientController(props) {
   const { state: runner, silentRun } = useToolRunner('database-client')
@@ -383,261 +386,39 @@ export function useDatabaseClientController(props) {
     activeQueryResultInsertDropdownTabId,
   })
 
-  function handleExecSqlSuccess(database) {
-    if (activeConnId.value && database) {
-      const state = getConnState(activeConnId.value)
-      if (state.isConnected) {
-        refreshDatabaseTables(getConnectionById(activeConnId.value), database)
-      }
-    }
-  }
-
-  function handleSaveCellDetail({ tab, col, rowIdx, val }) {
-    if (!tab.dirtyCells) tab.dirtyCells = {}
-    if (!tab.dirtyCells[rowIdx]) tab.dirtyCells[rowIdx] = {}
-    tab.dirtyCells[rowIdx][col] = val
-    showToast(`已暂存字段「${col}」的修改`, 'info')
-  }
-
-  function openCellDetailModal(tab, rowIdx, col) {
-    let val = tab?.rows?.[rowIdx]?.[col]
-    if (tab?.dirtyCells?.[rowIdx] && tab.dirtyCells[rowIdx][col] !== undefined) {
-      val = tab.dirtyCells[rowIdx][col]
-    }
-    cellDetailModalRef.value?.open(tab, rowIdx, col, val)
-  }
-
-  function openAddConnModal(type = 'mysql') {
-    connModalRef.value?.openAdd(type)
-  }
-
-  function openEditConnModal(conn) {
-    connModalRef.value?.openEdit(conn)
-  }
-
-  function openExecSqlScriptModal(conn, database) {
-    closeDbContextMenu?.()
-    execSqlScriptModalRef.value?.open(conn, database)
-  }
-
-  let savingConnection = false
-  async function handleSaveConnection({ payload, isEditing }) {
-    if (savingConnection) return
-    savingConnection = true
-    const previous = [...connections.value]
-    if (isEditing) {
-      const idx = connections.value.findIndex((c) => c.id === payload.id)
-      if (idx !== -1) connections.value[idx] = payload
-    } else {
-      connections.value.push(payload)
-    }
-    try { await saveConnections() } catch { connections.value = previous; return } finally { savingConnection = false }
-    connModalRef.value?.close()
-    showToast('连接已保存，正在尝试连接...', 'info')
-    connectConn(payload)
-  }
-
-  onMounted(async () => {
-    await loadConnections()
-    loadSqlHistory()
-    window.addEventListener('pointerdown', handleGlobalClickForTabs)
-    window.addEventListener('pointerdown', handleGlobalPointerDown)
-    window.addEventListener('click', handleGlobalPointerDown)
-    window.addEventListener('contextmenu', handleGlobalPointerDown)
-    window.addEventListener('keydown', handleTableKeyDown, true)
-    window.addEventListener('beforeunload', cleanupAllConnections)
-  })
-
-  onUnmounted(() => {
-    window.removeEventListener('pointerdown', handleGlobalClickForTabs)
-    window.removeEventListener('pointerdown', handleGlobalPointerDown)
-    window.removeEventListener('click', handleGlobalPointerDown)
-    window.removeEventListener('contextmenu', handleGlobalPointerDown)
-    window.removeEventListener('keydown', handleTableKeyDown, true)
-    window.removeEventListener('beforeunload', cleanupAllConnections)
-    cleanupAllConnections()
-  })
-
-  const workspaceContentProps = computed(() => ({
-    currentTab: currentTab.value,
-    getConnState,
-    getConnectionById,
-    refreshDatabaseTables,
-    openTableDataTab,
-    openTableSchemaTab,
-    openTableDesignTab,
-    openTableContextMenu,
-    openExecSqlScriptModal,
-    openExportDatabaseSqlModal,
-    openNewTableDesignTab,
-    openSqlConsoleTab,
-    fetchTableData,
-    addNewDraftRow,
-    removeDraftRow,
-    getPendingChangeCount,
-    submitAllChanges,
-    discardAllChanges,
-    copySelectedRowsData,
-    openDeleteRowsModal,
-    toggleFilterPopover,
-    getActiveFilterCount,
-    clearFilter,
-    isTimeField,
-    inlineEditing,
-    tableColWidths,
-    activeColVisibilityTabId: activeColVisibilityTabId.value,
-    activeInsertDropdownTabId: activeInsertDropdownTabId.value,
-    onRuleColumnChange,
-    applyFilterRules,
-    toggleRuleDateComponent,
-    toggleRuleDatePrecision,
-    toggleRuleEnabled,
-    removeFilterRule,
-    addFilterRule,
-    resetFilterRules,
-    toggleColVisibilityDropdown,
-    getDisplayedColumns,
-    showAllColumns,
-    hideAllOptionalColumns,
-    toggleColumnVisible,
-    startColResize,
-    resetColWidth,
-    openQueryForTable,
-    exportDataAs,
-    toggleInsertDropdown,
-    handleCopyInsert,
-    handleSort,
-    handleRowClick,
-    handleRowCheckboxClick,
-    handleRowContextMenu,
-    startCellEdit,
-    finishCellEdit,
-    getCellDisplayVal,
-    isCellDirty,
+  const {
+    handleExecSqlSuccess,
+    handleSaveCellDetail,
     openCellDetailModal,
-    handlePageSizeChange,
-    handlePageChange,
-    addDesignColumn,
-    removeDesignColumn,
-    moveDesignColumnUp,
-    moveDesignColumnDown,
-    addDesignIndex,
-    removeDesignIndex,
-    toggleIndexColumnSelection,
-    handleSaveDesignTab,
-    onDesignColumnNameChange,
-    onDesignColTypeChange,
-    handleDesignColPkChange,
-    onDesignAutoIncChange,
-    onDesignCharsetChange,
-    refreshDesignModalSql,
-    confirmExecuteDesignSql,
-    executeSql,
-    prettifySql,
-    insertTemplate,
-    updateSelectedSql,
-    handleSqlKeydown,
-    exportQueryResult,
-    sqlEditorRefs,
-    showSqlHistoryDrawer: showSqlHistoryDrawer.value,
-    globalSqlHistory: globalSqlHistory.value,
-    activeQueryResultInsertDropdownTabId: activeQueryResultInsertDropdownTabId.value,
-    toggleQueryResultInsertDropdown,
-    handleCopyQueryResultInsert,
-    getExplainDiagnostic,
-    openExplainGuide,
-    copy,
+    openAddConnModal,
+    openEditConnModal,
+    openExecSqlScriptModal,
+    handleSaveConnection,
+  } = createDatabaseClientHandlers({
+    connections,
+    saveConnections,
+    connModalRef,
     showToast,
-  }))
-
-  const databaseModalsProps = computed(() => ({
-    silentRun,
-    showToast,
-    copy,
+    connectConn,
+    activeConnId,
     getConnState,
     refreshDatabaseTables,
-    renameModal,
-    copyModal,
-    truncateModal,
-    dropModal,
-    deleteRowModal,
-    deleteConnModal,
-    discardChangesModal,
-    createDbModal,
-    dropDbModal,
-    onCharsetChange,
-    submitRenameTable,
-    submitCopyTable,
-    submitTruncateTable,
-    submitDropTable,
-    confirmDeleteRows,
-    confirmDeleteConn,
-    confirmDiscardChanges,
-    submitCreateDb,
-    submitDropDatabase,
-    contextMenu,
-    rowContextMenu,
-    dbContextMenu,
-    showSqlHistoryDrawer: showSqlHistoryDrawer.value,
-    globalSqlHistory: globalSqlHistory.value,
-    sqlHistoryKeyword: sqlHistoryKeyword.value,
-    filteredSqlHistory: filteredSqlHistory.value,
-    copyTableNameFromMenu,
-    refreshDatabaseFromTableMenu,
-    collapseDatabaseFromTableMenu,
-    openDesignTabFromMenu,
-    openRenameModalFromMenu,
-    openCopyModalFromMenu,
-    openExportSqlModalFromMenu,
-    openTruncateModalFromMenu,
-    openDropModalFromMenu,
-    openCellDetailFromMenu,
-    setCellNullFromMenu,
-    setCellEmptyStrFromMenu,
-    setCellBitValFromMenu,
-    setCellRangeNullFromMenu,
-    setCellRangeEmptyStrFromMenu,
-    copyRowCellValue,
-    copyCellRangeFromMenu,
-    pasteToCellRangeFromMenu,
-    copyRowColumnName,
-    copySingleRowInsert,
-    copyRowUpdate,
-    deleteRowFromContextMenu,
-    clearSqlHistory,
-    applySqlHistory,
-    removeSqlHistoryItem,
-    copyDatabaseNameFromMenu,
-    refreshDatabaseFromMenu,
-    toggleDatabaseExpandFromMenu,
-    collapseAllDatabasesFromMenu,
+    getConnectionById,
+    cellDetailModalRef,
     closeDbContextMenu,
-    openSqlConsoleTab,
-    openExecSqlScriptModal,
-    openExportDatabaseSqlModal,
-    openNewTableDesignTab,
-    openDropDbModalFromMenu,
-    tabContextMenu,
-    closeCurrentTabFromMenu: () => {
-      if (tabContextMenu.tab) closeTab(tabContextMenu.tab.id)
-      closeTabContextMenu()
-    },
-    closeOtherTabsFromMenu: () => closeOtherTabs(tabContextMenu.tab?.id),
-    closeTabsToRightFromMenu: () => closeTabsToRight(tabContextMenu.tab?.id),
-    closeAllTabsFromMenu: closeAllTabs,
-  }))
+    execSqlScriptModalRef,
+  })
 
-  return {
-    // 基础工具与状态
-    runner,
-    silentRun,
-    copy,
-    showToast,
-    tabsBarRef,
-    dbModalsRef,
-    workspaceContentProps,
-    databaseModalsProps,
+  setupDatabaseClientLifecycle({
+    loadConnections,
+    loadSqlHistory,
+    handleGlobalClickForTabs,
+    handleGlobalPointerDown,
+    handleTableKeyDown,
+    cleanupAllConnections,
+  })
 
+  const api = {
     // 侧边栏
     connectionFilter,
     filteredConnections,
@@ -817,5 +598,14 @@ export function useDatabaseClientController(props) {
     handleSaveConnection,
     handleExecSqlSuccess,
     handleSaveCellDetail,
+  }
+
+  const workspaceContentProps = computed(() => buildWorkspaceContentProps(api, { openCellDetailModal }))
+  const databaseModalsProps = computed(() => buildDatabaseModalsProps(api))
+
+  return {
+    ...api,
+    workspaceContentProps,
+    databaseModalsProps,
   }
 }
