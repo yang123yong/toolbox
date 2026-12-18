@@ -115,6 +115,14 @@ func TestFormatRedisOutput(t *testing.T) {
 	if formatRedisOutput("PONG") != "PONG" {
 		t.Fatalf("expected PONG, got %s", formatRedisOutput("PONG"))
 	}
+	nested := formatRedisOutput([]any{"a", int64(2), nil, []any{"x"}})
+	want := "1) a\n2) (integer) 2\n3) (nil)\n4) 1) x"
+	if nested != want {
+		t.Fatalf("nested array format = %q, want %q", nested, want)
+	}
+	if formatRedisOutput(3.5) != "3.5" {
+		t.Fatalf("default format = %q, want 3.5", formatRedisOutput(3.5))
+	}
 }
 
 func TestToolStatusDisconnected(t *testing.T) {
