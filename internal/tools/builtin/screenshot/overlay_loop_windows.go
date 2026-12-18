@@ -230,7 +230,7 @@ func (s *overlaySession) handleKeyDown(hwnd uintptr, vk uintptr) uintptr {
 		case 'C':
 			s.commitTextEditor(true)
 			s.forceCopy = true
-			s.skipHistory = true
+			s.silentAction = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return 0
@@ -243,7 +243,7 @@ func (s *overlaySession) handleKeyDown(hwnd uintptr, vk uintptr) uintptr {
 		case 'P':
 			s.commitTextEditor(true)
 			s.pinAfter = true
-			s.skipHistory = true
+			s.silentAction = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return 0
@@ -278,7 +278,7 @@ func (s *overlaySession) handleKeyDown(hwnd uintptr, vk uintptr) uintptr {
 			s.commitTextEditor(true)
 			if s.editMode {
 				s.forceCopy = true
-				s.skipHistory = true
+				s.silentAction = true
 			}
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)

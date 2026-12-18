@@ -379,8 +379,8 @@ func TestOverlayDirectEditLifecycleWindows(t *testing.T) {
 	if runErr != nil {
 		t.Fatalf("runLoop failed: %v", runErr)
 	}
-	if !confirmed || !s.forceCopy || !s.skipHistory {
-		t.Fatalf("expected confirmed=true forceCopy=true skipHistory=true, got confirmed=%v forceCopy=%v skipHistory=%v", confirmed, s.forceCopy, s.skipHistory)
+	if !confirmed || !s.forceCopy || !s.silentAction {
+		t.Fatalf("expected confirmed=true forceCopy=true silentAction=true, got confirmed=%v forceCopy=%v silentAction=%v", confirmed, s.forceCopy, s.silentAction)
 	}
 	if rect != image.Rect(40, 40, 440, 300) {
 		t.Fatalf("unexpected final rect: %+v", rect)

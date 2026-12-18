@@ -144,23 +144,23 @@ type overlaySession struct {
 	fontUI    uintptr
 	hCursor   uintptr
 
-	hwnd        uintptr
-	dragging    bool
-	moving      bool
-	startPt     winPoint
-	curPt       winPoint
-	moveOffX    int32
-	moveOffY    int32
-	hasSel      bool
-	selRect     image.Rectangle
-	confirmed   bool
-	cancelled   bool
-	forceCopy   bool
-	saveAfter   bool
-	pinAfter    bool
-	scrollAfter bool
-	skipHistory bool
-	panicErr    error
+	hwnd         uintptr
+	dragging     bool
+	moving       bool
+	startPt      winPoint
+	curPt        winPoint
+	moveOffX     int32
+	moveOffY     int32
+	hasSel       bool
+	selRect      image.Rectangle
+	confirmed    bool
+	cancelled    bool
+	forceCopy    bool
+	saveAfter    bool
+	pinAfter     bool
+	scrollAfter  bool
+	silentAction bool
+	panicErr     error
 
 	// 桌面直编标注与工具条状态
 	editMode        bool
@@ -307,14 +307,14 @@ func selectRegionWithOverlay(ctx context.Context, setCancel func(func()), autoCo
 }
 
 type overlayCaptureOutcome struct {
-	absRect     image.Rectangle
-	cropped     *image.NRGBA
-	cancelled   bool
-	forceCopy   bool
-	saveAfter   bool
-	pinAfter    bool
-	scrollAfter bool
-	skipHistory bool
+	absRect      image.Rectangle
+	cropped      *image.NRGBA
+	cancelled    bool
+	forceCopy    bool
+	saveAfter    bool
+	pinAfter     bool
+	scrollAfter  bool
+	silentAction bool
 }
 
 func captureRegionWithOverlayOutcome(ctx context.Context, setCancel func(func()), p *Payload) (*overlayCaptureOutcome, error) {
@@ -383,13 +383,13 @@ func captureRegionWithOverlayOutcome(ctx context.Context, setCancel func(func())
 	}
 	absRect := image.Rect(vx+rect.Min.X, vy+rect.Min.Y, vx+rect.Max.X, vy+rect.Max.Y)
 	return &overlayCaptureOutcome{
-		absRect:     absRect,
-		cropped:     cropped,
-		forceCopy:   s.forceCopy,
-		saveAfter:   s.saveAfter,
-		pinAfter:    s.pinAfter,
-		scrollAfter: s.scrollAfter,
-		skipHistory: s.skipHistory,
+		absRect:      absRect,
+		cropped:      cropped,
+		forceCopy:    s.forceCopy,
+		saveAfter:    s.saveAfter,
+		pinAfter:     s.pinAfter,
+		scrollAfter:  s.scrollAfter,
+		silentAction: s.silentAction,
 	}, nil
 }
 
@@ -413,7 +413,7 @@ func captureRegionWithPayload(ctx context.Context, setCancel func(func()), p *Pa
 	}
 
 	// 直接复制/贴图等静默动作：直接写入剪贴板且不回传工具箱（省去 PNG Base64 编码，且不弹出/写入工具箱）
-	if out.skipHistory {
+	if out.silentAction {
 		copied := false
 		if out.forceCopy {
 			if copyErr := writeImageToClipboardNative(out.cropped); copyErr == nil {
@@ -428,7 +428,7 @@ func captureRegionWithPayload(ctx context.Context, setCancel func(func()), p *Pa
 			Y:               out.absRect.Min.Y,
 			ClipboardCopied: copied,
 			Pinned:          pinned,
-			SkipHistory:     true,
+			SilentAction:    true,
 		}, false, false, nil
 	}
 
