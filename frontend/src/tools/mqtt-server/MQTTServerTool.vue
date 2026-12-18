@@ -3,6 +3,7 @@
 import { computed, inject, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
 
@@ -92,6 +93,11 @@ const publisher = useServerPublish({
     serverState.applyStatus(res)
   },
 })
+
+// 服务端运行或启停处理中时保留实例，避免冷标签卸载触发停止服务
+useTabDiscardGuard(props.tool?.id || 'mqtt-server', () =>
+  Boolean(serverState.state.running || serverState.state.loading)
+)
 </script>
 
 <template>

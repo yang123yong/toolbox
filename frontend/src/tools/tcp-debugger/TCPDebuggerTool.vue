@@ -3,6 +3,7 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
 import './styles/tcp-debugger.css'
@@ -107,6 +108,16 @@ const {
   applyStatus: (res) => statusManager.applyStatus(res),
   triggerQuickSync,
 })
+
+// 客户端已连接或服务端运行/启动中时保留实例，避免冷标签卸载触发断开
+useTabDiscardGuard(props.tool?.id || 'tcp-debugger', () =>
+  Boolean(
+    client.connected ||
+      server.running ||
+      clientActionType.value === 'connect' ||
+      serverActionType.value === 'start-server'
+  )
+)
 
 // 组合式状态：交互日志流（客户端与服务端日志独立分流）
 const {

@@ -3,6 +3,7 @@
 import { onMounted, onUnmounted, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
 
@@ -80,6 +81,11 @@ const connections = useRedisConnections({
   }),
   refreshKeys: (reset) => keyBrowser.refreshKeys(reset),
 })
+
+// 已连接或连接中时保留实例，避免冷标签卸载触发断开
+useTabDiscardGuard(props.tool?.id || 'redis-client', () =>
+  Boolean(connections.isConnected.value || connections.isConnecting.value)
+)
 
 const keyBrowser = useKeyBrowser({
   runner,

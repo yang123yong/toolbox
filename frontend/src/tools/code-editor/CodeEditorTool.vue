@@ -3,6 +3,7 @@
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useCodeEditor } from './composables/useCodeEditor.js'
 import { useCodeMirror } from './composables/useCodeMirror.js'
 import { getAndClearPendingOpenFile } from './composables/codeEditorBridge.js'
@@ -49,6 +50,9 @@ const {
   checkContextMenuStatus,
   toggleContextMenuRegistration,
 } = editor
+
+// 存在未保存的编辑标签时禁止后台冷标签卸载，避免丢失未保存内容
+useTabDiscardGuard(props.tool?.id || 'code-editor', () => tabs.value.some((tab) => tab.isDirty))
 
 const editorContainerRef = ref(null)
 

@@ -2,6 +2,7 @@
 <script setup>
 import { computed, inject, ref, watch } from 'vue'
 import { useToast } from '@/composables/useToast.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 
 import { useSSHHosts } from './composables/useSSHHosts.js'
 import { useSSHSessions } from './composables/useSSHSessions.js'
@@ -55,6 +56,11 @@ const { sessions, activeSessionId, activeSession, feedback, connectHost, sendInp
   showToast,
   updateLastConnected,
 })
+
+// 存在已连接或连接中的 SSH 会话时保留实例，避免冷标签卸载触发会话断开
+useTabDiscardGuard(props.tool?.id || 'ssh-client', () =>
+  sessions.value.some((sess) => sess.status === 'connected' || sess.status === 'connecting')
+)
 
 // UI 控制器（解构到顶层，确保 Vue 模板自动解包 ref）
 const {

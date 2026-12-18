@@ -22,7 +22,8 @@
     "test:ssh": "node --test tests/sshSnippets.test.mjs",
     "test:titlebar": "node --test tests/titleBarPetBinding.test.mjs",
     "test:session": "node --test tests/sessionState.test.mjs",
-    "test": "npm run test:pet && npm run test:reliability && npm run test:diagnostics && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp && npm run test:fuzzy && npm run test:markdown && npm run test:petmarkdown && npm run test:ssh && npm run test:titlebar && npm run test:session",
+    "test:tabkeepalive": "node --test tests/tabKeepAlive.test.mjs",
+    "test": "npm run test:pet && npm run test:reliability && npm run test:diagnostics && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp && npm run test:fuzzy && npm run test:markdown && npm run test:petmarkdown && npm run test:ssh && npm run test:titlebar && npm run test:session && npm run test:tabkeepalive",
     "check": "npm run lint && npm test && npm run build",
     "lint": "eslint ."
   },

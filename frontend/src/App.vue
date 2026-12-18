@@ -19,6 +19,7 @@ import {useLicense} from '@/composables/useLicense.js'
 import {WindowSetTitle} from '@wailsjs/runtime/runtime'
 import {enablePetModeDocument, parseToolTarget, resolveStandaloneWindowTitle, runAppStartup} from '@/composables/appStartup.js'
 import {useAppNavigation} from '@/composables/useAppNavigation.js'
+import {useTabKeepAlive} from '@/composables/useTabKeepAlive.js'
 import {useAppSession} from '@/composables/useAppSession.js'
 import {useAppCatalogViews} from '@/composables/useAppCatalogViews.js'
 import {createAppKeydownHandler} from '@/composables/useAppHotkeys.js'
@@ -81,6 +82,10 @@ provide('isStandalone', isStandalone)
 provide('activeTabId', activeTabId)
 provide('hideTitleBar', hideTitleBar)
 provide('openTool', openTool)
+
+// 标签保活策略：仅保留最近激活的有限数量工具实例，存在活跃连接/未保存内容的标签由守卫保护
+const {visibleTabs, registerGuard} = useTabKeepAlive({openTabs, activeTabId})
+provide('tabDiscardRegistry', {register: registerGuard})
 
 // 首次启动桌面快捷方式引导状态机
 const {
@@ -270,7 +275,7 @@ onMounted(() => {
             </div>
           </template>
 
-          <!-- 主窗口模式：主页与各打开工具通过 v-show 保活 -->
+          <!-- 主窗口模式：主页常驻，工具标签按 LRU 上限保活（冷标签卸载释放内存，活跃连接/未保存内容受守卫保护） -->
           <template v-else>
             <!-- 1. 主页/列表页 -->
             <div v-show="activeTabId === 'home'" class="tab-pane-home">
@@ -296,9 +301,9 @@ onMounted(() => {
               />
             </div>
 
-            <!-- 2. 工具标签多实例保活 -->
+            <!-- 2. 工具标签多实例保活（仅渲染保活列表内的标签） -->
             <div
-                v-for="tab in openTabs"
+                v-for="tab in visibleTabs"
                 :key="tab.id"
                 v-show="activeTabId === tab.id"
                 class="tool-tab-pane"

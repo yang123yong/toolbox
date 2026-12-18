@@ -3,6 +3,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useArchiver } from './composables/useArchiver.js'
 import { isSupportedArchiveFilename } from './utils/archiverPrefs.js'
 
@@ -76,6 +77,16 @@ const {
 } = useArchiver({
   runTool: (payload) => runner.silentRun(payload, { throwOnError: true }),
 })
+
+// 压缩/解压/预览进行中时保留实例，避免冷标签卸载中断任务
+useTabDiscardGuard(props.tool?.id || 'archiver', () =>
+  Boolean(
+    loading.value ||
+      extractModal.value.loading ||
+      compressModal.value.loading ||
+      previewModal.value.loading
+  )
+)
 
 onMounted(async () => {
   // 1. 检查 Windows 资源管理器右键菜单注册状态

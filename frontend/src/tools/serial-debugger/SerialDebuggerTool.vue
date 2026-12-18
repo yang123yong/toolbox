@@ -3,6 +3,7 @@
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 
 import SerialReceivePanel from './components/SerialReceivePanel.vue'
 import SerialMiddleBar from './components/SerialMiddleBar.vue'
@@ -66,6 +67,11 @@ const {
 
 const activeTabId = inject('activeTabId', ref(''))
 const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'serial-debugger'))
+
+// 串口已打开或正在打开/关闭时保留实例，避免冷标签卸载触发关闭串口
+useTabDiscardGuard(props.tool?.id || 'serial-debugger', () =>
+  Boolean(serialState.connected || actionLoading.value)
+)
 
 function handleStatusApplied(res) {
   applyStatus(res, updateLogs)

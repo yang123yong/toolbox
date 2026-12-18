@@ -3,6 +3,7 @@
 import { computed, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToast } from '@/composables/useToast.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import './styles/ping-trace.css'
 
 import { usePingStats } from './composables/usePingStats.js'
@@ -15,7 +16,7 @@ import PingChartPanel from './components/PingChartPanel.vue'
 import PingLogStream from './components/PingLogStream.vue'
 import TracerouteTable from './components/TracerouteTable.vue'
 
-defineProps({
+const props = defineProps({
   tool: {
     type: Object,
     default: () => ({}),
@@ -86,6 +87,9 @@ const {
   timeoutMs,
   initialMaxHops: initialPrefs.maxHops,
 })
+
+// 连续 Ping 或路由追踪运行中时保留实例，避免冷标签卸载中断任务
+useTabDiscardGuard(props.tool?.id || 'ping-trace', () => Boolean(isPingRunning.value || isTraceRunning.value))
 
 // 持久化常用配置到 toolbox.db
 watch(

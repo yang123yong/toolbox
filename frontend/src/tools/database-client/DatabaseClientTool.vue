@@ -6,6 +6,7 @@ import WorkspaceTabBar from './components/WorkspaceTabBar.vue'
 import WorkspaceContent from './components/WorkspaceContent.vue'
 import DatabaseModals from './components/DatabaseModals.vue'
 import { useDatabaseClientController } from './composables/useDatabaseClientController.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import './database-client.css'
 
 const props = defineProps({
@@ -62,6 +63,12 @@ const {
   handleExecSqlSuccess,
   handleSaveCellDetail,
 } = useDatabaseClientController(props)
+
+// 存在已连接或连接中的数据库连接时保留实例，避免冷标签卸载触发断开
+useTabDiscardGuard(props.tool?.id || 'database-client', () =>
+  Boolean(connectingConnId.value) ||
+  filteredConnections.value.some((conn) => Boolean(getConnState(conn.id)?.isConnected))
+)
 </script>
 
 <template>

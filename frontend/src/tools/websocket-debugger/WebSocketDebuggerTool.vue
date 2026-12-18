@@ -4,6 +4,7 @@ import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
 
 // 样式汇总引入
@@ -112,6 +113,16 @@ const serverMgr = useWsServer({
   subMode,
   onAfterAction: (res) => statusMgr.applyStatus(res),
 })
+
+// 客户端已连接/连接中或服务端运行/启动中时保留实例，避免冷标签卸载触发断开
+useTabDiscardGuard(props.tool?.id || 'websocket-debugger', () =>
+  Boolean(
+    clientMgr.client.connected ||
+      clientMgr.isConnecting.value ||
+      serverMgr.server.running ||
+      serverMgr.isStarting.value
+  )
+)
 
 // 4. 初始化状态轮询同步器
 const statusMgr = useWsStatus({

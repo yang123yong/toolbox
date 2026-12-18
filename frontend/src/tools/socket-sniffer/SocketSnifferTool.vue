@@ -3,6 +3,7 @@
 import { computed, inject, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { usePreferences } from '@/composables/usePreferences.js'
 import { useToast } from '@/composables/useToast.js'
@@ -124,6 +125,9 @@ const {
   handleInjectSample,
   handleRelaunchAsAdmin,
 } = sniffer
+
+// 抓包运行中保留实例，避免冷标签卸载触发停止抓包
+useTabDiscardGuard(props.tool?.id || 'socket-sniffer', () => Boolean(status.running))
 
 function onStartWithFilter() {
   sniffer.handleStart({

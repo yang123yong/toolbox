@@ -3,6 +3,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import './styles/lan-ip-scan.css'
 
@@ -18,7 +19,7 @@ import LanContextMenu from './components/LanContextMenu.vue'
 import HostDetailModal from './components/HostDetailModal.vue'
 import PortScanModal from './components/PortScanModal.vue'
 
-defineProps({
+const props = defineProps({
   tool: {
     type: Object,
     required: true,
@@ -89,6 +90,11 @@ const {
   silentRun,
   onOpenPortScan: openPortScanModal,
 })
+
+// 扫描/监测/端口扫描进行中时保留实例，避免冷标签卸载中断任务
+useTabDiscardGuard(props.tool?.id || 'lan-ip-scan', () =>
+  Boolean(scanState.isScanning || scanState.isMonitoring || portScanModal.isScanning)
+)
 
 // 网卡管理逻辑
 const { ifaceState, loadInterfaces, onIfaceChange } = useLanInterfaces({

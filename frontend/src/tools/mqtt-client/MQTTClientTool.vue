@@ -3,6 +3,7 @@
 import { computed, inject, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
 import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
@@ -108,6 +109,11 @@ const pub = useMqttPublish({
     conn.applyStatus(res)
   },
 })
+
+// 已连接或连接中时保留实例，避免冷标签卸载触发断开
+useTabDiscardGuard(props.tool?.id || 'mqtt-client', () =>
+  Boolean(conn.isConnected.value || conn.isConnecting.value)
+)
 </script>
 
 <template>
