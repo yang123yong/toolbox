@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { marked } from 'marked'
 import { sanitizeMarkdownHtml, escapeHtmlText } from '../src/utils/markdown.js'
 
@@ -97,4 +98,10 @@ test('marked output with embedded raw HTML is neutralized before v-html', () => 
   assert.doesNotMatch(html, /javascript:/i)
   assert.match(html, /<strong>结论<\/strong>/)
   assert.match(html, /href="https:\/\/example\.com"/)
+})
+
+test('DocViewerModal sanitizes marked output before v-html', () => {
+  const source = readFileSync(new URL('../src/components/DocViewerModal.vue', import.meta.url), 'utf8')
+  assert.match(source, /sanitizeMarkdownHtml\(marked\.parse\(/, 'DocViewerModal 应使用 sanitizeMarkdownHtml 净化 marked 输出')
+  assert.doesNotMatch(source, /renderedHtml\.value\s*=\s*marked\.parse\(/, 'DocViewerModal 不应把 marked.parse 结果直接交给 v-html')
 })

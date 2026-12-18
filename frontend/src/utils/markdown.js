@@ -1,5 +1,5 @@
 // markdown.js: 公共 Markdown 渲染安全工具（HTML 净化 + 文本转义）
-// 供随手记、桌宠 AI 对话等所有 marked -> v-html 的渲染路径复用。
+// 供随手记、桌宠 AI 对话、使用说明查看弹窗等所有 marked -> v-html 的渲染路径复用。
 // 注意：marked 默认放行原始 HTML，任何远端或用户输入内容在插入页面前都必须经过 sanitizeMarkdownHtml。
 
 const BLOCKED_TAG_NAMES = 'script|style|iframe|object|embed|form|base|meta|link|svg|math|template'

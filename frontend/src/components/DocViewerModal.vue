@@ -3,6 +3,7 @@ import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { ReadDoc, OpenDocFile } from '@wailsjs/go/main/App'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { sanitizeMarkdownHtml } from '@/utils/markdown.js'
 import { marked } from 'marked'
 
 // 配置 marked 解析规则
@@ -50,7 +51,7 @@ watch(
     try {
       const content = await ReadDoc(path)
       rawContent.value = content || ''
-      renderedHtml.value = marked.parse(content || '')
+      renderedHtml.value = sanitizeMarkdownHtml(marked.parse(content || ''))
     } catch (err) {
       console.error('读取使用说明文档失败:', err)
       errorMsg.value = String(err?.message || err || '无法读取文档文件')
