@@ -378,10 +378,24 @@
 }
 
 .shot-canvas-workspace {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.shot-canvas-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--text);
+  font-size: 12.5px;
+  pointer-events: none;
 }
 
 .shot-canvas-scroll {
@@ -544,12 +558,21 @@
   background: rgba(56, 139, 253, 0.12);
 }
 
-.history-thumb-card img {
+.history-thumb-card img,
+.history-thumb-card .thumb-placeholder {
   width: 38px;
   height: 24px;
   border-radius: 3px;
-  object-fit: cover;
   display: block;
+}
+
+.history-thumb-card img {
+  object-fit: cover;
+}
+
+.history-thumb-card .thumb-placeholder {
+  background: var(--bg-panel);
+  border: 1px dashed var(--border);
 }
 
 .thumb-size {

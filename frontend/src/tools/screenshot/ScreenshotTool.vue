@@ -9,9 +9,10 @@ import ScreenshotCanvas from './components/ScreenshotCanvas.vue'
 import CaptureHistoryStrip from './components/CaptureHistoryStrip.vue'
 import { useScreenshot } from './composables/useScreenshot.js'
 import { useAnnotationCanvas } from './composables/useAnnotationCanvas.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import './styles/screenshot.css'
 
-defineProps({
+const props = defineProps({
   tool: { type: Object, required: true },
 })
 
@@ -32,6 +33,8 @@ const {
   history,
   activeCaptureId,
   currentCapture,
+  currentCaptureDataUrl,
+  loadingCapture,
   runCapture,
   cancelPendingCapture,
   copyImage,
@@ -52,6 +55,9 @@ const {
 
 const annotation = useAnnotationCanvas()
 
+// 截屏/OCR 进行中时保留实例，避免冷标签卸载中断当前操作
+useTabDiscardGuard(props.tool?.id || 'screenshot', () => Boolean(capturing.value || ocrLoading.value))
+
 function getCanvasEl() {
   return canvasCompRef.value?.getCanvasEl?.() || null
 }
@@ -62,7 +68,7 @@ function getAnnotatedOutput(format = 'png') {
   if (el && annotation.shapes.value.length > 0) {
     return annotation.exportAnnotatedDataUrl(el, format)
   }
-  return currentCapture.value?.dataUrl || ''
+  return currentCaptureDataUrl.value || ''
 }
 
 function handleCopyAnnotated() {
@@ -86,12 +92,12 @@ function handleSendToBase64() {
 }
 
 function handleRecognizeOCR() {
-  const dataUrl = currentCapture.value?.dataUrl || getAnnotatedOutput('png')
+  const dataUrl = currentCaptureDataUrl.value || getAnnotatedOutput('png')
   if (dataUrl) recognizeOCR(dataUrl)
 }
 
 function handleRecognizeOCRWithAI() {
-  const dataUrl = currentCapture.value?.dataUrl || getAnnotatedOutput('png')
+  const dataUrl = currentCaptureDataUrl.value || getAnnotatedOutput('png')
   if (dataUrl) recognizeOCRWithAI(dataUrl)
 }
 
@@ -198,6 +204,8 @@ function handleWidthChange(width) {
         <ScreenshotCanvas
           ref="canvasCompRef"
           :capture="currentCapture"
+          :data-url="currentCaptureDataUrl"
+          :loading="loadingCapture"
           :capturing="capturing"
           :countdown="countdown"
           :annotation="annotation"

@@ -113,6 +113,19 @@ func (t *Tool) Run(ctx context.Context, payloadStr string) (any, error) {
 	case ActionRecognizeOCR:
 		return RecognizeImageOCR(p.DataURL)
 
+	case ActionLoadCapture:
+		dataURL, err := loadCaptureFromCache(p.CacheID)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"cacheId": p.CacheID, "dataUrl": dataURL}, nil
+
+	case ActionReleaseCapture:
+		if err := releaseCaptureFromCache(p.CacheID); err != nil {
+			return nil, err
+		}
+		return map[string]any{"released": true}, nil
+
 	default:
 		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
 	}
@@ -228,6 +241,12 @@ func (t *Tool) handleCapture(ctx context.Context, p *Payload, mode string) (*Cap
 	}
 
 	res.DurationMs = time.Since(start).Milliseconds()
+	if res.DataURL != "" && !res.SkipHistory && !res.Cancelled {
+		// 历史截图落盘缓存，前端仅保留缩略图并按需回读全分辨率原图，失败时降级为前端内存持有
+		if cacheID, cacheErr := saveCaptureToCache(res.DataURL); cacheErr == nil {
+			res.CacheID = cacheID
+		}
+	}
 	return res, nil
 }
 
@@ -352,17 +371,9 @@ func encodeNRGBAToDataURL(img *image.NRGBA) (string, error) {
 }
 
 func decodeDataURLImage(dataURL string) (image.Image, error) {
-	trimmed := strings.TrimSpace(dataURL)
-	if trimmed == "" {
-		return nil, errors.New("图像数据不能为空")
-	}
-	rawB64 := trimmed
-	if idx := strings.Index(strings.ToLower(trimmed), ";base64,"); idx != -1 {
-		rawB64 = trimmed[idx+8:]
-	}
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(rawB64))
+	raw, err := extractDataURLBytes(dataURL)
 	if err != nil {
-		return nil, fmt.Errorf("解码图片 Base64 失败: %w", err)
+		return nil, err
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {

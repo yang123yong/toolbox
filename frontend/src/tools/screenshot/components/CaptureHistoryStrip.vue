@@ -20,7 +20,8 @@ defineEmits(['select', 'remove'])
       :title="`${item.width}×${item.height} (${item.capturedAt})`"
       @click="$emit('select', item.id)"
     >
-      <img :src="item.dataUrl" :alt="`${item.width}x${item.height}`" />
+      <img v-if="item.thumbUrl" :src="item.thumbUrl" :alt="`${item.width}x${item.height}`" />
+      <span v-else class="thumb-placeholder" aria-hidden="true"></span>
       <span class="thumb-size">{{ item.width }}×{{ item.height }}</span>
       <button
         type="button"

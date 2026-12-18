@@ -76,6 +76,7 @@ export function useAnnotationCanvas() {
   let baseCanvasWidth = 0
   let baseCanvasHeight = 0
   let pendingDragSnapshot = null
+  let imageLoadToken = 0
 
   watch([strokeColor, strokeWidth], () => {
     saveScreenshotPrefs({
@@ -108,6 +109,7 @@ export function useAnnotationCanvas() {
   }
 
   function loadBaseImage(dataUrl, canvasEl, onLoaded) {
+    const loadToken = ++imageLoadToken
     shapes.value = []
     undoSnapshots.value = []
     redoSnapshots.value = []
@@ -128,6 +130,7 @@ export function useAnnotationCanvas() {
 
     const img = new Image()
     img.onload = () => {
+      if (loadToken !== imageLoadToken) return
       loadedImage = img
       baseCanvasWidth = img.naturalWidth
       baseCanvasHeight = img.naturalHeight
@@ -139,6 +142,12 @@ export function useAnnotationCanvas() {
       if (typeof onLoaded === 'function') {
         onLoaded({ width: img.naturalWidth, height: img.naturalHeight })
       }
+    }
+    img.onerror = () => {
+      if (loadToken !== imageLoadToken) return
+      loadedImage = null
+      baseCanvasWidth = 0
+      baseCanvasHeight = 0
     }
     img.src = dataUrl
   }

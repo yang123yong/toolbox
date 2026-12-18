@@ -1,7 +1,7 @@
 import { useToolFeedback, errorMessage, recordToolError, updateConnection } from './toolFeedback.js'
 
 export const FRONTEND_PAYLOAD_LIMIT = 256 * 1024
-const polls = new Set(['status', 'get-status', 'get_status', 'poll', 'logs', 'get-ports', 'packet-detail', 'export-packets'])
+const polls = new Set(['status', 'get-status', 'get_status', 'poll', 'logs', 'get-ports', 'packet-detail', 'export-packets', 'load-capture', 'release-capture'])
 
 export function useToolRunner(toolInput) {
     const toolId = typeof toolInput === 'object' && toolInput !== null ? toolInput.id : toolInput
