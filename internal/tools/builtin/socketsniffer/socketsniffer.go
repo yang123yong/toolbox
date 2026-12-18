@@ -25,6 +25,8 @@ const (
 	ActionClear          = "clear"
 	ActionSetFilter      = "set-filter"
 	ActionInjectSample   = "inject-sample"
+	ActionPacketDetail   = "packet-detail"
+	ActionExportPackets  = "export-packets"
 )
 
 // Tool 实现 tools.Tool 接口
@@ -47,7 +49,6 @@ type Tool struct {
 
 	// 数据包缓冲
 	packets    []PacketLog
-	rawBuffers [][]byte
 	maxPackets int
 
 	// 过滤配置
@@ -59,7 +60,6 @@ type Tool struct {
 func New() *Tool {
 	return &Tool{
 		packets:    make([]PacketLog, 0, 1000),
-		rawBuffers: make([][]byte, 0, 1000),
 		maxPackets: 2000,
 		filter: FilterConfig{
 			PortFilter: PortFilterConfig{
@@ -135,6 +135,12 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	case ActionInjectSample:
 		t.injectSamplePackets(p.SampleCount)
 		return t.getStatus(), nil
+
+	case ActionPacketDetail:
+		return t.packetDetail(p.Index)
+
+	case ActionExportPackets:
+		return t.exportPackets(), nil
 
 	default:
 		return nil, fmt.Errorf("不支持的操作: %q", p.Action)
@@ -308,7 +314,6 @@ func (t *Tool) clear() {
 	defer t.mu.Unlock()
 
 	t.packets = make([]PacketLog, 0, t.maxPackets)
-	t.rawBuffers = make([][]byte, 0, t.maxPackets)
 	t.packetSeq = 0
 	atomic.StoreInt64(&t.totalPackets, 0)
 	atomic.StoreInt64(&t.totalBytes, 0)
@@ -359,19 +364,16 @@ func (t *Tool) appendPacketLocked(now time.Time, raw []byte) {
 		return
 	}
 
-	rawCopy := make([]byte, len(raw))
-	copy(rawCopy, raw)
-
-	// 原地左移复用底层容量，避免切片头右移导致旧报文内存滞留
+	// 缓冲区满时按 20% 批量丢弃最旧报文（均摊 O(1)），
+	// 避免逐包整体左移造成线速抓包下的 CPU 与内存带宽瓶颈。
 	if len(t.packets) >= t.maxPackets {
-		copy(t.packets, t.packets[1:])
-		t.packets[len(t.packets)-1] = *pkt
-		copy(t.rawBuffers, t.rawBuffers[1:])
-		t.rawBuffers[len(t.rawBuffers)-1] = rawCopy
-		return
+		drop := t.maxPackets / 5
+		if drop < 1 {
+			drop = 1
+		}
+		t.packets = append(t.packets[:0], t.packets[drop:]...)
 	}
 	t.packets = append(t.packets, *pkt)
-	t.rawBuffers = append(t.rawBuffers, rawCopy)
 }
 
 func (t *Tool) getStatus() Status {
@@ -381,8 +383,20 @@ func (t *Tool) getStatus() Status {
 }
 
 func (t *Tool) getStatusLocked() Status {
+	// 状态轮询仅返回列表摘要字段：Tree/HexDump/HexOnly/AsciiOnly/RawBytesB64/Payload*
+	// 等大字段动辄使 2000 条报文 JSON 达到数十 MB，选中单包时再按需拉取完整详情。
 	packetsCopy := make([]PacketLog, len(t.packets))
-	copy(packetsCopy, t.packets)
+	for i := range t.packets {
+		p := t.packets[i]
+		p.Tree = nil
+		p.HexDump = ""
+		p.HexOnly = ""
+		p.AsciiOnly = ""
+		p.RawBytesB64 = ""
+		p.PayloadText = ""
+		p.PayloadHex = ""
+		packetsCopy[i] = p
+	}
 
 	startStr := ""
 	if !t.startTime.IsZero() {
@@ -403,6 +417,28 @@ func (t *Tool) getStatusLocked() Status {
 		Interfaces:     t.listInterfaces(),
 		ErrorMessage:   t.errorMessage,
 	}
+}
+
+// packetDetail 按序号返回单个数据包的完整解析详情（含协议树、HexDump 与原始字节）。
+func (t *Tool) packetDetail(index int64) (*PacketLog, error) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	for i := range t.packets {
+		if t.packets[i].Index == index {
+			pkt := t.packets[i]
+			return &pkt, nil
+		}
+	}
+	return nil, fmt.Errorf("未找到序号为 %d 的数据包", index)
+}
+
+// exportPackets 导出全部已捕获数据包的完整详情（仅用户主动导出时调用）。
+func (t *Tool) exportPackets() []PacketLog {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	out := make([]PacketLog, len(t.packets))
+	copy(out, t.packets)
+	return out
 }
 
 // injectSamplePackets 用于在开发测试或无管理员权限时，注入仿真的真实网络数据报文

@@ -1,11 +1,14 @@
 // 抓包封包树状结构深度解析与十六进制转储查看 Composable
-import { ref, computed, nextTick, onUnmounted, watch } from 'vue'
+import { ref, shallowRef, computed, nextTick, onUnmounted, watch } from 'vue'
 import { loadSocketSnifferPrefs, saveSocketSnifferPrefs } from '../utils/socketSnifferPrefs.js'
 
-export function usePacketInspect({ copy, tableBodyRef, showToast }) {
+export function usePacketInspect({ copy, tableBodyRef, showToast, silentRun }) {
   const initialPrefs = loadSocketSnifferPrefs()
-  const packets = ref([])
+  const packets = shallowRef([])
   const selectedIndex = ref(-1)
+  // 当前选中数据包的完整详情（协议树/HexDump/原始字节），按需从后端拉取，使用 shallowRef 避免大对象深层代理开销
+  const currentPacketDetail = shallowRef(null)
+  let detailToken = 0
   const autoScroll = ref(initialPrefs.autoScroll)
   const searchKeyword = ref('')
   const copySuccessMsg = ref('')
@@ -38,6 +41,7 @@ export function usePacketInspect({ copy, tableBodyRef, showToast }) {
   )
 
   onUnmounted(() => {
+    detailToken++
     if (copyDataTimer) {
       clearTimeout(copyDataTimer)
       copyDataTimer = null
@@ -70,9 +74,12 @@ export function usePacketInspect({ copy, tableBodyRef, showToast }) {
     return list
   })
 
-  // 当前选中的数据包
+  // 当前选中的数据包：优先使用按需拉取的完整详情，未返回前先用列表摘要兜底
   const currentPacket = computed(() => {
     if (selectedIndex.value < 0 || packets.value.length === 0) return null
+    if (currentPacketDetail.value && currentPacketDetail.value.index === selectedIndex.value) {
+      return currentPacketDetail.value
+    }
     return packets.value.find(p => p.index === selectedIndex.value) || null
   })
 
@@ -174,13 +181,9 @@ export function usePacketInspect({ copy, tableBodyRef, showToast }) {
     return label.replace(/^\[[-+]\]\s*/, '')
   }
 
-  function selectPacket(index) {
-    selectedIndex.value = index
-    const pkt = packets.value.find(p => p.index === index) || null
-    if (!pkt) return
-
-    // 默认协议结构只展开 Data 节点，并高亮右侧 Data 字节
-    const dataNode = pkt.tree?.find(n => n.label && n.label.includes('Data'))
+  // 默认协议结构只展开 Data 节点，并高亮右侧 Data 字节
+  function applyDefaultTreeSelection(pkt) {
+    const dataNode = pkt?.tree?.find(n => n.label && n.label.includes('Data'))
     if (dataNode && dataNode.start >= 0 && dataNode.end > dataNode.start) {
       expandedNodes.value = new Set([dataNode.label])
       selectedNodeKey.value = dataNode.label
@@ -190,6 +193,28 @@ export function usePacketInspect({ copy, tableBodyRef, showToast }) {
       selectedNodeKey.value = ''
       highlightRange.value = { start: -1, end: -1 }
     }
+  }
+
+  async function loadPacketDetail(index) {
+    const token = ++detailToken
+    currentPacketDetail.value = null
+    if (typeof silentRun !== 'function') return
+    try {
+      const detail = await silentRun({ action: 'packet-detail', index })
+      if (token !== detailToken || selectedIndex.value !== index) return
+      if (!detail || detail.index !== index) return
+      currentPacketDetail.value = detail
+      applyDefaultTreeSelection(detail)
+    } catch (e) {
+      // 详情拉取失败时保留列表摘要展示
+    }
+  }
+
+  function selectPacket(index) {
+    selectedIndex.value = index
+    const pkt = packets.value.find(p => p.index === index) || null
+    if (!pkt) return
+    loadPacketDetail(index)
   }
 
   function scrollToBottom() {
@@ -204,6 +229,8 @@ export function usePacketInspect({ copy, tableBodyRef, showToast }) {
 
     if (packets.value.length === 0) {
       selectedIndex.value = -1
+      currentPacketDetail.value = null
+      detailToken++
       selectedNodeKey.value = ''
       highlightRange.value = { start: -1, end: -1 }
     } else if (
@@ -222,6 +249,8 @@ export function usePacketInspect({ copy, tableBodyRef, showToast }) {
   function clearPackets() {
     packets.value = []
     selectedIndex.value = -1
+    currentPacketDetail.value = null
+    detailToken++
     selectedNodeKey.value = ''
     highlightRange.value = { start: -1, end: -1 }
   }
@@ -294,9 +323,19 @@ export function usePacketInspect({ copy, tableBodyRef, showToast }) {
     }, 2000)
   }
 
-  function handleExport() {
+  async function handleExport() {
     if (packets.value.length === 0) return
-    const data = JSON.stringify(packets.value, null, 2)
+    let fullPackets = packets.value
+    // 列表状态仅含摘要，导出时按需向后端拉取完整报文详情
+    if (typeof silentRun === 'function') {
+      try {
+        const exported = await silentRun({ action: 'export-packets' })
+        if (Array.isArray(exported)) fullPackets = exported
+      } catch (e) {
+        // 后端导出失败时退回导出当前列表
+      }
+    }
+    const data = JSON.stringify(fullPackets, null, 2)
     const blob = new Blob([data], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -305,7 +344,7 @@ export function usePacketInspect({ copy, tableBodyRef, showToast }) {
     a.click()
     URL.revokeObjectURL(url)
     if (typeof showToast === 'function') {
-      showToast(`已导出 ${packets.value.length} 条抓包记录 (JSON)`, 'success')
+      showToast(`已导出 ${fullPackets.length} 条抓包记录 (JSON)`, 'success')
     }
   }
 

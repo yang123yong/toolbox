@@ -47,7 +47,7 @@ const isActive = computed(() => !activeTabId.value || activeTabId.value === (pro
 
 // 报文列表与检查 Composable
 const tableBodyRef = ref(null)
-const inspect = usePacketInspect({ copy, tableBodyRef, showToast })
+const inspect = usePacketInspect({ copy, tableBodyRef, showToast, silentRun })
 const {
   packets,
   selectedIndex,

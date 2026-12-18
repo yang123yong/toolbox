@@ -146,10 +146,11 @@ type Status struct {
 
 // Payload 前端请求参数
 type Payload struct {
-	Action      string       `json:"action"`      // "status", "list-interfaces", "start", "stop", "clear", "set-filter", "inject-sample"
+	Action      string       `json:"action"`      // "status", "list-interfaces", "start", "stop", "clear", "set-filter", "inject-sample", "packet-detail", "export-packets"
 	NicName     string       `json:"nicName"`     // 网卡名称
 	NicIP       string       `json:"nicIP"`       // 网卡 IP
 	Filter      FilterConfig `json:"filter"`      // 过滤配置
 	HasFilter   bool         `json:"hasFilter"`   // 是否显式下发过滤配置（支持清空/关闭过滤）
 	SampleCount int          `json:"sampleCount"` // 注入示例数据包数量 (用于无管理员权限时的演示)
+	Index       int64        `json:"index"`       // 目标数据包序号 (packet-detail 使用)
 }

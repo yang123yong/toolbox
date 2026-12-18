@@ -2,6 +2,7 @@ package socketsniffer
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -224,6 +225,56 @@ func TestDecodeHexPattern(t *testing.T) {
 	}
 	if bad := decodeHexPattern("0x48 5"); bad != nil {
 		t.Fatalf("奇数长度 hex 应返回 nil，实际：%v", bad)
+	}
+}
+
+func TestPacketDetailAndExport(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+	if _, err := tool.Run(ctx, `{"action":"inject-sample", "sampleCount": 3}`); err != nil {
+		t.Fatalf("inject-sample 错误: %v", err)
+	}
+
+	// 1. status 仅返回列表摘要，不携带协议树/HexDump/Base64 等大字段
+	res, err := tool.Run(ctx, `{"action":"status"}`)
+	if err != nil {
+		t.Fatalf("status 错误: %v", err)
+	}
+	status := res.(Status)
+	if len(status.Packets) != 3 {
+		t.Fatalf("期望 3 个摘要包，实际 %d", len(status.Packets))
+	}
+	first := status.Packets[0]
+	if first.Tree != nil || first.HexDump != "" || first.HexOnly != "" || first.AsciiOnly != "" || first.RawBytesB64 != "" || first.PayloadText != "" || first.PayloadHex != "" {
+		t.Fatalf("status 摘要不应携带大字段: %+v", first)
+	}
+	if first.Summary == "" || first.SrcIP == "" || first.Length == 0 {
+		t.Fatalf("status 摘要缺少基础字段: %+v", first)
+	}
+
+	// 2. packet-detail 按序号返回完整详情
+	detailRes, err := tool.Run(ctx, fmt.Sprintf(`{"action":"packet-detail", "index":%d}`, first.Index))
+	if err != nil {
+		t.Fatalf("packet-detail 错误: %v", err)
+	}
+	detail := detailRes.(*PacketLog)
+	if detail.Index != first.Index || detail.HexDump == "" || detail.RawBytesB64 == "" || len(detail.Tree) == 0 {
+		t.Fatalf("packet-detail 未返回完整详情: %+v", detail)
+	}
+
+	// 3. 不存在的序号返回错误
+	if _, err := tool.Run(ctx, `{"action":"packet-detail", "index":99999}`); err == nil {
+		t.Fatal("packet-detail 不存在的序号应返回错误")
+	}
+
+	// 4. export-packets 返回全部完整详情
+	exportRes, err := tool.Run(ctx, `{"action":"export-packets"}`)
+	if err != nil {
+		t.Fatalf("export-packets 错误: %v", err)
+	}
+	exported := exportRes.([]PacketLog)
+	if len(exported) != 3 || exported[0].HexDump == "" || exported[0].RawBytesB64 == "" {
+		t.Fatalf("export-packets 返回数据不完整: %+v", exported)
 	}
 }
 
