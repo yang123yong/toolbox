@@ -15,6 +15,8 @@ const (
 	ActionSaveImage         = "save-image"
 	ActionPinImage          = "pin-image"
 	ActionRecognizeOCR      = "ocr-image"
+	ActionLoadCapture       = "load-capture"
+	ActionReleaseCapture    = "release-capture"
 )
 
 // Payload 定义前端传入截图工具的 JSON 请求参数
@@ -30,6 +32,7 @@ type Payload struct {
 	ScrollMode   string `json:"scrollMode,omitempty"`   // auto | manual
 	DisplayIndex int    `json:"displayIndex,omitempty"` // -1 表示全部虚拟桌面，>=0 表示指定显示器序号
 	DataURL      string `json:"dataUrl,omitempty"`
+	CacheID      string `json:"cacheId,omitempty"`
 	Format       string `json:"format,omitempty"` // png | jpeg
 	FileName     string `json:"fileName,omitempty"`
 }
@@ -49,6 +52,7 @@ type DisplayInfo struct {
 type CaptureResult struct {
 	Cancelled       bool          `json:"cancelled"`
 	DataURL         string        `json:"dataUrl,omitempty"`
+	CacheID         string        `json:"cacheId,omitempty"`
 	Width           int           `json:"width"`
 	Height          int           `json:"height"`
 	X               int           `json:"x"`
@@ -59,6 +63,6 @@ type CaptureResult struct {
 	SavedFileName   string        `json:"savedFileName,omitempty"`
 	SavedPath       string        `json:"savedPath,omitempty"`
 	Pinned          bool          `json:"pinned,omitempty"`
-	SilentAction    bool          `json:"silentAction,omitempty"`
+	SkipHistory     bool          `json:"skipHistory,omitempty"`
 	Displays        []DisplayInfo `json:"displays,omitempty"`
 }

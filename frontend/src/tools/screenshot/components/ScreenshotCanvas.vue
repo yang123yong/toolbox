@@ -6,6 +6,8 @@ import { getTextFontSize } from '../composables/useAnnotationCanvas.js'
 
 const props = defineProps({
   capture: { type: Object, default: null },
+  dataUrl: { type: String, default: '' },
+  loading: { type: Boolean, default: false },
   capturing: { type: Boolean, default: false },
   countdown: { type: Number, default: 0 },
   annotation: { type: Object, required: true },
@@ -130,7 +132,16 @@ watch(
       if (scrollContainerRef.value) {
         scrollContainerRef.value.scrollTop = 0
       }
-      props.annotation.loadBaseImage(props.capture?.dataUrl || '', canvasRef.value, (meta) => {
+    })
+  },
+  { immediate: true }
+)
+
+watch(
+  () => [props.capture?.id, props.dataUrl],
+  ([captureId, dataUrl]) => {
+    nextTick(() => {
+      props.annotation.loadBaseImage(captureId ? dataUrl || '' : '', canvasRef.value, (meta) => {
         naturalSize.value = { width: meta.width, height: meta.height }
         nextTick(syncContainerBounds)
       })
@@ -555,6 +566,7 @@ defineExpose({
 
     <!-- 画布与标注区 -->
     <div v-else class="shot-canvas-workspace">
+      <div v-if="loading" class="shot-canvas-loading">正在加载历史截图...</div>
       <div ref="scrollContainerRef" class="shot-canvas-scroll custom-scroll">
         <div
           class="shot-canvas-frame"

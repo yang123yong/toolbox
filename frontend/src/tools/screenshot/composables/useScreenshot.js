@@ -1,9 +1,49 @@
-// useScreenshot.js: 截屏调度、延迟倒计时、显示器枚举与系统剪贴板写图
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+// useScreenshot.js: 截屏调度、延迟倒计时、显示器枚举、系统剪贴板写图与历史记录管理
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useToast } from '@/composables/useToast.js'
 import { loadScreenshotPrefs, saveScreenshotPrefs } from '../utils/screenshotPrefs.js'
 import { setPendingImageBase64 } from '../../image-base64/composables/imageBase64Bridge.js'
+
+const MAX_HISTORY = 12
+const THUMB_MAX_EDGE = 240
+
+function createThumbnail(dataUrl, width, height) {
+  return new Promise((resolve) => {
+    if (!dataUrl || typeof Image === 'undefined' || typeof document === 'undefined') {
+      resolve('')
+      return
+    }
+    try {
+      const img = new Image()
+      img.onload = () => {
+        try {
+          const nw = img.naturalWidth || Number(width) || 1
+          const nh = img.naturalHeight || Number(height) || 1
+          const scale = Math.min(1, THUMB_MAX_EDGE / Math.max(nw, nh))
+          const tw = Math.max(1, Math.round(nw * scale))
+          const th = Math.max(1, Math.round(nh * scale))
+          const canvas = document.createElement('canvas')
+          canvas.width = tw
+          canvas.height = th
+          const ctx = canvas.getContext('2d')
+          if (!ctx) {
+            resolve('')
+            return
+          }
+          ctx.drawImage(img, 0, 0, tw, th)
+          resolve(canvas.toDataURL('image/jpeg', 0.72))
+        } catch {
+          resolve('')
+        }
+      }
+      img.onerror = () => resolve('')
+      img.src = dataUrl
+    } catch {
+      resolve('')
+    }
+  })
+}
 
 export function useScreenshot() {
   const { state: runner, silentRun } = useToolRunner('screenshot')
@@ -20,7 +60,11 @@ export function useScreenshot() {
   const displays = ref([])
   const capturing = ref(false)
   const countdown = ref(0)
-  const currentCapture = ref(null)
+  const history = ref([])
+  const activeCaptureId = ref('')
+  const currentDataUrl = ref('')
+  const currentDataId = ref('')
+  const loadingCapture = ref(false)
   const ocrLoading = ref(false)
   const ocrOpen = ref(false)
   const ocrText = ref('')
@@ -30,6 +74,7 @@ export function useScreenshot() {
   let countdownTimer = null
   let isMounted = true
   let captureSeq = 0
+  let dataLoadToken = 0
 
   watch([hideWindow, delaySec, autoCopy, autoConfirm, overlayEdit, exportFormat], () => {
     saveScreenshotPrefs({
@@ -40,6 +85,69 @@ export function useScreenshot() {
       overlayEdit: overlayEdit.value,
       format: exportFormat.value,
     })
+  })
+
+  const currentCapture = computed(() => {
+    return history.value.find((item) => item.id === activeCaptureId.value) || null
+  })
+
+  // 仅当前激活历史项保留全分辨率原图，其余项按需从后端缓存加载
+  const currentCaptureDataUrl = computed(() => {
+    if (!currentCapture.value) return ''
+    return currentCapture.value.id === currentDataId.value ? currentDataUrl.value : ''
+  })
+
+  function releaseCaptureCache(cacheId) {
+    if (!cacheId) return
+    void silentRun({ action: 'release-capture', cacheId })
+  }
+
+  async function loadCaptureData(entry) {
+    const token = ++dataLoadToken
+    currentDataUrl.value = ''
+    currentDataId.value = ''
+    if (!entry) {
+      loadingCapture.value = false
+      return
+    }
+    if (entry.dataUrl) {
+      currentDataUrl.value = entry.dataUrl
+      currentDataId.value = entry.id
+      loadingCapture.value = false
+      return
+    }
+    if (!entry.cacheId) {
+      loadingCapture.value = false
+      return
+    }
+    loadingCapture.value = true
+    try {
+      const res = await silentRun({ action: 'load-capture', cacheId: entry.cacheId }, { throwOnError: true })
+      if (!isMounted || token !== dataLoadToken) return
+      if (!res?.dataUrl) throw new Error('截图缓存内容为空')
+      currentDataUrl.value = res.dataUrl
+      currentDataId.value = entry.id
+    } catch (err) {
+      if (!isMounted || token !== dataLoadToken) return
+      showToast(`加载历史截图失败: ${err?.message || err}`, 'error')
+    } finally {
+      if (isMounted && token === dataLoadToken) {
+        loadingCapture.value = false
+      }
+    }
+  }
+
+  watch(activeCaptureId, (id) => {
+    if (!id) {
+      dataLoadToken++
+      currentDataUrl.value = ''
+      currentDataId.value = ''
+      loadingCapture.value = false
+      return
+    }
+    const entry = history.value.find((item) => item.id === id) || null
+    if (entry && entry.id === currentDataId.value && currentDataUrl.value) return
+    loadCaptureData(entry)
   })
 
   function clearCountdown() {
@@ -133,7 +241,7 @@ export function useScreenshot() {
         return
       }
 
-      if (res.silentAction || !res.dataUrl) {
+      if (res.skipHistory || !res.dataUrl) {
         const baseLabel = `已处理截图 (${res.width}×${res.height})`
         const parts = [baseLabel]
         if (res.pinned) parts.push('已置顶贴在桌面')
@@ -145,16 +253,33 @@ export function useScreenshot() {
       }
 
       const id = `shot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-      // 仅保留当前一张截图，新截图直接替换旧图，旧图字符串随引用释放
-      currentCapture.value = {
+      const thumbUrl = await createThumbnail(res.dataUrl, res.width, res.height)
+      if (!isMounted || seq !== captureSeq) {
+        releaseCaptureCache(res.cacheId)
+        return
+      }
+      const entry = {
         id,
-        dataUrl: res.dataUrl,
+        cacheId: res.cacheId || '',
+        thumbUrl,
+        dataUrl: res.cacheId ? '' : res.dataUrl,
         width: res.width,
         height: res.height,
         x: res.x || 0,
         y: res.y || 0,
         frameCount: res.frameCount || 0,
+        capturedAt: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
       }
+
+      const nextHistory = [entry, ...history.value]
+      const dropped = nextHistory.slice(MAX_HISTORY)
+      history.value = nextHistory.slice(0, MAX_HISTORY)
+      dropped.forEach((item) => releaseCaptureCache(item.cacheId))
+      dataLoadToken++
+      activeCaptureId.value = id
+      currentDataUrl.value = res.dataUrl
+      currentDataId.value = id
+      loadingCapture.value = false
 
       const baseLabel =
         res.frameCount > 1
@@ -348,6 +473,28 @@ export function useScreenshot() {
     }
   }
 
+  function removeHistoryItem(id) {
+    const idx = history.value.findIndex((item) => item.id === id)
+    if (idx === -1) return
+    const [removed] = history.value.splice(idx, 1)
+    releaseCaptureCache(removed?.cacheId)
+    if (activeCaptureId.value === id) {
+      activeCaptureId.value = history.value[0]?.id || ''
+    }
+  }
+
+  function clearHistory() {
+    dataLoadToken++
+    history.value.forEach((item) => releaseCaptureCache(item.cacheId))
+    history.value = []
+    activeCaptureId.value = ''
+    currentDataUrl.value = ''
+    currentDataId.value = ''
+    loadingCapture.value = false
+    runner.status = 'idle'
+    runner.statusText = '就绪'
+  }
+
   onMounted(() => {
     isMounted = true
     refreshDisplays()
@@ -356,8 +503,13 @@ export function useScreenshot() {
   onUnmounted(() => {
     isMounted = false
     captureSeq++
+    dataLoadToken++
     clearCountdown()
-    currentCapture.value = null
+    history.value.forEach((item) => releaseCaptureCache(item.cacheId))
+    history.value = []
+    currentDataUrl.value = ''
+    currentDataId.value = ''
+    loadingCapture.value = false
   })
 
   return {
@@ -371,7 +523,11 @@ export function useScreenshot() {
     displays,
     capturing,
     countdown,
+    history,
+    activeCaptureId,
     currentCapture,
+    currentCaptureDataUrl,
+    loadingCapture,
     runCapture,
     cancelPendingCapture,
     copyImage,
@@ -386,5 +542,7 @@ export function useScreenshot() {
     recognizeOCR,
     recognizeOCRWithAI,
     copyOCRText,
+    removeHistoryItem,
+    clearHistory,
   }
 }

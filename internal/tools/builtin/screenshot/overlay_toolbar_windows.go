@@ -532,7 +532,7 @@ func (s *overlaySession) handleToolbarAction(it *tbItem, hwnd uintptr) {
 			return
 		case "pin":
 			s.pinAfter = true
-			s.silentAction = true
+			s.skipHistory = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return
@@ -542,7 +542,7 @@ func (s *overlaySession) handleToolbarAction(it *tbItem, hwnd uintptr) {
 			procDestroyWindow.Call(hwnd)
 			return
 		case "toolbox":
-			s.silentAction = false
+			s.skipHistory = false
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return
@@ -552,7 +552,7 @@ func (s *overlaySession) handleToolbarAction(it *tbItem, hwnd uintptr) {
 			return
 		case "copy":
 			s.forceCopy = true
-			s.silentAction = true
+			s.skipHistory = true
 			s.confirmed = true
 			procDestroyWindow.Call(hwnd)
 			return

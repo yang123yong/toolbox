@@ -10,6 +10,7 @@ defineProps({
   delaySec: { type: Number, default: 0 },
   autoCopy: { type: Boolean, default: true },
   overlayEdit: { type: Boolean, default: true },
+  hasCapture: { type: Boolean, default: false },
 })
 
 defineEmits([
@@ -21,6 +22,7 @@ defineEmits([
   'update:delaySec',
   'update:autoCopy',
   'update:overlayEdit',
+  'clear-history',
 ])
 </script>
 
@@ -131,6 +133,16 @@ defineEmits([
         />
         <span>桌面直编</span>
       </label>
+
+      <button
+        v-if="hasCapture"
+        type="button"
+        class="shot-btn icon-only"
+        title="清空当前截图记录"
+        @click="$emit('clear-history')"
+      >
+        <IconBase name="trash" :size="13" />
+      </button>
     </div>
   </div>
 </template>

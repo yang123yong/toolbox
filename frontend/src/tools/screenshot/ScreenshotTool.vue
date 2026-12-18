@@ -6,6 +6,7 @@ import IconBase from '@/components/IconBase.vue'
 import ScreenshotToolbar from './components/ScreenshotToolbar.vue'
 import AnnotationBar from './components/AnnotationBar.vue'
 import ScreenshotCanvas from './components/ScreenshotCanvas.vue'
+import CaptureHistoryStrip from './components/CaptureHistoryStrip.vue'
 import { useScreenshot } from './composables/useScreenshot.js'
 import { useAnnotationCanvas } from './composables/useAnnotationCanvas.js'
 import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
@@ -29,7 +30,11 @@ const {
   displays,
   capturing,
   countdown,
+  history,
+  activeCaptureId,
   currentCapture,
+  currentCaptureDataUrl,
+  loadingCapture,
   runCapture,
   cancelPendingCapture,
   copyImage,
@@ -44,6 +49,8 @@ const {
   recognizeOCR,
   recognizeOCRWithAI,
   copyOCRText,
+  removeHistoryItem,
+  clearHistory,
 } = useScreenshot()
 
 const annotation = useAnnotationCanvas()
@@ -61,7 +68,7 @@ function getAnnotatedOutput(format = 'png') {
   if (el && annotation.shapes.value.length > 0) {
     return annotation.exportAnnotatedDataUrl(el, format)
   }
-  return currentCapture.value?.dataUrl || ''
+  return currentCaptureDataUrl.value || ''
 }
 
 function handleCopyAnnotated() {
@@ -85,12 +92,12 @@ function handleSendToBase64() {
 }
 
 function handleRecognizeOCR() {
-  const dataUrl = currentCapture.value?.dataUrl || getAnnotatedOutput('png')
+  const dataUrl = currentCaptureDataUrl.value || getAnnotatedOutput('png')
   if (dataUrl) recognizeOCR(dataUrl)
 }
 
 function handleRecognizeOCRWithAI() {
-  const dataUrl = currentCapture.value?.dataUrl || getAnnotatedOutput('png')
+  const dataUrl = currentCaptureDataUrl.value || getAnnotatedOutput('png')
   if (dataUrl) recognizeOCRWithAI(dataUrl)
 }
 
@@ -161,10 +168,12 @@ function handleWidthChange(width) {
         :capturing="capturing"
         :countdown="countdown"
         :displays="displays"
+        :has-capture="history.length > 0"
         @capture-region="startRegionCapture"
         @capture-scroll="runCapture('scroll', -1)"
         @capture-fullscreen="runCapture('fullscreen', $event)"
         @cancel-capture="cancelPendingCapture"
+        @clear-history="clearHistory"
       />
 
       <AnnotationBar
@@ -195,6 +204,8 @@ function handleWidthChange(width) {
         <ScreenshotCanvas
           ref="canvasCompRef"
           :capture="currentCapture"
+          :data-url="currentCaptureDataUrl"
+          :loading="loadingCapture"
           :capturing="capturing"
           :countdown="countdown"
           :annotation="annotation"
@@ -262,6 +273,13 @@ function handleWidthChange(width) {
           </div>
         </aside>
       </div>
+
+      <CaptureHistoryStrip
+        :history="history"
+        :active-id="activeCaptureId"
+        @select="activeCaptureId = $event"
+        @remove="removeHistoryItem"
+      />
     </div>
   </ToolLayout>
 </template>
