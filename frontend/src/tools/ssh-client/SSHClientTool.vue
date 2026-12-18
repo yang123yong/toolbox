@@ -46,6 +46,12 @@ const { sessions, activeSessionId, activeSession, feedback, connectHost, sendInp
     terminalRefs.get(sessionId)?.write?.(text)
     sessionLogger.appendLog(sessionId, text)
   },
+  onSessionDisconnected: (sessionId) => {
+    if (sessionLogger.getSessionRecord(sessionId)?.isRecording) {
+      sessionLogger.stopRecording(sessionId)
+    }
+  },
+  onSessionClosed: (sessionId) => sessionLogger.removeSession(sessionId),
   showToast,
   updateLastConnected,
 })

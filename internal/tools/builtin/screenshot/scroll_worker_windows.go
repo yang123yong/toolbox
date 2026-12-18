@@ -46,7 +46,8 @@ func (sc *scrollCtrlSession) runScrollCaptureWorker(ctx context.Context, stitche
 	defer ticker.Stop()
 
 	// 手动模式独立高频采集生产者（~55 FPS 复用单块 DIBSection）+ 即时唤醒通道，零阻塞抓帧
-	manualFrameCh := make(chan []byte, 64)
+	// 仅缓存少量最新帧（4 帧）：每帧为整块选区原始像素，过大的缓冲会在快速滚动时放大内存峰值
+	manualFrameCh := make(chan []byte, 4)
 	manualNotifyCh := make(chan struct{}, 1)
 	manualStop := make(chan struct{})
 	defer close(manualStop)

@@ -22,6 +22,8 @@ type Service struct {
 	memoryRevision uint64
 	config         *Config
 	configPath     string
+	configModTime  time.Time
+	configSize     int64
 	httpClient     *http.Client
 }
 
@@ -48,6 +50,8 @@ func (s *Service) UpdateStorageDir(root string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.configPath = filepath.Join(root, "ai_config.json")
+	s.configModTime = time.Time{}
+	s.configSize = -1
 	s.load()
 }
 
@@ -89,6 +93,11 @@ func (s *Service) load() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	// 文件未变化时直接复用内存缓存，避免桌宠每 2 秒轮询都触发磁盘读取 + 密钥解密
+	info, statErr := os.Stat(s.configPath)
+	if statErr == nil && s.config != nil && info.Size() == s.configSize && info.ModTime().Equal(s.configModTime) {
+		return
+	}
 	data, err := os.ReadFile(s.configPath)
 	if err != nil {
 		if s.config == nil {
@@ -125,6 +134,13 @@ func (s *Service) load() {
 		Temperature:         raw.Temperature,
 	}
 	s.config = &c
+	if statErr == nil {
+		s.configModTime = info.ModTime()
+		s.configSize = info.Size()
+	} else {
+		s.configModTime = time.Time{}
+		s.configSize = -1
+	}
 }
 
 func (s *Service) GetConfig() *Config {
@@ -159,6 +175,13 @@ func (s *Service) SaveConfig(cfg *Config) error {
 		return err
 	}
 	s.config = cfg
+	if info, statErr := os.Stat(s.configPath); statErr == nil {
+		s.configModTime = info.ModTime()
+		s.configSize = info.Size()
+	} else {
+		s.configModTime = time.Time{}
+		s.configSize = -1
+	}
 	return nil
 }
 

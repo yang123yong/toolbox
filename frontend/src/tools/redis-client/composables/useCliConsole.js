@@ -2,6 +2,8 @@
 import { nextTick, ref } from 'vue'
 import { loadRedisClientPrefs, MAX_CLI_HISTORY, saveRedisClientPrefs } from '../utils/redisClientPrefs.js'
 
+const MAX_CLI_LOGS = 500
+
 export function useCliConsole({
   runner,
   silentRun,
@@ -14,6 +16,13 @@ export function useCliConsole({
   const cliLogs = ref([])
   const cliOutputRef = ref(null)
   const isExecuting = ref(false)
+
+  function pushCliLog(item) {
+    cliLogs.value.push(item)
+    if (cliLogs.value.length > MAX_CLI_LOGS) {
+      cliLogs.value.splice(0, cliLogs.value.length - MAX_CLI_LOGS)
+    }
+  }
 
   async function executeCliCmd() {
     const cmd = cliInput.value.trim()
@@ -38,7 +47,7 @@ export function useCliConsole({
         result: res?.success ? res.result : errMsg,
         durationMs: res?.durationMs || 0,
       }
-      cliLogs.value.push(item)
+      pushCliLog(item)
 
       nextTick(() => {
         if (cliOutputRef.value) {
@@ -46,7 +55,7 @@ export function useCliConsole({
         }
       })
     } catch (err) {
-      cliLogs.value.push({
+      pushCliLog({
         time: new Date().toLocaleTimeString(),
         cmd,
         success: false,

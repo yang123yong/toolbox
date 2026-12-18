@@ -4,7 +4,7 @@ import {useToolFeedback, errorMessage, recordToolError} from '../../../composabl
 import { RunTool } from '@wailsjs/go/main/App'
 import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
 
-export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnected }) {
+export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnected, onSessionClosed, onSessionDisconnected }) {
   const sessions = ref([])
   const activeSessionId = ref('')
   const feedback = useToolFeedback('ssh-client')
@@ -215,6 +215,7 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
       sess.status = 'disconnected'
       EventsOff(`ssh:output:${sessionId}`)
       EventsOff(`ssh:close:${sessionId}`)
+      onSessionDisconnected?.(sessionId)
     }
   }
 
@@ -235,6 +236,7 @@ export function useSSHSessions({ onTerminalOutput, showToast, updateLastConnecte
 
     await disconnectSession(sessionId)
     sessions.value.splice(idx, 1)
+    onSessionClosed?.(sessionId)
 
     if (activeSessionId.value === sessionId) {
       if (sessions.value.length > 0) {

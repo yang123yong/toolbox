@@ -46,6 +46,9 @@ export function formatBytes(bytes = 0) {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`
 }
 
+// 单个会话录制缓冲区上限（约 10 MB 字符数），防止长时间高输出会话无限占用内存
+const MAX_RECORD_BYTES = 10 * 1024 * 1024
+
 export function useSSHSessionLogger({ showToast } = {}) {
   // 会话录制状态字典：sessionId -> recordingInfo
   const recordings = ref({})
@@ -112,14 +115,34 @@ export function useSSHSessionLogger({ showToast } = {}) {
     showToast?.(`已停止录制，捕获时长: ${formatDuration(rec.durationSeconds)}`, 'info')
   }
 
-  // 捕获终端数据流追加到对应会话日志
+  // 捕获终端数据流追加到对应会话日志（达到容量上限自动停止录制并保留已录内容）
   function appendLog(sessionId, text) {
     if (!sessionId || !text) return
     const rec = recordings.value[sessionId]
-    if (rec && rec.isRecording) {
-      rec.buffer.push(text)
-      rec.rawBytes += text.length
+    if (!rec || !rec.isRecording) return
+    if (rec.rawBytes + text.length > MAX_RECORD_BYTES) {
+      rec.isRecording = false
+      rec.stoppedAt = Date.now()
+      if (rec.timerId) {
+        clearInterval(rec.timerId)
+        rec.timerId = null
+      }
+      showToast?.(`会话日志录制已达到 ${formatBytes(MAX_RECORD_BYTES)} 上限，已自动停止录制`, 'warn')
+      return
     }
+    rec.buffer.push(text)
+    rec.rawBytes += text.length
+  }
+
+  // 会话标签关闭时释放对应录制缓冲与定时器，避免已关闭会话长期占用内存
+  function removeSession(sessionId) {
+    const rec = recordings.value[sessionId]
+    if (!rec) return
+    if (rec.timerId) {
+      clearInterval(rec.timerId)
+      rec.timerId = null
+    }
+    delete recordings.value[sessionId]
   }
 
   // 获取整合后的日志文本（支持 ANSI 清洗与元信息头尾拼接）
@@ -263,6 +286,7 @@ export function useSSHSessionLogger({ showToast } = {}) {
     startRecording,
     stopRecording,
     appendLog,
+    removeSession,
     getLogText,
     clearLog,
     downloadLogFile,
