@@ -263,7 +263,6 @@ export function useDatabaseClientController(props) {
     silentRun,
     showToast,
     copy,
-    getConnectionById,
     currentTab,
     exportDataAs,
   })

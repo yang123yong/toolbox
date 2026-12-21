@@ -5,7 +5,7 @@ import { findStatementAtCursor, getExplainDiagnostic, formatSqlText } from '../u
 import { useSqlConsoleHistory } from './useSqlConsoleHistory.js'
 // 业务逻辑组合式函数：负责 SQL 脚本执行与中断调度、执行历史本地管理、词法单句解析切分与 EXPLAIN 性能诊断
 
-export function useSqlConsole({ runner, silentRun, showToast, copy, getConnectionById, currentTab, exportDataAs }) {
+export function useSqlConsole({ runner, silentRun, showToast, copy, currentTab, exportDataAs }) {
 // ------------------------------------------
 // 1. 选中执行与 SQL 编辑器引用 (Run Selected SQL)
 // ------------------------------------------
