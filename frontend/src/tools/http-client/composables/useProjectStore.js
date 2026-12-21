@@ -10,7 +10,7 @@ import {
   STORAGE_VIEW_KEY,
 } from '../constants.js'
 
-export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
+export function useProjectStore({ showToast, showConfirm }) {
   const currentView = ref('hub') // 'hub' | 'workspace'
   const projects = ref([])
   const activeProjectId = ref('')
