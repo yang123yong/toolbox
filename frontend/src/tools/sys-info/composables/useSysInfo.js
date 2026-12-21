@@ -7,6 +7,7 @@ import {
   loadSysInfoPrefs,
   saveSysInfoPrefs,
 } from '../utils/sysInfoPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function useSysInfo() {
   const { state: runner, run, silentRun } = useToolRunner('sys-info')
@@ -21,6 +22,7 @@ export function useSysInfo() {
   let fetchSeq = 0
   let refreshTimer = null
   let unmounted = false
+  const visibilityGate = createVisibilityGate()
 
   watch(activeTab, (tab) => {
     saveSysInfoPrefs({ activeTab: tab })
@@ -32,6 +34,7 @@ export function useSysInfo() {
   })
 
   function stopAutoRefreshTimer() {
+    visibilityGate.dispose()
     if (refreshTimer) {
       clearInterval(refreshTimer)
       refreshTimer = null
@@ -40,11 +43,24 @@ export function useSysInfo() {
 
   function syncAutoRefreshTimer() {
     stopAutoRefreshTimer()
-    if (autoRefresh.value && !unmounted) {
-      refreshTimer = setInterval(() => {
+    if (!autoRefresh.value || unmounted) return
+    if (isPageHidden()) {
+      // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+      visibilityGate.pause(() => {
+        if (!autoRefresh.value || unmounted) return
+        syncAutoRefreshTimer()
         fetchSysInfo({ silent: true })
-      }, 5000)
+      })
+      return
     }
+    refreshTimer = setInterval(() => {
+      if (isPageHidden()) {
+        stopAutoRefreshTimer()
+        syncAutoRefreshTimer()
+        return
+      }
+      fetchSysInfo({ silent: true })
+    }, 5000)
   }
 
   async function fetchSysInfo({ silent = false } = {}) {

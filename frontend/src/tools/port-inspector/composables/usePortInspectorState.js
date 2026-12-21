@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 import { useToast } from '@/composables/useToast.js'
 import { loadPortInspectorPrefs, savePortInspectorPrefs } from '../utils/portInspectorPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function usePortInspectorState() {
   const { showToast } = useToast()
@@ -22,6 +23,7 @@ export function usePortInspectorState() {
   let isMounted = false
   let fetchSeq = 0
   let inFlight = false
+  const visibilityGate = createVisibilityGate()
 
   // 分页状态与安全渲染控制（防止海量连接卡死浏览器）
   const page = ref(1)
@@ -246,18 +248,38 @@ export function usePortInspectorState() {
     showToast(`已成功导出 ${portItems.value.length} 条端口数据为 CSV`, 'success')
   }
 
+  function stopAutoRefreshTimer() {
+    visibilityGate.dispose()
+    if (timer) {
+      clearInterval(timer)
+      timer = null
+    }
+  }
+
   function startAutoRefreshTimer() {
-    if (timer) clearInterval(timer)
+    stopAutoRefreshTimer()
+    if (!isMounted || !autoRefresh.value) return
+    if (isPageHidden()) {
+      // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+      visibilityGate.pause(() => {
+        if (!isMounted || !autoRefresh.value) return
+        startAutoRefreshTimer()
+        fetchPorts(true)
+      })
+      return
+    }
     timer = setInterval(() => {
+      if (isPageHidden()) {
+        stopAutoRefreshTimer()
+        startAutoRefreshTimer()
+        return
+      }
       fetchPorts(true)
     }, 3000)
   }
 
   watch(autoRefresh, (enabled) => {
-    if (timer) {
-      clearInterval(timer)
-      timer = null
-    }
+    stopAutoRefreshTimer()
     if (!isMounted) return
     if (enabled) {
       startAutoRefreshTimer()
@@ -277,10 +299,7 @@ export function usePortInspectorState() {
 
   onUnmounted(() => {
     isMounted = false
-    if (timer) {
-      clearInterval(timer)
-      timer = null
-    }
+    stopAutoRefreshTimer()
   })
 
   return {

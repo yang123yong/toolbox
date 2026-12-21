@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 import { useToast } from '@/composables/useToast.js'
 import { loadLanIpScanPrefs, saveLanIpScanPrefs } from '../utils/lanIpScanPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
   const initialPrefs = loadLanIpScanPrefs()
@@ -38,6 +39,7 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
   let pollTimer = null
   let pollToken = 0
   const changedTimers = new Map()
+  const visibilityGate = createVisibilityGate()
 
   // 初始化 1~254 网格节点
   const items = ref(
@@ -101,6 +103,7 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
   }
 
   function clearPoll() {
+    visibilityGate.dispose()
     pollToken += 1
     if (pollTimer) {
       clearTimeout(pollTimer)
@@ -169,11 +172,24 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
     const token = ++pollToken
     const scheduleNext = () => {
       if (token !== pollToken) return
+      if (isPageHidden()) {
+        // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+        visibilityGate.pause(() => {
+          if (token !== pollToken) return
+          pollOnce()
+        })
+        return
+      }
+      visibilityGate.dispose()
       pollTimer = setTimeout(pollOnce, 60)
     }
 
     const pollOnce = async () => {
       if (token !== pollToken) return
+      if (isPageHidden()) {
+        scheduleNext()
+        return
+      }
       try {
         const raw = await RunTool('lan-ip-scan', JSON.stringify({ action: 'get-progress' }))
         if (token !== pollToken) return

@@ -1,5 +1,6 @@
 // useWsStatus.js: WebSocket 状态自适应轮询、实时心跳监测与数据流同步
 import { ref, computed } from 'vue'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 // 与后端 maxLogs 保持一致，增量合并时裁剪历史日志
 const MAX_LOGS = 500
@@ -10,6 +11,7 @@ export function useWsStatus({ silentRun, client, server, logs, autoScroll, scrol
   let isFetching = false
   let isActiveRef = null
   let lastLogID = 0
+  const visibilityGate = createVisibilityGate()
 
   const isBusy = computed(() => client.connected || server.running)
 
@@ -95,8 +97,20 @@ export function useWsStatus({ silentRun, client, server, logs, autoScroll, scrol
     }
 
     if (expectedToken !== pollToken || (isActiveRef && !isActiveRef.value)) {
+      visibilityGate.dispose()
       return
     }
+
+    if (isPageHidden()) {
+      // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+      visibilityGate.pause(() => {
+        if (expectedToken !== pollToken || (isActiveRef && !isActiveRef.value)) return
+        void fetchStatus()
+        scheduleNextPoll(expectedToken)
+      })
+      return
+    }
+    visibilityGate.dispose()
 
     // 当连接存活或服务端运行时，采用 350ms 高频感知；空闲时采用 1800ms 低频保活
     const interval = isBusy.value ? 350 : 1800
@@ -104,6 +118,10 @@ export function useWsStatus({ silentRun, client, server, logs, autoScroll, scrol
     pollTimer = setTimeout(async () => {
       pollTimer = null
       if (expectedToken !== pollToken || (isActiveRef && !isActiveRef.value)) return
+      if (isPageHidden()) {
+        scheduleNextPoll(expectedToken)
+        return
+      }
       await fetchStatus()
       scheduleNextPoll(expectedToken)
     }, interval)
@@ -118,6 +136,7 @@ export function useWsStatus({ silentRun, client, server, logs, autoScroll, scrol
 
   function stopPolling() {
     pollToken++
+    visibilityGate.dispose()
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null

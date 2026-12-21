@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, watch } from 'vue'
 import { useToast } from '@/composables/useToast.js'
 import { loadStaticServerPrefs, saveStaticServerPrefs } from '../utils/staticServerPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
   const { showToast } = useToast()
@@ -50,6 +51,7 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
   let pollTimer = null
   let isUnmounted = false
   let isStarting = false
+  const visibilityGate = createVisibilityGate()
 
   function cleanupOnClose() {
     isUnmounted = true
@@ -63,7 +65,22 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
 
   function startPolling() {
     if (pollTimer) return
+    if (isPageHidden()) {
+      // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+      visibilityGate.pause(() => {
+        if (!state.running || !isActive.value) return
+        startPolling()
+        fetchStatus(true)
+      })
+      return
+    }
+    visibilityGate.dispose()
     pollTimer = setInterval(() => {
+      if (isPageHidden()) {
+        stopPolling()
+        startPolling()
+        return
+      }
       if (state.running && isActive.value) {
         fetchStatus(true)
       } else if (!state.running) {
@@ -73,6 +90,7 @@ export function useStaticServerState({ run, silentRun, isActive, onNewLogs }) {
   }
 
   function stopPolling() {
+    visibilityGate.dispose()
     if (pollTimer) {
       clearInterval(pollTimer)
       pollTimer = null

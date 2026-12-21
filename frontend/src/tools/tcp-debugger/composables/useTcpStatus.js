@@ -1,6 +1,7 @@
 // useTcpStatus.js: TCP 调试工具后端自适应高频轮询监控、状态双向即时同步与数据格式化工具方法
 import { computed } from 'vue'
 import { extractPortFromAddr } from '../utils/tcpHelpers.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 // 与后端 maxLogs 保持一致，增量合并时裁剪历史日志
 const MAX_LOGS = 300
@@ -12,6 +13,7 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
   let isActiveRef = null
   let lastLogID = 0
   const quickSyncTimers = new Set()
+  const visibilityGate = createVisibilityGate()
 
   const isBusy = computed(() => client.connected || server.running)
 
@@ -107,7 +109,21 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
     }
 
     const isCurrentActive = isActiveRef ? isActiveRef.value : true
-    if (!isCurrentActive || expectedToken !== pollToken) return
+    if (!isCurrentActive || expectedToken !== pollToken) {
+      visibilityGate.dispose()
+      return
+    }
+
+    if (isPageHidden()) {
+      // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+      visibilityGate.pause(() => {
+        if (expectedToken !== pollToken || (isActiveRef && !isActiveRef.value)) return
+        void fetchStatus()
+        scheduleNextPoll(expectedToken)
+      })
+      return
+    }
+    visibilityGate.dispose()
 
     // 活跃状态（连接建立中或服务开启中）采用 200ms 高频感知，闲置待机采用 600ms 温和心跳，避免遗漏对端操作
     const delay = isBusy.value ? 200 : 600
@@ -115,6 +131,10 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
     pollTimer = setTimeout(async () => {
       pollTimer = null
       if (expectedToken !== pollToken || (isActiveRef && !isActiveRef.value)) return
+      if (isPageHidden()) {
+        scheduleNextPoll(expectedToken)
+        return
+      }
       await fetchStatus()
       scheduleNextPoll(expectedToken)
     }, delay)
@@ -128,6 +148,7 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
 
   function stopPolling() {
     pollToken++
+    visibilityGate.dispose()
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null
@@ -146,7 +167,7 @@ export function useTcpStatus({ tool, runner, silentRun, client, server, logs, au
     for (const delay of [60, 180]) {
       const t = setTimeout(() => {
         quickSyncTimers.delete(t)
-        if (token !== pollToken || (isActiveRef && !isActiveRef.value)) return
+        if (token !== pollToken || (isActiveRef && !isActiveRef.value) || isPageHidden()) return
         fetchStatus()
       }, delay)
       quickSyncTimers.add(t)

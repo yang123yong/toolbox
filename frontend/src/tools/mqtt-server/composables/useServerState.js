@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, reactive, watch } from 'vue'
 import { validateMqttServerConfig } from '../utils/mqttServerHelpers.js'
 import { loadMqttServerPrefs, saveMqttServerPrefs } from '../utils/mqttServerPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function useServerState({ runner, run, silentRun, isActive, showToast, onNewLogs }) {
   const initialPrefs = loadMqttServerPrefs()
@@ -31,14 +32,35 @@ export function useServerState({ runner, run, silentRun, isActive, showToast, on
   // 与后端 maxLogs 保持一致；记录最新日志 ID 用于增量轮询
   const MAX_LOGS = 800
   let lastLogID = 0
+  const visibilityGate = createVisibilityGate()
 
   function scheduleNextPoll(delay = 1000) {
-    stopPolling()
-    if (isUnmounted || !state.running || !isActive.value) return
+    if (pollTimer) {
+      clearTimeout(pollTimer)
+      pollTimer = null
+    }
+    if (isUnmounted || !state.running || !isActive.value) {
+      visibilityGate.dispose()
+      return
+    }
     const currentToken = pollToken
+    if (isPageHidden()) {
+      // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+      visibilityGate.pause(() => {
+        if (currentToken !== pollToken || isUnmounted || !state.running || !isActive.value) return
+        void fetchStatus()
+        scheduleNextPoll(1000)
+      })
+      return
+    }
+    visibilityGate.dispose()
     pollTimer = setTimeout(async () => {
       pollTimer = null
       if (currentToken !== pollToken || isUnmounted || !state.running || !isActive.value) return
+      if (isPageHidden()) {
+        scheduleNextPoll(1000)
+        return
+      }
       await fetchStatus()
       if (currentToken === pollToken && !isUnmounted && state.running && isActive.value) {
         scheduleNextPoll(1000)
@@ -52,6 +74,7 @@ export function useServerState({ runner, run, silentRun, isActive, showToast, on
   }
 
   function stopPolling() {
+    visibilityGate.dispose()
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null

@@ -1,6 +1,7 @@
 // 业务逻辑组合式函数：负责 MQTT 连接参数配置、密码可见性切换、随机 Client ID 生成与断线重连生命周期管理
 import { reactive, ref, onMounted, onUnmounted, watch } from 'vue'
 import { loadMqttClientPrefs, saveMqttClientPrefs } from '../utils/mqttClientPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function useMqttConnection({ run, silentRun, runnerState, isActive, showToast, onStatusSync, onDisconnectCleanup, getLogSinceId }) {
   const prefs = loadMqttClientPrefs().connConfig
@@ -88,6 +89,7 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
   let refreshTimer = null
   let manualToastTimer = null
   let isUnmounted = false
+  const visibilityGate = createVisibilityGate()
 
   // 客户端随机 Client ID 生成
   function generateRandomClientId() {
@@ -203,9 +205,23 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
 
     const scheduleNext = () => {
       if (token !== pollToken || (isActive && !isActive.value)) return
+      if (isPageHidden()) {
+        // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+        visibilityGate.pause(() => {
+          if (token !== pollToken || (isActive && !isActive.value)) return
+          void fetchStatus()
+          scheduleNext()
+        })
+        return
+      }
+      visibilityGate.dispose()
       pollTimer = setTimeout(async () => {
         pollTimer = null
         if (token !== pollToken || (isActive && !isActive.value)) return
+        if (isPageHidden()) {
+          scheduleNext()
+          return
+        }
         await fetchStatus()
         scheduleNext()
       }, 1000)
@@ -216,6 +232,7 @@ export function useMqttConnection({ run, silentRun, runnerState, isActive, showT
 
   function stopPolling() {
     pollToken++
+    visibilityGate.dispose()
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null

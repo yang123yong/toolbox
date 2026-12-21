@@ -1,6 +1,7 @@
 // useSerialConnection.js: 串口连接参数配置、端口扫描、打开/关闭与硬件流控引脚管理。
 import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { loadSerialDebuggerPrefs, saveSerialDebuggerPrefs } from '../utils/serialDebuggerPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export const baudRateOptions = [
   1200, 2400, 4800, 9600, 14400, 19200, 38400, 57600, 115200, 128000, 230400, 256000, 460800, 921600
@@ -35,6 +36,7 @@ export function useSerialConnection(runner, { getLogSinceId } = {}) {
   let refreshSpinTimer = null
   let isOpening = false
   let isUnmounted = false
+  const visibilityGate = createVisibilityGate()
 
   function cleanupOnClose() {
     stopPolling()
@@ -227,10 +229,24 @@ export function useSerialConnection(runner, { getLogSinceId } = {}) {
         stopPolling()
         return
       }
+      if (isPageHidden()) {
+        // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+        visibilityGate.pause(() => {
+          if (token !== pollToken || !serialState.connected || !isActiveCheck()) return
+          void fetchStatus(onLogsUpdate)
+          scheduleNext()
+        })
+        return
+      }
+      visibilityGate.dispose()
       pollTimer = setTimeout(async () => {
         pollTimer = null
         if (token !== pollToken || !serialState.connected || !isActiveCheck()) {
           stopPolling()
+          return
+        }
+        if (isPageHidden()) {
+          scheduleNext()
           return
         }
         if (!isPollingInFlight) {
@@ -254,6 +270,7 @@ export function useSerialConnection(runner, { getLogSinceId } = {}) {
 
   function stopPolling() {
     pollToken++
+    visibilityGate.dispose()
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null

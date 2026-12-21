@@ -2,6 +2,7 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 import { loadSshClientPrefs, saveSshClientPrefs } from '../utils/sshClientPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function useSSHMonitor({ showToast }) {
   const prefs = loadSshClientPrefs()
@@ -42,6 +43,7 @@ export function useSSHMonitor({ showToast }) {
   let currentPollingSessionId = ''
   let isFetching = false
   let consecutiveFailures = 0
+  const visibilityGate = createVisibilityGate()
 
   // 切换监控抽屉展开/折叠
   function toggleDrawer() {
@@ -150,6 +152,15 @@ export function useSSHMonitor({ showToast }) {
 
     const runCycle = async () => {
       if (token !== pollToken || currentPollingSessionId !== sessionId || !isDrawerOpen.value) return
+      if (isPageHidden()) {
+        // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+        visibilityGate.pause(() => {
+          if (token !== pollToken || currentPollingSessionId !== sessionId || !isDrawerOpen.value) return
+          runCycle()
+        })
+        return
+      }
+      visibilityGate.dispose()
       await fetchMonitorData(sessionId, token)
       if (token !== pollToken || currentPollingSessionId !== sessionId || !isDrawerOpen.value) return
       pollTimer = setTimeout(runCycle, 2000)
@@ -161,6 +172,7 @@ export function useSSHMonitor({ showToast }) {
   // 停止轮询
   function stopPolling() {
     pollToken++
+    visibilityGate.dispose()
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null

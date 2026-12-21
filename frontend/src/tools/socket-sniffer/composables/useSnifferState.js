@@ -2,6 +2,7 @@
 import { reactive, ref, onMounted, onUnmounted, watch } from 'vue'
 import { RelaunchAsAdmin } from '@wailsjs/go/main/App'
 import { loadSocketSnifferPrefs, saveSocketSnifferPrefs } from '../utils/socketSnifferPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function useSnifferState({ silentRun, isActive, onPacketsReceived, showToast }) {
   const initialPrefs = loadSocketSnifferPrefs()
@@ -24,6 +25,7 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
   let pollToken = 0
   let unmounted = false
   let isStarting = false
+  const visibilityGate = createVisibilityGate()
 
   function cleanupOnClose() {
     unmounted = true
@@ -117,9 +119,25 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
 
     const scheduleNext = () => {
       if (unmounted || token !== pollToken) return
+      if (isPageHidden()) {
+        // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
+        visibilityGate.pause(() => {
+          if (unmounted || token !== pollToken) return
+          if (status.running && (!isActive || isActive.value)) {
+            void fetchStatus()
+            scheduleNext()
+          }
+        })
+        return
+      }
+      visibilityGate.dispose()
       pollTimer = setTimeout(async () => {
         pollTimer = null
         if (unmounted || token !== pollToken) return
+        if (isPageHidden()) {
+          scheduleNext()
+          return
+        }
         if (status.running && (!isActive || isActive.value)) {
           await fetchStatus()
         }
@@ -135,6 +153,7 @@ export function useSnifferState({ silentRun, isActive, onPacketsReceived, showTo
   }
 
   function stopPolling() {
+    visibilityGate.dispose()
     pollToken += 1
     if (pollTimer) {
       clearTimeout(pollTimer)
