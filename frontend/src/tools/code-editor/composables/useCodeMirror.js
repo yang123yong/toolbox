@@ -6,19 +6,73 @@ import { keymap } from '@codemirror/view'
 import { indentWithTab, undo, redo } from '@codemirror/commands'
 import { search, SearchQuery, setSearchQuery, findNext, findPrevious, replaceNext, replaceAll } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
-
-// 常用语言模块
-import { javascript } from '@codemirror/lang-javascript'
-import { python } from '@codemirror/lang-python'
-import { json } from '@codemirror/lang-json'
-import { html } from '@codemirror/lang-html'
-import { css } from '@codemirror/lang-css'
-import { markdown } from '@codemirror/lang-markdown'
-import { sql } from '@codemirror/lang-sql'
 import { loadCodeEditorPrefs, saveCodeEditorPrefs } from '../utils/codeEditorPrefs.js'
+
+// 语言包按需动态加载：打开编辑器时只加载基础能力，切换到对应语言时再拉取语法包
+const LANGUAGE_MODULES = {
+  javascript: { load: () => import('@codemirror/lang-javascript'), create: (mod) => mod.javascript() },
+  python: { load: () => import('@codemirror/lang-python'), create: (mod) => mod.python() },
+  json: { load: () => import('@codemirror/lang-json'), create: (mod) => mod.json() },
+  html: { load: () => import('@codemirror/lang-html'), create: (mod) => mod.html() },
+  css: { load: () => import('@codemirror/lang-css'), create: (mod) => mod.css() },
+  markdown: { load: () => import('@codemirror/lang-markdown'), create: (mod) => mod.markdown() },
+  sql: { load: () => import('@codemirror/lang-sql'), create: (mod) => mod.sql() },
+}
+
+const LANGUAGE_ALIASES = {
+  javascript: 'javascript',
+  typescript: 'javascript',
+  js: 'javascript',
+  ts: 'javascript',
+  python: 'python',
+  py: 'python',
+  json: 'json',
+  html: 'html',
+  vue: 'html',
+  xml: 'html',
+  svg: 'html',
+  css: 'css',
+  scss: 'css',
+  less: 'css',
+  markdown: 'markdown',
+  md: 'markdown',
+  sql: 'sql',
+}
+
+const loadedLanguageExtensions = new Map()
+const loadingLanguagePromises = new Map()
+
+function resolveLanguageKey(lang) {
+  return LANGUAGE_ALIASES[String(lang || '').toLowerCase()] || ''
+}
+
+function loadLanguageExtension(lang) {
+  const key = resolveLanguageKey(lang)
+  if (!key) return Promise.resolve([])
+  if (loadedLanguageExtensions.has(key)) return Promise.resolve(loadedLanguageExtensions.get(key))
+  let promise = loadingLanguagePromises.get(key)
+  if (!promise) {
+    const mod = LANGUAGE_MODULES[key]
+    promise = mod.load()
+      .then((loaded) => {
+        const extension = mod.create(loaded)
+        loadedLanguageExtensions.set(key, extension)
+        loadingLanguagePromises.delete(key)
+        return extension
+      })
+      .catch(() => {
+        // 加载失败时回退为纯文本，并允许后续再次尝试加载
+        loadingLanguagePromises.delete(key)
+        return []
+      })
+    loadingLanguagePromises.set(key, promise)
+  }
+  return promise
+}
 
 export function useCodeMirror(options = {}) {
   let view = null
+  let languageToken = 0
   const isLineWrapping = ref(loadCodeEditorPrefs().isLineWrapping)
   const isReadOnly = ref(false)
   const currentLanguage = ref('plaintext')
@@ -30,36 +84,15 @@ export function useCodeMirror(options = {}) {
   const wrapCompartment = new Compartment()
   const readOnlyCompartment = new Compartment()
 
-  // 根据语言名称返回扩展
-  function getLanguageExtension(lang) {
-    switch (lang) {
-      case 'javascript':
-      case 'typescript':
-      case 'js':
-      case 'ts':
-        return javascript()
-      case 'python':
-      case 'py':
-        return python()
-      case 'json':
-        return json()
-      case 'html':
-      case 'vue':
-      case 'xml':
-      case 'svg':
-        return html()
-      case 'css':
-      case 'scss':
-      case 'less':
-        return css()
-      case 'markdown':
-      case 'md':
-        return markdown()
-      case 'sql':
-        return sql()
-      default:
-        return []
-    }
+  // 异步应用语言语法扩展：仅当编辑器实例与目标语言仍为最新时生效，避免快速切换竞态
+  function applyLanguage(lang) {
+    const token = ++languageToken
+    currentLanguage.value = lang || 'plaintext'
+    if (!view) return
+    loadLanguageExtension(lang).then((extension) => {
+      if (!view || token !== languageToken) return
+      view.dispatch({ effects: languageCompartment.reconfigure(extension) })
+    })
   }
 
   // 基础浅色高亮主题定制
@@ -185,7 +218,7 @@ export function useCodeMirror(options = {}) {
           { key: 'Mod-f', run: () => { options.onSearch && options.onSearch(); return true } },
         ]),
         themeCompartment.of(initialTheme === 'dark' ? darkEditorTheme : lightEditorTheme),
-        languageCompartment.of(getLanguageExtension(initialLang)),
+        languageCompartment.of([]),
         wrapCompartment.of(isLineWrapping.value ? EditorView.lineWrapping : []),
         readOnlyCompartment.of(EditorState.readOnly.of(initialReadOnly)),
         updateListener,
@@ -196,10 +229,12 @@ export function useCodeMirror(options = {}) {
       state: startState,
       parent: containerEl,
     }))
+    applyLanguage(initialLang)
   }
 
   // 销毁实例
   function destroy() {
+    languageToken++
     if (view) {
       view.destroy()
       view = null
@@ -219,20 +254,16 @@ export function useCodeMirror(options = {}) {
 
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: newDoc },
-      effects: lang ? [languageCompartment.reconfigure(getLanguageExtension(lang))] : [],
     })
-    if (lang) {
-      currentLanguage.value = lang
+    if (lang && lang !== currentLanguage.value) {
+      setLanguage(lang)
     }
   }
 
   // 动态修改语言语法高亮
   function setLanguage(lang) {
     if (!view || currentLanguage.value === lang) return
-    currentLanguage.value = lang
-    view.dispatch({
-      effects: languageCompartment.reconfigure(getLanguageExtension(lang)),
-    })
+    applyLanguage(lang)
   }
 
   // 动态切换暗黑/浅色主题
