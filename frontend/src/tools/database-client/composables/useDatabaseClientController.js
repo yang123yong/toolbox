@@ -406,6 +406,14 @@ export function useDatabaseClientController(props) {
   })
 
   const api = {
+    // 基础工具与状态
+    runner,
+    silentRun,
+    copy,
+    showToast,
+    tabsBarRef,
+    dbModalsRef,
+
     // 侧边栏
     connectionFilter,
     filteredConnections,
@@ -552,6 +560,8 @@ export function useDatabaseClientController(props) {
     sqlHistoryKeyword,
     filteredSqlHistory,
     copyTableNameFromMenu,
+    refreshDatabaseFromTableMenu,
+    collapseDatabaseFromTableMenu,
     openDesignTabFromMenu,
     openRenameModalFromMenu,
     openCopyModalFromMenu,
@@ -576,7 +586,8 @@ export function useDatabaseClientController(props) {
     removeSqlHistoryItem,
     copyDatabaseNameFromMenu,
     refreshDatabaseFromMenu,
-    refreshDatabaseFromTableMenu,
+    toggleDatabaseExpandFromMenu,
+    collapseAllDatabasesFromMenu,
     closeDbContextMenu,
     openDropDbModalFromMenu,
     tabContextMenu,
