@@ -1,6 +1,6 @@
 import { writeStorage } from '../../../utils/storage.js'
 // useSSHSnippets.js: SSH 常用快捷指令簿状态管理、分组检索、参数占位符提取与本地持久化
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 
 const STORAGE_KEY = 'toolbox.ssh.snippets'
 
@@ -312,10 +312,16 @@ export function useSSHSnippets({ showToast } = {}) {
     }
   }
 
+  // 数据恢复后重新载入指令簿；命名监听并在作用域销毁时移除，避免冷标签重挂载重复注册
+  function handleDataRestored() {
+    loadSnippets()
+  }
+
   if (typeof window !== 'undefined') {
-    window.addEventListener('toolbox:data-restored', () => {
-      loadSnippets()
-    })
+    window.addEventListener('toolbox:data-restored', handleDataRestored)
+    if (getCurrentScope()) {
+      onScopeDispose(() => window.removeEventListener('toolbox:data-restored', handleDataRestored))
+    }
   }
 
   // 动态提取指令中的占位符变量，如 {{container_name}} -> ['container_name']

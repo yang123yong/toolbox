@@ -1,6 +1,6 @@
 import { writeStorage } from '../../../utils/storage.js'
 import { buildHistoryRows, parseHistoryPage, readKVFromSQLite } from '../../../utils/sqliteStore.js'
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import {
   createDefaultProject,
   PROJECT_GRADIENTS,
@@ -170,19 +170,31 @@ export function useProjectStore({ showToast, showConfirm, onSelectApi }) {
     }
   }
 
+  // 数据恢复后重新载入项目；命名监听并在作用域销毁时移除，避免冷标签重挂载重复注册
+  async function handleDataRestored() {
+    try {
+      const raw = localStorage.getItem(STORAGE_PROJECTS_KEY) || (await readKVFromSQLite(STORAGE_PROJECTS_KEY))
+      if (raw) {
+        projects.value = JSON.parse(raw)
+        projects.value.forEach((p) => {
+          if (!Array.isArray(p.history)) p.history = []
+        })
+        await hydrateProjectsHistoryFromSQLite(projects.value)
+      }
+    } catch (e) {}
+  }
+
   if (typeof window !== 'undefined') {
-    window.addEventListener('toolbox:data-restored', async () => {
-      try {
-        const raw = localStorage.getItem(STORAGE_PROJECTS_KEY) || (await readKVFromSQLite(STORAGE_PROJECTS_KEY))
-        if (raw) {
-          projects.value = JSON.parse(raw)
-          projects.value.forEach((p) => {
-            if (!Array.isArray(p.history)) p.history = []
-          })
-          await hydrateProjectsHistoryFromSQLite(projects.value)
+    window.addEventListener('toolbox:data-restored', handleDataRestored)
+    if (getCurrentScope()) {
+      onScopeDispose(() => {
+        window.removeEventListener('toolbox:data-restored', handleDataRestored)
+        if (saveTimer) {
+          clearTimeout(saveTimer)
+          saveTimer = null
         }
-      } catch (e) {}
-    })
+      })
+    }
   }
 
   function debouncedSaveToStorage(activeApiId, delay = 300) {
