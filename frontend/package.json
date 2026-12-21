@@ -27,7 +27,8 @@
     "test:redis": "node --test tests/ttlCountdown.test.mjs",
     "test:sqlconsole": "node --test tests/sqlConsoleHelpers.test.mjs",
     "test:shapes": "node --test tests/annotationShapes.test.mjs",
-    "test": "npm run test:pet && npm run test:reliability && npm run test:diagnostics && npm run test:database && npm run test:editor && npm run test:archiver && npm run test:http && npm run test:port && npm run test:tcp && npm run test:fuzzy && npm run test:markdown && npm run test:petmarkdown && npm run test:ssh && npm run test:titlebar && npm run test:session && npm run test:tabkeepalive && npm run test:visibility && npm run test:redis && npm run test:sqlconsole && npm run test:shapes",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test": "npm run test:pet && npm run test:database && npm run test:unit",
     "check": "npm run lint && npm test && npm run build",
     "lint": "eslint ."
   },
