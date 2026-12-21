@@ -7,8 +7,9 @@ import {
   saveTimestampPrefs,
   formatDateTimeInput,
 } from '../utils/timestampPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
-export function useTimestampConv() {
+export function useTimestampConv({ isActive } = {}) {
   const { state: runner, run } = useToolRunner('timestamp-conv')
   const { copy } = useClipboard()
   const savedPrefs = loadTimestampPrefs()
@@ -18,6 +19,8 @@ export function useTimestampConv() {
   let tsReqSeq = 0
   let dateReqSeq = 0
   let isMounted = true
+  const visibilityGate = createVisibilityGate()
+  const isActiveCheck = () => !isActive || Boolean(isActive.value)
 
   const nowState = reactive({
     sec: 0,
@@ -60,11 +63,53 @@ export function useTimestampConv() {
     nowState.formatted = formatDateTimeInput(now, true)
   }
 
+  function stopLiveTimer() {
+    visibilityGate.dispose()
+    if (liveTimer) {
+      clearInterval(liveTimer)
+      liveTimer = null
+    }
+  }
+
+  function startLiveTimer() {
+    stopLiveTimer()
+    if (!isMounted || !isLiveTicking.value || !isActiveCheck()) return
+    if (isPageHidden()) {
+      // 页面隐藏或标签失活时暂停 1s 时钟，恢复后立即刷新并继续
+      visibilityGate.pause(() => {
+        if (!isMounted || !isLiveTicking.value || !isActiveCheck()) return
+        startLiveTimer()
+      })
+      return
+    }
+    updateLiveClock()
+    liveTimer = setInterval(() => {
+      if (!isActiveCheck() || isPageHidden()) {
+        stopLiveTimer()
+        startLiveTimer()
+        return
+      }
+      updateLiveClock()
+    }, 1000)
+  }
+
   function toggleLiveClock() {
     isLiveTicking.value = !isLiveTicking.value
     if (isLiveTicking.value) {
-      updateLiveClock()
+      startLiveTimer()
+    } else {
+      stopLiveTimer()
     }
+  }
+
+  if (isActive) {
+    watch(isActive, (active) => {
+      if (active) {
+        startLiveTimer()
+      } else {
+        stopLiveTimer()
+      }
+    })
   }
 
   async function convertTsToDate() {
@@ -165,7 +210,7 @@ export function useTimestampConv() {
 
   onMounted(async () => {
     updateLiveClock()
-    liveTimer = setInterval(updateLiveClock, 1000)
+    startLiveTimer()
 
     // 顺序初始化预填与转换，避免并发覆盖 runner 状态
     tsState.input = String(Math.floor(Date.now() / 1000))
@@ -178,10 +223,7 @@ export function useTimestampConv() {
     isMounted = false
     tsReqSeq++
     dateReqSeq++
-    if (liveTimer) {
-      clearInterval(liveTimer)
-      liveTimer = null
-    }
+    stopLiveTimer()
   })
 
   return {

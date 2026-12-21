@@ -1,5 +1,6 @@
 <!-- Unix 时间戳与标准日期时间互转工具主入口组件 -->
 <script setup>
+import { computed, inject, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useTimestampConv } from './composables/useTimestampConv.js'
 import TimestampToolbar from './components/TimestampToolbar.vue'
@@ -7,7 +8,7 @@ import TimestampToDateCard from './components/TimestampToDateCard.vue'
 import DateToTimestampCard from './components/DateToTimestampCard.vue'
 import './styles/timestamp-conv.css'
 
-defineProps({
+const props = defineProps({
   tool: {
     type: Object,
     required: true,
@@ -15,6 +16,9 @@ defineProps({
 })
 
 const emit = defineEmits(['back', 'open-doc'])
+
+const activeTabId = inject('activeTabId', ref(''))
+const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'timestamp-conv'))
 
 const {
   runner,
@@ -31,7 +35,7 @@ const {
   clearDateInput,
   setDatePreset,
   handleCopy,
-} = useTimestampConv()
+} = useTimestampConv({ isActive })
 </script>
 
 <template>

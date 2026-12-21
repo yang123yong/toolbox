@@ -1,8 +1,9 @@
 <script setup>
-import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import { usePetCare } from '@/pet/composables/usePetCare.js'
+import { createVisibilityGate, isPageHidden } from '@/utils/pageVisibility.js'
 
 const props = defineProps({ tool: { type: Object, required: true } })
 const emit = defineEmits(['back', 'open-doc'])
@@ -19,9 +20,48 @@ const tendencies = [
   { id: 'affectionate', label: '亲近陪伴', icon: 'paw' },
   { id: 'gentle', label: '安心照顾', icon: 'moon' },
 ]
-let clockTimer
-onMounted(() => { clockTimer = setInterval(() => { clock.value = Date.now() }, 1000) })
-onUnmounted(() => clearInterval(clockTimer))
+let clockTimer = null
+const clockVisibilityGate = createVisibilityGate()
+
+function stopClock() {
+  clockVisibilityGate.dispose()
+  if (clockTimer) {
+    clearInterval(clockTimer)
+    clockTimer = null
+  }
+}
+
+function startClock() {
+  stopClock()
+  if (!active.value) return
+  clock.value = Date.now()
+  if (isPageHidden()) {
+    // 页面隐藏或标签失活时暂停 1s 时钟，恢复后立即刷新并继续
+    clockVisibilityGate.pause(() => {
+      if (!active.value) return
+      startClock()
+    })
+    return
+  }
+  clockTimer = setInterval(() => {
+    if (!active.value || isPageHidden()) {
+      stopClock()
+      startClock()
+      return
+    }
+    clock.value = Date.now()
+  }, 1000)
+}
+
+onMounted(() => startClock())
+onUnmounted(() => stopClock())
+watch(active, (isActive) => {
+  if (isActive) {
+    startClock()
+  } else {
+    stopClock()
+  }
+})
 
 const meters = computed(() => [
   { key: 'happiness', label: '心情', icon: 'sun', color: '#e49a47', description: '玩耍和摸摸头，会积攒小快乐' },
