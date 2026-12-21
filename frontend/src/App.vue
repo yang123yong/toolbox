@@ -1,16 +1,17 @@
 <!-- App.vue: 工具箱前端主入口视图，组装标题栏、侧边栏导航、顶栏搜索、标签栏与各工具视图路由 -->
 <script setup>
-import {computed, onMounted, provide, ref, watch} from 'vue'
+import {computed, defineAsyncComponent, onMounted, provide, ref, watch} from 'vue'
 import SideBar from '@/components/SideBar.vue'
 import TitleBar from '@/components/TitleBar.vue'
 import CommandPaletteModal from '@/components/CommandPaletteModal.vue'
 import ToolGrid from '@/components/ToolGrid.vue'
 import WelcomeView from '@/components/WelcomeView.vue'
-import ToolSettingsModal from '@/components/ToolSettingsModal.vue'
-import DocViewerModal from '@/components/DocViewerModal.vue'
 import StandaloneLaunchOverlay from '@/components/StandaloneLaunchOverlay.vue'
 import ShortcutPromptModal from '@/components/ShortcutPromptModal.vue'
-import Pet from '@/pet/components/Pet.vue'
+// 桌宠、设置弹窗与文档弹窗仅在对应场景使用，改为异步组件按需加载，减小主窗口首屏包体
+const ToolSettingsModal = defineAsyncComponent(() => import('@/components/ToolSettingsModal.vue'))
+const DocViewerModal = defineAsyncComponent(() => import('@/components/DocViewerModal.vue'))
+const Pet = defineAsyncComponent(() => import('@/pet/components/Pet.vue'))
 import {resolveToolComponent} from '@/tools/index.js'
 import {useCatalog} from '@/composables/useCatalog.js'
 import {usePreferences} from '@/composables/usePreferences.js'
@@ -337,17 +338,18 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- 系统设置弹窗（外观主题 / 工具展示 / 软件授权） -->
+    <!-- 系统设置弹窗（外观主题 / 工具展示 / 软件授权），仅打开或授权受限时按需加载 -->
     <ToolSettingsModal
-        v-if="!isStandalone"
+        v-if="!isStandalone && (settingsOpen || !licenseStatus.canUse)"
         :open="settingsOpen || !licenseStatus.canUse"
         :default-tab="!licenseStatus.canUse ? 'license' : settingsTab"
         :force-block="!licenseStatus.canUse"
         @close="settingsOpen = false"
     />
 
-    <!-- 使用说明文档阅览弹窗 -->
+    <!-- 使用说明文档阅览弹窗，仅打开时按需加载 -->
     <DocViewerModal
+        v-if="docViewerOpen"
         :open="docViewerOpen"
         :doc-path="currentDocPath"
         :tool-name="currentDocToolName"

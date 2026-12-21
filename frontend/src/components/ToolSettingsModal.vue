@@ -55,7 +55,7 @@ watch(() => props.open, (isOpen) => {
       currentTab.value = props.defaultTab
     }
   }
-})
+}, { immediate: true })
 
 watch(() => props.defaultTab, (val) => {
   if (val && !props.forceBlock && licenseStatus.value.canUse) {
