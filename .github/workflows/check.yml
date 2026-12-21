@@ -37,7 +37,16 @@ jobs:
         run: npm run check
       - name: Backend tests
         run: go test ./...
+      - name: Cache Wails CLI
+        id: cache-wails
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/bin/wails
+            ~/go/bin/wails.exe
+          key: ${{ runner.os }}-wails-v2.11.0
       - name: Install Wails CLI
+        if: steps.cache-wails.outputs.cache-hit != 'true'
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.11.0
       - name: Check Wails bindings are up to date
         shell: bash
