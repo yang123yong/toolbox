@@ -1,17 +1,7 @@
 // useCodeEditor.js: 代码与文件编辑器多标签状态与后端交互核心逻辑
 import { ref, computed } from 'vue'
-
-async function callRunTool(toolId, payloadStr) {
-  if (globalThis.window?.go?.main?.App?.RunTool) {
-    return await globalThis.window.go.main.App.RunTool(toolId, payloadStr)
-  }
-  try {
-    const { RunTool } = await import('@wailsjs/go/main/App')
-    return await RunTool(toolId, payloadStr)
-  } catch (e) {
-    throw new Error('未连接到桌面主程序: ' + e.message)
-  }
-}
+import { callRunTool, detectLanguageByExt } from '../utils/codeEditorHelpers.js'
+import { useCodeEditorTabClose } from './useCodeEditorTabClose.js'
 
 export function useCodeEditor(runner) {
   // 标签页列表
@@ -59,56 +49,6 @@ export function useCodeEditor(runner) {
       n++
     }
     return `未命名-${n}.txt`
-  }
-
-  // 根据文件后缀猜测语言
-  function detectLanguageByExt(ext) {
-    const e = (ext || '').toLowerCase().replace(/^\./, '')
-    switch (e) {
-      case 'js':
-      case 'jsx':
-      case 'mjs':
-      case 'cjs':
-      case 'ts':
-      case 'tsx':
-        return 'javascript'
-      case 'py':
-      case 'pyw':
-        return 'python'
-      case 'json':
-        return 'json'
-      case 'html':
-      case 'htm':
-      case 'vue':
-        return 'html'
-      case 'css':
-      case 'scss':
-      case 'less':
-        return 'css'
-      case 'md':
-      case 'markdown':
-        return 'markdown'
-      case 'sql':
-        return 'sql'
-      case 'go':
-        return 'go'
-      case 'xml':
-      case 'svg':
-        return 'xml'
-      case 'yaml':
-      case 'yml':
-        return 'yaml'
-      case 'sh':
-      case 'bash':
-      case 'zsh':
-        return 'shell'
-      case 'ini':
-      case 'conf':
-      case 'env':
-        return 'ini'
-      default:
-        return 'plaintext'
-    }
   }
 
   // 1. 新建空白标签页
@@ -394,127 +334,24 @@ export function useCodeEditor(runner) {
   }
 
   // 7. 关闭标签页与批量队列处理
-  function startBatchClose(queueIds, pendingAction, keepTabId = '') {
-    for (let i = 0; i < queueIds.length; i++) {
-      const targetId = queueIds[i]
-      const tab = tabs.value.find((t) => t.id === targetId)
-      if (!tab) continue
-      if (!tab.isDirty) {
-        doCloseTab(targetId)
-        continue
-      }
-      unsavedModal.value = {
-        visible: true,
-        tab,
-        pendingAction,
-        remainingIds: queueIds.slice(i + 1),
-        keepTabId,
-      }
-      return
-    }
-    if (keepTabId && tabs.value.some((t) => t.id === keepTabId)) {
-      activeTabId.value = keepTabId
-    }
-  }
-
-  function requestCloseTab(tabId) {
-    const tab = tabs.value.find((t) => t.id === tabId)
-    if (!tab) return
-
-    if (tab.isDirty) {
-      unsavedModal.value = {
-        visible: true,
-        tab,
-        pendingAction: 'close',
-        remainingIds: [],
-        keepTabId: '',
-      }
-      return
-    }
-
-    doCloseTab(tabId)
-  }
-
-  function doCloseTab(tabId) {
-    const idx = tabs.value.findIndex((t) => t.id === tabId)
-    if (idx === -1) return
-
-    tabs.value.splice(idx, 1)
-
-    // 如果关闭的是当前激活页
-    if (activeTabId.value === tabId) {
-      if (tabs.value.length > 0) {
-        const nextIdx = Math.min(idx, tabs.value.length - 1)
-        activeTabId.value = tabs.value[nextIdx].id
-      } else {
-        // 如果全部关掉了，重置为一个新的空白页
-        newTab()
-      }
-    }
-  }
-
-  // 8. 关闭其他标签页
-  function closeOtherTabs(tabId) {
-    const toClose = tabs.value.filter((t) => t.id !== tabId).map((t) => t.id)
-    startBatchClose(toClose, 'closeOther', tabId)
-  }
-
-  // 9. 关闭右侧所有标签页
-  function closeTabsToRight(tabId) {
-    const idx = tabs.value.findIndex((t) => t.id === tabId)
-    if (idx === -1) return
-    const toClose = tabs.value.slice(idx + 1).map((t) => t.id)
-    startBatchClose(toClose, 'closeRight', tabId)
-  }
-
-  // 10. 关闭所有标签页
-  function closeAllTabs() {
-    const toClose = tabs.value.map((t) => t.id)
-    startBatchClose(toClose, 'closeAll', '')
-  }
-
-  // 处理未保存关闭弹窗选择
-  async function handleUnsavedModalChoice(choice) {
-    const { tab, pendingAction, remainingIds = [], keepTabId = '' } = unsavedModal.value
-    unsavedModal.value.visible = false
-    unsavedModal.value.remainingIds = []
-    unsavedModal.value.keepTabId = ''
-    if (!tab) return
-
-    if (choice === 'cancel') {
-      return
-    }
-
-    if (choice === 'save') {
-      activeTabId.value = tab.id
-      if (tab.readOnly) {
-        tab.readOnly = false
-      }
-      const ok = await saveActiveFile()
-      if (!ok) return // 保存失败则中止关闭
-    }
-
-    if (pendingAction === 'reload') {
-      tab.isDirty = false
-      await reloadActiveFile()
-      return
-    }
-
-    doCloseTab(tab.id)
-    if (remainingIds.length > 0) {
-      startBatchClose(remainingIds, pendingAction, keepTabId)
-    } else if (keepTabId && tabs.value.some((t) => t.id === keepTabId)) {
-      activeTabId.value = keepTabId
-    }
-  }
-
-  function toggleActiveTabReadOnly() {
-    const tab = activeTab.value
-    if (!tab) return false
-    tab.readOnly = !tab.readOnly
-    setStatus(tab.readOnly ? '已开启只读保护模式' : '已解除只读限制，允许编辑')
-    return tab.readOnly
-  }
+  const {
+    requestCloseTab,
+    doCloseTab,
+    closeOtherTabs,
+    closeTabsToRight,
+    closeAllTabs,
+    handleUnsavedModalChoice,
+    toggleActiveTabReadOnly,
+  } = useCodeEditorTabClose({
+    tabs,
+    activeTabId,
+    activeTab,
+    unsavedModal,
+    setStatus,
+    newTab,
+    saveActiveFile,
+    reloadActiveFile,
+  })
 
   // 11. 更新标签文本内容 (由 CodeMirror DocChange 触发)
   function updateTabContent(tabId, newContent) {

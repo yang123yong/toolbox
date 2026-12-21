@@ -3,6 +3,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { getTextFontSize } from '../composables/useAnnotationCanvas.js'
+import { useCanvasTextEditor } from '../composables/useCanvasTextEditor.js'
 
 const props = defineProps({
   capture: { type: Object, default: null },
@@ -30,8 +31,6 @@ let dragLastPt = { x: 0, y: 0 }
 let currentPenPoints = []
 let startX = 0
 let startY = 0
-let isComposing = false
-let ignoreBlurUntil = 0
 
 const isTallShot = computed(() => {
   const nw = naturalSize.value.width || props.capture?.width || 0
@@ -119,6 +118,21 @@ function syncContainerBounds() {
   }
 }
 
+const {
+  openTextEditorAt,
+  commitTextBox,
+  cancelTextBox,
+  handleTextBlur,
+  handleTextKeydown,
+  handleCompositionStart,
+  handleCompositionEnd,
+} = useCanvasTextEditor({
+  annotation: props.annotation,
+  canvasRef,
+  displayMetrics,
+  textInputRef,
+})
+
 watch(
   () => props.capture?.id,
   () => {
@@ -175,119 +189,6 @@ function toCanvasPoint(e) {
     y: (e.clientY - rect.top) * scaleY,
     cssX: e.clientX - rect.left,
     cssY: e.clientY - rect.top,
-  }
-}
-
-function openTextEditorAt(canvasX, canvasY, existingIdx = -1) {
-  const scale = displayMetrics.value.scale || 1
-  let initialText = ''
-  if (existingIdx >= 0) {
-    const existing = props.annotation.shapes.value[existingIdx]
-    if (existing) {
-      initialText = existing.text || ''
-      canvasX = existing.x1
-      canvasY = existing.y1
-      props.annotation.strokeColor.value = existing.color
-      props.annotation.strokeWidth.value = existing.width
-    }
-  }
-  ignoreBlurUntil = performance.now() + 220
-  props.annotation.textEditor.value = {
-    visible: true,
-    editingIndex: existingIdx,
-    canvasX,
-    canvasY,
-    cssX: canvasX * scale,
-    cssY: canvasY * scale,
-    value: initialText,
-  }
-  props.annotation.renderCanvas(canvasRef.value)
-  nextTick(() => {
-    requestAnimationFrame(() => {
-      const inp = textInputRef.value
-      if (inp) {
-        inp.focus()
-        const len = inp.value.length
-        inp.setSelectionRange?.(len, len)
-      }
-    })
-  })
-}
-
-function commitTextBox() {
-  const te = props.annotation.textEditor.value
-  if (!te.visible) return
-  const txt = te.value.trimEnd()
-  const editingIdx = te.editingIndex
-  te.visible = false
-  te.editingIndex = -1
-  te.value = ''
-
-  if (editingIdx >= 0) {
-    if (!txt.trim()) {
-      props.annotation.replaceShapeAt(editingIdx, null, canvasRef.value)
-    } else {
-      props.annotation.replaceShapeAt(
-        editingIdx,
-        {
-          type: 'text',
-          x1: te.canvasX,
-          y1: te.canvasY,
-          text: txt,
-          color: props.annotation.strokeColor.value,
-          width: props.annotation.strokeWidth.value,
-        },
-        canvasRef.value
-      )
-    }
-    return
-  }
-
-  if (!txt.trim()) {
-    props.annotation.renderCanvas(canvasRef.value)
-    return
-  }
-
-  props.annotation.commitShape(
-    {
-      type: 'text',
-      x1: te.canvasX,
-      y1: te.canvasY,
-      text: txt,
-      color: props.annotation.strokeColor.value,
-      width: props.annotation.strokeWidth.value,
-    },
-    canvasRef.value
-  )
-}
-
-function cancelTextBox() {
-  const te = props.annotation.textEditor.value
-  if (!te.visible) return
-  te.visible = false
-  te.editingIndex = -1
-  te.value = ''
-  props.annotation.renderCanvas(canvasRef.value)
-}
-
-function handleTextBlur() {
-  if (performance.now() < ignoreBlurUntil) {
-    textInputRef.value?.focus()
-    return
-  }
-  commitTextBox()
-}
-
-function handleTextKeydown(e) {
-  if (e.isComposing || isComposing || e.keyCode === 229) return
-  if (e.key === 'Escape') {
-    e.preventDefault()
-    cancelTextBox()
-    return
-  }
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    commitTextBox()
   }
 }
 
@@ -606,8 +507,8 @@ defineExpose({
                 color: floatingEditorStyle.color,
                 fontSize: floatingEditorStyle.fontSize,
               }"
-              @compositionstart="isComposing = true"
-              @compositionend="isComposing = false"
+              @compositionstart="handleCompositionStart"
+              @compositionend="handleCompositionEnd"
               @keydown="handleTextKeydown"
               @blur="handleTextBlur"
             />

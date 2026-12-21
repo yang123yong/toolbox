@@ -9,6 +9,7 @@ import { useWorkspaceTabs } from './useWorkspaceTabs.js'
 import { useTableDesigner } from './useTableDesigner.js'
 import { useTableData } from './useTableData.js'
 import { useSqlConsole } from './useSqlConsole.js'
+import { useTableSchema } from './useTableSchema.js'
 import { useTableActions } from './useTableActions.js'
 import { createDatabaseClientHandlers } from './databaseClientHandlers.js'
 import { setupDatabaseClientLifecycle } from './databaseClientLifecycle.js'
@@ -50,6 +51,11 @@ export function useDatabaseClientController(props) {
   function openExplainGuide() {
     explainGuideModalRef.value?.open()
   }
+
+  // ==========================================
+  // 表结构与 DDL 查询
+  // ==========================================
+  const { fetchTableSchema } = useTableSchema({ silentRun, showToast })
 
   // ==========================================
   // 1. 多 Tab 工作区状态管理
@@ -213,26 +219,8 @@ export function useDatabaseClientController(props) {
   })
 
   // ==========================================
-  // 5. 表结构与 DDL 查询
+  // 5. 表结构与 DDL 查询由 useTableSchema 提供
   // ==========================================
-  async function fetchTableSchema(tab) {
-    tab.loading = true
-    try {
-      const res = await silentRun({
-        action: 'get-table-schema',
-        connId: tab.connId,
-        database: tab.database,
-        table: tab.table,
-      })
-      if (res) {
-        tab.schema = res
-      }
-    } catch (err) {
-      showToast(`获取表结构失败: ${err?.message || err}`, 'error')
-    } finally {
-      tab.loading = false
-    }
-  }
 
   // ==========================================
   // 6. SQL 控制台组合式函数

@@ -1,8 +1,7 @@
 // Redis 键详情与数据结构编辑 Composable：支持 6 大数据类型读写、TTL 倒计时控制、数据转换 (JSON/Hex/Base64) 与防丢失保护
-import { computed, onUnmounted, reactive, ref, watch } from 'vue'
-import { loadRedisClientPrefs, saveRedisClientPrefs } from '../utils/redisClientPrefs.js'
-import { stringToUtf8Hex, utf8HexToString } from '../utils/redisHelpers.js'
+import { computed, onUnmounted, reactive, ref } from 'vue'
 import { createTtlCountdown } from '../utils/ttlCountdown.js'
+import { useKeyDetailFormatters } from './useKeyDetailFormatters.js'
 
 export function useKeyDetail({
   runner,
@@ -20,7 +19,6 @@ export function useKeyDetail({
   refreshDBs,
   keyList,
 }) {
-  const initialPrefs = loadRedisClientPrefs()
   // 当前选中的 Key 数据与编辑器状态
   const activeKeyName = ref('')
   const activeKeyDetail = ref(null)
@@ -41,15 +39,22 @@ export function useKeyDetail({
     detail.ttl = remaining
   }
 
-  // String 编辑器格式与视图 (Text | JSON | Hex | Base64)
-  const stringFormat = ref('Text')
-  const stringEditValue = ref('')
-  const jsonViewMode = ref(initialPrefs.jsonViewMode) // 'tree' | 'code'
-  const jsonCollapsedPaths = reactive(new Set())
-
-  watch(jsonViewMode, (mode) => {
-    saveRedisClientPrefs({ jsonViewMode: mode })
-  })
+  const {
+    stringFormat,
+    stringEditValue,
+    jsonViewMode,
+    jsonCollapsedPaths,
+    stringHexView,
+    stringBase64View,
+    formatJsonValue,
+    compactJsonValue,
+    jsonValidateState,
+    parsedJsonObject,
+    toggleJsonPath,
+    expandAllJson,
+    collapseAllJson,
+    formatTtl,
+  } = useKeyDetailFormatters({ showToast })
 
   // 其它数据结构编辑状态
   const hashFilter = ref('')
@@ -71,137 +76,6 @@ export function useKeyDetail({
   const showFlushModal = ref(false)
   const flushConfirmInput = ref('')
 
-  // 编码转换辅助（基于 UTF-8 字节编码，避免中文/多字节字符 Hex 失真）
-  function stringToHex(str) {
-    return stringToUtf8Hex(str)
-  }
-
-  function hexToString(hex) {
-    return utf8HexToString(hex)
-  }
-
-  function stringToBase64(str) {
-    try {
-      return btoa(unescape(encodeURIComponent(str)))
-    } catch {
-      return btoa(str)
-    }
-  }
-
-  function base64ToString(b64) {
-    try {
-      return decodeURIComponent(escape(atob(b64.trim())))
-    } catch {
-      try {
-        return atob(b64.trim())
-      } catch {
-        return b64
-      }
-    }
-  }
-
-  const stringHexView = computed({
-    get: () => stringToHex(stringEditValue.value),
-    set: (val) => { stringEditValue.value = hexToString(val) },
-  })
-
-  const stringBase64View = computed({
-    get: () => stringToBase64(stringEditValue.value),
-    set: (val) => { stringEditValue.value = base64ToString(val) },
-  })
-
-  // 监听格式切换为 JSON 时自动尝试格式化美化
-  watch(stringFormat, (newFmt) => {
-    if (newFmt === 'JSON' && stringEditValue.value) {
-      try {
-        const parsed = JSON.parse(stringEditValue.value)
-        stringEditValue.value = JSON.stringify(parsed, null, 2)
-      } catch {}
-    }
-  })
-
-  // 一键美化 JSON
-  function formatJsonValue(indent = 2) {
-    try {
-      const parsed = JSON.parse(stringEditValue.value)
-      stringEditValue.value = JSON.stringify(parsed, null, indent)
-      showToast('JSON 格式化成功', 'success')
-    } catch (err) {
-      showToast(`JSON 语法解析失败: ${err.message}`, 'error')
-    }
-  }
-
-  // 一键压缩 JSON 为单行紧凑形式
-  function compactJsonValue() {
-    try {
-      const parsed = JSON.parse(stringEditValue.value)
-      stringEditValue.value = JSON.stringify(parsed)
-      showToast('已压缩为单行紧凑 JSON', 'success')
-    } catch (err) {
-      showToast(`JSON 语法解析失败: ${err.message}`, 'error')
-    }
-  }
-
-  // 实时校验当前文本框的 JSON 语法状态
-  const jsonValidateState = computed(() => {
-    if (stringFormat.value !== 'JSON' || !stringEditValue.value.trim()) return null
-    try {
-      JSON.parse(stringEditValue.value)
-      return { valid: true, error: '' }
-    } catch (e) {
-      return { valid: false, error: e.message }
-    }
-  })
-
-  // 解析 JSON 对象
-  const parsedJsonObject = computed(() => {
-    if (stringFormat.value !== 'JSON') return null
-    try {
-      return JSON.parse(stringEditValue.value)
-    } catch {
-      return null
-    }
-  })
-
-  // 切换某个 JSON 节点的展开/折叠路径
-  function toggleJsonPath(p) {
-    if (jsonCollapsedPaths.has(p)) {
-      jsonCollapsedPaths.delete(p)
-    } else {
-      jsonCollapsedPaths.add(p)
-    }
-  }
-
-  // 全部展开 JSON
-  function expandAllJson() {
-    jsonCollapsedPaths.clear()
-  }
-
-  // 全部折叠 JSON
-  function collapseAllJson() {
-    jsonCollapsedPaths.clear()
-    if (!parsedJsonObject.value) return
-    function collectPaths(obj, currentPath) {
-      if (obj !== null && typeof obj === 'object') {
-        jsonCollapsedPaths.add(currentPath)
-        const entries = Array.isArray(obj) ? obj.map((v, i) => [i, v]) : Object.entries(obj)
-        for (const [k, v] of entries) {
-          collectPaths(v, `${currentPath}.${k}`)
-        }
-      }
-    }
-    collectPaths(parsedJsonObject.value, '$')
-  }
-
-  function formatTtl(seconds) {
-    if (seconds === -1 || seconds === undefined) return '永久'
-    if (seconds <= 0) return '已过期'
-    if (seconds < 60) return `${seconds}s`
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
-    if (seconds < 86400) return `${(seconds / 3600).toFixed(1)}h`
-    return `${(seconds / 86400).toFixed(1)}d`
-  }
-
   const filteredHashFields = computed(() => {
     if (!hashFilter.value.trim()) return hashFields.value
     const kw = hashFilter.value.trim().toLowerCase()
@@ -209,6 +83,40 @@ export function useKeyDetail({
       item.field.toLowerCase().includes(kw) || item.value.toLowerCase().includes(kw)
     )
   })
+
+  // 将后端返回的 Key 详情写入各类型编辑器状态
+  function applyKeyDetailToEditor(res) {
+    if (res.type === 'string') {
+      const raw = String(res.value ?? '')
+      if (res.isBinary) {
+        stringEditValue.value = raw
+        stringFormat.value = 'Hex'
+      } else {
+        try {
+          const parsed = JSON.parse(raw)
+          stringFormat.value = 'JSON'
+          stringEditValue.value = JSON.stringify(parsed, null, 2)
+        } catch {
+          stringFormat.value = 'Text'
+          stringEditValue.value = raw
+        }
+      }
+    } else if (res.type === 'hash') {
+      const obj = res.value || {}
+      hashFields.value = Object.keys(obj).map(f => ({ field: f, value: String(obj[f]) }))
+    } else if (res.type === 'list') {
+      listItems.value = [...(res.value || [])]
+    } else if (res.type === 'set') {
+      setMembers.value = [...(res.value || [])]
+    } else if (res.type === 'zset') {
+      zsetMembers.value = (res.value || []).map(item => ({
+        member: item.member,
+        score: item.score,
+      }))
+    } else if (res.type === 'stream') {
+      streamEntries.value = res.value || []
+    }
+  }
 
   // 查看指定 Key 详情并打开 Tab (同一个连接下复用单个 Key 标签单例)
   async function selectKey(keyName) {
@@ -245,37 +153,7 @@ export function useKeyDetail({
         activeKeyDetail.value = res
         editTtlVal.value = res.ttl
         ttlCountdown.sync(res.ttl)
-
-        if (res.type === 'string') {
-          const raw = String(res.value ?? '')
-          if (res.isBinary) {
-            stringEditValue.value = raw
-            stringFormat.value = 'Hex'
-          } else {
-            try {
-              const parsed = JSON.parse(raw)
-              stringFormat.value = 'JSON'
-              stringEditValue.value = JSON.stringify(parsed, null, 2)
-            } catch {
-              stringFormat.value = 'Text'
-              stringEditValue.value = raw
-            }
-          }
-        } else if (res.type === 'hash') {
-          const obj = res.value || {}
-          hashFields.value = Object.keys(obj).map(f => ({ field: f, value: String(obj[f]) }))
-        } else if (res.type === 'list') {
-          listItems.value = [...(res.value || [])]
-        } else if (res.type === 'set') {
-          setMembers.value = [...(res.value || [])]
-        } else if (res.type === 'zset') {
-          zsetMembers.value = (res.value || []).map(item => ({
-            member: item.member,
-            score: item.score,
-          }))
-        } else if (res.type === 'stream') {
-          streamEntries.value = res.value || []
-        }
+        applyKeyDetailToEditor(res)
       } else {
         activeKeyDetail.value = null
         ttlCountdown.reset()
@@ -319,37 +197,7 @@ export function useKeyDetail({
         editTtlVal.value = res.ttl
         ttlCountdown.sync(res.ttl)
         editingKeyName.value = kName
-
-        if (res.type === 'string') {
-          const raw = String(res.value ?? '')
-          if (res.isBinary) {
-            stringEditValue.value = raw
-            stringFormat.value = 'Hex'
-          } else {
-            try {
-              const parsed = JSON.parse(raw)
-              stringFormat.value = 'JSON'
-              stringEditValue.value = JSON.stringify(parsed, null, 2)
-            } catch {
-              stringFormat.value = 'Text'
-              stringEditValue.value = raw
-            }
-          }
-        } else if (res.type === 'hash') {
-          const obj = res.value || {}
-          hashFields.value = Object.keys(obj).map(f => ({ field: f, value: String(obj[f]) }))
-        } else if (res.type === 'list') {
-          listItems.value = [...(res.value || [])]
-        } else if (res.type === 'set') {
-          setMembers.value = [...(res.value || [])]
-        } else if (res.type === 'zset') {
-          zsetMembers.value = (res.value || []).map(item => ({
-            member: item.member,
-            score: item.score,
-          }))
-        } else if (res.type === 'stream') {
-          streamEntries.value = res.value || []
-        }
+        applyKeyDetailToEditor(res)
 
         const sizeStr = res.type === 'string' ? `${res.size}B` : `${res.size}项`
         const ttlStr = res.ttl === -1 ? '永久' : `${res.ttl}s`

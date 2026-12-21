@@ -1,285 +1,47 @@
 <!-- SettingsStorageTab.vue: 设置弹窗 - 全局数据存储路径自定义、数据安全迁移与运行诊断选项卡 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToast } from '@/composables/useToast.js'
-import { reloadPreferences } from '@/composables/usePreferences.js'
-import { bootstrapSQLiteStore } from '@/utils/sqliteStore.js'
-import { getDiagnostics, clearDiagnostics } from '@/composables/toolFeedback.js'
-import { collectDiagnosticsReport, downloadDiagnosticsReport } from '@/utils/diagnostics.js'
+import { useStorageSettings } from '@/composables/useStorageSettings.js'
+import { useStorageDiagnostics } from '@/composables/useStorageDiagnostics.js'
 
 const { showToast } = useToast()
 
-const loading = ref(false)
-const saving = ref(false)
-const compacting = ref(false)
-const info = ref({
-  currentDir: '',
-  defaultDir: '',
-  isCustom: false,
-  dataSize: '0 B',
-  fileCount: 0,
-  freeSpace: '未知',
-})
-const dbStats = ref({
-  dbPath: '',
-  dbSizeBytes: 0,
-  dbSizeText: '0 B',
-  kvCount: 0,
-  historyCount: 0,
-  secureProfileCount: 0,
-  journalMode: 'wal',
-})
+const {
+  saving,
+  compacting,
+  info,
+  dbStats,
+  targetPath,
+  migrateData,
+  loadStorageInfo,
+  handleCompactDB,
+  handleBrowse,
+  handleApply,
+  handleResetDefault,
+  handleOpenExplorer,
+  handleCopyPath,
+} = useStorageSettings({ showToast })
 
-const targetPath = ref('')
-const migrateData = ref(true)
-
-// 运行日志与诊断状态
-const diagInfo = ref({
-  logPath: '',
-  logDir: '',
-  logExists: false,
-  logSizeText: '',
-  logUpdatedAt: '',
-  rotatedCount: 0,
-  rotatedSize: '',
-})
-const frontendErrors = ref([])
-const recentLogs = ref('')
-const diagLoading = ref(false)
-const logsLoading = ref(false)
-const exportingDiagnostics = ref(false)
-const showLogs = ref(false)
-
-const rotatedSummary = computed(() => {
-  if (!diagInfo.value.rotatedCount) return '无'
-  return `${diagInfo.value.rotatedCount} 份 · ${diagInfo.value.rotatedSize || '0 B'}`
-})
-
-function refreshFrontendErrors() {
-  frontendErrors.value = getDiagnostics()
-}
-
-function formatErrorTime(time) {
-  if (!time) return ''
-  const date = new Date(time)
-  return Number.isNaN(date.getTime()) ? String(time) : date.toLocaleString()
-}
-
-async function loadDiagnosticsInfo() {
-  diagLoading.value = true
-  try {
-    const appApi = typeof window !== 'undefined' ? window?.go?.main?.App : null
-    if (appApi?.GetDiagnosticsInfo) {
-      const data = await appApi.GetDiagnosticsInfo()
-      if (data) diagInfo.value = { ...diagInfo.value, ...data }
-    }
-    refreshFrontendErrors()
-    if (showLogs.value) await loadRecentLogs()
-  } catch (err) {
-    showToast(`获取诊断信息失败: ${err?.message || err}`, 'error')
-  } finally {
-    diagLoading.value = false
-  }
-}
-
-async function loadRecentLogs() {
-  const appApi = typeof window !== 'undefined' ? window?.go?.main?.App : null
-  if (!appApi?.ReadRecentLogs) {
-    recentLogs.value = ''
-    return
-  }
-  logsLoading.value = true
-  try {
-    recentLogs.value = (await appApi.ReadRecentLogs(120)) || ''
-  } catch (err) {
-    showToast(`读取运行日志失败: ${err?.message || err}`, 'error')
-  } finally {
-    logsLoading.value = false
-  }
-}
-
-async function toggleLogs() {
-  showLogs.value = !showLogs.value
-  if (showLogs.value) await loadRecentLogs()
-}
-
-async function handleOpenLogDir() {
-  try {
-    const appApi = typeof window !== 'undefined' ? window?.go?.main?.App : null
-    if (appApi?.OpenLogDir) {
-      await appApi.OpenLogDir()
-    } else {
-      showToast('当前环境不支持打开日志目录', 'warn')
-    }
-  } catch (err) {
-    showToast(`打开日志目录失败: ${err?.message || err}`, 'error')
-  }
-}
-
-function handleCopyLogPath() {
-  if (!diagInfo.value.logPath) return
-  try {
-    navigator.clipboard.writeText(diagInfo.value.logPath)
-    showToast('日志路径已复制到剪贴板', 'success')
-  } catch {
-    showToast('复制路径失败，请手动选取', 'warn')
-  }
-}
-
-function handleClearErrors() {
-  clearDiagnostics()
-  refreshFrontendErrors()
-  showToast('已清空前端错误记录', 'success')
-}
-
-async function handleExportDiagnostics() {
-  if (exportingDiagnostics.value) return
-  exportingDiagnostics.value = true
-  try {
-    const report = await collectDiagnosticsReport()
-    downloadDiagnosticsReport(report)
-    showToast('诊断报告已导出', 'success')
-  } catch (err) {
-    showToast(`导出诊断失败: ${err?.message || err}`, 'error')
-  } finally {
-    exportingDiagnostics.value = false
-  }
-}
-
-async function loadStorageInfo() {
-  loading.value = true
-  try {
-    const appApi = window?.go?.main?.App
-    if (appApi?.GetStorageInfo) {
-      const [data, stats] = await Promise.all([
-        appApi.GetStorageInfo(),
-        appApi.GetDBStats ? appApi.GetDBStats().catch(() => null) : Promise.resolve(null),
-      ])
-      if (data) {
-        info.value = data
-        targetPath.value = data.currentDir || ''
-      }
-      if (stats) {
-        dbStats.value = stats
-      }
-    }
-  } catch (err) {
-    showToast(`获取存储信息失败: ${err?.message || err}`, 'error')
-  } finally {
-    loading.value = false
-  }
-}
-
-async function handleCompactDB() {
-  if (compacting.value) return
-  compacting.value = true
-  try {
-    if (window?.go?.main?.App?.CompactConfigDB) {
-      const stats = await window.go.main.App.CompactConfigDB()
-      if (stats) dbStats.value = stats
-      await loadStorageInfo()
-      showToast('配置数据库已完成 WAL 落盘与空间整理', 'success')
-    }
-  } catch (err) {
-    showToast(`整理数据库失败: ${err?.message || err}`, 'error')
-  } finally {
-    compacting.value = false
-  }
-}
-
-async function handleBrowse() {
-  try {
-    if (window?.go?.main?.App?.SelectStorageDir) {
-      const selected = await window.go.main.App.SelectStorageDir()
-      if (selected) {
-        targetPath.value = selected
-      }
-    } else {
-      showToast('当前环境不支持文件夹选择', 'warn')
-    }
-  } catch (err) {
-    showToast(`选择目录失败: ${err?.message || err}`, 'error')
-  }
-}
-
-async function handleApply() {
-  const path = targetPath.value.trim()
-  if (!path) {
-    showToast('请输入或选择存储路径', 'warn')
-    return
-  }
-  if (path === info.value.currentDir) {
-    showToast('选择的路径与当前路径相同，无需更改', 'info')
-    return
-  }
-
-  saving.value = true
-  try {
-    if (window?.go?.main?.App?.SetStorageDir) {
-      await window.go.main.App.SetStorageDir(path, migrateData.value)
-      await bootstrapSQLiteStore({ force: true, clearMissing: !migrateData.value })
-      reloadPreferences()
-      window.dispatchEvent(new CustomEvent('toolbox:data-restored', { detail: { mode: 'overwrite', modules: [] } }))
-      showToast(
-        migrateData.value
-          ? '数据存储路径已更新，原有数据已完整迁移！'
-          : '数据存储路径已更新！',
-        'success'
-      )
-      await loadStorageInfo()
-    }
-  } catch (err) {
-    showToast(`设置存储路径失败: ${err?.message || err}`, 'error')
-  } finally {
-    saving.value = false
-  }
-}
-
-async function handleResetDefault() {
-  if (!info.value.isCustom) return
-
-  saving.value = true
-  try {
-    if (window?.go?.main?.App?.ResetStorageDir) {
-      await window.go.main.App.ResetStorageDir(migrateData.value)
-      await bootstrapSQLiteStore({ force: true, clearMissing: !migrateData.value })
-      reloadPreferences()
-      window.dispatchEvent(new CustomEvent('toolbox:data-restored', { detail: { mode: 'overwrite', modules: [] } }))
-      showToast(
-        migrateData.value
-          ? '已恢复为默认存储路径，数据已回迁！'
-          : '已恢复为默认存储路径！',
-        'success'
-      )
-      await loadStorageInfo()
-    }
-  } catch (err) {
-    showToast(`恢复默认路径失败: ${err?.message || err}`, 'error')
-  } finally {
-    saving.value = false
-  }
-}
-
-async function handleOpenExplorer() {
-  try {
-    if (window?.go?.main?.App?.OpenStorageDir) {
-      await window.go.main.App.OpenStorageDir()
-    }
-  } catch (err) {
-    showToast(`打开目录失败: ${err?.message || err}`, 'error')
-  }
-}
-
-function handleCopyPath() {
-  if (!info.value.currentDir) return
-  try {
-    navigator.clipboard.writeText(info.value.currentDir)
-    showToast('存储路径已复制到剪贴板', 'success')
-  } catch {
-    showToast('复制路径失败，请手动选取', 'warn')
-  }
-}
+const {
+  diagInfo,
+  frontendErrors,
+  recentLogs,
+  diagLoading,
+  logsLoading,
+  exportingDiagnostics,
+  showLogs,
+  rotatedSummary,
+  formatErrorTime,
+  loadDiagnosticsInfo,
+  loadRecentLogs,
+  toggleLogs,
+  handleOpenLogDir,
+  handleCopyLogPath,
+  handleClearErrors,
+  handleExportDiagnostics,
+} = useStorageDiagnostics({ showToast })
 
 onMounted(() => {
   loadStorageInfo()
