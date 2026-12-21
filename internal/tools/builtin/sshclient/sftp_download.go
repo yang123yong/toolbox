@@ -16,54 +16,71 @@ import (
 )
 
 const (
-	// downloadChunkSize 流式复制单次读取块大小
+	// downloadChunkSize 顺序读取回退路径的复制块大小（*sftp.File 会走并发 WriteTo 路径）
 	downloadChunkSize = 64 * 1024
 	// downloadProgressInterval 进度事件最小发送间隔，避免大文件高频事件刷屏
 	downloadProgressInterval = 100 * time.Millisecond
 )
 
-// copyRemoteToLocal 分块流式复制远程数据到本地写入器，按时间间隔限频回报进度，ctx 取消时立即中止
+// progressWriter 包装本地写入器：在写入时检查取消并限频回报进度，同时不实现 ReaderFrom，
+// 从而让 io.Copy 优先使用源端的 WriterTo（如 *sftp.File.WriteTo 的并发分块读取）
+type progressWriter struct {
+	ctx         context.Context
+	dst         io.Writer
+	total       int64
+	transferred int64
+	lastEmit    time.Time
+	onProgress  func(transferred, total int64)
+}
+
+func (w *progressWriter) report(force bool) {
+	if w.onProgress == nil {
+		return
+	}
+	now := time.Now()
+	if !force && !w.lastEmit.IsZero() && now.Sub(w.lastEmit) < downloadProgressInterval {
+		return
+	}
+	w.lastEmit = now
+	w.onProgress(w.transferred, w.total)
+}
+
+func (w *progressWriter) Write(p []byte) (int, error) {
+	if err := w.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := w.dst.Write(p)
+	if n > 0 {
+		w.transferred += int64(n)
+		w.report(false)
+	}
+	return n, err
+}
+
+// copyRemoteToLocal 流式复制远程数据到本地写入器，按时间间隔限频回报进度，ctx 取消时立即中止。
+// 通过 io.Copy 触发 *sftp.File.WriteTo 的并发分块读取（pkg/sftp 默认最多 64 个在途请求），
+// 显著提升高延迟链路的大文件吞吐；普通 io.Reader 自动退化为顺序读取。
 func copyRemoteToLocal(ctx context.Context, src io.Reader, dst io.Writer, total int64, onProgress func(transferred, total int64)) (int64, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	buf := make([]byte, downloadChunkSize)
-	var transferred int64
-	var lastEmit time.Time
-
-	report := func(force bool) {
-		if onProgress == nil {
-			return
-		}
-		now := time.Now()
-		if !force && !lastEmit.IsZero() && now.Sub(lastEmit) < downloadProgressInterval {
-			return
-		}
-		lastEmit = now
-		onProgress(transferred, total)
+	pw := &progressWriter{
+		ctx:        ctx,
+		dst:        dst,
+		total:      total,
+		onProgress: onProgress,
 	}
-
-	report(true)
-	for {
-		if err := ctx.Err(); err != nil {
-			return transferred, err
-		}
-		n, readErr := src.Read(buf)
-		if n > 0 {
-			if _, writeErr := dst.Write(buf[:n]); writeErr != nil {
-				return transferred, writeErr
-			}
-			transferred += int64(n)
-			report(false)
-		}
-		if readErr == io.EOF {
-			report(true)
-			return transferred, nil
-		}
-		if readErr != nil {
-			return transferred, readErr
-		}
+	pw.report(true)
+	written, err := io.CopyBuffer(pw, src, make([]byte, downloadChunkSize))
+	if err != nil {
+		return pw.transferred, err
 	}
+	if err := ctx.Err(); err != nil {
+		return pw.transferred, err
+	}
+	pw.transferred = written
+	pw.report(true)
+	return written, nil
 }
 
 // downloadRemoteFile 将远程文件流式写入本地临时文件，全部完成后原子替换目标路径；

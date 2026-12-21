@@ -64,7 +64,7 @@ func TestCopyRemoteToLocal(t *testing.T) {
 
 func TestCopyRemoteToLocalCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	reader := &cancelAfterFirstRead{data: bytes.Repeat([]byte("x"), 4096), cancel: cancel}
+	reader := &cancelOnSecondRead{data: bytes.Repeat([]byte("x"), 4096), cancel: cancel}
 	var dst bytes.Buffer
 	transferred, err := copyRemoteToLocal(ctx, reader, &dst, 8192, nil)
 	if !errors.Is(err, context.Canceled) {
@@ -80,6 +80,23 @@ func TestCopyRemoteToLocalCancel(t *testing.T) {
 	got, err := copyRemoteToLocal(canceledCtx, bytes.NewReader([]byte("abc")), &dst, 3, nil)
 	if !errors.Is(err, context.Canceled) || got != 0 {
 		t.Fatalf("已取消上下文应立即中止，实际 got=%d err=%v", got, err)
+	}
+}
+
+func TestCopyRemoteToLocalUsesWriterTo(t *testing.T) {
+	// 验证优先走源端 WriteTo（*sftp.File 依赖该路径启用并发分块读取）
+	used := false
+	src := &writerToReader{data: bytes.Repeat([]byte("abc"), 1000), used: &used}
+	var dst bytes.Buffer
+	written, err := copyRemoteToLocal(context.Background(), src, &dst, int64(len(src.data)), nil)
+	if err != nil {
+		t.Fatalf("复制失败: %v", err)
+	}
+	if !used {
+		t.Fatal("应优先调用源端 WriteTo 以启用并发读取")
+	}
+	if written != int64(len(src.data)) || !bytes.Equal(dst.Bytes(), src.data) {
+		t.Fatalf("复制结果异常: written=%d len=%d", written, dst.Len())
 	}
 }
 
@@ -263,24 +280,38 @@ func TestSFTPCancelDownload(t *testing.T) {
 	}
 }
 
-type cancelAfterFirstRead struct {
+type cancelOnSecondRead struct {
 	data   []byte
 	cancel context.CancelFunc
-	done   bool
+	reads  int
 }
 
-func (r *cancelAfterFirstRead) Read(p []byte) (int, error) {
-	if r.done {
-		return 0, io.EOF
+func (r *cancelOnSecondRead) Read(p []byte) (int, error) {
+	r.reads++
+	if r.reads == 1 {
+		return copy(p, r.data), nil
 	}
-	r.done = true
-	n := copy(p, r.data)
 	r.cancel()
-	return n, nil
+	return 0, context.Canceled
 }
 
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) {
 	return 0, errors.New("写入失败")
+}
+
+type writerToReader struct {
+	data []byte
+	used *bool
+}
+
+func (r *writerToReader) Read([]byte) (int, error) {
+	return 0, errors.New("不应走顺序 Read")
+}
+
+func (r *writerToReader) WriteTo(w io.Writer) (int64, error) {
+	*r.used = true
+	n, err := w.Write(r.data)
+	return int64(n), err
 }
