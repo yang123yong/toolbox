@@ -2,6 +2,7 @@
 import { computed, onUnmounted, reactive, ref, watch } from 'vue'
 import { loadRedisClientPrefs, saveRedisClientPrefs } from '../utils/redisClientPrefs.js'
 import { stringToUtf8Hex, utf8HexToString } from '../utils/redisHelpers.js'
+import { createTtlCountdown } from '../utils/ttlCountdown.js'
 
 export function useKeyDetail({
   runner,
@@ -29,6 +30,16 @@ export function useKeyDetail({
   // 编辑 Key 名称暂存与重命名
   const editingKeyName = ref('')
   const editTtlVal = ref(-1)
+  const ttlCountdown = createTtlCountdown()
+
+  // 按到期时间戳刷新当前 Key 的剩余 TTL，供 1s 倒计时调用（暂停/恢复后不会漂移）
+  function tickTtl() {
+    const detail = activeKeyDetail.value
+    if (!detail || typeof detail.ttl !== 'number' || detail.ttl <= 0) return
+    const remaining = ttlCountdown.remaining()
+    if (remaining === null || detail.ttl === remaining) return
+    detail.ttl = remaining
+  }
 
   // String 编辑器格式与视图 (Text | JSON | Hex | Base64)
   const stringFormat = ref('Text')
@@ -233,6 +244,7 @@ export function useKeyDetail({
       if (res && res.exists) {
         activeKeyDetail.value = res
         editTtlVal.value = res.ttl
+        ttlCountdown.sync(res.ttl)
 
         if (res.type === 'string') {
           const raw = String(res.value ?? '')
@@ -266,6 +278,7 @@ export function useKeyDetail({
         }
       } else {
         activeKeyDetail.value = null
+        ttlCountdown.reset()
         showToast(`Key「${keyName}」已不存在或已过期`, 'warn')
         if (keyList && keyList.value) {
           keyList.value = keyList.value.filter(k => k.key !== keyName)
@@ -304,6 +317,7 @@ export function useKeyDetail({
       if (res && res.exists) {
         activeKeyDetail.value = res
         editTtlVal.value = res.ttl
+        ttlCountdown.sync(res.ttl)
         editingKeyName.value = kName
 
         if (res.type === 'string') {
@@ -342,6 +356,7 @@ export function useKeyDetail({
         showToast(`已刷新「${kName}」数据 (大小: ${sizeStr}, TTL: ${ttlStr})`, 'success')
       } else {
         activeKeyDetail.value = null
+        ttlCountdown.reset()
         showToast(`Key「${kName}」在服务器上已不存在或已过期`, 'warn')
         if (keyList && keyList.value) {
           keyList.value = keyList.value.filter(k => k.key !== kName)
@@ -441,6 +456,7 @@ export function useKeyDetail({
         return
       }
       if (activeKeyDetail.value) activeKeyDetail.value.ttl = nextTtl
+      ttlCountdown.sync(nextTtl)
       showToast(`TTL 已更新为: ${nextTtl < 0 ? '永久' : `${nextTtl}s`}`, 'success')
     } catch (err) {
       showToast(`设置 TTL 失败: ${err?.message || err}`, 'error')
@@ -552,6 +568,7 @@ export function useKeyDetail({
       if (keyList && keyList.value) keyList.value = []
       activeKeyDetail.value = null
       activeKeyName.value = ''
+      ttlCountdown.reset()
       if (refreshKeys) await refreshKeys(true)
       if (refreshDBs) await refreshDBs()
     } catch (err) {
@@ -594,6 +611,7 @@ export function useKeyDetail({
     expandAllJson,
     collapseAllJson,
     formatTtl,
+    tickTtl,
     filteredHashFields,
     selectKey,
     refreshActiveKey,

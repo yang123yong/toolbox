@@ -1,11 +1,12 @@
 <!-- RedisClientTool.vue: Redis 客户端顶层容器组件，负责布局骨架调度、多选项卡管理与各子模块协同 -->
 <script setup>
-import { onMounted, onUnmounted, watch } from 'vue'
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
+import { createVisibilityGate, isPageHidden } from '@/utils/pageVisibility.js'
 
 // Composables 领域逻辑拆分
 import { useRedisTabs } from './composables/useRedisTabs.js'
@@ -35,6 +36,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['back', 'open-doc'])
+
+const activeTabId = inject('activeTabId', ref(''))
+const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'redis-client'))
 
 const { state: runner, run, silentRun } = useToolRunner('redis-client')
 const { copy } = useClipboard()
@@ -67,6 +71,7 @@ const connections = useRedisConnections({
   showConfirm,
   openTabs,
   activeRightTabId,
+  isActive,
   openInfoTab: () => {
     const connLabel = connections.connForm.name || `${connections.connForm.host}@${connections.connForm.port}`
     openInfoTab(connLabel, connections.activeConnId.value)
@@ -146,33 +151,66 @@ function handleTabSelect(t) {
   }
 }
 
-// TTL 动态倒计时与事件监听
+// TTL 动态倒计时与事件监听（按到期时间戳计算剩余秒数，标签失活或页面隐藏时暂停）
+const ttlVisibilityGate = createVisibilityGate()
 let ttlTicker = null
+
+function stopTtlTicker() {
+  ttlVisibilityGate.dispose()
+  if (ttlTicker) {
+    clearInterval(ttlTicker)
+    ttlTicker = null
+  }
+}
+
+function startTtlTicker() {
+  stopTtlTicker()
+  if (!isActive.value) return
+  if (isPageHidden()) {
+    ttlVisibilityGate.pause(() => {
+      if (!isActive.value) return
+      startTtlTicker()
+    })
+    return
+  }
+  keyDetail.tickTtl()
+  ttlTicker = setInterval(() => {
+    if (!isActive.value || isPageHidden()) {
+      stopTtlTicker()
+      startTtlTicker()
+      return
+    }
+    keyDetail.tickTtl()
+  }, 1000)
+}
 
 onMounted(async () => {
   await connections.loadConnections()
   await connections.fetchStatus()
-  ttlTicker = setInterval(() => {
-    if (
-      connections.isConnected.value &&
-      keyDetail.activeKeyDetail.value &&
-      typeof keyDetail.activeKeyDetail.value.ttl === 'number' &&
-      keyDetail.activeKeyDetail.value.ttl > 0
-    ) {
-      keyDetail.activeKeyDetail.value.ttl--
-    }
-  }, 1000)
+  startTtlTicker()
   window.addEventListener('pointerdown', handleGlobalPointerDown)
   window.addEventListener('contextmenu', handleGlobalPointerDown)
   window.addEventListener('beforeunload', connections.cleanupOnClose)
 })
 
 onUnmounted(() => {
-  if (ttlTicker) clearInterval(ttlTicker)
+  stopTtlTicker()
   connections.cleanupOnClose()
   window.removeEventListener('pointerdown', handleGlobalPointerDown)
   window.removeEventListener('contextmenu', handleGlobalPointerDown)
   window.removeEventListener('beforeunload', connections.cleanupOnClose)
+})
+
+watch(isActive, (active) => {
+  if (active) {
+    startTtlTicker()
+    if (connections.autoRefreshServer.value) {
+      connections.startAutoRefresh(keyDetail.refreshActiveKey)
+    }
+  } else {
+    stopTtlTicker()
+    connections.stopAutoRefresh()
+  }
 })
 
 watch(

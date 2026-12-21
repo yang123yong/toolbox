@@ -1,6 +1,7 @@
 import { readProfiles, saveProfiles } from '../../../utils/secureProfiles.js'
 import { loadRedisClientPrefs, saveRedisClientPrefs } from '../utils/redisClientPrefs.js'
 import { parseRedisUri } from '../utils/redisHelpers.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 // Redis 连接管理与生命周期 Composable：负责多连接存储、连接断开重连、DB 列表与统计、自动刷新调度
 import { computed, reactive, ref, watch, getCurrentScope, onScopeDispose } from 'vue'
 
@@ -12,6 +13,7 @@ export function useRedisConnections({
   showConfirm,
   openTabs,
   activeRightTabId,
+  isActive,
   openInfoTab,
   openCliTab,
   closeTab,
@@ -63,6 +65,8 @@ export function useRedisConnections({
   const autoRefreshInterval = ref(initialPrefs.autoRefreshInterval) // 默认 3 秒刷新一次
   const isAutoRefreshing = ref(false)
   let autoRefreshTimer = null
+  let lastRefreshActiveKeyFn = null
+  const visibilityGate = createVisibilityGate()
 
   watch(autoRefreshInterval, (sec) => {
     saveRedisClientPrefs({ autoRefreshInterval: sec })
@@ -452,22 +456,37 @@ export function useRedisConnections({
     }
   }
 
-  function startAutoRefresh(refreshActiveKeyFn) {
+  function stopAutoRefresh() {
+    visibilityGate.dispose()
     if (autoRefreshTimer) {
       clearInterval(autoRefreshTimer)
       autoRefreshTimer = null
-    }
-    if (autoRefreshServer.value) {
-      triggerAutoRefresh(refreshActiveKeyFn)
-      autoRefreshTimer = setInterval(() => triggerAutoRefresh(refreshActiveKeyFn), autoRefreshInterval.value * 1000)
     }
   }
 
-  function stopAutoRefresh() {
-    if (autoRefreshTimer) {
-      clearInterval(autoRefreshTimer)
-      autoRefreshTimer = null
+  function startAutoRefresh(refreshActiveKeyFn) {
+    if (typeof refreshActiveKeyFn === 'function') {
+      lastRefreshActiveKeyFn = refreshActiveKeyFn
     }
+    stopAutoRefresh()
+    if (!autoRefreshServer.value) return
+    if (isPageHidden() || (isActive && !isActive.value)) {
+      // 页面隐藏或 Redis 标签失活时暂停自动刷新，恢复后立即补刷并继续
+      visibilityGate.pause(() => {
+        if (!autoRefreshServer.value || (isActive && !isActive.value)) return
+        startAutoRefresh(lastRefreshActiveKeyFn)
+      })
+      return
+    }
+    triggerAutoRefresh(lastRefreshActiveKeyFn)
+    autoRefreshTimer = setInterval(() => {
+      if (isPageHidden() || (isActive && !isActive.value)) {
+        stopAutoRefresh()
+        startAutoRefresh(lastRefreshActiveKeyFn)
+        return
+      }
+      triggerAutoRefresh(lastRefreshActiveKeyFn)
+    }, Math.max(1, Number(autoRefreshInterval.value) || 3) * 1000)
   }
 
   function cleanupOnClose() {
