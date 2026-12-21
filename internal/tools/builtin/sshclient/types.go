@@ -33,6 +33,10 @@ const (
 	ActionSFTPDownload     = "sftp_download"
 	ActionSFTPGetStat      = "sftp_stat"
 
+	// 流式下载到本地（原生保存对话框，不经过 Base64 内存传输）
+	ActionSFTPDownloadToLocal = "sftp_download_to_local"
+	ActionSFTPCancelDownload  = "sftp_cancel_download"
+
 	// 实时性能监控
 	ActionGetSysMonitor = "get_sys_monitor"
 

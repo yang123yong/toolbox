@@ -48,6 +48,15 @@ export function useSFTP({ showToast }) {
     cancelled: false,
   })
 
+  // 流式下载进度管理
+  const downloadProgress = reactive({
+    active: false,
+    filename: '',
+    transferred: 0,
+    total: 0,
+    percent: 0,
+  })
+
   // 监听 Go 后台流式上传事件
   function subscribeUploadProgress(sessionId) {
     if (!sessionId) return
@@ -76,6 +85,35 @@ export function useSFTP({ showToast }) {
       } catch (e) {
         console.warn('取消后台上传失败:', e)
       }
+    }
+  }
+
+  // 监听 Go 后台流式下载事件
+  function subscribeDownloadProgress(sessionId) {
+    if (!sessionId) return
+    EventsOff(`sftp:download-progress:${sessionId}`)
+    EventsOn(`sftp:download-progress:${sessionId}`, (data) => {
+      if (!data) return
+      downloadProgress.active = !!data.active
+      downloadProgress.filename = data.filename || ''
+      downloadProgress.transferred = data.transferred || 0
+      downloadProgress.total = data.total || 0
+      downloadProgress.percent = data.percent || 0
+    })
+  }
+
+  async function cancelDownload(sessionId) {
+    if (!sessionId) return
+    try {
+      await RunTool(
+        'ssh-client',
+        JSON.stringify({
+          action: 'sftp_cancel_download',
+          sessionId,
+        })
+      )
+    } catch (e) {
+      console.warn('取消后台下载失败:', e)
     }
   }
 
@@ -257,46 +295,43 @@ export function useSFTP({ showToast }) {
     }
   }
 
-  // 下载远程文件（通过前端触发浏览器保存）
+  // 下载远程文件（后端原生保存对话框 + 流式写盘，支持大文件、进度与取消）
   async function downloadEntry(sessionId, entry) {
     if (entry.isDir) {
       showToast?.('暂不支持直接下载整个文件夹，请打包后下载', 'warn')
       return
     }
 
-    showToast?.(`正在下载 ${entry.name}...`, 'info')
+    subscribeDownloadProgress(sessionId)
+    downloadProgress.active = true
+    downloadProgress.filename = entry.name || ''
+    downloadProgress.transferred = 0
+    downloadProgress.total = entry.size || 0
+    downloadProgress.percent = 0
+
     try {
       const res = await RunTool(
         'ssh-client',
         JSON.stringify({
-          action: 'sftp_download',
+          action: 'sftp_download_to_local',
           sessionId,
           path: entry.path,
         })
       )
-
-      // 解析 Base64 数据并自动触发前端下载
-      const base64Data = res.base64
-      const filename = res.filename || entry.name
-      const byteCharacters = atob(base64Data)
-      const byteNumbers = new Array(byteCharacters.length)
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i)
+      if (res && res.cancelled) {
+        // 取消保存对话框时静默返回；下载中途取消给出提示
+        if (res.success === false) showToast?.('已取消下载', 'info')
+        return
       }
-      const byteArray = new Uint8Array(byteNumbers)
-      const blob = new Blob([byteArray], { type: 'application/octet-stream' })
-
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(link.href)
-
-      showToast?.(`文件 ${filename} 下载完成`, 'success')
+      if (res && res.success) {
+        showToast?.(`文件 ${res.filename || entry.name} 已保存到 ${res.localPath || '本地'}`, 'success')
+      }
     } catch (err) {
       showToast?.(`下载失败: ${err?.message || err}`, 'error')
+    } finally {
+      setTimeout(() => {
+        downloadProgress.active = false
+      }, 1200)
     }
   }
 
@@ -534,6 +569,8 @@ export function useSFTP({ showToast }) {
     uploadNativeFiles,
     uploadProgress,
     cancelUpload,
+    downloadProgress,
+    cancelDownload,
     createFolder,
     removeEntry,
     renameEntry,

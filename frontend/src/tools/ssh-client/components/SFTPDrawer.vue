@@ -269,6 +269,24 @@ watch(
       </div>
     </div>
 
+    <!-- 实时下载进度面板 -->
+    <div v-if="sftp.downloadProgress?.active" class="sftp-upload-progress-card">
+      <div class="sftp-progress-info">
+        <div class="sftp-progress-title">
+          <IconBase name="download" :size="12" class="spin-icon" />
+          <span class="uploading-text">下载中</span>
+          <span class="uploading-name" :title="sftp.downloadProgress.filename">{{ sftp.downloadProgress.filename }}</span>
+        </div>
+        <div class="sftp-progress-actions">
+          <span class="sftp-progress-percent">{{ sftp.downloadProgress.percent }}%</span>
+          <button class="sftp-progress-cancel-btn" type="button" @click="sftp.cancelDownload(sessionId)">取消</button>
+        </div>
+      </div>
+      <div class="sftp-progress-bar-track">
+        <div class="sftp-progress-bar-fill" :style="{ width: sftp.downloadProgress.percent + '%' }"></div>
+      </div>
+    </div>
+
     <!-- 文件列表表格 (支持拖拽文件/文件夹批量上传) -->
     <div
       class="sftp-file-table-wrap"

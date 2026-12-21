@@ -12,11 +12,12 @@ import (
 
 // Tool 实现 tools.Tool 接口
 type Tool struct {
-	mu            sync.RWMutex
-	sessions      map[string]*SSHSession
-	ctx           context.Context
-	uploadCancels map[string]context.CancelFunc
-	closed        bool
+	mu              sync.RWMutex
+	sessions        map[string]*SSHSession
+	ctx             context.Context
+	uploadCancels   map[string]context.CancelFunc
+	downloadCancels map[string]context.CancelFunc
+	closed          bool
 
 	pendingConfirmMu sync.Mutex
 	pendingConfirms  map[string]chan bool
@@ -27,6 +28,7 @@ func New() *Tool {
 	return &Tool{
 		sessions:        make(map[string]*SSHSession),
 		uploadCancels:   make(map[string]context.CancelFunc),
+		downloadCancels: make(map[string]context.CancelFunc),
 		pendingConfirms: make(map[string]chan bool),
 	}
 }
@@ -101,6 +103,12 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	case ActionSFTPDownload:
 		return t.sftpDownload(p.SessionID, p.Path)
+
+	case ActionSFTPDownloadToLocal:
+		return t.sftpDownloadToLocal(ctx, p.SessionID, p.Path)
+
+	case ActionSFTPCancelDownload:
+		return t.sftpCancelDownload(p.SessionID)
 
 	case ActionSFTPUpload:
 		return t.sftpUpload(p.SessionID, p.Path, p.Content, p.IsBase64)
