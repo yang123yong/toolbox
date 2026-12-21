@@ -115,7 +115,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   <section class="tool-page" :class="{ 'standalone-mode': isStandalone }" :data-tool-id="tool.id" @wheel.passive="scrollToolbar">
     <!-- A 标题栏（独立窗口模式下隐藏，只保留主体功能） -->
     <header v-if="!hideHeader && !isStandalone" class="tool-head" :class="{ 'is-compact': compactHeader }">
-      <button v-if="!isStandalone" class="icon-btn" type="button" title="返回" @click="$emit('back')">
+      <button v-if="!isStandalone" class="icon-btn" type="button" title="返回主页" @click="$emit('back')">
         <IconBase name="back" :size="16"/>
       </button>
 

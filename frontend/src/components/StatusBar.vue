@@ -19,7 +19,7 @@ const props = defineProps({
     },
     hint: {
         type: String,
-        default: 'Esc 返回',
+        default: 'Esc 关闭弹层',
     },
     saveState: {type: String, default: ''},
     saveError: {type: String, default: ''},

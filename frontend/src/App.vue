@@ -313,7 +313,7 @@ onMounted(() => {
                   :is="resolveToolComponent(tab.id)"
                   v-if="resolveToolComponent(tab.id)"
                   :tool="byId[tab.id]"
-                  @back="closeTab(tab.id)"
+                  @back="goHome"
                   @open-doc="handleOpenDoc"
               />
               <section v-else class="tool-missing">
