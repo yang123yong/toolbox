@@ -52,7 +52,7 @@ func (s *Service) UpdateStorageDir(root string) {
 	s.configPath = filepath.Join(root, "ai_config.json")
 	s.configModTime = time.Time{}
 	s.configSize = -1
-	s.load()
+	s.loadLocked()
 }
 
 type persistedConfig struct {
@@ -92,7 +92,11 @@ func toPersistedConfig(cfg *Config) (persistedConfig, error) {
 func (s *Service) load() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.loadLocked()
+}
 
+// loadLocked 在持有 s.mu 时加载配置，供 load 与 UpdateStorageDir 复用，避免重复加锁死锁。
+func (s *Service) loadLocked() {
 	// 文件未变化时直接复用内存缓存，避免桌宠每 2 秒轮询都触发磁盘读取 + 密钥解密
 	info, statErr := os.Stat(s.configPath)
 	if statErr == nil && s.config != nil && info.Size() == s.configSize && info.ModTime().Equal(s.configModTime) {
