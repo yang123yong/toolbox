@@ -1,12 +1,13 @@
 // useCodeMirror.js: CodeMirror 6 编辑器视图实例管理与多语言/主题/动作调度
 import { ref, markRaw } from 'vue'
 import { EditorView, basicSetup } from 'codemirror'
-import { EditorState, Compartment } from '@codemirror/state'
+import { EditorState, Compartment, Transaction } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import { indentWithTab, undo, redo } from '@codemirror/commands'
 import { search, SearchQuery, setSearchQuery, findNext, findPrevious, replaceNext, replaceAll } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { loadCodeEditorPrefs, saveCodeEditorPrefs } from '../utils/codeEditorPrefs.js'
+import { normalizeEditorLineEndings } from '../utils/codeEditorHelpers.js'
 
 // 语言包按需动态加载：打开编辑器时只加载基础能力，切换到对应语言时再拉取语法包
 const LANGUAGE_MODULES = {
@@ -73,6 +74,7 @@ function loadLanguageExtension(lang) {
 export function useCodeMirror(options = {}) {
   let view = null
   let languageToken = 0
+  let suppressDocChange = false
   const isLineWrapping = ref(loadCodeEditorPrefs().isLineWrapping)
   const isReadOnly = ref(false)
   const currentLanguage = ref('plaintext')
@@ -187,8 +189,8 @@ export function useCodeMirror(options = {}) {
     currentTheme.value = initialTheme
 
     const updateListener = EditorView.updateListener.of((update) => {
-      // 1. 文档修改同步回调
-      if (update.docChanged && options.onDocChange) {
+      // 1. 文档修改同步回调（程序化切换标签文档时抑制，避免误标为未保存）
+      if (update.docChanged && !suppressDocChange && options.onDocChange) {
         options.onDocChange(update.state.doc.toString())
       }
       // 2. 光标与选区变化同步回调
@@ -206,7 +208,7 @@ export function useCodeMirror(options = {}) {
     })
 
     const startState = EditorState.create({
-      doc: initialDoc,
+      doc: normalizeEditorLineEndings(initialDoc),
       extensions: [
         basicSetup,
         search(), // 启用底层查找逻辑，但不调用自带的丑陋表单
@@ -244,17 +246,24 @@ export function useCodeMirror(options = {}) {
   // 切换文档内容
   function setDoc(newDoc = '', lang = null) {
     if (!view) return
+    const normalizedDoc = normalizeEditorLineEndings(newDoc)
     const currentDoc = view.state.doc.toString()
-    if (currentDoc === newDoc) {
+    if (currentDoc === normalizedDoc) {
       if (lang && lang !== currentLanguage.value) {
         setLanguage(lang)
       }
       return
     }
 
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: newDoc },
-    })
+    suppressDocChange = true
+    try {
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: normalizedDoc },
+        annotations: Transaction.addToHistory.of(false),
+      })
+    } finally {
+      suppressDocChange = false
+    }
     if (lang && lang !== currentLanguage.value) {
       setLanguage(lang)
     }

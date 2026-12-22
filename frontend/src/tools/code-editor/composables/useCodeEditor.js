@@ -1,6 +1,6 @@
 // useCodeEditor.js: 代码与文件编辑器多标签状态与后端交互核心逻辑
 import { ref, computed } from 'vue'
-import { callRunTool, detectLanguageByExt } from '../utils/codeEditorHelpers.js'
+import { callRunTool, detectLanguageByExt, normalizeEditorLineEndings } from '../utils/codeEditorHelpers.js'
 import { useCodeEditorTabClose } from './useCodeEditorTabClose.js'
 import { useCodeEditorFolder } from './useCodeEditorFolder.js'
 
@@ -132,13 +132,14 @@ export function useCodeEditor(runner) {
       const isBinary = Boolean(res.isBinary)
       const isReadOnly = Boolean(res.readOnly) || isBinary
       const newId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      const normalizedContent = normalizeEditorLineEndings(res.content || '')
       const tab = {
         id: newId,
         filePath: res.path,
         name: res.name,
         ext: res.ext,
-        content: res.content || '',
-        originalContent: res.content || '',
+        content: normalizedContent,
+        originalContent: normalizedContent,
         encoding: res.encoding || 'UTF-8',
         lineEnding: res.lineEnding || 'CRLF',
         size: res.size || 0,
@@ -149,7 +150,7 @@ export function useCodeEditor(runner) {
         isNew: false,
         cursor: { line: 1, col: 1, selectedLength: 0 },
         totalLines: res.totalLines || 1,
-        totalChars: (res.content || '').length,
+        totalChars: normalizedContent.length,
         language: detectLanguageByExt(res.ext),
       }
 
@@ -322,8 +323,9 @@ export function useCodeEditor(runner) {
       )
       const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
       const isBinary = Boolean(res.isBinary)
-      tab.content = res.content || ''
-      tab.originalContent = res.content || ''
+      const normalizedContent = normalizeEditorLineEndings(res.content || '')
+      tab.content = normalizedContent
+      tab.originalContent = normalizedContent
       tab.encoding = res.encoding || tab.encoding
       tab.lineEnding = res.lineEnding || tab.lineEnding
       tab.size = res.size || 0
@@ -361,10 +363,11 @@ export function useCodeEditor(runner) {
   function updateTabContent(tabId, newContent) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab) return
-    tab.content = newContent
-    tab.isDirty = newContent !== tab.originalContent
-    tab.totalChars = newContent.length
-    tab.totalLines = (newContent.match(/\n/g) || []).length + 1
+    const normalizedContent = normalizeEditorLineEndings(newContent)
+    tab.content = normalizedContent
+    tab.isDirty = normalizedContent !== tab.originalContent
+    tab.totalChars = normalizedContent.length
+    tab.totalLines = (normalizedContent.match(/\n/g) || []).length + 1
   }
 
   // 12. 切换当前标签的编码

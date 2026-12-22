@@ -347,3 +347,52 @@ test('search replace floating card can be dragged by its header', () => {
   assert.match(searchCss, /\.search-modal-header\s*\{[^}]*user-select:\s*none/s)
   assert.match(searchCss, /\.editor-search-floating-card\.is-dragging \.search-modal-header\s*\{[^}]*cursor:\s*grabbing/s)
 })
+
+test('opening a CRLF file without edits is not marked dirty and closes without prompt', async () => {
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'open-file') {
+      const name = payload.filePath.split('/').pop()
+      return {
+        path: payload.filePath,
+        name,
+        ext: '.log',
+        content: 'line1\r\nline2\r\n',
+        encoding: 'UTF-8',
+        lineEnding: 'CRLF',
+        size: 14,
+        totalLines: 3,
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const tab = await editor.openFile('C:/logs/app.log')
+  assert.equal(tab.content, 'line1\nline2\n')
+  assert.equal(tab.originalContent, 'line1\nline2\n')
+  assert.equal(tab.lineEnding, 'CRLF')
+  assert.equal(tab.isDirty, false)
+
+  // 模拟 CodeMirror 载入文档后同步回来的 LF 文本，不应被误判为修改
+  editor.updateTabContent(tab.id, 'line1\nline2\n')
+  assert.equal(tab.isDirty, false)
+
+  // 未修改直接关闭不应弹出未保存确认
+  editor.requestCloseTab(tab.id)
+  assert.equal(editor.unsavedModal.value.visible, false)
+
+  // 真正修改内容后才标记未保存
+  const tab2 = await editor.openFile('C:/logs/app2.log')
+  editor.updateTabContent(tab2.id, 'line1\nline2 changed\n')
+  assert.equal(tab2.isDirty, true)
+  editor.requestCloseTab(tab2.id)
+  assert.equal(editor.unsavedModal.value.visible, true)
+})
+
+test('programmatic setDoc suppresses doc-change callback and undo history', () => {
+  const cmSource = read('src/tools/code-editor/composables/useCodeMirror.js')
+  assert.match(cmSource, /suppressDocChange = true/)
+  assert.match(cmSource, /Transaction\.addToHistory\.of\(false\)/)
+  assert.match(cmSource, /if \(update\.docChanged && !suppressDocChange && options\.onDocChange\)/)
+  assert.match(cmSource, /doc: normalizeEditorLineEndings\(initialDoc\)/)
+})
