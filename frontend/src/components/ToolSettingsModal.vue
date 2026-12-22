@@ -89,6 +89,8 @@ async function handleClose() {
 }
 
 function handleKeydown(e) {
+  // 通用确认弹窗打开时由它自行处理 Esc/Enter，避免误关设置弹窗
+  if (document.querySelector('.confirm-dialog-backdrop')) return
   if (props.open && e.key === 'Escape' && isCanClose.value) {
     handleClose()
   }

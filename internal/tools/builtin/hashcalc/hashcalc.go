@@ -5,12 +5,14 @@
 package hashcalc
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/md5"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -31,15 +33,18 @@ const ToolID = "hash-calc"
 const (
 	ActionCalcText   = "calc-text"
 	ActionCalcFile   = "calc-file"
+	ActionCalcBytes  = "calc-bytes"
 	ActionSelectFile = "select-file"
 )
 
 type Payload struct {
-	Action   string `json:"action"`
-	Text     string `json:"text,omitempty"`
-	Salt     string `json:"salt,omitempty"`
-	SaltPos  string `json:"saltPos,omitempty"` // "none" | "prefix" | "suffix"
-	FilePath string `json:"filePath,omitempty"`
+	Action     string `json:"action"`
+	Text       string `json:"text,omitempty"`
+	Salt       string `json:"salt,omitempty"`
+	SaltPos    string `json:"saltPos,omitempty"` // "none" | "prefix" | "suffix"
+	FilePath   string `json:"filePath,omitempty"`
+	DataBase64 string `json:"dataBase64,omitempty"` // 拖拽文件的 Base64 内容
+	FileName   string `json:"fileName,omitempty"`   // 拖拽文件名
 }
 
 type TextHashResult struct {
@@ -104,6 +109,9 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	case ActionCalcFile:
 		return t.calcFileHash(ctx, p.FilePath)
+
+	case ActionCalcBytes:
+		return t.calcBytesHash(ctx, p.DataBase64, p.FileName)
 
 	case ActionSelectFile:
 		return t.selectFile(ctx, p.FilePath)
@@ -179,6 +187,44 @@ func (cr *ctxReader) Read(p []byte) (int, error) {
 	return cr.r.Read(p)
 }
 
+type digestSet struct {
+	md5    string
+	sha1   string
+	sha224 string
+	sha256 string
+	sha384 string
+	sha512 string
+	crc32  string
+}
+
+// computeDigests 单趟流式计算全部摘要，供文件与内存字节共用。
+func computeDigests(ctx context.Context, r io.Reader) (digestSet, error) {
+	hMD5 := md5.New()
+	hSHA1 := sha1.New()
+	hSHA224 := sha256.New224()
+	hSHA256 := sha256.New()
+	hSHA384 := sha512.New384()
+	hSHA512 := sha512.New()
+	hCRC32 := crc32.NewIEEE()
+
+	mw := io.MultiWriter(hMD5, hSHA1, hSHA224, hSHA256, hSHA384, hSHA512, hCRC32)
+
+	buf := make([]byte, 64*1024) // 64KB 缓冲区
+	if _, err := io.CopyBuffer(mw, &ctxReader{ctx: ctx, r: r}, buf); err != nil {
+		return digestSet{}, err
+	}
+
+	return digestSet{
+		md5:    hex.EncodeToString(hMD5.Sum(nil)),
+		sha1:   hex.EncodeToString(hSHA1.Sum(nil)),
+		sha224: hex.EncodeToString(hSHA224.Sum(nil)),
+		sha256: hex.EncodeToString(hSHA256.Sum(nil)),
+		sha384: hex.EncodeToString(hSHA384.Sum(nil)),
+		sha512: hex.EncodeToString(hSHA512.Sum(nil)),
+		crc32:  fmt.Sprintf("%08X", hCRC32.Sum32()),
+	}, nil
+}
+
 func (t *Tool) calcFileHash(ctx context.Context, filePath string) (*FileHashResult, error) {
 	if strings.TrimSpace(filePath) == "" {
 		return nil, fmt.Errorf("文件路径不能为空")
@@ -199,19 +245,8 @@ func (t *Tool) calcFileHash(ctx context.Context, filePath string) (*FileHashResu
 	}
 	defer file.Close()
 
-	hMD5 := md5.New()
-	hSHA1 := sha1.New()
-	hSHA224 := sha256.New224()
-	hSHA256 := sha256.New()
-	hSHA384 := sha512.New384()
-	hSHA512 := sha512.New()
-	hCRC32 := crc32.NewIEEE()
-
-	// 使用 MultiWriter 一趟流式读取完成所有摘要计算
-	mw := io.MultiWriter(hMD5, hSHA1, hSHA224, hSHA256, hSHA384, hSHA512, hCRC32)
-
-	buf := make([]byte, 64*1024) // 64KB 缓冲区
-	if _, err := io.CopyBuffer(mw, &ctxReader{ctx: ctx, r: file}, buf); err != nil {
+	digests, err := computeDigests(ctx, file)
+	if err != nil {
 		return nil, fmt.Errorf("计算文件哈希出错: %w", err)
 	}
 
@@ -220,13 +255,46 @@ func (t *Tool) calcFileHash(ctx context.Context, filePath string) (*FileHashResu
 		FileName:          filepath.Base(cleanPath),
 		FileSize:          info.Size(),
 		FileSizeFormatted: formatFileSize(info.Size()),
-		MD5:               hex.EncodeToString(hMD5.Sum(nil)),
-		SHA1:              hex.EncodeToString(hSHA1.Sum(nil)),
-		SHA224:            hex.EncodeToString(hSHA224.Sum(nil)),
-		SHA256:            hex.EncodeToString(hSHA256.Sum(nil)),
-		SHA384:            hex.EncodeToString(hSHA384.Sum(nil)),
-		SHA512:            hex.EncodeToString(hSHA512.Sum(nil)),
-		CRC32:             fmt.Sprintf("%08X", hCRC32.Sum32()),
+		MD5:               digests.md5,
+		SHA1:              digests.sha1,
+		SHA224:            digests.sha224,
+		SHA256:            digests.sha256,
+		SHA384:            digests.sha384,
+		SHA512:            digests.sha512,
+		CRC32:             digests.crc32,
+	}, nil
+}
+
+// calcBytesHash 计算前端拖拽文件（Base64 传输）的哈希摘要。
+func (t *Tool) calcBytesHash(ctx context.Context, dataBase64, fileName string) (*FileHashResult, error) {
+	if strings.TrimSpace(dataBase64) == "" {
+		return nil, fmt.Errorf("文件内容不能为空")
+	}
+	data, err := base64.StdEncoding.DecodeString(dataBase64)
+	if err != nil {
+		return nil, fmt.Errorf("文件内容解码失败: %w", err)
+	}
+	if strings.TrimSpace(fileName) == "" {
+		fileName = "dropped-file"
+	}
+
+	digests, err := computeDigests(ctx, bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("计算文件哈希出错: %w", err)
+	}
+
+	size := int64(len(data))
+	return &FileHashResult{
+		FileName:          filepath.Base(fileName),
+		FileSize:          size,
+		FileSizeFormatted: formatFileSize(size),
+		MD5:               digests.md5,
+		SHA1:              digests.sha1,
+		SHA224:            digests.sha224,
+		SHA256:            digests.sha256,
+		SHA384:            digests.sha384,
+		SHA512:            digests.sha512,
+		CRC32:             digests.crc32,
 	}, nil
 }
 

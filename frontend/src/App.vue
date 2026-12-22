@@ -72,6 +72,7 @@ const {
     selectTab,
     closeTab,
     closeOthers,
+    closeRight,
     closeAll,
     openList,
     goHome,
@@ -235,6 +236,8 @@ onMounted(() => {
         @toggle-sidebar="toggleCollapsed"
         @select-tab="selectTab"
         @close-tab="closeTab"
+        @close-others-tabs="closeOthers"
+        @close-right-tabs="closeRight"
         @close-all-tabs="closeAll"
         @open-palette="paletteOpen = true"
         @open-license="openSettings('license')"

@@ -80,9 +80,22 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
   }
 
   function closeOthers(id) {
+    if (!openTabs.value.some((t) => t.id === id)) return
     openTabs.value = openTabs.value.filter((t) => t.id === id)
     activeTabId.value = id
     activeId.value = id
+  }
+
+  function closeRight(id) {
+    const idx = openTabs.value.findIndex((t) => t.id === id)
+    if (idx === -1) return
+    const removed = openTabs.value.slice(idx + 1)
+    if (removed.length === 0) return
+    openTabs.value = openTabs.value.slice(0, idx + 1)
+    if (removed.some((t) => t.id === activeTabId.value)) {
+      activeTabId.value = id
+      activeId.value = id
+    }
   }
 
   function closeAll() {
@@ -155,6 +168,7 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
     selectTab,
     closeTab,
     closeOthers,
+    closeRight,
     closeAll,
     openList,
     goHome,

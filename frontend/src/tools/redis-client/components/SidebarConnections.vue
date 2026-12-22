@@ -219,7 +219,7 @@
             <!-- 平铺模式 -->
             <div v-else class="keys-flat-view">
               <div
-                v-for="k in filteredKeyList"
+                v-for="k in visibleKeyList"
                 :key="k.key"
                 :class="['key-list-item', { active: activeKeyName === k.key }]"
                 @click="selectKey(k.key)"
@@ -227,6 +227,13 @@
                 <span :class="['type-pill', k.type]">{{ k.type.toUpperCase() }}</span>
                 <span class="key-name font-mono" :title="k.key">{{ k.key }}</span>
               </div>
+            </div>
+
+            <!-- 分批渲染：剩余 Key 按需显示，避免一次性渲染数万条 DOM -->
+            <div v-if="hasMoreVisible" class="keys-visible-more">
+              <button type="button" class="btn-show-more-keys" @click="showMoreVisible">
+                显示更多（已显示 {{ visibleKeyList.length }} / {{ filteredKeyList.length }}）
+              </button>
             </div>
           </div>
 
@@ -275,6 +282,9 @@ defineProps({
   keyFilter: { type: String, default: '' },
   isTreeView: { type: Boolean, default: true },
   filteredKeyList: { type: Array, default: () => [] },
+  visibleKeyList: { type: Array, default: () => [] },
+  hasMoreVisible: { type: Boolean, default: false },
+  showMoreVisible: { type: Function, default: () => {} },
   keyTree: { type: Object, required: true },
   expandedNodes: { type: Object, required: true },
   activeKeyName: { type: String, default: '' },

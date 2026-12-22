@@ -307,3 +307,24 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* 拖拽文件载入遮罩 */
+.hex-conv-wrapper {
+  position: relative;
+}
+
+.hex-conv-wrapper .drop-file-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--accent, #5aa9ff);
+  border-radius: 12px;
+  background: rgba(90, 169, 255, 0.12);
+  color: var(--text, #eaf0f7);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}

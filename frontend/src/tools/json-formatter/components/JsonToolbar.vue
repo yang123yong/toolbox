@@ -235,6 +235,8 @@ defineEmits([
 
     <!-- 右侧辅助组：复制、示例、清空与语法状态指标 -->
     <div class="toolbar-right-group">
+      <slot name="extra"/>
+
       <button
         class="tb-btn"
         type="button"

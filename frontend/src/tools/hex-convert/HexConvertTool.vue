@@ -5,7 +5,9 @@ import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { useToast } from '@/composables/useToast.js'
 import { loadHexPrefs, saveHexPrefs } from './utils/hexPrefs.js'
+import { bytesToHex } from './utils/hexUtils.js'
 import { useHexNumbers } from './composables/useHexNumbers.js'
 import { useBase64Hex } from './composables/useBase64Hex.js'
 import { useStringHex } from './composables/useStringHex.js'
@@ -29,6 +31,35 @@ const emit = defineEmits(['back', 'open-doc'])
 
 const { state: runner, run } = useToolRunner('hex-convert')
 const { copy } = useClipboard()
+const { showToast } = useToast()
+
+// 拖拽文件：读取原始字节转为十六进制填入「16 进制与数值」面板
+const MAX_DROP_FILE_SIZE = 512 * 1024
+const isDragOver = ref(false)
+
+function handleDragLeave(e) {
+  if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return
+  isDragOver.value = false
+}
+
+async function handleDropFile(e) {
+  isDragOver.value = false
+  const file = e.dataTransfer?.files?.[0]
+  if (!file) return
+  if (file.size > MAX_DROP_FILE_SIZE) {
+    showToast(`文件超过 512 KB（${(file.size / 1024).toFixed(1)} KB），十六进制文本过长，暂不支持拖拽载入`, 'error')
+    return
+  }
+  try {
+    const buffer = await file.arrayBuffer()
+    const bytes = Array.from(new Uint8Array(buffer))
+    activeTab.value = 'bytes'
+    bytesState.hexInput = bytes.length ? bytesToHex(bytes, ' ', true) : ''
+    showToast(`已载入 ${file.name}（${bytes.length} 字节）`, 'success', 1500)
+  } catch (err) {
+    showToast(`读取文件失败: ${err?.message || err}`, 'error')
+  }
+}
 
 function handleCopy(text, tip = '已复制') {
   if (!text) return
@@ -71,7 +102,16 @@ function handleTabsWheel(e) {
 
 <template>
   <ToolLayout :tool="tool" @back="emit('back')" @open-doc="emit('open-doc', $event)">
-    <div class="hex-conv-wrapper">
+    <div
+      class="hex-conv-wrapper"
+      @dragover.prevent="isDragOver = true"
+      @dragleave.prevent="handleDragLeave"
+      @drop.prevent="handleDropFile"
+    >
+      <div v-if="isDragOver" class="drop-file-overlay">
+        <span>松开鼠标，将文件字节转换为 16 进制</span>
+      </div>
+
       <!-- 顶部切换 Tab 导航 (支持横向滚轮滚动) -->
       <nav class="hex-tabs-nav" @wheel.passive="handleTabsWheel">
         <button

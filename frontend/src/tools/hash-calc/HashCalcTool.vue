@@ -1,6 +1,9 @@
 <!-- Hash 计算器主入口组件（文本与文件哈希摘要计算、加盐与一致性校验） -->
 <script setup>
+import { inject, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
+import SendToMenu from '@/components/SendToMenu.vue'
+import { sendToTool } from '@/composables/useToolLink.js'
 import { useHashCalcState } from './composables/useHashCalcState.js'
 import HashToolbar from './components/HashToolbar.vue'
 import HashTextPanel from './components/HashTextPanel.vue'
@@ -32,11 +35,41 @@ const {
   allSummaryText,
   clearTextState,
   selectLocalFile,
+  calcDroppedFile,
   calcFileHash,
   clearFileState,
   formatHash,
   checkMatch,
 } = useHashCalcState()
+
+const openTool = inject('openTool', null)
+
+// 发送到其他工具
+const sendTargets = [
+  { id: 'quick-notepad', name: '随手记', icon: 'file' },
+  { id: 'text-diff', name: '文本对比', icon: 'text' },
+]
+
+function handleSendTo(toolId) {
+  if (!allSummaryText.value) return
+  sendToTool(toolId, allSummaryText.value, { label: '哈希摘要' })
+  if (openTool) openTool(toolId)
+}
+
+// 拖拽文件到任意面板直接计算哈希
+const isDragOver = ref(false)
+
+function handleDragLeave(e) {
+  if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return
+  isDragOver.value = false
+}
+
+async function handleDropFile(e) {
+  isDragOver.value = false
+  const file = e.dataTransfer?.files?.[0]
+  if (!file) return
+  await calcDroppedFile(file)
+}
 </script>
 
 <template>
@@ -55,9 +88,24 @@ const {
         v-model:active-tab="activeTab"
         v-model:is-uppercase="isUppercase"
       />
+      <SendToMenu
+        :items="sendTargets"
+        :disabled="!allSummaryText"
+        title="将哈希摘要发送到其他工具"
+        @select="handleSendTo"
+      />
     </template>
 
-    <div class="hash-calc-content">
+    <div
+      class="hash-calc-content"
+      @dragover.prevent="isDragOver = true"
+      @dragleave.prevent="handleDragLeave"
+      @drop.prevent="handleDropFile"
+    >
+      <div v-if="isDragOver" class="drop-file-overlay">
+        <span>松开鼠标，计算该文件的哈希摘要</span>
+      </div>
+
       <!-- 1. 文本哈希面板 -->
       <HashTextPanel
         v-if="activeTab === 'text'"

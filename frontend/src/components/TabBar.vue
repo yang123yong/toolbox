@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
@@ -13,11 +13,56 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['select', 'close', 'close-others', 'close-all'])
+const emit = defineEmits(['select', 'close', 'close-others', 'close-right', 'close-all'])
 
 const scrollContainerRef = ref(null)
 const canScrollLeft = ref(false)
 const canScrollRight = ref(false)
+
+// 标签右键菜单状态：{ x, y, tabId }，null 表示未打开
+const contextMenu = ref(null)
+
+const contextTabIndex = computed(() => {
+  if (!contextMenu.value) return -1
+  return props.tabs.findIndex((t) => t.id === contextMenu.value.tabId)
+})
+
+const hasRightTabs = computed(() => {
+  return contextTabIndex.value >= 0 && contextTabIndex.value < props.tabs.length - 1
+})
+
+function openContextMenu(e, tab) {
+  const menuWidth = 164
+  const menuHeight = 152
+  const x = Math.min(e.clientX, window.innerWidth - menuWidth - 8)
+  const y = Math.min(e.clientY, window.innerHeight - menuHeight - 8)
+  contextMenu.value = { x: Math.max(8, x), y: Math.max(8, y), tabId: tab.id }
+}
+
+function closeContextMenu() {
+  contextMenu.value = null
+}
+
+function handleContextAction(action) {
+  const tabId = contextMenu.value?.tabId
+  closeContextMenu()
+  if (!tabId) return
+  if (action === 'close') {
+    emit('close', tabId)
+  } else if (action === 'close-others') {
+    emit('close-others', tabId)
+  } else if (action === 'close-right') {
+    emit('close-right', tabId)
+  } else if (action === 'close-all') {
+    emit('close-all')
+  }
+}
+
+function handleGlobalKeydown(e) {
+  if (e.key === 'Escape') {
+    closeContextMenu()
+  }
+}
 
 function checkScroll() {
   if (!scrollContainerRef.value) return
@@ -65,6 +110,9 @@ watch(
 onMounted(() => {
   checkScroll()
   window.addEventListener('resize', checkScroll)
+  window.addEventListener('click', closeContextMenu)
+  window.addEventListener('blur', closeContextMenu)
+  window.addEventListener('keydown', handleGlobalKeydown)
 })
 
 function getTabTooltip(tab, index) {
@@ -79,6 +127,9 @@ function getTabTooltip(tab, index) {
 
 onUnmounted(() => {
   window.removeEventListener('resize', checkScroll)
+  window.removeEventListener('click', closeContextMenu)
+  window.removeEventListener('blur', closeContextMenu)
+  window.removeEventListener('keydown', handleGlobalKeydown)
 })
 </script>
 
@@ -125,6 +176,7 @@ onUnmounted(() => {
           :title="getTabTooltip(tab, index)"
           @click="$emit('select', tab.id)"
           @click.middle.stop="$emit('close', tab.id)"
+          @contextmenu.prevent.stop="openContextMenu($event, tab)"
         >
           <span class="tab-icon">
             <IconBase :name="tab.icon || 'box'" :size="14" />
@@ -184,6 +236,38 @@ onUnmounted(() => {
         全部关闭
       </button>
     </div>
+
+    <!-- 标签右键菜单：关闭当前 / 关闭其他 / 关闭右侧 / 关闭全部 -->
+    <Teleport to="body">
+      <div
+        v-if="contextMenu"
+        class="tab-context-menu"
+        :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+        role="menu"
+        @click.stop
+        @contextmenu.prevent
+      >
+        <button type="button" class="tab-context-item" role="menuitem" @click="handleContextAction('close')">
+          关闭当前标签
+        </button>
+        <button type="button" class="tab-context-item" role="menuitem" @click="handleContextAction('close-others')">
+          关闭其他标签
+        </button>
+        <button
+          type="button"
+          class="tab-context-item"
+          role="menuitem"
+          :disabled="!hasRightTabs"
+          @click="handleContextAction('close-right')"
+        >
+          关闭右侧标签
+        </button>
+        <div class="tab-context-divider"></div>
+        <button type="button" class="tab-context-item danger" role="menuitem" @click="handleContextAction('close-all')">
+          关闭全部标签
+        </button>
+      </div>
+    </Teleport>
   </nav>
 </template>
 
@@ -431,5 +515,68 @@ onUnmounted(() => {
   color: #ff6b6b;
   border-color: rgba(239, 68, 68, 0.4);
   background-color: rgba(239, 68, 68, 0.1);
+}
+
+.tab-context-menu {
+  position: fixed;
+  z-index: 1000000;
+  min-width: 152px;
+  padding: 5px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--bg-panel);
+  color: var(--text);
+  box-shadow: var(--shadow, 0 12px 32px rgba(0, 0, 0, 0.35));
+  animation: tab-context-in 0.12s ease-out;
+}
+
+@keyframes tab-context-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tab-context-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.tab-context-item:hover:not(:disabled) {
+  background: var(--bg-elevated);
+}
+
+.tab-context-item:disabled {
+  color: var(--text-dim);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tab-context-item.danger {
+  color: #ef4444;
+}
+
+.tab-context-item.danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.tab-context-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
 }
 </style>

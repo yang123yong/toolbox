@@ -30,6 +30,8 @@ const props = defineProps({
 const emit = defineEmits([
   'select-tab',
   'close-tab',
+  'close-others-tabs',
+  'close-right-tabs',
   'close-all-tabs',
   'toggle-sidebar',
   'open-palette',
@@ -112,6 +114,8 @@ const {
           class="titlebar-tabbar-embedded"
           @select="emit('select-tab', $event)"
           @close="emit('close-tab', $event)"
+          @close-others="emit('close-others-tabs', $event)"
+          @close-right="emit('close-right-tabs', $event)"
           @close-all="emit('close-all-tabs')"
         />
       </div>

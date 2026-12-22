@@ -1,7 +1,8 @@
 <!-- SettingsBackupTab.vue: 设置弹窗 - 全局数据备份与恢复、AES-256 强加密导出与跨设备迁移选项卡 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { BACKUP_MODULES, useDataBackup } from '@/composables/useDataBackup.js'
 import { useToast } from '@/composables/useToast.js'
 
@@ -18,6 +19,30 @@ const {
 } = useDataBackup()
 
 const { showToast } = useToast()
+
+// 通用自绘确认弹窗状态（替代原生 window.confirm）
+const confirmState = reactive({
+  open: false,
+  title: '确认操作',
+  message: '',
+  confirmText: '确定',
+  danger: false,
+})
+let confirmResolver = null
+
+function askConfirm({ title = '确认操作', message = '', confirmText = '确定', danger = false } = {}) {
+  return new Promise((resolve) => {
+    confirmResolver = resolve
+    Object.assign(confirmState, { open: true, title, message, confirmText, danger })
+  })
+}
+
+function resolveConfirm(result) {
+  confirmState.open = false
+  const resolve = confirmResolver
+  confirmResolver = null
+  if (resolve) resolve(result)
+}
 
 // 1. 资产概览统计
 const summary = ref({
@@ -206,9 +231,12 @@ async function handleExecuteRestore() {
   }
 
   if (restoreMode.value === 'overwrite') {
-    const confirmed = window.confirm(
-      '【警告】您选择了「全量覆盖」模式，这将清除当前本地对应模块的所有配置并完全替换为备份内容！确定要继续吗？'
-    )
+    const confirmed = await askConfirm({
+      title: '全量覆盖确认',
+      message: '【警告】您选择了「全量覆盖」模式，这将清除当前本地对应模块的所有配置并完全替换为备份内容！确定要继续吗？',
+      confirmText: '继续覆盖',
+      danger: true,
+    })
     if (!confirmed) return
   }
 
@@ -236,7 +264,13 @@ async function handleExecuteRestore() {
   }
 }
 async function handleRestorePoint() {
-  if (!window.confirm('恢复上次导入前的数据？对应模块将被替换。')) return
+  const confirmed = await askConfirm({
+    title: '恢复上次恢复点',
+    message: '恢复上次导入前的数据？对应模块将被替换。',
+    confirmText: '恢复',
+    danger: true,
+  })
+  if (!confirmed) return
   try { await restorePreviousPoint(); refreshSummary(); showToast('已恢复导入前的数据', 'success') }
   catch (error) { importError.value = error.message; showToast(error.message, 'error') }
 }
@@ -560,6 +594,16 @@ async function handleRestorePoint() {
         </div>
       </div>
     </div>
+
+    <ConfirmDialog
+      :open="confirmState.open"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :confirm-text="confirmState.confirmText"
+      :danger="confirmState.danger"
+      @confirm="resolveConfirm(true)"
+      @cancel="resolveConfirm(false)"
+    />
   </div>
 </template>
 

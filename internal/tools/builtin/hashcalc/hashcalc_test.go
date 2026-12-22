@@ -2,6 +2,7 @@ package hashcalc
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -128,6 +129,60 @@ func TestHashCalcFile(t *testing.T) {
 	}
 	if fileRes.FileSize != 6 {
 		t.Errorf("file size mismatch: expected 6, got %d", fileRes.FileSize)
+	}
+}
+
+func TestHashCalcBytes(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	payload, _ := json.Marshal(Payload{
+		Action:     ActionCalcBytes,
+		DataBase64: base64.StdEncoding.EncodeToString([]byte("123456")),
+		FileName:   "dropped.txt",
+	})
+	res, err := tool.Run(ctx, string(payload))
+	if err != nil {
+		t.Fatalf("Run calc-bytes failed: %v", err)
+	}
+	fileRes, ok := res.(*FileHashResult)
+	if !ok {
+		t.Fatalf("unexpected result type: %T", res)
+	}
+	if fileRes.MD5 != "e10adc3949ba59abbe56e057f20f883e" {
+		t.Errorf("bytes MD5 mismatch: %s", fileRes.MD5)
+	}
+	if fileRes.SHA256 != "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92" {
+		t.Errorf("bytes SHA256 mismatch: %s", fileRes.SHA256)
+	}
+	if fileRes.FileName != "dropped.txt" || fileRes.FileSize != 6 {
+		t.Errorf("unexpected file meta: name=%q size=%d", fileRes.FileName, fileRes.FileSize)
+	}
+	if fileRes.FileSizeFormatted != "6 B" {
+		t.Errorf("unexpected formatted size: %q", fileRes.FileSizeFormatted)
+	}
+
+	// 空文件名回落默认值
+	payloadDefaultName, _ := json.Marshal(Payload{
+		Action:     ActionCalcBytes,
+		DataBase64: base64.StdEncoding.EncodeToString([]byte("abc")),
+	})
+	res, err = tool.Run(ctx, string(payloadDefaultName))
+	if err != nil {
+		t.Fatalf("Run calc-bytes default name failed: %v", err)
+	}
+	if got := res.(*FileHashResult).FileName; got != "dropped-file" {
+		t.Errorf("expected default file name dropped-file, got %q", got)
+	}
+
+	// 空内容与非法 Base64 应报错
+	payloadEmpty, _ := json.Marshal(Payload{Action: ActionCalcBytes})
+	if _, err := tool.Run(ctx, string(payloadEmpty)); err == nil {
+		t.Error("expected error for empty dataBase64, got nil")
+	}
+	payloadBad, _ := json.Marshal(Payload{Action: ActionCalcBytes, DataBase64: "!!!not-base64!!!"})
+	if _, err := tool.Run(ctx, string(payloadBad)); err == nil {
+		t.Error("expected error for invalid base64, got nil")
 	}
 }
 

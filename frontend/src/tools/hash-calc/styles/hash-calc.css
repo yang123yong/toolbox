@@ -56,3 +56,24 @@ html[data-theme="light"] .compare-result.fail {
   color: #991b1b;
   border-color: #fca5a5;
 }
+
+/* 拖拽文件计算哈希遮罩 */
+.hash-calc-content {
+  position: relative;
+}
+
+.hash-calc-content .drop-file-overlay {
+  position: absolute;
+  inset: 8px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--accent, #5aa9ff);
+  border-radius: 12px;
+  background: rgba(90, 169, 255, 0.12);
+  color: var(--text, #eaf0f7);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+}

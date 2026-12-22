@@ -1,10 +1,11 @@
 <!-- 快捷记事本主视图容器组件，负责协调目录树、标签页、编辑器与模态弹窗系统 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { usePreferences } from '@/composables/usePreferences.js'
+import { consumeToolLink, pendingLink } from '@/composables/useToolLink.js'
 
 import './styles/quick-notepad.css'
 
@@ -201,8 +202,62 @@ const saveStatusMeta = computed(() => {
   }
 })
 
+// 接收其他工具「发送到」的文本：新建笔记并立即保存
+function buildLinkedNoteName(label) {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  const stamp = `${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  const safeLabel = String(label || '工具箱').replace(/[\\/:*?"<>|]/g, '_').slice(0, 20)
+  const base = `来自${safeLabel}-${stamp}`
+  let name = `${base}.txt`
+  let i = 2
+  while (state.nodes.some((n) => n.name === name)) {
+    name = `${base}-${i}.txt`
+    i++
+  }
+  return name
+}
+
+async function receiveToolLink(link) {
+  if (!link || !link.text) return
+  const now = new Date().toLocaleString('zh-CN', { hour12: false })
+  const newId = 'file-' + Date.now()
+  state.nodes.push({
+    id: newId,
+    parentId: '',
+    type: 'file',
+    name: buildLinkedNoteName(link.label),
+    content: link.text,
+    expanded: true,
+    pinned: false,
+    createdAt: now,
+    updatedAt: now,
+  })
+  state.activeId = newId
+  triggerSave()
+  await flushSave(false)
+}
+
+function tryConsumeToolLink() {
+  if (state.loading) return
+  const link = consumeToolLink('quick-notepad')
+  if (link) receiveToolLink(link)
+}
+
+watch(pendingLink, (link) => {
+  if (link?.toolId === 'quick-notepad') tryConsumeToolLink()
+})
+
+watch(
+  () => state.loading,
+  (loading) => {
+    if (!loading) tryConsumeToolLink()
+  }
+)
+
 onMounted(() => {
   loadData()
+  tryConsumeToolLink()
 })
 </script>
 

@@ -142,6 +142,55 @@ export function useHashCalcState() {
     }
   }
 
+  async function calcDroppedFile(file) {
+    if (!file) return
+    activeTab.value = 'file'
+    fileState.error = ''
+    // 拖拽文件走 Base64 内存通道，限制 50 MB；更大的文件请用「选择文件」流式计算
+    const MAX_DROP_SIZE = 50 * 1024 * 1024
+    if (file.size > MAX_DROP_SIZE) {
+      fileState.result = null
+      fileState.error = `文件超过 50 MB（${(file.size / 1024 / 1024).toFixed(1)} MB），请点击「选择文件」进行流式计算`
+      return
+    }
+    const seq = ++fileReqSeq
+    fileState.filePath = ''
+    fileState.loading = true
+    fileState.result = null
+    try {
+      const buffer = await file.arrayBuffer()
+      const dataBase64 = arrayBufferToBase64(buffer)
+      const res = await run(
+        { action: 'calc-bytes', dataBase64, fileName: file.name },
+        '计算文件哈希'
+      )
+      if (seq !== fileReqSeq) return
+      if (res) {
+        fileState.result = res
+      } else {
+        fileState.error = runner.error || '计算文件摘要失败'
+      }
+    } catch (err) {
+      if (seq === fileReqSeq) {
+        fileState.error = `读取文件失败: ${err?.message || err}`
+      }
+    } finally {
+      if (seq === fileReqSeq) {
+        fileState.loading = false
+      }
+    }
+  }
+
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer)
+    const chunkSize = 0x8000
+    let binary = ''
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize))
+    }
+    return btoa(binary)
+  }
+
   function clearFileState() {
     fileState.filePath = ''
     fileState.result = null
@@ -241,6 +290,7 @@ export function useHashCalcState() {
     allSummaryText,
     clearTextState,
     selectLocalFile,
+    calcDroppedFile,
     calcFileHash,
     clearFileState,
     formatHash,
