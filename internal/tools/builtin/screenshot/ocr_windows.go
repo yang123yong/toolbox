@@ -43,6 +43,7 @@ var (
 	iidIBufferFactory    = winGUID{0x71af914d, 0xc10f, 0x484b, [8]byte{0xbc, 0x50, 0x14, 0xbc, 0x62, 0x3b, 0x3a, 0x27}}
 	iidIBufferByteAccess = winGUID{0x905a0fef, 0xbc53, 0x11df, [8]byte{0x8c, 0x49, 0x00, 0x1e, 0x4f, 0xc6, 0x86, 0xda}}
 	iidIAsyncInfo        = winGUID{0x00000036, 0x0000, 0x0000, [8]byte{0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
+	iidILanguageFactory  = winGUID{0x9b0252ac, 0x0c27, 0x44f8, [8]byte{0xb7, 0x92, 0x97, 0x93, 0xfb, 0x66, 0xc6, 0x3e}}
 )
 
 // comObj 是 COM 接口指针的头部（vtable 指针）。
@@ -167,6 +168,65 @@ func waitWinRTAsyncOp(asyncOp unsafe.Pointer, outResult *unsafe.Pointer) error {
 	return nil
 }
 
+// createOCREngine 优先使用简体中文 OCR 引擎（zh-Hans 引擎同时支持中英文混排），
+// 其次回退到用户语言配置，最后尝试英文引擎，避免用户配置语言与已安装语言包不一致时无法识别。
+func createOCREngine(ocrStatics unsafe.Pointer) unsafe.Pointer {
+	staticsObj := (*comObj)(ocrStatics)
+
+	langFactory, _ := getActivationFactory("Windows.Globalization.Language", &iidILanguageFactory)
+	if langFactory != nil {
+		defer comRelease(langFactory)
+	}
+
+	tryLanguage := func(tag string) unsafe.Pointer {
+		if langFactory == nil {
+			return nil
+		}
+		hs, err := makeHString(tag)
+		if err != nil {
+			return nil
+		}
+		defer freeHString(hs)
+
+		factoryObj := (*comObj)(langFactory)
+		var lang unsafe.Pointer
+		// ILanguageFactory::CreateLanguage(HSTRING, out ILanguage*) 位于槽位 6
+		hr, _, _ := syscall.SyscallN(factoryObj.vtbl[6], uintptr(langFactory), hs, uintptr(unsafe.Pointer(&lang)))
+		if int32(hr) < 0 || lang == nil {
+			return nil
+		}
+		defer comRelease(lang)
+
+		var engine unsafe.Pointer
+		// IOcrEngineStatics::TryCreateFromLanguage(language, out engine) 位于槽位 9
+		hr, _, _ = syscall.SyscallN(staticsObj.vtbl[9], uintptr(ocrStatics), uintptr(lang), uintptr(unsafe.Pointer(&engine)))
+		if int32(hr) < 0 || engine == nil {
+			return nil
+		}
+		return engine
+	}
+
+	for _, tag := range []string{"zh-Hans-CN", "zh-Hans", "zh-Hant-TW", "zh-Hant"} {
+		if engine := tryLanguage(tag); engine != nil {
+			return engine
+		}
+	}
+
+	var profileEngine unsafe.Pointer
+	// IOcrEngineStatics::TryCreateFromUserProfileLanguages(out engine) 位于槽位 10
+	hr, _, _ := syscall.SyscallN(staticsObj.vtbl[10], uintptr(ocrStatics), uintptr(unsafe.Pointer(&profileEngine)))
+	if int32(hr) >= 0 && profileEngine != nil {
+		return profileEngine
+	}
+
+	for _, tag := range []string{"en-US", "en-GB"} {
+		if engine := tryLanguage(tag); engine != nil {
+			return engine
+		}
+	}
+	return nil
+}
+
 // recognizeNativeOCR 在独立 MTA 线程上直调 Windows.Media.Ocr.OcrEngine 执行纯离线文字识别，
 // 并提取每行的包围盒坐标以支持多列表格按行还原。
 func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
@@ -201,7 +261,7 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 			return
 		}
 
-		// 1. 获取 OcrEngine 静态工厂并创建用户语言识别引擎
+		// 1. 获取 OcrEngine 静态工厂并创建识别引擎
 		ocrStatics, err := getActivationFactory("Windows.Media.Ocr.OcrEngine", &iidIOcrEngineStatics)
 		if err != nil {
 			ch <- ocrWorkerRes{err: err}
@@ -209,11 +269,8 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 		}
 		defer comRelease(ocrStatics)
 
-		ocrStaticsObj := (*comObj)(ocrStatics)
-		var ocrEngine unsafe.Pointer
-		// IOcrEngineStatics::TryCreateFromUserProfileLanguages 位于槽位 10
-		hr, _, _ := syscall.SyscallN(ocrStaticsObj.vtbl[10], uintptr(ocrStatics), uintptr(unsafe.Pointer(&ocrEngine)))
-		if int32(hr) < 0 || ocrEngine == nil {
+		ocrEngine := createOCREngine(ocrStatics)
+		if ocrEngine == nil {
 			ch <- ocrWorkerRes{err: errors.New("系统未安装可用的 Windows OCR 语言包，请在系统「设置 → 时间和语言」中添加中文或英文语言包")}
 			return
 		}
@@ -231,7 +288,7 @@ func recognizeNativeOCR(img *image.NRGBA) ([]ocrTextLine, string, error) {
 		bufFactoryObj := (*comObj)(bufFactory)
 		var iBuffer unsafe.Pointer
 		// IBufferFactory::Create(capacity, out IBuffer) 位于槽位 6
-		hr, _, _ = syscall.SyscallN(bufFactoryObj.vtbl[6], uintptr(bufFactory), uintptr(uint32(bufBytes)), uintptr(unsafe.Pointer(&iBuffer)))
+		hr, _, _ := syscall.SyscallN(bufFactoryObj.vtbl[6], uintptr(bufFactory), uintptr(uint32(bufBytes)), uintptr(unsafe.Pointer(&iBuffer)))
 		if int32(hr) < 0 || iBuffer == nil {
 			ch <- ocrWorkerRes{err: fmt.Errorf("创建 WinRT Buffer 失败: 0x%08X", uint32(hr))}
 			return

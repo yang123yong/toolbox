@@ -1,8 +1,9 @@
 <!-- ScreenshotTool.vue: 屏幕截图与标注主入口组件 -->
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { inject, onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
+import SendToMenu from '@/components/SendToMenu.vue'
 import ScreenshotToolbar from './components/ScreenshotToolbar.vue'
 import AnnotationBar from './components/AnnotationBar.vue'
 import ScreenshotCanvas from './components/ScreenshotCanvas.vue'
@@ -10,6 +11,7 @@ import CaptureHistoryStrip from './components/CaptureHistoryStrip.vue'
 import { useScreenshot } from './composables/useScreenshot.js'
 import { useAnnotationCanvas } from './composables/useAnnotationCanvas.js'
 import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
+import { sendToTool } from '@/composables/useToolLink.js'
 import './styles/screenshot.css'
 
 const props = defineProps({
@@ -19,6 +21,7 @@ const props = defineProps({
 defineEmits(['back', 'open-doc'])
 
 const canvasCompRef = ref(null)
+const openTool = inject('openTool', null)
 
 const {
   runner,
@@ -99,6 +102,18 @@ function handleRecognizeOCR() {
 function handleRecognizeOCRWithAI() {
   const dataUrl = currentCaptureDataUrl.value || getAnnotatedOutput('png')
   if (dataUrl) recognizeOCRWithAI(dataUrl)
+}
+
+const ocrSendTargets = [
+  { id: 'text-diff', name: '文本对比', icon: 'text' },
+  { id: 'quick-notepad', name: '随手记', icon: 'edit' },
+]
+
+function handleSendOCRTo(toolId) {
+  const text = String(ocrText.value || '').trim()
+  if (!text) return
+  sendToTool(toolId, text, { label: '截图 OCR' })
+  if (openTool) openTool(toolId)
 }
 
 function startRegionCapture(skipDelay = false) {
@@ -220,7 +235,7 @@ function handleWidthChange(width) {
             <div class="shot-ocr-title-wrap">
               <span class="shot-ocr-title">文字识别结果 (OCR)</span>
               <span v-if="ocrMeta.engine" class="shot-ocr-badge">
-                {{ ocrMeta.engine }}<template v-if="ocrMeta.durationMs"> · {{ ocrMeta.durationMs }}ms</template>
+                {{ ocrMeta.engine }}<template v-if="ocrMeta.lineCount"> · {{ ocrMeta.lineCount }} 行</template><template v-if="ocrMeta.durationMs"> · {{ ocrMeta.durationMs }}ms</template>
               </span>
             </div>
             <button
@@ -253,6 +268,13 @@ function handleWidthChange(width) {
               <IconBase name="copy" :size="13" />
               <span>复制文本</span>
             </button>
+            <SendToMenu
+              :items="ocrSendTargets"
+              :disabled="ocrLoading || !ocrText.trim()"
+              label="发送到"
+              title="把识别结果发送到文本对比或随手记"
+              @select="handleSendOCRTo"
+            />
             <button
               type="button"
               class="shot-btn"

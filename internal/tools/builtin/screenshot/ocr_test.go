@@ -70,3 +70,104 @@ func TestMergeAndCleanOCRLinesTable(t *testing.T) {
 		t.Fatalf("unexpected data row: %q", got[1])
 	}
 }
+
+func TestCleanOCRLineTextNormalization(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"11 ， 150 KB", "11,150 KB"},
+		{"2026 / 12 / 16 9 ： 43", "2026/12/16 9:43"},
+		{"状 态 ： 正 常", "状态：正常"},
+		{"２０２６ 年 １ 月", "2026 年 1 月"},
+		{"50 %", "50%"},
+		{"\u200B工\uFEFF具\u200D箱", "工具箱"},
+		{"Hello , World", "Hello, World"},
+		{"A , B", "A, B"},
+	}
+	for _, tc := range cases {
+		if got := cleanOCRLineText(tc.in); got != tc.want {
+			t.Fatalf("cleanOCRLineText(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestChooseOCRScale(t *testing.T) {
+	cases := []struct {
+		width int
+		want  float64
+	}{
+		{200, 3},
+		{892, 3},
+		{1366, 3},
+		{1600, 3},
+		{1920, 2},
+		{2400, 2},
+		{2560, 1.5},
+		{3200, 1.5},
+		{3840, 1},
+	}
+	for _, tc := range cases {
+		if got := chooseOCRScale(tc.width); got != tc.want {
+			t.Fatalf("chooseOCRScale(%d) = %v, want %v", tc.width, got, tc.want)
+		}
+	}
+}
+
+func TestPreprocessOCRImageFullScreenUpscale(t *testing.T) {
+	// 1920x1080 全屏白底截图应放大 2 倍（此前超过 1800 直接不放大，小字识别率低）
+	img := image.NewNRGBA(image.Rect(0, 0, 1920, 1080))
+	for y := 0; y < 1080; y++ {
+		for x := 0; x < 1920; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{R: 250, G: 250, B: 250, A: 255})
+		}
+	}
+	pre := preprocessOCRImage(img)
+	if gotW, gotH := pre.Bounds().Dx(), pre.Bounds().Dy(); gotW != 1920*2+32 || gotH != 1080*2+32 {
+		t.Fatalf("expected 1920x1080 preprocessed to %dx%d, got %dx%d", 1920*2+32, 1080*2+32, gotW, gotH)
+	}
+}
+
+func TestNormalizeOCRContrastStretch(t *testing.T) {
+	// 低对比度图（文字 120 / 背景 180）应被拉伸到接近全量程
+	img := image.NewNRGBA(image.Rect(0, 0, 100, 50))
+	for y := 0; y < 50; y++ {
+		for x := 0; x < 100; x++ {
+			v := uint8(180)
+			if y >= 25 {
+				v = 120
+			}
+			img.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
+		}
+	}
+	norm, inverted := normalizeOCRSource(img, ocrInvertAuto)
+	if inverted {
+		t.Fatalf("light image should not be inverted")
+	}
+	top := norm.NRGBAAt(10, 10)
+	bottom := norm.NRGBAAt(10, 40)
+	if top.R < 245 || bottom.R > 10 {
+		t.Fatalf("expected contrast stretch to ~255/~0, got top=%d bottom=%d", top.R, bottom.R)
+	}
+}
+
+func TestMergeAndCleanOCRLinesDedupeAndSort(t *testing.T) {
+	raw := []ocrTextLine{
+		// 分块重叠产生的重复片段
+		{text: "第二行", x: 20, y: 60, width: 60, height: 20},
+		{text: "第二行", x: 21, y: 61, width: 60, height: 20},
+		// 同一行不同字号（垂直重叠）应归入同一行
+		{text: "大 标 题", x: 20, y: 10, width: 120, height: 32},
+		{text: "小字", x: 160, y: 20, width: 40, height: 16},
+	}
+	got := mergeAndCleanOCRLines(raw)
+	if len(got) != 2 {
+		t.Fatalf("expected 2 rows, got %d (%v)", len(got), got)
+	}
+	if got[0] != "大标题 小字" {
+		t.Fatalf("unexpected first row: %q", got[0])
+	}
+	if got[1] != "第二行" {
+		t.Fatalf("expected duplicate fragment removed, got %q", got[1])
+	}
+}

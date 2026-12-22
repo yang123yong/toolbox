@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
 	"image/draw"
 	_ "image/jpeg"
 	_ "image/png"
@@ -34,9 +33,27 @@ type ocrTextLine struct {
 	height float32
 }
 
+const (
+	// ocrMaxScaledSide 预处理放大后最长边上限：兼顾小字清晰度与 OCR 耗时/内存。
+	ocrMaxScaledSide = 4800
+	// ocrTileMaxSide 单个分块送入 OCR 引擎的最长边，避免超长截图超过引擎上限或精度骤降。
+	ocrTileMaxSide = 3000
+	// ocrTileOverlap 相邻分块重叠像素（缩放后坐标），配合去重避免截断文字行。
+	ocrTileOverlap = 48
+	// ocrPadding 图像四周白色留白，防止贴边文字被文字行检测器截断。
+	ocrPadding = 16
+
+	// ocrInvertLumThreshold 平均亮度低于该值视为暗色主题截图并自动反色。
+	ocrInvertLumThreshold = 110
+
+	ocrInvertAuto = 0
+	ocrInvertOff  = 1
+	ocrInvertOn   = 2
+)
+
 // RecognizeImageOCR 对前端传入的截图 DataURL 执行离线文字识别（Windows 原生 WinRT OCR）。
-// 识别前会自动进行暗色反色、ClearType 去彩边灰度化、常规截图 2x 放大与对比度增强，
-// 并按纵坐标对齐合并同一水平行上的多列表格单元。
+// 识别前会自动进行暗色反色、ClearType 去边灰度化、自适应放大、低对比度拉伸，
+// 超长截图会自动分块识别；最后按纵坐标对齐合并同一水平行上的多列表格单元。
 func RecognizeImageOCR(dataURL string) (*OCRResult, error) {
 	started := time.Now()
 	img, err := decodeImageFromDataURL(dataURL)
@@ -44,8 +61,7 @@ func RecognizeImageOCR(dataURL string) (*OCRResult, error) {
 		return nil, err
 	}
 
-	pre := preprocessOCRImage(img)
-	rawLines, engineName, err := recognizeNativeOCR(pre)
+	rawLines, engineName, err := recognizeImageOCR(img)
 	if err != nil {
 		return nil, err
 	}
@@ -79,16 +95,132 @@ func decodeImageFromDataURL(dataURL string) (image.Image, error) {
 	return img, nil
 }
 
-// preprocessOCRImage 对截图进行离线识别前增强：
-// 1. 转为纯亮度灰度图（消除 Windows ClearType 亚像素红蓝彩边对细笔画的干扰）；
-// 2. 若整体偏暗色主题（平均亮度 < 110），反转为白底黑字并轻度拉伸字迹对比度；
-// 3. 对常规桌面截图（宽高 <= 1800px）默认 2x 双线性放大（极小图 3x），将 12px UI 小字提升至 OCR 最佳字高；
-// 4. 四周补 16px 纯白留白，防止贴边文字被文字行检测器截断。
-func preprocessOCRImage(src image.Image) *image.NRGBA {
+// recognizeImageOCR 执行识别，并在首轮未识别到文字时自动尝试相反极性（处理深浅混杂或亮度接近阈值的情况）。
+func recognizeImageOCR(src image.Image) ([]ocrTextLine, string, error) {
+	rawLines, engine, inverted, err := recognizeImageTiled(src, ocrInvertAuto)
+	if err != nil {
+		return nil, "", err
+	}
+	if countOCRTextLines(rawLines) > 0 {
+		return rawLines, engine, nil
+	}
+
+	altMode := ocrInvertOn
+	if inverted {
+		altMode = ocrInvertOff
+	}
+	altLines, altEngine, _, altErr := recognizeImageTiled(src, altMode)
+	if altErr == nil && countOCRTextLines(altLines) > 0 {
+		return altLines, altEngine, nil
+	}
+	return rawLines, engine, nil
+}
+
+func countOCRTextLines(lines []ocrTextLine) int {
+	n := 0
+	for _, item := range lines {
+		if strings.TrimSpace(item.text) != "" {
+			n++
+		}
+	}
+	return n
+}
+
+// recognizeImageTiled 先归一化整张截图，再按需纵向分块（带重叠）逐块识别并还原全局坐标。
+func recognizeImageTiled(src image.Image, invertMode int) ([]ocrTextLine, string, bool, error) {
+	norm, inverted := normalizeOCRSource(src, invertMode)
+	if norm == nil {
+		return nil, "", false, errors.New("OCR 输入图像不能为空")
+	}
+	w, h := norm.Bounds().Dx(), norm.Bounds().Dy()
+	if w <= 0 || h <= 0 {
+		return nil, "", inverted, errors.New("OCR 输入图像尺寸无效")
+	}
+
+	scale := chooseOCRScale(w)
+	tileSrcH := int(math.Floor(float64(ocrTileMaxSide) / scale))
+	if tileSrcH < 200 {
+		tileSrcH = 200
+	}
+	overlapSrc := int(math.Ceil(float64(ocrTileOverlap) / scale))
+	if overlapSrc*2 >= tileSrcH {
+		overlapSrc = tileSrcH / 4
+	}
+
+	// 常规截图（含 1080P 全屏与 2K/4K）单块识别
+	if h <= tileSrcH {
+		tile := prepareOCRTile(norm, 0, h, scale)
+		lines, engine, err := recognizeNativeOCR(tile)
+		return lines, engine, inverted, err
+	}
+
+	// 滚动长截图纵向分块识别，按重叠区域合并并去重
+	var all []ocrTextLine
+	engine := ""
+	for start := 0; start < h; {
+		end := start + tileSrcH
+		if end >= h {
+			end = h
+		} else {
+			end = chooseOCRTileCutRow(norm, start, end)
+		}
+		tile := prepareOCRTile(norm, start, end, scale)
+		lines, eng, err := recognizeNativeOCR(tile)
+		if err != nil {
+			return nil, "", inverted, err
+		}
+		if engine == "" {
+			engine = eng
+		}
+		yOffset := float32(start) * float32(scale)
+		for i := range lines {
+			lines[i].y += yOffset
+		}
+		all = append(all, lines...)
+		if end >= h {
+			break
+		}
+		next := end - overlapSrc
+		if next <= start {
+			next = end
+		}
+		start = next
+	}
+	return all, engine, inverted, nil
+}
+
+// chooseOCRScale 按截图宽度选择放大倍率：
+// 宽 <=1600 用 3x、<=2400 用 2x、<=3200 用 1.5x，其余 1x；
+// 使 12-13px UI 小字放大到约 30-40px 的最佳识别字高，同时限制最长边不超过 4800px。
+func chooseOCRScale(width int) float64 {
+	if width <= 0 {
+		return 1
+	}
+	scale := 1.0
+	switch {
+	case width <= 1600:
+		scale = 3
+	case width <= 2400:
+		scale = 2
+	case width <= 3200:
+		scale = 1.5
+	}
+	if float64(width)*scale > ocrMaxScaledSide {
+		scale = float64(ocrMaxScaledSide) / float64(width)
+	}
+	if scale < 1 {
+		scale = 1
+	}
+	return scale
+}
+
+// normalizeOCRSource 将源图转为纯亮度灰度图并做暗色反色、低对比度拉伸。
+// invertMode 为 ocrInvertAuto 时按平均亮度自动判断，返回实际是否反色。
+func normalizeOCRSource(src image.Image, invertMode int) (*image.NRGBA, bool) {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
-		return image.NewNRGBA(image.Rect(0, 0, 1, 1))
+		return nil, false
 	}
 
 	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -108,9 +240,15 @@ func preprocessOCRImage(src image.Image) *image.NRGBA {
 			lumCnt++
 		}
 	}
-	invert := lumCnt > 0 && (lumSum/lumCnt) < 110
+	invert := lumCnt > 0 && (lumSum/lumCnt) < ocrInvertLumThreshold
+	if invertMode == ocrInvertOn {
+		invert = true
+	} else if invertMode == ocrInvertOff {
+		invert = false
+	}
 
-	// 仅做纯净灰度化（消除 ClearType 彩边）与暗色反色，不对灰阶边缘做预压暗以免 12px 小字笔画粘连。
+	// 灰度化（消除 ClearType 彩边）+ 可选反色，同时统计直方图用于对比度拉伸
+	var hist [256]int
 	for y := 0; y < h; y++ {
 		row := nrgba.Pix[y*nrgba.Stride:]
 		for x := 0; x < w; x++ {
@@ -124,38 +262,151 @@ func preprocessOCRImage(src image.Image) *image.NRGBA {
 			row[off+1] = g
 			row[off+2] = g
 			row[off+3] = 255
+			hist[g]++
 		}
 	}
+	applyOCRContrastStretch(nrgba, &hist, w*h)
+	return nrgba, invert
+}
 
-	// 常规 UI 截图（如 892x486 资源管理器列表）默认 2x 放大，极小截图 3x 放大
-	scaleFactor := 1
-	if w < 300 && h < 120 && w*3 <= 3600 && h*3 <= 3600 {
-		scaleFactor = 3
-	} else if maxInt(w, h) <= 1800 && w*2 <= 3600 && h*2 <= 3600 {
-		scaleFactor = 2
+// applyOCRContrastStretch 按 0.1%/99.9% 分位拉伸灰度动态范围，改善浅灰字/低对比度截图。
+func applyOCRContrastStretch(img *image.NRGBA, hist *[256]int, total int) {
+	if total <= 0 {
+		return
 	}
-
-	scaled := nrgba
-	if scaleFactor > 1 {
-		scaled = upscaleBilinearNRGBA(nrgba, w*scaleFactor, h*scaleFactor)
+	lowTarget := total / 1000
+	if lowTarget < 1 {
+		lowTarget = 1
 	}
-
-	const pad = 16
-	sw, sh := scaled.Bounds().Dx(), scaled.Bounds().Dy()
-	out := image.NewNRGBA(image.Rect(0, 0, sw+pad*2, sh+pad*2))
-	white := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
-	for y := 0; y < out.Bounds().Dy(); y++ {
-		row := out.Pix[y*out.Stride:]
-		for x := 0; x < out.Bounds().Dx(); x++ {
+	highTarget := total - lowTarget
+	if highTarget < 1 {
+		highTarget = 1
+	}
+	lo, hi := 0, 255
+	acc := 0
+	for i := 0; i < 256; i++ {
+		acc += hist[i]
+		if acc >= lowTarget {
+			lo = i
+			break
+		}
+	}
+	acc = 0
+	for i := 0; i < 256; i++ {
+		acc += hist[i]
+		if acc >= highTarget {
+			hi = i
+			break
+		}
+	}
+	// 动态范围过窄或已占满全量程时不处理，避免放大噪声
+	if hi-lo < 32 || (lo == 0 && hi == 255) {
+		return
+	}
+	var lut [256]uint8
+	span := hi - lo
+	for i := 0; i < 256; i++ {
+		lut[i] = uint8(clampInt((i-lo)*255/span, 0, 255))
+	}
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	for y := 0; y < h; y++ {
+		row := img.Pix[y*img.Stride:]
+		for x := 0; x < w; x++ {
 			off := x * 4
-			row[off] = white.R
-			row[off+1] = white.G
-			row[off+2] = white.B
-			row[off+3] = white.A
+			g := lut[row[off]]
+			row[off] = g
+			row[off+1] = g
+			row[off+2] = g
 		}
 	}
-	draw.Draw(out, image.Rect(pad, pad, pad+sw, pad+sh), scaled, image.Point{}, draw.Src)
+}
+
+// chooseOCRTileCutRow 在分块边界附近寻找墨迹最少的一行作为切点，避免从文字行中间截断。
+func chooseOCRTileCutRow(img *image.NRGBA, start, end int) int {
+	window := 48
+	if max := (end - start) / 4; window > max {
+		window = max
+	}
+	if window < 1 {
+		return end
+	}
+	bestRow := end
+	bestInk := -1
+	for y := end - window; y < end; y++ {
+		ink := countOCRRowInk(img, y)
+		if bestInk < 0 || ink < bestInk {
+			bestInk = ink
+			bestRow = y
+		}
+		if ink == 0 {
+			return y
+		}
+	}
+	if bestRow <= start {
+		return end
+	}
+	return bestRow
+}
+
+// countOCRRowInk 统计某一行中深色文字像素数量（归一化后文字为深色）。
+func countOCRRowInk(img *image.NRGBA, y int) int {
+	if y < img.Rect.Min.Y || y >= img.Rect.Max.Y {
+		return 0
+	}
+	row := img.Pix[(y-img.Rect.Min.Y)*img.Stride:]
+	w := img.Rect.Dx()
+	count := 0
+	for x := 0; x < w; x++ {
+		if row[x*4] < 128 {
+			count++
+		}
+	}
+	return count
+}
+
+// prepareOCRTile 裁剪归一化图像中的 [top,bottom) 行并放大、补白，供单次 OCR 调用。
+func prepareOCRTile(norm *image.NRGBA, top, bottom int, scale float64) *image.NRGBA {
+	w := norm.Bounds().Dx()
+	th := bottom - top
+	if w <= 0 || th <= 0 {
+		return image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	}
+
+	tile := image.NewNRGBA(image.Rect(0, 0, w, th))
+	for y := 0; y < th; y++ {
+		copy(tile.Pix[y*tile.Stride:(y+1)*tile.Stride], norm.Pix[(top+y)*norm.Stride:(top+y+1)*norm.Stride])
+	}
+
+	scaled := tile
+	if scale > 1 {
+		dstW := int(math.Round(float64(w) * scale))
+		dstH := int(math.Round(float64(th) * scale))
+		if dstW < 1 {
+			dstW = 1
+		}
+		if dstH < 1 {
+			dstH = 1
+		}
+		scaled = upscaleBilinearNRGBA(tile, dstW, dstH)
+	}
+
+	sw, sh := scaled.Bounds().Dx(), scaled.Bounds().Dy()
+	out := image.NewNRGBA(image.Rect(0, 0, sw+ocrPadding*2, sh+ocrPadding*2))
+	for i := range out.Pix {
+		out.Pix[i] = 255
+	}
+	draw.Draw(out, image.Rect(ocrPadding, ocrPadding, ocrPadding+sw, ocrPadding+sh), scaled, image.Point{}, draw.Src)
 	return out
+}
+
+// preprocessOCRImage 对整张截图执行归一化与自适应放大（单块预处理，供测试与常规截图使用）。
+func preprocessOCRImage(src image.Image) *image.NRGBA {
+	norm, _ := normalizeOCRSource(src, ocrInvertAuto)
+	if norm == nil {
+		return image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	}
+	w, h := norm.Bounds().Dx(), norm.Bounds().Dy()
+	return prepareOCRTile(norm, 0, h, chooseOCRScale(w))
 }
 
 func upscaleBilinearNRGBA(src *image.NRGBA, dstW, dstH int) *image.NRGBA {
@@ -202,8 +453,9 @@ func upscaleBilinearNRGBA(src *image.NRGBA, dstW, dstH int) *image.NRGBA {
 	return dst
 }
 
-// mergeAndCleanOCRLines 将带边界框信息的片段按垂直中心坐标聚类为水平表格行，
-// 同一行内按 X 坐标从左到右排列并以空格/制表间距拼接，避免多列表格被竖向拆散。
+// mergeAndCleanOCRLines 将带边界框信息的片段按垂直重叠聚类为水平表格行，
+// 同一行内按 X 坐标从左到右排列并以空格/制表间距拼接，避免多列表格被竖向拆散；
+// 同时去重分块重叠区域产生的重复片段。
 func mergeAndCleanOCRLines(raw []ocrTextLine) []string {
 	cleaned := make([]ocrTextLine, 0, len(raw))
 	hasCoords := false
@@ -232,10 +484,10 @@ func mergeAndCleanOCRLines(raw []ocrTextLine) []string {
 	sort.SliceStable(cleaned, func(i, j int) bool {
 		ci := cleaned[i].y + cleaned[i].height*0.5
 		cj := cleaned[j].y + cleaned[j].height*0.5
-		if math.Abs(float64(ci-cj)) <= 6 {
-			return cleaned[i].x < cleaned[j].x
+		if ci != cj {
+			return ci < cj
 		}
-		return ci < cj
+		return cleaned[i].x < cleaned[j].x
 	})
 
 	type rowGroup struct {
@@ -256,7 +508,11 @@ func mergeAndCleanOCRLines(raw []ocrTextLine) []string {
 			if tol < 8 {
 				tol = 8
 			}
-			if float32(math.Abs(float64(cy-last.centerY))) <= tol {
+			sameRow := float32(math.Abs(float64(cy-last.centerY))) <= tol
+			if !sameRow && item.height > 0 && last.avgH > 0 {
+				sameRow = verticalOverlapRatio(item.y, item.height, last.centerY-last.avgH*0.5, last.avgH) >= 0.45
+			}
+			if sameRow {
 				n := float32(len(last.items))
 				last.centerY = (last.centerY*n + cy) / (n + 1)
 				last.avgH = (last.avgH*n + h) / (n + 1)
@@ -276,10 +532,21 @@ func mergeAndCleanOCRLines(raw []ocrTextLine) []string {
 		sort.SliceStable(g.items, func(i, j int) bool {
 			return g.items[i].x < g.items[j].x
 		})
+		// 去重：分块重叠区域会重复识别同一片段，保留首个
+		kept := make([]ocrTextLine, 0, len(g.items))
+		for _, it := range g.items {
+			if len(kept) > 0 {
+				prev := kept[len(kept)-1]
+				if it.text == prev.text && horizontalOverlapRatio(it, prev) >= 0.5 {
+					continue
+				}
+			}
+			kept = append(kept, it)
+		}
 		var b strings.Builder
-		for i, it := range g.items {
+		for i, it := range kept {
 			if i > 0 {
-				prev := g.items[i-1]
+				prev := kept[i-1]
 				gap := it.x - (prev.x + prev.width)
 				if gap > g.avgH*1.8 {
 					b.WriteString("    ")
@@ -296,6 +563,50 @@ func mergeAndCleanOCRLines(raw []ocrTextLine) []string {
 	return out
 }
 
+func verticalOverlapRatio(y1, h1, y2, h2 float32) float32 {
+	if h1 <= 0 || h2 <= 0 {
+		return 0
+	}
+	top := y1
+	if y2 > top {
+		top = y2
+	}
+	bottom := y1 + h1
+	if y2+h2 < bottom {
+		bottom = y2 + h2
+	}
+	if bottom <= top {
+		return 0
+	}
+	minH := h1
+	if h2 < minH {
+		minH = h2
+	}
+	return (bottom - top) / minH
+}
+
+func horizontalOverlapRatio(a, b ocrTextLine) float32 {
+	if a.width <= 0 || b.width <= 0 {
+		return 0
+	}
+	left := a.x
+	if b.x > left {
+		left = b.x
+	}
+	right := a.x + a.width
+	if b.x+b.width < right {
+		right = b.x + b.width
+	}
+	if right <= left {
+		return 0
+	}
+	minW := a.width
+	if b.width < minW {
+		minW = b.width
+	}
+	return (right - left) / minW
+}
+
 func isCJKRune(r rune) bool {
 	return unicode.Is(unicode.Han, r) ||
 		(r >= 0x3000 && r <= 0x303F) || // CJK 标点
@@ -307,17 +618,62 @@ func isCommonPunct(r rune) bool {
 }
 
 func isNumericSep(r rune) bool {
-	return strings.ContainsRune("/,:：.", r)
+	return strings.ContainsRune("/,:：.，%‰", r)
 }
 
-// cleanOCRLineText 清洗 Windows.Media.Ocr 输出的多余字间空格：
-// 去除汉字与汉字之间、汉字与标点之间的空格，同时完整保留英文单词和数字之间的空格。
+// cleanOCRLineText 清洗 Windows.Media.Ocr 输出的多余字间空格与全角数字/标点：
+// 去除零宽字符、数字间全角逗号/冒号归一化为半角、去除汉字与标点周围的空格，
+// 同时完整保留英文单词和数字之间的空格。
 func cleanOCRLineText(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
 	}
-	runes := []rune(trimmed)
+
+	runes := make([]rune, 0, len(trimmed))
+	for _, r := range trimmed {
+		switch r {
+		case '\u200B', '\u200C', '\u200D', '\uFEFF', '\u2060':
+			continue
+		}
+		// 全角数字/字母归一化为半角
+		switch {
+		case r >= 0xFF10 && r <= 0xFF19:
+			r = r - 0xFF10 + '0'
+		case r >= 0xFF21 && r <= 0xFF3A:
+			r = r - 0xFF21 + 'A'
+		case r >= 0xFF41 && r <= 0xFF5A:
+			r = r - 0xFF41 + 'a'
+		}
+		runes = append(runes, r)
+	}
+
+	// 数字之间的全角逗号/冒号/分号（如 11，150 / 9：43）归一化为半角
+	for i, r := range runes {
+		if r != '，' && r != '：' && r != '；' {
+			continue
+		}
+		p := i - 1
+		for p >= 0 && unicode.IsSpace(runes[p]) {
+			p--
+		}
+		n := i + 1
+		for n < len(runes) && unicode.IsSpace(runes[n]) {
+			n++
+		}
+		if p < 0 || n >= len(runes) || !unicode.IsDigit(runes[p]) || !unicode.IsDigit(runes[n]) {
+			continue
+		}
+		switch r {
+		case '，':
+			runes[i] = ','
+		case '：':
+			runes[i] = ':'
+		case '；':
+			runes[i] = ';'
+		}
+	}
+
 	var out []rune
 	for i := 0; i < len(runes); i++ {
 		r := runes[i]
@@ -335,11 +691,11 @@ func cleanOCRLineText(raw string) string {
 			prev := out[len(out)-1]
 			next := runes[j]
 			i = j - 1
-			if (isCJKRune(prev) && isCJKRune(next)) ||
-				(isCJKRune(prev) && isCommonPunct(next)) ||
-				(isCommonPunct(prev) && isCJKRune(next)) ||
+			if isCommonPunct(next) ||
+				(isCJKRune(prev) && isCJKRune(next)) ||
+				(isCommonPunct(prev) && (isCJKRune(next) || unicode.IsDigit(next))) ||
 				(unicode.IsDigit(prev) && isNumericSep(next)) ||
-				(isNumericSep(prev) && unicode.IsDigit(next)) {
+				(isNumericSep(prev) && (unicode.IsDigit(next) || isNumericSep(next))) {
 				continue
 			}
 			out = append(out, ' ')
