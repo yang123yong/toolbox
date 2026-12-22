@@ -109,6 +109,11 @@ export const logStreamParser = {
     if (stream.match(HEX_NUMBER_PATTERN, true)) return 'logNumber'
     if (stream.match(NUMBER_PATTERN, true)) return 'logNumber'
 
+    // 普通单词整体跳过，避免长行日志逐字符尝试所有正则
+    if (stream.match(/^[A-Za-z_][\w.-]*/, true)) return null
+    // 连续空白/标点整体跳过
+    if (stream.match(/^[^A-Za-z0-9_'"\[\/\\]+/, true)) return null
+
     stream.next()
     return null
   },

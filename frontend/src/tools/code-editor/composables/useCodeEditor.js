@@ -5,6 +5,15 @@ import { useCodeEditorTabClose } from './useCodeEditorTabClose.js'
 import { useCodeEditorFolder } from './useCodeEditorFolder.js'
 
 export function useCodeEditor(runner) {
+  // 统计行数（逐字符扫描，避免 split/match 为超大文件分配临时数组）
+  function countTextLines(text) {
+    let lines = 1
+    for (let i = 0; i < text.length; i++) {
+      if (text.charCodeAt(i) === 10) lines++
+    }
+    return lines
+  }
+
   // 标签页列表
   const tabs = ref([])
   // 当前激活的标签页 ID
@@ -77,6 +86,7 @@ export function useCodeEditor(runner) {
       totalLines: 1,
       totalChars: 0,
       language: 'plaintext',
+      reloadVersion: 0,
     }
     tabs.value.push(tab)
     activeTabId.value = newId
@@ -152,6 +162,7 @@ export function useCodeEditor(runner) {
         totalLines: res.totalLines || 1,
         totalChars: normalizedContent.length,
         language: detectLanguageByExt(res.ext, res.name),
+        reloadVersion: 0,
       }
 
       // 如果当前只有一个新开且未做任何修改的未命名标签，则直接替换它
@@ -333,6 +344,9 @@ export function useCodeEditor(runner) {
       tab.isBinary = isBinary
       tab.readOnly = Boolean(res.readOnly) || isBinary
       tab.isDirty = false
+      tab.totalChars = normalizedContent.length
+      tab.totalLines = res.totalLines || countTextLines(normalizedContent)
+      tab.reloadVersion = (tab.reloadVersion || 0) + 1
       setStatus(isBinary ? `已重载 ${tab.name}（二进制只读保护）` : `已重载 ${tab.name}`)
     } catch (err) {
       setStatus(err.message || '重载文件失败', 'error')
@@ -360,14 +374,15 @@ export function useCodeEditor(runner) {
   })
 
   // 11. 更新标签文本内容 (由 CodeMirror DocChange 触发)
-  function updateTabContent(tabId, newContent) {
+  function updateTabContent(tabId, newContent, totalLines) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab) return
-    const normalizedContent = normalizeEditorLineEndings(newContent)
-    tab.content = normalizedContent
-    tab.isDirty = normalizedContent !== tab.originalContent
-    tab.totalChars = normalizedContent.length
-    tab.totalLines = (normalizedContent.match(/\n/g) || []).length + 1
+    tab.content = newContent
+    // 长度不同直接判定已修改，避免每次按键都对整份大文件做全量字符串比较
+    tab.isDirty =
+      newContent.length !== tab.originalContent.length || newContent !== tab.originalContent
+    tab.totalChars = newContent.length
+    tab.totalLines = typeof totalLines === 'number' ? totalLines : countTextLines(newContent)
   }
 
   // 12. 切换当前标签的编码

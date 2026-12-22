@@ -107,9 +107,9 @@ function checkIsDark() {
 
 // 初始化 CodeMirror 组合式逻辑
 const cm = useCodeMirror({
-  onDocChange: (newContent) => {
+  onDocChange: (newContent, totalLines) => {
     if (activeTabId.value) {
-      updateTabContent(activeTabId.value, newContent)
+      updateTabContent(activeTabId.value, newContent, totalLines)
     }
   },
   onCursorChange: (cursorData) => {
@@ -151,6 +151,20 @@ watch(
   () => activeTab.value?.readOnly,
   (val) => {
     cm.setReadOnly(Boolean(val))
+  }
+)
+
+// 监听从磁盘重载：标签内容被外部刷新后同步到 CodeMirror 视图
+watch(
+  () => activeTab.value?.reloadVersion,
+  () => {
+    const tab = activeTab.value
+    if (!tab) return
+    nextTick(() => {
+      cm.setDoc(tab.content || '', tab.language)
+      cm.setReadOnly(Boolean(tab.readOnly))
+      cm.focus()
+    })
   }
 )
 

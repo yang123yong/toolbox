@@ -237,7 +237,7 @@ export function useCodeMirror(options = {}) {
     const updateListener = EditorView.updateListener.of((update) => {
       // 1. 文档修改同步回调（程序化切换标签文档时抑制，避免误标为未保存）
       if (update.docChanged && !suppressDocChange && options.onDocChange) {
-        options.onDocChange(update.state.doc.toString())
+        options.onDocChange(update.state.doc.toString(), update.state.doc.lines)
       }
       // 2. 光标与选区变化同步回调
       if ((update.selectionSet || update.docChanged) && options.onCursorChange) {
@@ -292,7 +292,7 @@ export function useCodeMirror(options = {}) {
   // 切换文档内容
   function setDoc(newDoc = '', lang = null) {
     if (!view) return
-    const normalizedDoc = normalizeEditorLineEndings(newDoc)
+    const normalizedDoc = newDoc.indexOf('\r') === -1 ? newDoc : normalizeEditorLineEndings(newDoc)
     const currentDoc = view.state.doc.toString()
     if (currentDoc === normalizedDoc) {
       if (lang && lang !== currentLanguage.value) {

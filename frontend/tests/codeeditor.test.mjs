@@ -501,3 +501,41 @@ test('code editor registers all new language modules and status bar options', ()
   assert.match(statusBarSource, /const languageValue = computed/)
   assert.doesNotMatch(statusBarSource, /（纯文本）/)
 })
+
+test('reloadActiveFile refreshes tab content, totals and reloadVersion for editor sync', async () => {
+  let diskVersion = 1
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'open-file') {
+      const content = diskVersion === 1 ? 'old\n' : 'new1\nnew2\nnew3\n'
+      return {
+        path: payload.filePath,
+        name: 'app.log',
+        ext: '.log',
+        content,
+        encoding: 'UTF-8',
+        lineEnding: 'LF',
+        size: content.length,
+        totalLines: diskVersion === 1 ? 2 : 4,
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const tab = await editor.openFile('C:/logs/app.log')
+  assert.equal(tab.content, 'old\n')
+  assert.equal(tab.reloadVersion, 0)
+
+  diskVersion = 2
+  await editor.reloadActiveFile()
+  assert.equal(tab.content, 'new1\nnew2\nnew3\n')
+  assert.equal(tab.originalContent, 'new1\nnew2\nnew3\n')
+  assert.equal(tab.isDirty, false)
+  assert.equal(tab.totalLines, 4)
+  assert.equal(tab.totalChars, 15)
+  assert.equal(tab.reloadVersion, 1)
+
+  const toolSource = read('src/tools/code-editor/CodeEditorTool.vue')
+  assert.match(toolSource, /activeTab\.value\?\.reloadVersion/)
+  assert.match(toolSource, /cm\.setDoc\(tab\.content \|\| '', tab\.language\)/)
+})
