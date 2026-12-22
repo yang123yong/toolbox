@@ -10,10 +10,19 @@ import (
 	"image/png"
 	"strings"
 	"testing"
+	"time"
 	"unsafe"
 )
 
+// waitWinRTTearDown 在 OCR 测试结束前短暂等待：WinRT OCR 异步任务完成后若进程立即退出，
+// 偶发在线程/DLL 卸载阶段触发访问冲突（测试进程退出时才会出现），等待片刻可规避。
+func waitWinRTTearDown(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() { time.Sleep(200 * time.Millisecond) })
+}
+
 func TestRecognizeImageOCREndToEndWindows(t *testing.T) {
+	waitWinRTTearDown(t)
 	w, h := 680, 140
 	bg := make([]byte, w*h*4)
 	// 构造暗色背景卡片 (#1E242E)，同步验证暗色反色预处理 + GDI+ 真实字体渲染 + WinRT OCR 全链路
@@ -64,6 +73,7 @@ func TestRecognizeImageOCREndToEndWindows(t *testing.T) {
 }
 
 func TestRecognizeSmallUITableWindows(t *testing.T) {
+	waitWinRTTearDown(t)
 	// 模拟 892x486 资源管理器白底 13px 小字多列表格，验证 2x 灰度放大与同行表格合并效果
 	w, h := 892, 486
 	bg := make([]byte, w*h*4)
@@ -117,6 +127,7 @@ func TestRecognizeSmallUITableWindows(t *testing.T) {
 }
 
 func TestRecognizeLongScreenshotTilingWindows(t *testing.T) {
+	waitWinRTTearDown(t)
 	// 模拟滚动长截图（760x3200），验证纵向分块识别、坐标还原与重叠去重
 	w, h := 760, 3200
 	bg := make([]byte, w*h*4)

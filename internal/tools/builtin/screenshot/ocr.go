@@ -51,9 +51,15 @@ const (
 	ocrInvertOn   = 2
 )
 
+// ocrIconPrefixRunes 常被 OCR 误认为行首字符的图标残影（图标 + 空格 + 正文时剔除）。
+const ocrIconPrefixRunes = "0Oo囗口冚艹A"
+
+// ocrNoiseOnlyRunes 只可能是图标/偏旁残影的字符集合，用于丢弃整行纯噪声。
+const ocrNoiseOnlyRunes = "囗冚艹丿丶丨亠冫讠宀忄扌氵灬纟阝卩厶廴辶艸冂匚匸凵勹夂夊〇○●◎◇◆□■△▲※"
+
 // RecognizeImageOCR 对前端传入的截图 DataURL 执行离线文字识别（Windows 原生 WinRT OCR）。
-// 识别前会自动进行暗色反色、ClearType 去边灰度化、自适应放大、低对比度拉伸，
-// 超长截图会自动分块识别；最后按纵坐标对齐合并同一水平行上的多列表格单元。
+// 识别前会自动进行暗色反色、ClearType 去边灰度化、低对比度拉伸与双三次自适应放大，
+// 超长截图会自动分块识别；最后按纵坐标对齐合并同一水平行上的多列表格单元并清理图标残影。
 func RecognizeImageOCR(dataURL string) (*OCRResult, error) {
 	started := time.Now()
 	img, err := decodeImageFromDataURL(dataURL)
@@ -190,16 +196,14 @@ func recognizeImageTiled(src image.Image, invertMode int) ([]ocrTextLine, string
 }
 
 // chooseOCRScale 按截图宽度选择放大倍率：
-// 宽 <=1600 用 3x、<=2400 用 2x、<=3200 用 1.5x，其余 1x；
-// 使 12-13px UI 小字放大到约 30-40px 的最佳识别字高，同时限制最长边不超过 4800px。
+// 宽 <=2400 用 2x、<=3200 用 1.5x，其余 1x；使 12-13px UI 小字放大到约 24-26px
+// 的最佳识别字高（实测 3x 反而因插值模糊导致小字准确率下降），同时限制最长边不超过 4800px。
 func chooseOCRScale(width int) float64 {
 	if width <= 0 {
 		return 1
 	}
 	scale := 1.0
 	switch {
-	case width <= 1600:
-		scale = 3
 	case width <= 2400:
 		scale = 2
 	case width <= 3200:
@@ -387,7 +391,7 @@ func prepareOCRTile(norm *image.NRGBA, top, bottom int, scale float64) *image.NR
 		if dstH < 1 {
 			dstH = 1
 		}
-		scaled = upscaleBilinearNRGBA(tile, dstW, dstH)
+		scaled = upscaleBicubicNRGBA(tile, dstW, dstH)
 	}
 
 	sw, sh := scaled.Bounds().Dx(), scaled.Bounds().Dy()
@@ -409,45 +413,77 @@ func preprocessOCRImage(src image.Image) *image.NRGBA {
 	return prepareOCRTile(norm, 0, h, chooseOCRScale(w))
 }
 
-func upscaleBilinearNRGBA(src *image.NRGBA, dstW, dstH int) *image.NRGBA {
+// cubicKernel Catmull-Rom 三次插值核（a=-0.5），用于放大时保持文字边缘锐度。
+func cubicKernel(s float64) float64 {
+	const a = -0.5
+	s = math.Abs(s)
+	if s <= 1 {
+		return (a+2)*s*s*s - (a+3)*s*s + 1
+	}
+	if s < 2 {
+		return a*s*s*s - 5*a*s*s + 8*a*s - 4*a
+	}
+	return 0
+}
+
+// upscaleBicubicNRGBA 使用 Catmull-Rom 双三次插值放大灰度图。
+// 相比双线性插值能更好保留小字笔画边缘（2x 放大下 13px 中文表格仍可准确识别），
+// 源图已是纯灰度，故只处理亮度通道并分离式（先横向后纵向）计算以降低耗时与内存。
+func upscaleBicubicNRGBA(src *image.NRGBA, dstW, dstH int) *image.NRGBA {
 	srcW, srcH := src.Bounds().Dx(), src.Bounds().Dy()
 	dst := image.NewNRGBA(image.Rect(0, 0, dstW, dstH))
-	if srcW <= 1 || srcH <= 1 {
+	if srcW <= 1 || srcH <= 1 || dstW <= 0 || dstH <= 0 {
 		draw.Draw(dst, dst.Bounds(), src, image.Point{}, draw.Src)
 		return dst
 	}
 
-	for dy := 0; dy < dstH; dy++ {
-		sy := float64(dy) * float64(srcH-1) / float64(dstH-1)
-		y0 := int(sy)
-		y1 := minInt(srcH-1, y0+1)
+	horiz := make([]uint8, dstW*srcH)
+	for x := 0; x < dstW; x++ {
+		sx := (float64(x)+0.5)*float64(srcW)/float64(dstW) - 0.5
+		x0 := int(math.Floor(sx))
+		fx := sx - float64(x0)
+		w0 := cubicKernel(fx + 1)
+		w1 := cubicKernel(fx)
+		w2 := cubicKernel(1 - fx)
+		w3 := cubicKernel(2 - fx)
+		i0 := clampInt(x0-1, 0, srcW-1)
+		i1 := clampInt(x0, 0, srcW-1)
+		i2 := clampInt(x0+1, 0, srcW-1)
+		i3 := clampInt(x0+2, 0, srcW-1)
+		for y := 0; y < srcH; y++ {
+			row := src.Pix[y*src.Stride:]
+			v := float64(row[i0*4])*w0 + float64(row[i1*4])*w1 +
+				float64(row[i2*4])*w2 + float64(row[i3*4])*w3
+			horiz[y*dstW+x] = uint8(clampInt(int(v+0.5), 0, 255))
+		}
+	}
+
+	for y := 0; y < dstH; y++ {
+		sy := (float64(y)+0.5)*float64(srcH)/float64(dstH) - 0.5
+		y0 := int(math.Floor(sy))
 		fy := sy - float64(y0)
-		rowDst := dst.Pix[dy*dst.Stride:]
-		row0 := src.Pix[y0*src.Stride:]
-		row1 := src.Pix[y1*src.Stride:]
-
-		for dx := 0; dx < dstW; dx++ {
-			sx := float64(dx) * float64(srcW-1) / float64(dstW-1)
-			x0 := int(sx)
-			x1 := minInt(srcW-1, x0+1)
-			fx := sx - float64(x0)
-
-			o00 := x0 * 4
-			o10 := x1 * 4
-			w00 := (1 - fx) * (1 - fy)
-			w10 := fx * (1 - fy)
-			w01 := (1 - fx) * fy
-			w11 := fx * fy
-
-			do := dx * 4
-			for c := 0; c < 3; c++ {
-				v := float64(row0[o00+c])*w00 +
-					float64(row0[o10+c])*w10 +
-					float64(row1[o00+c])*w01 +
-					float64(row1[o10+c])*w11
-				rowDst[do+c] = uint8(clampInt(int(v+0.5), 0, 255))
-			}
-			rowDst[do+3] = 255
+		w0 := cubicKernel(fy + 1)
+		w1 := cubicKernel(fy)
+		w2 := cubicKernel(1 - fy)
+		w3 := cubicKernel(2 - fy)
+		j0 := clampInt(y0-1, 0, srcH-1)
+		j1 := clampInt(y0, 0, srcH-1)
+		j2 := clampInt(y0+1, 0, srcH-1)
+		j3 := clampInt(y0+2, 0, srcH-1)
+		r0 := horiz[j0*dstW:]
+		r1 := horiz[j1*dstW:]
+		r2 := horiz[j2*dstW:]
+		r3 := horiz[j3*dstW:]
+		rowDst := dst.Pix[y*dst.Stride:]
+		for x := 0; x < dstW; x++ {
+			v := float64(r0[x])*w0 + float64(r1[x])*w1 +
+				float64(r2[x])*w2 + float64(r3[x])*w3
+			g := uint8(clampInt(int(v+0.5), 0, 255))
+			off := x * 4
+			rowDst[off] = g
+			rowDst[off+1] = g
+			rowDst[off+2] = g
+			rowDst[off+3] = 255
 		}
 	}
 	return dst
@@ -460,7 +496,7 @@ func mergeAndCleanOCRLines(raw []ocrTextLine) []string {
 	cleaned := make([]ocrTextLine, 0, len(raw))
 	hasCoords := false
 	for _, item := range raw {
-		t := cleanOCRLineText(item.text)
+		t := cleanOCRIconNoise(cleanOCRLineText(item.text))
 		if t == "" {
 			continue
 		}
@@ -605,6 +641,38 @@ func horizontalOverlapRatio(a, b ocrTextLine) float32 {
 		minW = b.width
 	}
 	return (right - left) / minW
+}
+
+// cleanOCRIconNoise 清理被误识别成字符的图标残影：
+// 丢弃整行仅由偏旁/几何符号组成的纯图标噪声行，并剔除行首「图标字符 + 空格」前缀
+// （如 "0 开始(Alt+Q)" → "开始(Alt+Q)"），保留正文与表格数值。
+func cleanOCRIconNoise(line string) string {
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" {
+		return ""
+	}
+	runes := []rune(trimmed)
+	if len(runes) <= 3 {
+		allNoise := true
+		for _, r := range runes {
+			if r == ' ' {
+				continue
+			}
+			if !strings.ContainsRune(ocrNoiseOnlyRunes, r) {
+				allNoise = false
+				break
+			}
+		}
+		if allNoise {
+			return ""
+		}
+	}
+	if len(runes) >= 2 && strings.ContainsRune(ocrIconPrefixRunes, runes[0]) && unicode.IsSpace(runes[1]) {
+		if rest := strings.TrimSpace(string(runes[1:])); rest != "" {
+			return rest
+		}
+	}
+	return trimmed
 }
 
 func isCJKRune(r rune) bool {

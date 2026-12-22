@@ -27,7 +27,7 @@ func TestCleanOCRLineText(t *testing.T) {
 }
 
 func TestPreprocessOCRImage(t *testing.T) {
-	// 暗色小图（200x80）应被反色为亮底、灰度化并触发 3x 放大与 16px 白边
+	// 暗色小图（200x80）应被反色为亮底、灰度化并触发 2x 放大与 16px 白边
 	dark := image.NewNRGBA(image.Rect(0, 0, 200, 80))
 	for y := 0; y < 80; y++ {
 		for x := 0; x < 200; x++ {
@@ -35,8 +35,8 @@ func TestPreprocessOCRImage(t *testing.T) {
 		}
 	}
 	pre := preprocessOCRImage(dark)
-	wantW := 200*3 + 32
-	wantH := 80*3 + 32
+	wantW := 200*2 + 32
+	wantH := 80*2 + 32
 	if pre.Bounds().Dx() != wantW || pre.Bounds().Dy() != wantH {
 		t.Fatalf("expected preprocessed size %dx%d, got %dx%d", wantW, wantH, pre.Bounds().Dx(), pre.Bounds().Dy())
 	}
@@ -97,10 +97,10 @@ func TestChooseOCRScale(t *testing.T) {
 		width int
 		want  float64
 	}{
-		{200, 3},
-		{892, 3},
-		{1366, 3},
-		{1600, 3},
+		{200, 2},
+		{892, 2},
+		{1366, 2},
+		{1600, 2},
 		{1920, 2},
 		{2400, 2},
 		{2560, 1.5},
@@ -148,6 +148,57 @@ func TestNormalizeOCRContrastStretch(t *testing.T) {
 	bottom := norm.NRGBAAt(10, 40)
 	if top.R < 245 || bottom.R > 10 {
 		t.Fatalf("expected contrast stretch to ~255/~0, got top=%d bottom=%d", top.R, bottom.R)
+	}
+}
+
+func TestCleanOCRIconNoise(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"0 开始(Alt+Q)", "开始(Alt+Q)"},
+		{"0    原生框选截屏", "原生框选截屏"},
+		{"A 全局呼出框选", "全局呼出框选"},
+		{"0 捕获全屏", "捕获全屏"},
+		{"冚", ""},
+		{"冂囗", ""},
+		{"囗隐", "囗隐"},
+		{"艹", ""},
+		{"0", "0"},
+		{"11,150 KB", "11,150 KB"},
+		{"v1.0.0", "v1.0.0"},
+	}
+	for _, tc := range cases {
+		if got := cleanOCRIconNoise(tc.in); got != tc.want {
+			t.Fatalf("cleanOCRIconNoise(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestUpscaleBicubicNRGBA(t *testing.T) {
+	// 4x2 灰度图放大 2 倍：尺寸正确、边缘保持锐利（暗侧不被插值拉亮到中间值）
+	src := image.NewNRGBA(image.Rect(0, 0, 4, 2))
+	for y := 0; y < 2; y++ {
+		for x := 0; x < 4; x++ {
+			v := uint8(0)
+			if x >= 2 {
+				v = 255
+			}
+			src.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
+		}
+	}
+	dst := upscaleBicubicNRGBA(src, 8, 4)
+	if dst.Bounds().Dx() != 8 || dst.Bounds().Dy() != 4 {
+		t.Fatalf("expected 8x4, got %dx%d", dst.Bounds().Dx(), dst.Bounds().Dy())
+	}
+	if got := dst.NRGBAAt(1, 1).R; got > 16 {
+		t.Fatalf("expected dark side stay dark, got %d", got)
+	}
+	if got := dst.NRGBAAt(6, 1).R; got < 239 {
+		t.Fatalf("expected bright side stay bright, got %d", got)
+	}
+	if a := dst.NRGBAAt(4, 2).A; a != 255 {
+		t.Fatalf("expected opaque output, got alpha %d", a)
 	}
 }
 
