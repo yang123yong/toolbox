@@ -1,5 +1,8 @@
 // 应用导航状态：标签页、主页/列表视图、弹窗开关与工具打开逻辑
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+
+// 工具切换历史最多保留的条数，避免长时间使用后无限增长
+const MAX_TOOL_HISTORY = 20
 
 export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecent, showToast, isStandalone }) {
   // 视图状态机：activeId 非空 -> 工具页；否则 home（欢迎页）| list（工具列表）
@@ -19,6 +22,36 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
   // 多标签页（Multi-Tabs）状态模型
   const openTabs = ref([]) // 各项格式: { id, name, icon }
   const activeTabId = ref(parsedInitial.toolId || 'home') // 'home' | toolId
+
+  // 工具切换历史栈：末尾为最近一次访问的上一个工具，供返回按钮回退
+  const toolHistory = ref([])
+
+  function pruneToolHistory() {
+    const openIds = new Set(openTabs.value.map((tab) => tab.id))
+    const next = toolHistory.value.filter((id) => openIds.has(id))
+    if (next.length !== toolHistory.value.length) {
+      toolHistory.value = next
+    }
+  }
+
+  function recordPreviousTool(nextId) {
+    const current = activeId.value
+    if (!current || current === nextId) return
+    if (toolHistory.value[toolHistory.value.length - 1] === current) return
+    toolHistory.value = [...toolHistory.value, current].slice(-MAX_TOOL_HISTORY)
+  }
+
+  // 最近一个仍处于打开状态且不是当前工具的历史工具，用于返回按钮提示
+  const previousTool = computed(() => {
+    if (isStandalone.value) return null
+    const openIds = new Set(openTabs.value.map((tab) => tab.id))
+    for (let i = toolHistory.value.length - 1; i >= 0; i--) {
+      const id = toolHistory.value[i]
+      if (id === activeId.value) continue
+      if (openIds.has(id) && byId.value[id]) return byId.value[id]
+    }
+    return null
+  })
 
   function openSettings(tab = 'appearance') {
     settingsTab.value = tab
@@ -42,6 +75,7 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
         icon: tool.icon || 'box',
       })
     }
+    recordPreviousTool(id)
     activeTabId.value = id
     activeId.value = id
     pushRecent(id)
@@ -54,6 +88,7 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
     if (id === 'home') {
       goHome()
     } else {
+      recordPreviousTool(id)
       activeTabId.value = id
       activeId.value = id
     }
@@ -64,6 +99,7 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
     if (idx === -1) return
 
     openTabs.value.splice(idx, 1)
+    pruneToolHistory()
 
     // 如果关闭的是当前活动标签，自动切换到相邻标签或主页
     if (activeTabId.value === id) {
@@ -84,6 +120,7 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
     openTabs.value = openTabs.value.filter((t) => t.id === id)
     activeTabId.value = id
     activeId.value = id
+    pruneToolHistory()
   }
 
   function closeRight(id) {
@@ -96,12 +133,31 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
       activeTabId.value = id
       activeId.value = id
     }
+    pruneToolHistory()
   }
 
   function closeAll() {
     openTabs.value = []
+    toolHistory.value = []
     activeTabId.value = 'home'
     activeId.value = ''
+  }
+
+  // 返回按钮：优先回到上一个仍打开的工具标签，没有可回退的工具时回到主页
+  function goBack() {
+    if (isStandalone.value) {
+      return
+    }
+    pruneToolHistory()
+    while (toolHistory.value.length > 0) {
+      const prev = toolHistory.value.pop()
+      if (!prev || prev === activeId.value) continue
+      if (!openTabs.value.some((tab) => tab.id === prev) || !byId.value[prev]) continue
+      activeTabId.value = prev
+      activeId.value = prev
+      return
+    }
+    goHome()
   }
 
   function openList(mode, key = '') {
@@ -163,6 +219,7 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
     currentDocToolName,
     openTabs,
     activeTabId,
+    previousTool,
     openSettings,
     openTool,
     selectTab,
@@ -172,6 +229,7 @@ export function useAppNavigation({ parsedInitial, byId, licenseStatus, pushRecen
     closeAll,
     openList,
     goHome,
+    goBack,
     handleSidebarSelect,
     handleOpenDoc,
   }

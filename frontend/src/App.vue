@@ -67,6 +67,7 @@ const {
     currentDocToolName,
     openTabs,
     activeTabId,
+    previousTool,
     openSettings,
     openTool,
     selectTab,
@@ -76,6 +77,7 @@ const {
     closeAll,
     openList,
     goHome,
+    goBack,
     handleSidebarSelect,
     handleOpenDoc,
 } = useAppNavigation({parsedInitial, byId, licenseStatus, pushRecent, showToast, isStandalone})
@@ -84,6 +86,7 @@ provide('isStandalone', isStandalone)
 provide('activeTabId', activeTabId)
 provide('hideTitleBar', hideTitleBar)
 provide('openTool', openTool)
+provide('previousTool', previousTool)
 
 // 标签保活策略：仅保留最近激活的有限数量工具实例，存在活跃连接/未保存内容的标签由守卫保护
 const {visibleTabs, registerGuard} = useTabKeepAlive({openTabs, activeTabId})
@@ -316,7 +319,7 @@ onMounted(() => {
                   :is="resolveToolComponent(tab.id)"
                   v-if="resolveToolComponent(tab.id)"
                   :tool="byId[tab.id]"
-                  @back="goHome"
+                  @back="goBack"
                   @open-doc="handleOpenDoc"
               />
               <section v-else class="tool-missing">
