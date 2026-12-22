@@ -405,12 +405,22 @@ test('opening a CRLF file without edits is not marked dirty and closes without p
   assert.equal(editor.unsavedModal.value.visible, true)
 })
 
-test('programmatic setDoc suppresses doc-change callback and undo history', () => {
+test('setDoc rebuilds editor state to isolate per-tab undo history', () => {
   const cmSource = read('src/tools/code-editor/composables/useCodeMirror.js')
-  assert.match(cmSource, /suppressDocChange = true/)
-  assert.match(cmSource, /Transaction\.addToHistory\.of\(false\)/)
-  assert.match(cmSource, /if \(update\.docChanged && !suppressDocChange && options\.onDocChange\)/)
+  assert.match(cmSource, /view\.setState\(EditorState\.create\(/)
+  assert.doesNotMatch(cmSource, /suppressDocChange/)
+  assert.doesNotMatch(cmSource, /Transaction\.addToHistory/)
+  assert.match(cmSource, /if \(update\.docChanged && options\.onDocChange\)/)
+  assert.match(cmSource, /refreshSearchStats/)
   assert.match(cmSource, /doc: normalizeEditorLineEndings\(initialDoc\)/)
+})
+
+test('editor global shortcuts only respond when tool tab is active', () => {
+  const toolSource = read('src/tools/code-editor/CodeEditorTool.vue')
+  assert.match(toolSource, /inject\('activeTabId'/)
+  assert.match(toolSource, /isToolActive/)
+  assert.match(toolSource, /if \(!isToolActive\.value\) return/)
+  assert.match(toolSource, /cm\.refreshSearchStats\(\)/)
 })
 
 test('detectLanguageByExt supports common config formats and special file names', () => {
@@ -538,4 +548,99 @@ test('reloadActiveFile refreshes tab content, totals and reloadVersion for edito
   const toolSource = read('src/tools/code-editor/CodeEditorTool.vue')
   assert.match(toolSource, /activeTab\.value\?\.reloadVersion/)
   assert.match(toolSource, /cm\.setDoc\(tab\.content \|\| '', tab\.language\)/)
+})
+
+test('saving snapshot keeps edits made while save is in flight dirty', async () => {
+  let resolveSave = null
+  window.go.main.App.RunTool = (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'save-file') {
+      return new Promise((resolve) => {
+        resolveSave = () =>
+          resolve({ path: payload.filePath, size: payload.content.length, modTime: '2026-12-22 16:30:00' })
+      })
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const tab = editor.activeTab.value
+  tab.filePath = 'C:/notes.txt'
+  tab.isNew = false
+  editor.updateTabContent(tab.id, 'first')
+
+  const savePromise = editor.saveActiveFile()
+  editor.updateTabContent(tab.id, 'first + second')
+  resolveSave()
+  const ok = await savePromise
+
+  assert.equal(ok, true)
+  assert.equal(tab.originalContent, 'first')
+  assert.equal(tab.content, 'first + second')
+  assert.equal(tab.isDirty, true)
+})
+
+test('switching encoding or line ending back to original clears dirty state', async () => {
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'open-file') {
+      return {
+        path: payload.filePath,
+        name: 'a.txt',
+        ext: '.txt',
+        content: 'abc\n',
+        encoding: 'UTF-8',
+        lineEnding: 'LF',
+        size: 4,
+        totalLines: 2,
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const tab = await editor.openFile('C:/a.txt')
+  assert.equal(tab.isDirty, false)
+
+  editor.setTabEncoding(tab.id, 'GBK')
+  assert.equal(tab.isDirty, true)
+  editor.setTabEncoding(tab.id, 'UTF-8')
+  assert.equal(tab.isDirty, false)
+
+  editor.setTabLineEnding(tab.id, 'CRLF')
+  assert.equal(tab.isDirty, true)
+  editor.setTabLineEnding(tab.id, 'LF')
+  assert.equal(tab.isDirty, false)
+
+  // 内容已修改时，编码切回原值仍应保持未保存状态
+  editor.updateTabContent(tab.id, 'abcd\n')
+  editor.setTabEncoding(tab.id, 'GBK')
+  editor.setTabEncoding(tab.id, 'UTF-8')
+  assert.equal(tab.isDirty, true)
+})
+
+test('concurrent openFile calls for same path reuse a single tab', async () => {
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'open-file') {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      return {
+        path: payload.filePath,
+        name: 'dup.txt',
+        ext: '.txt',
+        content: 'x',
+        encoding: 'UTF-8',
+        lineEnding: 'LF',
+        size: 1,
+        totalLines: 1,
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const [first, second] = await Promise.all([
+    editor.openFile('C:/dup.txt'),
+    editor.openFile('C:/dup.txt'),
+  ])
+  const matches = editor.tabs.value.filter((tab) => tab.filePath === 'C:/dup.txt')
+  assert.equal(matches.length, 1)
+  assert.equal(first.id, second.id)
 })

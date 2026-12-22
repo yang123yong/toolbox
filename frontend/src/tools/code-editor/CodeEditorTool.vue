@@ -1,6 +1,6 @@
 <!-- CodeEditorTool.vue: 代码与文件编辑器主组件 -->
 <script setup>
-import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, inject, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
@@ -24,6 +24,10 @@ defineEmits(['back', 'open-doc'])
 
 const runner = useToolRunner('code-editor')
 const editor = useCodeEditor(runner)
+
+// 主窗口标签用 v-show 保活，非激活时需忽略本工具的全局快捷键
+const hostActiveTabId = inject('activeTabId', ref(''))
+const isToolActive = computed(() => !hostActiveTabId.value || hostActiveTabId.value === (props.tool?.id || 'code-editor'))
 const {
   tabs,
   activeTabId,
@@ -140,6 +144,7 @@ watch(
       nextTick(() => {
         cm.setDoc(tab.content || '', tab.language)
         cm.setReadOnly(Boolean(tab.readOnly))
+        searchStats.value = cm.refreshSearchStats()
         cm.focus()
       })
     }
@@ -163,6 +168,7 @@ watch(
     nextTick(() => {
       cm.setDoc(tab.content || '', tab.language)
       cm.setReadOnly(Boolean(tab.readOnly))
+      searchStats.value = cm.refreshSearchStats()
       cm.focus()
     })
   }
@@ -184,6 +190,9 @@ let offIncomingFile = null
 
 // 全局快捷键调度
 function handleKeyDown(e) {
+  // 工具标签处于后台（保活但隐藏）时不响应本工具快捷键
+  if (!isToolActive.value) return
+
   // Esc 优先关闭查找替换面板
   if (e.key === 'Escape' && isSearchVisible.value) {
     e.preventDefault()

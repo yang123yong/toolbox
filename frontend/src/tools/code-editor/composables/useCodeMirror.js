@@ -1,7 +1,7 @@
 // useCodeMirror.js: CodeMirror 6 编辑器视图实例管理与多语言/主题/动作调度
 import { ref, markRaw } from 'vue'
 import { EditorView, basicSetup } from 'codemirror'
-import { EditorState, Compartment, Transaction } from '@codemirror/state'
+import { EditorState, Compartment } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import { StreamLanguage } from '@codemirror/language'
 import { indentWithTab, undo, redo } from '@codemirror/commands'
@@ -120,7 +120,7 @@ function loadLanguageExtension(lang) {
 export function useCodeMirror(options = {}) {
   let view = null
   let languageToken = 0
-  let suppressDocChange = false
+  let lastQuery = null
   const isLineWrapping = ref(loadCodeEditorPrefs().isLineWrapping)
   const isReadOnly = ref(false)
   const currentLanguage = ref('plaintext')
@@ -221,6 +221,46 @@ export function useCodeMirror(options = {}) {
     }, { dark: true })
   ]
 
+  // 文档/选区变更监听（每个 EditorState 都复用同一实例）
+  const updateListener = EditorView.updateListener.of((update) => {
+    // 1. 文档修改同步回调（setDoc 通过 view.setState 重建状态，不会触发此监听）
+    if (update.docChanged && options.onDocChange) {
+      options.onDocChange(update.state.doc.toString(), update.state.doc.lines)
+    }
+    // 2. 光标与选区变化同步回调
+    if ((update.selectionSet || update.docChanged) && options.onCursorChange) {
+      const sel = update.state.selection.main
+      const line = update.state.doc.lineAt(sel.head)
+      const col = sel.head - line.from + 1
+      const selectedLength = Math.abs(sel.to - sel.from)
+      options.onCursorChange({
+        line: line.number,
+        col,
+        selectedLength,
+      })
+    }
+  })
+
+  // 构造编辑器扩展列表（init 与 setDoc 重建状态时共用，保证主题/换行/只读隔间一致）
+  function buildExtensions() {
+    return [
+      basicSetup,
+      search(), // 启用底层查找逻辑，但不调用自带的丑陋表单
+      keymap.of([
+        indentWithTab,
+        { key: 'Mod-s', run: () => { options.onSave && options.onSave(); return true } },
+        { key: 'Mod-o', run: () => { options.onOpen && options.onOpen(); return true } },
+        { key: 'Mod-n', run: () => { options.onNew && options.onNew(); return true } },
+        { key: 'Mod-f', run: () => { options.onSearch && options.onSearch(); return true } },
+      ]),
+      themeCompartment.of(currentTheme.value === 'dark' ? darkEditorTheme : lightEditorTheme),
+      languageCompartment.of([]),
+      wrapCompartment.of(isLineWrapping.value ? EditorView.lineWrapping : []),
+      readOnlyCompartment.of(EditorState.readOnly.of(isReadOnly.value)),
+      updateListener,
+    ]
+  }
+
   // 初始化 CodeMirror
   function init(containerEl, initialDoc = '', config = {}) {
     if (!containerEl) return
@@ -234,43 +274,9 @@ export function useCodeMirror(options = {}) {
     isReadOnly.value = initialReadOnly
     currentTheme.value = initialTheme
 
-    const updateListener = EditorView.updateListener.of((update) => {
-      // 1. 文档修改同步回调（程序化切换标签文档时抑制，避免误标为未保存）
-      if (update.docChanged && !suppressDocChange && options.onDocChange) {
-        options.onDocChange(update.state.doc.toString(), update.state.doc.lines)
-      }
-      // 2. 光标与选区变化同步回调
-      if ((update.selectionSet || update.docChanged) && options.onCursorChange) {
-        const sel = update.state.selection.main
-        const line = update.state.doc.lineAt(sel.head)
-        const col = sel.head - line.from + 1
-        const selectedLength = Math.abs(sel.to - sel.from)
-        options.onCursorChange({
-          line: line.number,
-          col,
-          selectedLength,
-        })
-      }
-    })
-
     const startState = EditorState.create({
       doc: normalizeEditorLineEndings(initialDoc),
-      extensions: [
-        basicSetup,
-        search(), // 启用底层查找逻辑，但不调用自带的丑陋表单
-        keymap.of([
-          indentWithTab,
-          { key: 'Mod-s', run: () => { options.onSave && options.onSave(); return true } },
-          { key: 'Mod-o', run: () => { options.onOpen && options.onOpen(); return true } },
-          { key: 'Mod-n', run: () => { options.onNew && options.onNew(); return true } },
-          { key: 'Mod-f', run: () => { options.onSearch && options.onSearch(); return true } },
-        ]),
-        themeCompartment.of(initialTheme === 'dark' ? darkEditorTheme : lightEditorTheme),
-        languageCompartment.of([]),
-        wrapCompartment.of(isLineWrapping.value ? EditorView.lineWrapping : []),
-        readOnlyCompartment.of(EditorState.readOnly.of(initialReadOnly)),
-        updateListener,
-      ],
+      extensions: buildExtensions(),
     })
 
     view = markRaw(new EditorView({
@@ -289,29 +295,23 @@ export function useCodeMirror(options = {}) {
     }
   }
 
-  // 切换文档内容
+  // 切换文档内容：重建 EditorState 以隔离各标签的撤销历史与查找状态，
+  // 避免切换标签/重载后 Ctrl+Z 把上一个文档的编辑撤回到当前文档
   function setDoc(newDoc = '', lang = null) {
     if (!view) return
     const normalizedDoc = newDoc.indexOf('\r') === -1 ? newDoc : normalizeEditorLineEndings(newDoc)
-    const currentDoc = view.state.doc.toString()
-    if (currentDoc === normalizedDoc) {
-      if (lang && lang !== currentLanguage.value) {
-        setLanguage(lang)
-      }
-      return
-    }
+    const targetLang = lang || currentLanguage.value
 
-    suppressDocChange = true
-    try {
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: normalizedDoc },
-        annotations: Transaction.addToHistory.of(false),
-      })
-    } finally {
-      suppressDocChange = false
-    }
-    if (lang && lang !== currentLanguage.value) {
-      setLanguage(lang)
+    view.setState(EditorState.create({
+      doc: normalizedDoc,
+      extensions: buildExtensions(),
+    }))
+
+    // 新状态的语言隔间为空，需重新应用当前语言
+    applyLanguage(targetLang)
+    // 查找面板打开时重新应用查询高亮
+    if (lastQuery) {
+      view.dispatch({ effects: setSearchQuery.of(lastQuery) })
     }
   }
 
@@ -371,8 +371,6 @@ export function useCodeMirror(options = {}) {
   }
 
   // ---------------- 查找与替换定制接口 ----------------
-  let lastQuery = null
-
   function updateSearch(queryOpts) {
     if (!view) return { current: 0, total: 0 }
     if (!queryOpts?.text) {
@@ -457,6 +455,12 @@ export function useCodeMirror(options = {}) {
     }
   }
 
+  // 切换标签/重载后按当前查询重新统计匹配数（供查找面板刷新显示）
+  function refreshSearchStats() {
+    if (!view || !lastQuery) return { current: 0, total: 0 }
+    return calculateSearchStats(lastQuery)
+  }
+
   return {
     isLineWrapping,
     isReadOnly,
@@ -479,5 +483,6 @@ export function useCodeMirror(options = {}) {
     replaceCurrentMatch,
     replaceAllMatches,
     clearSearch,
+    refreshSearchStats,
   }
 }

@@ -14,6 +14,15 @@ export function useCodeEditor(runner) {
     return lines
   }
 
+  // 内容 / 编码 / 换行符任一项与原值不同即视为有未保存修改
+  function recomputeDirty(tab) {
+    tab.isDirty =
+      tab.content.length !== tab.originalContent.length ||
+      tab.content !== tab.originalContent ||
+      (tab.encoding || 'UTF-8') !== (tab.originalEncoding || 'UTF-8') ||
+      (tab.lineEnding || 'CRLF') !== (tab.originalLineEnding || 'CRLF')
+  }
+
   // 标签页列表
   const tabs = ref([])
   // 当前激活的标签页 ID
@@ -76,7 +85,9 @@ export function useCodeEditor(runner) {
       content: '',
       originalContent: '',
       encoding: 'UTF-8',
+      originalEncoding: 'UTF-8',
       lineEnding: 'CRLF',
+      originalLineEnding: 'CRLF',
       size: 0,
       modTime: '',
       readOnly: false,
@@ -139,10 +150,22 @@ export function useCodeEditor(runner) {
       const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
       if (!res) throw new Error('后端未返回文件数据')
 
+      // 并发打开同一文件（如双击文件树）时复用先完成的标签，避免重复标签页
+      const duplicated = tabs.value.find(
+        (t) => t.filePath && t.filePath.replace(/\\/g, '/').toLowerCase() === cleanP
+      )
+      if (duplicated) {
+        activeTabId.value = duplicated.id
+        setStatus(`已切换至 ${duplicated.name}`)
+        return duplicated
+      }
+
       const isBinary = Boolean(res.isBinary)
       const isReadOnly = Boolean(res.readOnly) || isBinary
       const newId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
       const normalizedContent = normalizeEditorLineEndings(res.content || '')
+      const encoding = res.encoding || 'UTF-8'
+      const lineEnding = res.lineEnding || 'CRLF'
       const tab = {
         id: newId,
         filePath: res.path,
@@ -150,8 +173,10 @@ export function useCodeEditor(runner) {
         ext: res.ext,
         content: normalizedContent,
         originalContent: normalizedContent,
-        encoding: res.encoding || 'UTF-8',
-        lineEnding: res.lineEnding || 'CRLF',
+        encoding,
+        originalEncoding: encoding,
+        lineEnding,
+        originalLineEnding: lineEnding,
         size: res.size || 0,
         modTime: res.modTime || '',
         readOnly: isReadOnly,
@@ -218,6 +243,10 @@ export function useCodeEditor(runner) {
     }
 
     isSaving = true
+    // 快照保存时的内容与编码：保存期间用户继续输入不会被误判为已保存
+    const contentToSave = tab.content
+    const encodingToSave = tab.encoding
+    const lineEndingToSave = tab.lineEnding
     try {
       setStatus(`正在保存 ${tab.name}...`, 'running')
       const resRaw = await callRunTool(
@@ -225,16 +254,18 @@ export function useCodeEditor(runner) {
         JSON.stringify({
           action: 'save-file',
           filePath: tab.filePath,
-          content: tab.content,
-          encoding: tab.encoding,
-          lineEnding: tab.lineEnding,
+          content: contentToSave,
+          encoding: encodingToSave,
+          lineEnding: lineEndingToSave,
           create: false,
         })
       )
       const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
-      tab.originalContent = tab.content
-      tab.isDirty = false
-      tab.size = res?.size || tab.content.length
+      tab.originalContent = contentToSave
+      tab.originalEncoding = encodingToSave
+      tab.originalLineEnding = lineEndingToSave
+      recomputeDirty(tab)
+      tab.size = res?.size || contentToSave.length
       tab.modTime = res?.modTime || ''
       setStatus(`已保存 ${tab.name}`)
       return true
@@ -253,6 +284,9 @@ export function useCodeEditor(runner) {
     if (!tab) return false
 
     isSaving = true
+    const contentToSave = tab.content
+    const encodingToSave = tab.encoding
+    const lineEndingToSave = tab.lineEnding
     try {
       setStatus('请在弹出的系统对话框中选择保存位置...', 'running')
       const selRaw = await callRunTool(
@@ -275,9 +309,9 @@ export function useCodeEditor(runner) {
         JSON.stringify({
           action: 'save-file',
           filePath: savePath,
-          content: tab.content,
-          encoding: tab.encoding,
-          lineEnding: tab.lineEnding,
+          content: contentToSave,
+          encoding: encodingToSave,
+          lineEnding: lineEndingToSave,
           create: true,
         })
       )
@@ -291,9 +325,11 @@ export function useCodeEditor(runner) {
       tab.isNew = false
       tab.readOnly = false
       tab.isBinary = false
-      tab.originalContent = tab.content
-      tab.isDirty = false
-      tab.size = res?.size || tab.content.length
+      tab.originalContent = contentToSave
+      tab.originalEncoding = encodingToSave
+      tab.originalLineEnding = lineEndingToSave
+      recomputeDirty(tab)
+      tab.size = res?.size || contentToSave.length
       tab.modTime = res?.modTime || ''
       tab.language = detectLanguageByExt(ext, baseName)
 
@@ -335,10 +371,14 @@ export function useCodeEditor(runner) {
       const res = typeof resRaw === 'string' ? JSON.parse(resRaw) : resRaw
       const isBinary = Boolean(res.isBinary)
       const normalizedContent = normalizeEditorLineEndings(res.content || '')
+      const encoding = res.encoding || tab.encoding
+      const lineEnding = res.lineEnding || tab.lineEnding
       tab.content = normalizedContent
       tab.originalContent = normalizedContent
-      tab.encoding = res.encoding || tab.encoding
-      tab.lineEnding = res.lineEnding || tab.lineEnding
+      tab.encoding = encoding
+      tab.originalEncoding = encoding
+      tab.lineEnding = lineEnding
+      tab.originalLineEnding = lineEnding
       tab.size = res.size || 0
       tab.modTime = res.modTime || ''
       tab.isBinary = isBinary
@@ -378,9 +418,8 @@ export function useCodeEditor(runner) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab) return
     tab.content = newContent
-    // 长度不同直接判定已修改，避免每次按键都对整份大文件做全量字符串比较
-    tab.isDirty =
-      newContent.length !== tab.originalContent.length || newContent !== tab.originalContent
+    // 先比长度再比内容，避免每次按键都对整份大文件做无谓的全量比较
+    recomputeDirty(tab)
     tab.totalChars = newContent.length
     tab.totalLines = typeof totalLines === 'number' ? totalLines : countTextLines(newContent)
   }
@@ -390,7 +429,7 @@ export function useCodeEditor(runner) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab || tab.encoding === newEncoding) return
     tab.encoding = newEncoding
-    tab.isDirty = true
+    recomputeDirty(tab)
     setStatus(`编码已切换为 ${newEncoding}（保存后将以此编码写入磁盘）`)
   }
 
@@ -399,7 +438,7 @@ export function useCodeEditor(runner) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab || tab.lineEnding === newLineEnding) return
     tab.lineEnding = newLineEnding
-    tab.isDirty = true
+    recomputeDirty(tab)
     setStatus(`换行符已切换为 ${newLineEnding}（保存后将生效）`)
   }
 
