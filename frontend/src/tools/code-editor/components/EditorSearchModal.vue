@@ -1,6 +1,6 @@
 <!-- EditorSearchModal.vue: 右上角紧凑无蒙层浮动查找与替换卡片 (对标 VS Code / 高度可见不遮挡代码) -->
 <script setup>
-import { ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
@@ -21,11 +21,110 @@ const emit = defineEmits([
 ])
 
 const searchInputRef = ref(null)
+const cardRef = ref(null)
 const searchText = ref('')
 const replaceText = ref('')
 const caseSensitive = ref(false)
 const regexp = ref(false)
 const wholeWord = ref(false)
+
+// 卡片拖拽状态：dragPos 为相对编辑器容器左上角的像素坐标，null 表示使用默认右上角定位
+const dragPos = ref(null)
+const isDragging = ref(false)
+let dragState = null
+
+const dragStyle = computed(() => {
+  if (!dragPos.value) return {}
+  return {
+    left: `${dragPos.value.left}px`,
+    top: `${dragPos.value.top}px`,
+    right: 'auto',
+  }
+})
+
+function clampDrag(left, top, bounds) {
+  const maxLeft = Math.max(0, bounds.parentWidth - bounds.cardWidth)
+  const maxTop = Math.max(0, bounds.parentHeight - bounds.cardHeight)
+  return {
+    left: Math.min(Math.max(0, left), maxLeft),
+    top: Math.min(Math.max(0, top), maxTop),
+  }
+}
+
+function measureBounds() {
+  const card = cardRef.value
+  if (!card) return null
+  const parent = card.offsetParent || card.parentElement
+  if (!parent) return null
+  const cardRect = card.getBoundingClientRect()
+  const parentRect = parent.getBoundingClientRect()
+  return {
+    parentWidth: parentRect.width,
+    parentHeight: parentRect.height,
+    cardWidth: cardRect.width,
+    cardHeight: cardRect.height,
+    left: cardRect.left - parentRect.left,
+    top: cardRect.top - parentRect.top,
+  }
+}
+
+function startDrag(e) {
+  if (e.button !== undefined && e.button !== 0) return
+  if (e.target?.closest?.('.modal-close-btn')) return
+  const bounds = measureBounds()
+  if (!bounds) return
+  dragState = {
+    pointerId: e.pointerId,
+    startX: e.clientX,
+    startY: e.clientY,
+    startLeft: bounds.left,
+    startTop: bounds.top,
+    bounds,
+  }
+  dragPos.value = { left: bounds.left, top: bounds.top }
+  isDragging.value = true
+  e.preventDefault()
+  window.addEventListener('pointermove', onDragMove)
+  window.addEventListener('pointerup', stopDrag)
+  window.addEventListener('pointercancel', stopDrag)
+}
+
+function onDragMove(e) {
+  if (!dragState) return
+  if (e.pointerId !== undefined && dragState.pointerId !== undefined && e.pointerId !== dragState.pointerId) return
+  const next = clampDrag(
+    dragState.startLeft + (e.clientX - dragState.startX),
+    dragState.startTop + (e.clientY - dragState.startY),
+    dragState.bounds
+  )
+  dragPos.value = next
+}
+
+function stopDrag(e) {
+  if (dragState && e && e.pointerId !== undefined && dragState.pointerId !== undefined && e.pointerId !== dragState.pointerId) return
+  dragState = null
+  isDragging.value = false
+  window.removeEventListener('pointermove', onDragMove)
+  window.removeEventListener('pointerup', stopDrag)
+  window.removeEventListener('pointercancel', stopDrag)
+}
+
+// 容器尺寸变化或重新打开时把卡片拉回可见区域
+function clampCurrentPosition() {
+  if (!dragPos.value) return
+  const bounds = measureBounds()
+  if (!bounds) return
+  dragPos.value = clampDrag(bounds.left, bounds.top, bounds)
+}
+
+onMounted(() => {
+  window.addEventListener('resize', clampCurrentPosition)
+})
+
+onUnmounted(() => {
+  stopDrag()
+  window.removeEventListener('resize', clampCurrentPosition)
+})
 
 function emitQuery() {
   emit('update-query', {
@@ -49,6 +148,7 @@ watch(
         searchInputRef.value?.focus()
         searchInputRef.value?.select()
         emitQuery()
+        clampCurrentPosition()
       })
     }
   }
@@ -72,12 +172,15 @@ function handleKeydown(e) {
 <template>
   <div
     v-if="visible"
+    ref="cardRef"
     class="editor-search-floating-card"
+    :class="{ 'is-dragging': isDragging }"
+    :style="dragStyle"
     @click.stop
     @keydown="handleKeydown"
   >
-    <!-- 卡片头部：标题与关闭按钮 -->
-    <div class="search-modal-header">
+    <!-- 卡片头部：标题与关闭按钮（按住可拖动面板） -->
+    <div class="search-modal-header" title="按住标题栏拖动面板" @pointerdown="startDrag">
       <div class="header-title-group">
         <IconBase name="search" :size="13" />
         <h4 class="modal-main-title">查找与替换</h4>
@@ -86,6 +189,7 @@ function handleKeydown(e) {
         class="modal-close-btn"
         type="button"
         title="关闭查找替换 (Esc)"
+        @pointerdown.stop
         @click="emit('close')"
       >
         <IconBase name="close" :size="11" />

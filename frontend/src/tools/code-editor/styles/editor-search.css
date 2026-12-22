@@ -35,6 +35,17 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--border-color, #e2e8f0);
   background: var(--bg-secondary, #f8fafc);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.editor-search-floating-card.is-dragging {
+  user-select: none;
+}
+
+.editor-search-floating-card.is-dragging .search-modal-header {
+  cursor: grabbing;
 }
 
 .header-title-group {

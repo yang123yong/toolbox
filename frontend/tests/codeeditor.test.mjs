@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { useCodeEditor } from '../src/tools/code-editor/composables/useCodeEditor.js'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8')
 
 // 模拟 window.go.main.App 与 RunTool
 const storage = new Map()
@@ -323,4 +329,21 @@ test('code editor folder dialog cancel keeps state and truncated listing is flag
   assert.equal(opened, true)
   assert.equal(editor.folderTruncated.value, true)
   assert.equal(editor.visibleFolderNodes.value.length, 1)
+})
+
+test('search replace floating card can be dragged by its header', () => {
+  const modalSource = read('src/tools/code-editor/components/EditorSearchModal.vue')
+  const searchCss = read('src/tools/code-editor/styles/editor-search.css')
+
+  assert.match(modalSource, /ref="cardRef"/)
+  assert.match(modalSource, /@pointerdown="startDrag"/)
+  assert.match(modalSource, /@pointerdown\.stop/)
+  assert.match(modalSource, /function startDrag\(e\)/)
+  assert.match(modalSource, /window\.addEventListener\('pointermove', onDragMove\)/)
+  assert.match(modalSource, /window\.removeEventListener\('pointermove', onDragMove\)/)
+  assert.match(modalSource, /clampDrag\(/)
+  assert.match(modalSource, /right: 'auto'/)
+  assert.match(searchCss, /\.search-modal-header\s*\{[^}]*cursor:\s*grab/s)
+  assert.match(searchCss, /\.search-modal-header\s*\{[^}]*user-select:\s*none/s)
+  assert.match(searchCss, /\.editor-search-floating-card\.is-dragging \.search-modal-header\s*\{[^}]*cursor:\s*grabbing/s)
 })
