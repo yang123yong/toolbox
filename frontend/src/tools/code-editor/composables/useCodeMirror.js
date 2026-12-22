@@ -266,6 +266,8 @@ export function useCodeMirror(options = {}) {
         { key: 'Mod-o', run: () => { options.onOpen && options.onOpen(); return true } },
         { key: 'Mod-n', run: () => { options.onNew && options.onNew(); return true } },
         { key: 'Mod-f', run: () => { options.onSearch && options.onSearch(); return true } },
+        { key: 'Alt-End', run: () => { scrollToBottom(); return true } },
+        { key: 'Alt-Home', run: () => { scrollToTop(); return true } },
       ]),
       themeCompartment.of(currentTheme.value === 'dark' ? darkEditorTheme : lightEditorTheme),
       languageCompartment.of([]),
@@ -425,6 +427,21 @@ export function useCodeMirror(options = {}) {
     if (view) view.focus()
   }
 
+  // 快速滚动到文档底部/顶部（不移动光标与选区）
+  function scrollToBottom() {
+    if (!view) return
+    view.dispatch({
+      effects: EditorView.scrollIntoView(view.state.doc.length, { y: 'end', yMargin: 0 }),
+    })
+  }
+
+  function scrollToTop() {
+    if (!view) return
+    view.dispatch({
+      effects: EditorView.scrollIntoView(0, { y: 'start', yMargin: 0 }),
+    })
+  }
+
   // ---------------- 查找与替换定制接口 ----------------
   function updateSearch(queryOpts) {
     if (!view) return { current: 0, total: 0 }
@@ -546,6 +563,8 @@ export function useCodeMirror(options = {}) {
     triggerUndo,
     triggerRedo,
     focus,
+    scrollToBottom,
+    scrollToTop,
     updateSearch,
     findNextMatch,
     findPrevMatch,

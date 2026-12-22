@@ -699,3 +699,17 @@ test('concurrent openFile calls for same path reuse a single tab', async () => {
   assert.equal(matches.length, 1)
   assert.equal(first.id, second.id)
 })
+
+test('editor provides Alt+End/Alt+Home shortcuts to scroll to bottom/top', () => {
+  const cmSource = read('src/tools/code-editor/composables/useCodeMirror.js')
+  const toolSource = read('src/tools/code-editor/CodeEditorTool.vue')
+  assert.match(cmSource, /function scrollToBottom\(\)/)
+  assert.match(cmSource, /function scrollToTop\(\)/)
+  assert.match(cmSource, /key: 'Alt-End'/)
+  assert.match(cmSource, /key: 'Alt-Home'/)
+  assert.match(cmSource, /EditorView\.scrollIntoView\(view\.state\.doc\.length, \{ y: 'end', yMargin: 0 \}\)/)
+  assert.match(cmSource, /EditorView\.scrollIntoView\(0, \{ y: 'start', yMargin: 0 \}\)/)
+  assert.match(toolSource, /cm\.scrollToBottom\(\)/)
+  assert.match(toolSource, /cm\.scrollToTop\(\)/)
+  assert.match(toolSource, /key === 'end'/)
+})
