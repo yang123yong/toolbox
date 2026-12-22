@@ -223,11 +223,18 @@
 }
 
 /* ==================== 4. 编辑器主体区域 ==================== */
+.editor-body-row {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .editor-main-wrapper {
   flex: 1;
+  min-width: 0;
   position: relative;
   overflow: hidden;
-  height: calc(100% - 100px);
   background: var(--bg-primary, #ffffff);
 }
 

@@ -64,6 +64,38 @@
   background: #0d1117;
 }
 
+[data-theme='dark'] .editor-folder-sidebar {
+  background: #161b22;
+  border-right-color: #30363d;
+}
+
+[data-theme='dark'] .folder-sidebar-header {
+  border-bottom-color: #30363d;
+  color: #e6edf3;
+}
+
+[data-theme='dark'] .folder-icon-btn {
+  color: #8b949e;
+}
+
+[data-theme='dark'] .folder-icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e6edf3;
+}
+
+[data-theme='dark'] .folder-row {
+  color: #c9d1d9;
+}
+
+[data-theme='dark'] .folder-row:hover {
+  background: rgba(88, 166, 255, 0.1);
+}
+
+[data-theme='dark'] .folder-row.is-active {
+  background: rgba(88, 166, 255, 0.16);
+  color: #58a6ff;
+}
+
 [data-theme='dark'] .editor-statusbar-container {
   background: #161b22;
   border-top-color: #30363d;

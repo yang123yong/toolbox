@@ -11,6 +11,7 @@ defineProps({
 
 const emit = defineEmits([
   'open-file',
+  'open-folder',
   'save-file',
   'save-as',
   'new-file',
@@ -37,6 +38,17 @@ const emit = defineEmits([
       >
         <IconBase name="folder" :size="13" />
         <span>打开</span>
+      </button>
+
+      <!-- 打开文件夹 -->
+      <button
+        class="toolbar-btn"
+        type="button"
+        title="打开文件夹并以文件树浏览"
+        @click="emit('open-folder')"
+      >
+        <IconBase name="folder-open" :size="13" />
+        <span>文件夹</span>
       </button>
 
       <!-- 保存 -->

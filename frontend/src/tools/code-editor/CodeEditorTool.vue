@@ -11,6 +11,7 @@ import EditorTabBar from './components/EditorTabBar.vue'
 import EditorToolbar from './components/EditorToolbar.vue'
 import EditorStatusBar from './components/EditorStatusBar.vue'
 import EditorDropZone from './components/EditorDropZone.vue'
+import EditorFolderTree from './components/EditorFolderTree.vue'
 import EditorSearchModal from './components/EditorSearchModal.vue'
 import UnsavedModal from './components/UnsavedModal.vue'
 import './styles/code-editor.css'
@@ -49,6 +50,16 @@ const {
   toggleActiveTabReadOnly,
   checkContextMenuStatus,
   toggleContextMenuRegistration,
+  hasFolder,
+  folderName,
+  folderRoot,
+  folderLoading,
+  visibleFolderNodes,
+  activeFilePath,
+  openFolderDialog,
+  toggleFolder,
+  refreshFolder,
+  closeFolder,
 } = editor
 
 // 存在未保存的编辑标签时禁止后台冷标签卸载，避免丢失未保存内容
@@ -356,6 +367,7 @@ onUnmounted(() => {
         :is-read-only="cm.isReadOnly.value"
         :is-context-menu-registered="isContextMenuRegistered"
         @open-file="openFileDialog"
+        @open-folder="openFolderDialog"
         @save-file="saveActiveFile"
         @save-as="saveActiveFileAs"
         @new-file="newTab"
@@ -368,21 +380,35 @@ onUnmounted(() => {
         @toggle-context-menu="toggleContextMenuRegistration"
       />
 
-      <!-- 3. CodeMirror 6 代码编辑主区域 -->
-      <div class="editor-main-wrapper">
-        <!-- 现代化浮动查找与替换面板 -->
-        <EditorSearchModal
-          :visible="isSearchVisible"
-          :stats="searchStats"
-          @close="handleCloseSearch"
-          @find-next="handleFindNext"
-          @find-prev="handleFindPrev"
-          @replace="handleReplace"
-          @replace-all="handleReplaceAll"
-          @update-query="handleUpdateSearchQuery"
+      <!-- 3. 文件树侧边栏 + CodeMirror 6 代码编辑主区域 -->
+      <div class="editor-body-row">
+        <EditorFolderTree
+          v-if="hasFolder"
+          :folder-name="folderName"
+          :folder-path="folderRoot"
+          :nodes="visibleFolderNodes"
+          :active-file-path="activeFilePath"
+          :loading="folderLoading"
+          @open-file="openFile"
+          @toggle-dir="toggleFolder"
+          @refresh="refreshFolder"
+          @close="closeFolder"
         />
+        <div class="editor-main-wrapper">
+          <!-- 现代化浮动查找与替换面板 -->
+          <EditorSearchModal
+            :visible="isSearchVisible"
+            :stats="searchStats"
+            @close="handleCloseSearch"
+            @find-next="handleFindNext"
+            @find-prev="handleFindPrev"
+            @replace="handleReplace"
+            @replace-all="handleReplaceAll"
+            @update-query="handleUpdateSearchQuery"
+          />
 
-        <div ref="editorContainerRef" class="editor-cm-container"></div>
+          <div ref="editorContainerRef" class="editor-cm-container"></div>
+        </div>
       </div>
 
       <!-- 4. 底部实时状态栏 -->

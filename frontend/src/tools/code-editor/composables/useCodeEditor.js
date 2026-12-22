@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { callRunTool, detectLanguageByExt } from '../utils/codeEditorHelpers.js'
 import { useCodeEditorTabClose } from './useCodeEditorTabClose.js'
+import { useCodeEditorFolder } from './useCodeEditorFolder.js'
 
 export function useCodeEditor(runner) {
   // 标签页列表
@@ -36,6 +37,9 @@ export function useCodeEditor(runner) {
       runner.state.statusText = text
     }
   }
+
+  // 文件夹打开与文件树浏览
+  const folder = useCodeEditorFolder({ activeTab, setStatus })
 
   // 查找最小未使用的未命名序号 (未命名-1, 未命名-2...)，杜绝无节制数字累加
   function getNextUntitledName() {
@@ -447,5 +451,6 @@ export function useCodeEditor(runner) {
     detectLanguageByExt,
     checkContextMenuStatus,
     toggleContextMenuRegistration,
+    ...folder,
   }
 }

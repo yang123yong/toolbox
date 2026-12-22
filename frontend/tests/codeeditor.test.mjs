@@ -214,3 +214,113 @@ test('binary file opens as readOnly and blocks direct overwrite save', async () 
   assert.equal(saved, false)
 })
 
+test('code editor opens folder, lazily expands subdirectories and opens file from tree', async () => {
+  const calls = []
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    calls.push(payload)
+    if (payload.action === 'select-folder') {
+      return { dirPath: 'C:/project' }
+    }
+    if (payload.action === 'list-directory') {
+      if (payload.dirPath === 'C:/project') {
+        return {
+          path: 'C:/project',
+          name: 'project',
+          truncated: false,
+          entries: [
+            { name: 'src', path: 'C:/project/src', isDir: true },
+            { name: 'main.go', path: 'C:/project/main.go', isDir: false, size: 12 },
+          ],
+        }
+      }
+      if (payload.dirPath === 'C:/project/src') {
+        return {
+          path: 'C:/project/src',
+          name: 'src',
+          truncated: false,
+          entries: [{ name: 'app.go', path: 'C:/project/src/app.go', isDir: false, size: 20 }],
+        }
+      }
+    }
+    if (payload.action === 'open-file') {
+      const name = payload.filePath.split('/').pop()
+      return {
+        path: payload.filePath,
+        name,
+        ext: '.go',
+        content: 'package main',
+        encoding: 'UTF-8',
+        lineEnding: 'LF',
+        size: 12,
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const opened = await editor.openFolderDialog()
+  assert.equal(opened, true)
+  assert.equal(editor.hasFolder.value, true)
+  assert.equal(editor.folderRoot.value, 'C:/project')
+  assert.equal(editor.folderName.value, 'project')
+  assert.equal(editor.visibleFolderNodes.value.length, 2)
+  assert.equal(editor.visibleFolderNodes.value[0].isDir, true)
+
+  // 展开子目录：懒加载并插入子节点（depth = 1）
+  await editor.toggleFolder('C:/project/src')
+  assert.equal(editor.visibleFolderNodes.value.length, 3)
+  assert.equal(editor.visibleFolderNodes.value[1].name, 'app.go')
+  assert.equal(editor.visibleFolderNodes.value[1].depth, 1)
+  assert.equal(editor.visibleFolderNodes.value[2].name, 'main.go')
+  assert.equal(editor.visibleFolderNodes.value[2].depth, 0)
+
+  // 收起再展开不应重复请求后端
+  await editor.toggleFolder('C:/project/src')
+  assert.equal(editor.visibleFolderNodes.value.length, 2)
+  const srcCallsBefore = calls.filter((c) => c.action === 'list-directory' && c.dirPath === 'C:/project/src').length
+  await editor.toggleFolder('C:/project/src')
+  const srcCallsAfter = calls.filter((c) => c.action === 'list-directory' && c.dirPath === 'C:/project/src').length
+  assert.equal(srcCallsAfter, srcCallsBefore)
+
+  // 点击文件树中的文件可正常打开为标签页并高亮
+  const tab = await editor.openFile('C:/project/src/app.go')
+  assert.equal(tab.name, 'app.go')
+  assert.equal(editor.activeFilePath.value, 'C:/project/src/app.go')
+
+  // 刷新文件夹后恢复根节点列表
+  await editor.refreshFolder()
+  assert.equal(editor.visibleFolderNodes.value.length, 2)
+
+  // 关闭文件夹清空侧边栏状态
+  editor.closeFolder()
+  assert.equal(editor.hasFolder.value, false)
+  assert.equal(editor.folderRoot.value, '')
+  assert.equal(editor.visibleFolderNodes.value.length, 0)
+})
+
+test('code editor folder dialog cancel keeps state and truncated listing is flagged', async () => {
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'select-folder') {
+      return { dirPath: '' }
+    }
+    if (payload.action === 'list-directory') {
+      return {
+        path: payload.dirPath,
+        name: 'big',
+        truncated: true,
+        entries: [{ name: 'a.txt', path: `${payload.dirPath}/a.txt`, isDir: false, size: 1 }],
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  const cancelled = await editor.openFolderDialog()
+  assert.equal(cancelled, false)
+  assert.equal(editor.hasFolder.value, false)
+
+  const opened = await editor.openFolder('C:/big')
+  assert.equal(opened, true)
+  assert.equal(editor.folderTruncated.value, true)
+  assert.equal(editor.visibleFolderNodes.value.length, 1)
+})

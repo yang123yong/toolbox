@@ -17,6 +17,8 @@ const (
 	ActionSaveFile              = "save-file"
 	ActionSelectFile            = "select-file"
 	ActionSelectSavePath        = "select-save-path"
+	ActionSelectFolder          = "select-folder"
+	ActionListDirectory         = "list-directory"
 	ActionCheckContextMenu      = "check-context-menu"
 	ActionRegisterContextMenu   = "register-context-menu"
 	ActionUnregisterContextMenu = "unregister-context-menu"
@@ -25,6 +27,7 @@ const (
 type Payload struct {
 	Action      string `json:"action"`
 	FilePath    string `json:"filePath,omitempty"`
+	DirPath     string `json:"dirPath,omitempty"`
 	Content     string `json:"content,omitempty"`
 	Encoding    string `json:"encoding,omitempty"`
 	LineEnding  string `json:"lineEnding,omitempty"`
@@ -45,12 +48,12 @@ func (t *Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          ToolID,
 		Name:        "代码与文件编辑器",
-		Description: "通用轻量级多标签代码与文本编辑器：支持打开编辑本机任意文件、GBK/UTF-8 智能编码转换、换行符转换、语法高亮与正则查找替换",
+		Description: "通用轻量级多标签代码与文本编辑器：支持打开编辑本机任意文件、打开文件夹以文件树浏览、GBK/UTF-8 智能编码转换、换行符转换、语法高亮与正则查找替换",
 		Category:    tools.CatText,
-		Tags:        []string{"编辑器", "代码", "文本", "打开文件", "GBK", "语法高亮", "查找替换", "开发辅助"},
+		Tags:        []string{"编辑器", "代码", "文本", "打开文件", "打开文件夹", "文件树", "GBK", "语法高亮", "查找替换", "开发辅助"},
 		Keywords: []string{
 			"editor", "code", "text", "gbk", "utf8", "crlf", "lf", "syntax",
-			"代码编辑器", "记事本", "打开文件", "文本编辑", "语法高亮", "编码转换",
+			"代码编辑器", "记事本", "打开文件", "打开文件夹", "文件树", "目录浏览", "文本编辑", "语法高亮", "编码转换",
 		},
 		Icon:     "code",
 		Order:    20,
@@ -86,6 +89,12 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	case ActionSelectSavePath:
 		return t.selectSavePath(ctx, p.DefaultDir, p.DefaultName)
+
+	case ActionSelectFolder:
+		return t.selectFolder(ctx, p.DefaultDir)
+
+	case ActionListDirectory:
+		return t.listDirectory(p.DirPath)
 
 	case ActionCheckContextMenu:
 		return map[string]any{"registered": CheckContextMenuRegistered()}, nil

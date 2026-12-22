@@ -1,5 +1,6 @@
 /* code-editor.css: 代码与文件编辑器样式入口（模块化聚合） */
 @import './editor-layout.css';
+@import './editor-folder.css';
 @import './editor-status-modals.css';
 @import './editor-search.css';
 @import './editor-dark.css';
