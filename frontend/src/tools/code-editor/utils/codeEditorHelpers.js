@@ -17,8 +17,24 @@ export function normalizeEditorLineEndings(content) {
   return String(content ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n')
 }
 
-// 根据文件后缀猜测语言
-export function detectLanguageByExt(ext) {
+// 根据文件名与扩展名猜测语言（先按特殊文件名判断，再回退到扩展名）
+export function detectLanguageByExt(ext, fileName = '') {
+  const baseName = String(fileName || '').trim().replace(/\\/g, '/').split('/').pop().toLowerCase()
+  if (baseName) {
+    if (baseName === 'dockerfile' || baseName.startsWith('dockerfile.') || baseName.endsWith('.dockerfile')) {
+      return 'dockerfile'
+    }
+    if (baseName === 'nginx.conf' || baseName.endsWith('.nginx.conf')) {
+      return 'nginx'
+    }
+    if (baseName === '.env' || baseName.startsWith('.env.') || baseName.endsWith('.env')) {
+      return 'ini'
+    }
+    if (/\.log(?:\.\d+)?$/.test(baseName) || baseName === 'syslog' || baseName === 'messages') {
+      return 'log'
+    }
+  }
+
   const e = (ext || '').toLowerCase().replace(/^\./, '')
   switch (e) {
     case 'js':
@@ -36,6 +52,8 @@ export function detectLanguageByExt(ext) {
     case 'html':
     case 'htm':
     case 'vue':
+    case 'xml':
+    case 'svg':
       return 'html'
     case 'css':
     case 'scss':
@@ -48,9 +66,6 @@ export function detectLanguageByExt(ext) {
       return 'sql'
     case 'go':
       return 'go'
-    case 'xml':
-    case 'svg':
-      return 'xml'
     case 'yaml':
     case 'yml':
       return 'yaml'
@@ -60,8 +75,15 @@ export function detectLanguageByExt(ext) {
       return 'shell'
     case 'ini':
     case 'conf':
+    case 'properties':
     case 'env':
       return 'ini'
+    case 'toml':
+      return 'toml'
+    case 'log':
+      return 'log'
+    case 'dockerfile':
+      return 'dockerfile'
     default:
       return 'plaintext'
   }

@@ -3,6 +3,7 @@ import { ref, markRaw } from 'vue'
 import { EditorView, basicSetup } from 'codemirror'
 import { EditorState, Compartment, Transaction } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
+import { StreamLanguage } from '@codemirror/language'
 import { indentWithTab, undo, redo } from '@codemirror/commands'
 import { search, SearchQuery, setSearchQuery, findNext, findPrevious, replaceNext, replaceAll } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -18,6 +19,32 @@ const LANGUAGE_MODULES = {
   css: { load: () => import('@codemirror/lang-css'), create: (mod) => mod.css() },
   markdown: { load: () => import('@codemirror/lang-markdown'), create: (mod) => mod.markdown() },
   sql: { load: () => import('@codemirror/lang-sql'), create: (mod) => mod.sql() },
+  go: { load: () => import('@codemirror/lang-go'), create: (mod) => mod.go() },
+  yaml: { load: () => import('@codemirror/lang-yaml'), create: (mod) => mod.yaml() },
+  shell: {
+    load: () => import('@codemirror/legacy-modes/mode/shell'),
+    create: (mod) => StreamLanguage.define(mod.shell),
+  },
+  ini: {
+    load: () => import('@codemirror/legacy-modes/mode/properties'),
+    create: (mod) => StreamLanguage.define(mod.properties),
+  },
+  toml: {
+    load: () => import('@codemirror/legacy-modes/mode/toml'),
+    create: (mod) => StreamLanguage.define(mod.toml),
+  },
+  dockerfile: {
+    load: () => import('@codemirror/legacy-modes/mode/dockerfile'),
+    create: (mod) => StreamLanguage.define(mod.dockerFile),
+  },
+  nginx: {
+    load: () => import('@codemirror/legacy-modes/mode/nginx'),
+    create: (mod) => StreamLanguage.define(mod.nginx),
+  },
+  log: {
+    load: () => import('../utils/codeEditorLogLanguage.js'),
+    create: (mod) => mod.logLanguageSupport(),
+  },
 }
 
 const LANGUAGE_ALIASES = {
@@ -38,6 +65,25 @@ const LANGUAGE_ALIASES = {
   markdown: 'markdown',
   md: 'markdown',
   sql: 'sql',
+  go: 'go',
+  golang: 'go',
+  yaml: 'yaml',
+  yml: 'yaml',
+  shell: 'shell',
+  bash: 'shell',
+  sh: 'shell',
+  zsh: 'shell',
+  ini: 'ini',
+  properties: 'ini',
+  conf: 'ini',
+  env: 'ini',
+  dotenv: 'ini',
+  toml: 'toml',
+  dockerfile: 'dockerfile',
+  docker: 'dockerfile',
+  nginx: 'nginx',
+  log: 'log',
+  logs: 'log',
 }
 
 const loadedLanguageExtensions = new Map()

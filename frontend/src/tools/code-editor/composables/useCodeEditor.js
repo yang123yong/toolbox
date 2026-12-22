@@ -151,7 +151,7 @@ export function useCodeEditor(runner) {
         cursor: { line: 1, col: 1, selectedLength: 0 },
         totalLines: res.totalLines || 1,
         totalChars: normalizedContent.length,
-        language: detectLanguageByExt(res.ext),
+        language: detectLanguageByExt(res.ext, res.name),
       }
 
       // 如果当前只有一个新开且未做任何修改的未命名标签，则直接替换它
@@ -284,7 +284,7 @@ export function useCodeEditor(runner) {
       tab.isDirty = false
       tab.size = res?.size || tab.content.length
       tab.modTime = res?.modTime || ''
-      tab.language = detectLanguageByExt(ext)
+      tab.language = detectLanguageByExt(ext, baseName)
 
       setStatus(`已成功保存至 ${baseName}`)
       return true

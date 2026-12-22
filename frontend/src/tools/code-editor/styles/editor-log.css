@@ -1,0 +1,101 @@
+/* editor-log.css: 代码编辑器日志语法高亮配色（明暗主题） */
+.cm-log-timestamp {
+  color: #0891b2;
+}
+
+.cm-log-error {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.cm-log-warn {
+  color: #d97706;
+  font-weight: 600;
+}
+
+.cm-log-info {
+  color: #2563eb;
+  font-weight: 500;
+}
+
+.cm-log-debug {
+  color: #64748b;
+}
+
+.cm-log-ip {
+  color: #7c3aed;
+}
+
+.cm-log-url {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.cm-log-path {
+  color: #0f766e;
+}
+
+.cm-log-number {
+  color: #b45309;
+}
+
+.cm-log-string {
+  color: #15803d;
+}
+
+.cm-log-key {
+  color: #6d28d9;
+}
+
+.cm-log-stack {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+[data-theme='dark'] .cm-log-timestamp {
+  color: #56d4dd;
+}
+
+[data-theme='dark'] .cm-log-error {
+  color: #f87171;
+}
+
+[data-theme='dark'] .cm-log-warn {
+  color: #fbbf24;
+}
+
+[data-theme='dark'] .cm-log-info {
+  color: #60a5fa;
+}
+
+[data-theme='dark'] .cm-log-debug {
+  color: #8b949e;
+}
+
+[data-theme='dark'] .cm-log-ip {
+  color: #d2a8ff;
+}
+
+[data-theme='dark'] .cm-log-url {
+  color: #79c0ff;
+}
+
+[data-theme='dark'] .cm-log-path {
+  color: #7ee787;
+}
+
+[data-theme='dark'] .cm-log-number {
+  color: #b5cea8;
+}
+
+[data-theme='dark'] .cm-log-string {
+  color: #ce9178;
+}
+
+[data-theme='dark'] .cm-log-key {
+  color: #9cdcfe;
+}
+
+[data-theme='dark'] .cm-log-stack {
+  color: #6e7681;
+}

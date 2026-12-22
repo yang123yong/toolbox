@@ -3,10 +3,26 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { StringStream } from '@codemirror/language'
 import { useCodeEditor } from '../src/tools/code-editor/composables/useCodeEditor.js'
+import { detectLanguageByExt } from '../src/tools/code-editor/utils/codeEditorHelpers.js'
+import { classifyLogLevel, logStreamParser } from '../src/tools/code-editor/utils/codeEditorLogLanguage.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8')
+
+function tokenizeLogLine(line) {
+  const stream = new StringStream(line, 4, 2)
+  const state = logStreamParser.startState(4)
+  const tokens = []
+  while (!stream.eol()) {
+    stream.start = stream.pos
+    const token = logStreamParser.token(stream, state)
+    if (stream.pos === stream.start) stream.next()
+    tokens.push({ text: stream.current(), token })
+  }
+  return tokens.filter((item) => item.token)
+}
 
 // 模拟 window.go.main.App 与 RunTool
 const storage = new Map()
@@ -395,4 +411,93 @@ test('programmatic setDoc suppresses doc-change callback and undo history', () =
   assert.match(cmSource, /Transaction\.addToHistory\.of\(false\)/)
   assert.match(cmSource, /if \(update\.docChanged && !suppressDocChange && options\.onDocChange\)/)
   assert.match(cmSource, /doc: normalizeEditorLineEndings\(initialDoc\)/)
+})
+
+test('detectLanguageByExt supports common config formats and special file names', () => {
+  assert.equal(detectLanguageByExt('.go'), 'go')
+  assert.equal(detectLanguageByExt('.yml'), 'yaml')
+  assert.equal(detectLanguageByExt('.yaml'), 'yaml')
+  assert.equal(detectLanguageByExt('.sh'), 'shell')
+  assert.equal(detectLanguageByExt('.bash'), 'shell')
+  assert.equal(detectLanguageByExt('.ini'), 'ini')
+  assert.equal(detectLanguageByExt('.properties'), 'ini')
+  assert.equal(detectLanguageByExt('.conf'), 'ini')
+  assert.equal(detectLanguageByExt('.toml'), 'toml')
+  assert.equal(detectLanguageByExt('.log'), 'log')
+  assert.equal(detectLanguageByExt('.xml'), 'html')
+  assert.equal(detectLanguageByExt('.svg'), 'html')
+  assert.equal(detectLanguageByExt('.conf', 'nginx.conf'), 'nginx')
+  assert.equal(detectLanguageByExt('.conf', 'my.nginx.conf'), 'nginx')
+  assert.equal(detectLanguageByExt('', 'Dockerfile'), 'dockerfile')
+  assert.equal(detectLanguageByExt('', 'Dockerfile.dev'), 'dockerfile')
+  assert.equal(detectLanguageByExt('.1', 'app.log.1'), 'log')
+  assert.equal(detectLanguageByExt('', '.env.local'), 'ini')
+  assert.equal(detectLanguageByExt('', 'syslog'), 'log')
+  assert.equal(detectLanguageByExt('.txt', 'README.txt'), 'plaintext')
+})
+
+test('log tokenizer highlights timestamps, levels, ip, url, path, numbers and stack lines', () => {
+  const tokens = tokenizeLogLine(
+    '2026-12-22 15:30:12.345 ERROR [main] Failed to connect 10.0.0.5:8080 https://example.com/a?b=1 C:\\logs\\app.log status=500 retry=3'
+  )
+  const byText = new Map(tokens.map((item) => [item.text, item.token]))
+  assert.equal(byText.get('2026-12-22 15:30:12.345'), 'logTimestamp')
+  assert.equal(byText.get('ERROR'), 'logError')
+  assert.equal(byText.get('10.0.0.5:8080'), 'logIp')
+  assert.equal(byText.get('https://example.com/a?b=1'), 'logUrl')
+  assert.equal(byText.get('C:\\logs\\app.log'), 'logPath')
+  assert.equal(byText.get('status'), 'logKey')
+  assert.equal(byText.get('500'), 'logNumber')
+
+  const stackTokens = tokenizeLogLine('    at com.example.App.run(App.java:42)')
+  assert.equal(stackTokens.length, 1)
+  assert.equal(stackTokens[0].token, 'logStack')
+  assert.equal(stackTokens[0].text, '    at com.example.App.run(App.java:42)')
+
+  const nginxTokens = tokenizeLogLine(
+    '127.0.0.1 - - [22/Dec/2026:15:30:12 +0800] "GET /api/users HTTP/1.1" 200 1234'
+  )
+  const nginxByText = new Map(nginxTokens.map((item) => [item.text, item.token]))
+  assert.equal(nginxByText.get('127.0.0.1'), 'logIp')
+  assert.equal(nginxByText.get('[22/Dec/2026:15:30:12 +0800]'), 'logTimestamp')
+  assert.equal(nginxByText.get('"GET /api/users HTTP/1.1"'), 'logString')
+  assert.equal(nginxByText.get('200'), 'logNumber')
+})
+
+test('log tokenizer handles json-ish logs and does not highlight words containing level names', () => {
+  const jsonTokens = tokenizeLogLine('{"level":"info","msg":"connected","latency_ms":12}')
+  const byText = new Map(jsonTokens.map((item) => [item.text, item.token]))
+  assert.equal(byText.get('"info"'), 'logInfo')
+  assert.equal(byText.get('"level"'), 'logString')
+  assert.equal(byText.get('"connected"'), 'logString')
+  assert.equal(byText.get('12'), 'logNumber')
+
+  const plainTokens = tokenizeLogLine('INFORMATION and WARNINGS should stay plain')
+  assert.equal(plainTokens.length, 0)
+
+  assert.equal(classifyLogLevel('fatal'), 'logError')
+  assert.equal(classifyLogLevel('Warning'), 'logWarn')
+  assert.equal(classifyLogLevel('INFO'), 'logInfo')
+  assert.equal(classifyLogLevel('trace'), 'logDebug')
+})
+
+test('code editor registers all new language modules and status bar options', () => {
+  const cmSource = read('src/tools/code-editor/composables/useCodeMirror.js')
+  const statusBarSource = read('src/tools/code-editor/components/EditorStatusBar.vue')
+  for (const lang of ['go', 'yaml', 'shell', 'ini', 'toml', 'dockerfile', 'nginx', 'log']) {
+    assert.match(cmSource, new RegExp(`\\b${lang}:\\s*\\{`), `缺少 ${lang} 语言加载配置`)
+  }
+  assert.match(cmSource, /@codemirror\/lang-go/)
+  assert.match(cmSource, /@codemirror\/lang-yaml/)
+  assert.match(cmSource, /@codemirror\/legacy-modes\/mode\/shell/)
+  assert.match(cmSource, /codeEditorLogLanguage\.js/)
+  assert.match(statusBarSource, /value: 'go'/)
+  assert.match(statusBarSource, /value: 'yaml'/)
+  assert.match(statusBarSource, /value: 'shell'/)
+  assert.match(statusBarSource, /value: 'toml'/)
+  assert.match(statusBarSource, /value: 'dockerfile'/)
+  assert.match(statusBarSource, /value: 'nginx'/)
+  assert.match(statusBarSource, /value: 'log'/)
+  assert.match(statusBarSource, /const languageValue = computed/)
+  assert.doesNotMatch(statusBarSource, /（纯文本）/)
 })

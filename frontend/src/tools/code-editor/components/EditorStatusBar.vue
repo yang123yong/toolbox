@@ -29,15 +29,46 @@ const languages = [
   { label: '纯文本 (Plain Text)', value: 'plaintext' },
   { label: 'JavaScript / TypeScript', value: 'javascript' },
   { label: 'Python', value: 'python' },
+  { label: 'Go', value: 'go' },
   { label: 'JSON', value: 'json' },
   { label: 'HTML / XML / Vue', value: 'html' },
   { label: 'CSS / SCSS / Less', value: 'css' },
   { label: 'Markdown', value: 'markdown' },
   { label: 'SQL', value: 'sql' },
-  { label: 'Go（纯文本）', value: 'go' },
-  { label: 'Shell / Bash（纯文本）', value: 'shell' },
-  { label: 'YAML（纯文本）', value: 'yaml' },
+  { label: 'YAML', value: 'yaml' },
+  { label: 'Shell / Bash', value: 'shell' },
+  { label: 'INI / Properties / .env', value: 'ini' },
+  { label: 'TOML', value: 'toml' },
+  { label: 'Dockerfile', value: 'dockerfile' },
+  { label: 'Nginx 配置', value: 'nginx' },
+  { label: '日志 (Log)', value: 'log' },
 ]
+
+// 把历史/别名语言值映射到下拉框中的标准选项
+const LANGUAGE_VALUE_ALIASES = {
+  xml: 'html',
+  svg: 'html',
+  vue: 'html',
+  js: 'javascript',
+  ts: 'javascript',
+  typescript: 'javascript',
+  py: 'python',
+  yml: 'yaml',
+  sh: 'shell',
+  bash: 'shell',
+  zsh: 'shell',
+  properties: 'ini',
+  conf: 'ini',
+  env: 'ini',
+  dotenv: 'ini',
+  docker: 'dockerfile',
+  logs: 'log',
+}
+
+const languageValue = computed(() => {
+  const raw = String(props.activeTab?.language || 'plaintext').toLowerCase()
+  return LANGUAGE_VALUE_ALIASES[raw] || raw
+})
 
 // 格式化文件大小
 const formattedSize = computed(() => {
@@ -119,7 +150,7 @@ const formattedSize = computed(() => {
       <div class="statusbar-select-wrap" title="切换语法高亮规则">
         <IconBase name="code" :size="11" class="lang-icon" />
         <select
-          :value="activeTab?.language || 'plaintext'"
+          :value="languageValue"
           class="status-select"
           @change="emit('change-language', $event.target.value)"
         >
