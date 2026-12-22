@@ -39,7 +39,7 @@ func (t *Tool) Info() tools.Info {
 			"lan", "ipscan", "局域网", "ip扫描", "网段", "主机扫描", "ping", "arp", "网卡",
 		},
 		Icon:     "globe",
-		Order:    15,
+		Order:    40,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.2.0",

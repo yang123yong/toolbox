@@ -32,7 +32,7 @@ func (t *Tool) Info() tools.Info {
 			"ping", "traceroute", "mtr", "tracert", "网络延时", "路由追踪", "网络测试", "丢包率", "icmp", "tcp-ping",
 		},
 		Icon:     "activity",
-		Order:    25,
+		Order:    60,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

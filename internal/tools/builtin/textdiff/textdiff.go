@@ -69,7 +69,7 @@ func (t *Tool) Info() tools.Info {
 			"diff", "compare", "text diff", "文本对比", "代码对比", "差异对比", "找不同",
 		},
 		Icon:     "text",
-		Order:    20,
+		Order:    30,
 		DocPath:  "docs/文本对比使用说明.md",
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,

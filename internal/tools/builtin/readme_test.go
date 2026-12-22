@@ -29,9 +29,11 @@ func TestReadmeToolsAndLinks(t *testing.T) {
 	r := tools.NewRegistry()
 	RegisterAll(r)
 	registered := make(map[string]bool)
+	var registeredOrder []string
 	docPaths := make(map[string]string)
 	for _, info := range r.List() {
 		registered[info.ID] = true
+		registeredOrder = append(registeredOrder, info.ID)
 		docPaths[info.ID] = info.DocPath
 		if strings.TrimSpace(info.DocPath) == "" {
 			t.Errorf("工具 %s 未配置 Info.DocPath（工具页将无法显示使用说明入口）", info.ID)
@@ -43,6 +45,7 @@ func TestReadmeToolsAndLinks(t *testing.T) {
 	}
 
 	documented := make(map[string]bool)
+	var documentedOrder []string
 	for _, line := range strings.Split(text, "\n") {
 		m := readmeToolIDRe.FindStringSubmatch(line)
 		if m == nil {
@@ -50,6 +53,7 @@ func TestReadmeToolsAndLinks(t *testing.T) {
 		}
 		id := m[1]
 		documented[id] = true
+		documentedOrder = append(documentedOrder, id)
 		if want := docPaths[id]; want != "" {
 			lm := readmeLinkRe.FindStringSubmatch(line)
 			if lm == nil {
@@ -77,6 +81,10 @@ func TestReadmeToolsAndLinks(t *testing.T) {
 	}
 	if len(extra) > 0 {
 		t.Errorf("README 工具表包含未注册工具: %v", extra)
+	}
+	if len(missing) == 0 && len(extra) == 0 &&
+		strings.Join(documentedOrder, ",") != strings.Join(registeredOrder, ",") {
+		t.Errorf("README 工具表顺序与注册中心排序不一致\nREADME: %v\n注册中心: %v", documentedOrder, registeredOrder)
 	}
 
 	for _, m := range readmeLinkRe.FindAllStringSubmatch(text, -1) {

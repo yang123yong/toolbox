@@ -24,7 +24,7 @@ func (t *Tool) Info() tools.Info {
 			"输入寄存器", "线圈", "03", "04", "06", "10", "485", "工控",
 		},
 		Icon:     "cpu",
-		Order:    15,
+		Order:    20,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

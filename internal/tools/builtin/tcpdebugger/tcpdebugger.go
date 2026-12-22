@@ -81,7 +81,7 @@ func (t *Tool) Info() tools.Info {
 			"十六进制", "网络通信", "tcp-debugger", "tcp-client", "tcp-server", "协议调试",
 		},
 		Icon:     "network",
-		Order:    12,
+		Order:    20,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

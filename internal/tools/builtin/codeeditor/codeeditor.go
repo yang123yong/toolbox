@@ -53,7 +53,7 @@ func (t *Tool) Info() tools.Info {
 			"代码编辑器", "记事本", "打开文件", "文本编辑", "语法高亮", "编码转换",
 		},
 		Icon:     "code",
-		Order:    8,
+		Order:    20,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

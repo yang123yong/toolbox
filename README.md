@@ -144,39 +144,39 @@ go test ./...
 
 | 分类 | 工具名称 | 工具 ID | 文档链接 |
 | :--- | :--- | :--- | :--- |
-| **转换与格式化** | Hex 进制转换 | `hex-convert` | [Hex进制转换使用说明.md](docs/Hex进制转换使用说明.md) |
-| **转换与格式化** | JSON 格式化 | `json-formatter` | [JSON格式化使用说明.md](docs/JSON格式化使用说明.md) |
-| **转换与格式化** | 时间戳转换 | `timestamp-conv` | [时间戳转换使用说明.md](docs/时间戳转换使用说明.md) |
-| **转换与格式化** | 图片 Base64 编码 | `image-base64` | [图片Base64互转使用说明.md](docs/图片Base64互转使用说明.md) |
-| **转换与格式化** | 二维码工具 | `qrcode` | [二维码工具使用说明.md](docs/二维码工具使用说明.md) |
-| **加密与安全** | Hash 计算器 | `hash-calc` | [Hash计算器使用说明.md](docs/Hash计算器使用说明.md) |
-| **加密与安全** | 授权签发工具 | `license-issuer` | [授权签发工具使用说明.md](docs/授权签发工具使用说明.md) |
-| **笔记与文本** | 随手记 / 笔记本 | `quick-notepad` | [随手记笔记本使用说明.md](docs/随手记笔记本使用说明.md) |
-| **笔记与文本** | 代码与文件编辑器 | `code-editor` | [代码编辑器使用说明.md](docs/代码编辑器使用说明.md) |
-| **笔记与文本** | 文本对比 | `text-diff` | [文本对比使用说明.md](docs/文本对比使用说明.md) |
+| **转换与编码** | Hex 进制转换 | `hex-convert` | [Hex进制转换使用说明.md](docs/Hex进制转换使用说明.md) |
+| **转换与编码** | JSON 格式化 | `json-formatter` | [JSON格式化使用说明.md](docs/JSON格式化使用说明.md) |
+| **转换与编码** | 时间戳转换 | `timestamp-conv` | [时间戳转换使用说明.md](docs/时间戳转换使用说明.md) |
+| **转换与编码** | 图片 Base64 编码 | `image-base64` | [图片Base64互转使用说明.md](docs/图片Base64互转使用说明.md) |
+| **转换与编码** | 二维码工具 | `qrcode` | [二维码工具使用说明.md](docs/二维码工具使用说明.md) |
+| **安全与校验** | Hash 计算器 | `hash-calc` | [Hash计算器使用说明.md](docs/Hash计算器使用说明.md) |
+| **安全与校验** | 授权签发工具 | `license-issuer` | [授权签发工具使用说明.md](docs/授权签发工具使用说明.md) |
+| **文本与文件** | 随手记 / 笔记本 | `quick-notepad` | [随手记笔记本使用说明.md](docs/随手记笔记本使用说明.md) |
+| **文本与文件** | 代码与文件编辑器 | `code-editor` | [代码编辑器使用说明.md](docs/代码编辑器使用说明.md) |
+| **文本与文件** | 文本对比 | `text-diff` | [文本对比使用说明.md](docs/文本对比使用说明.md) |
+| **文本与文件** | 压缩与解压 | `archiver` | [压缩与解压使用说明.md](docs/压缩与解压使用说明.md) |
 | **网络工具** | 静态文件服务器 | `static-server` | [本地静态服务使用说明.md](docs/本地静态服务使用说明.md) |
 | **网络工具** | 内嵌网页浏览器 | `web-browser` | [内嵌网页浏览器使用说明.md](docs/内嵌网页浏览器使用说明.md) |
 | **网络工具** | 网络 / IP | `net-ip` | [网络IP计算使用说明.md](docs/网络IP计算使用说明.md) |
 | **网络工具** | 局域网 IP 扫描 | `lan-ip-scan` | [局域网设备扫描使用说明.md](docs/局域网设备扫描使用说明.md) |
 | **网络工具** | 网络抓包工具 | `socket-sniffer` | [Socket抓包分析使用说明.md](docs/Socket抓包分析使用说明.md) |
 | **网络工具** | Ping 与路由追踪 | `ping-trace` | [Ping与路由追踪使用说明.md](docs/Ping与路由追踪使用说明.md) |
-| **开发辅助** | Redis 调试工具 | `redis-client` | [Redis调试工具使用说明.md](docs/Redis调试工具使用说明.md) |
-| **开发辅助** | 数据库管理工具 | `database-client` | [数据库客户端使用说明.md](docs/数据库客户端使用说明.md) |
+| **网络工具** | 端口占用排查 | `port-inspector` | [端口占用排查使用说明.md](docs/端口占用排查使用说明.md) |
 | **通信调试** | 串口调试工具 | `serial-debugger` | [串口调试工具使用说明.md](docs/串口调试工具使用说明.md) |
 | **通信调试** | TCP 调试工具 | `tcp-debugger` | [TCP调试工具使用说明.md](docs/TCP调试工具使用说明.md) |
 | **通信调试** | WebSocket 调试 | `websocket-debugger` | [WebSocket调试工具使用说明.md](docs/WebSocket调试工具使用说明.md) |
-| **通信调试** | SSH 终端与 SFTP | `ssh-client` | [SSH终端与SFTP工具使用说明.md](docs/SSH终端与SFTP工具使用说明.md) |
 | **通信调试** | HTTP 调试 | `http-client` | [HTTP接口调试使用说明.md](docs/HTTP接口调试使用说明.md) |
 | **通信调试** | MQTT 客户端 | `mqtt-client` | [MQTT调试工具使用说明.md](docs/MQTT调试工具使用说明.md) |
 | **通信调试** | MQTT 服务端 | `mqtt-server` | [MQTT服务端使用说明.md](docs/MQTT服务端使用说明.md) |
-| **协议调试** | HJ212 报文工具 | `hj212` | [HJ212报文工具使用说明.md](docs/HJ212报文工具使用说明.md) |
-| **协议调试** | Modbus 报文助手 | `modbus-debugger` | [Modbus报文工具使用说明.md](docs/Modbus报文工具使用说明.md) |
-| **协议调试** | 欧孚 W200P 腕表协议 | `w200p-watch` | [欧孚W200P手表调试使用说明.md](docs/欧孚W200P手表调试使用说明.md) |
-| **本地系统** | 压缩与解压 | `archiver` | [压缩与解压使用说明.md](docs/压缩与解压使用说明.md) |
-| **本地系统** | 系统信息 | `sys-info` | [系统信息使用说明.md](docs/系统信息使用说明.md) |
-| **本地系统** | 端口占用排查 | `port-inspector` | [端口占用排查使用说明.md](docs/端口占用排查使用说明.md) |
-| **本地系统** | 屏幕截图 | `screenshot` | [截图工具使用说明.md](docs/截图工具使用说明.md) |
-| **本地系统** | 宠物小窝 | `pet-care` | [宠物小窝使用说明.md](docs/宠物小窝使用说明.md) |
+| **协议解析** | HJ212 报文工具 | `hj212` | [HJ212报文工具使用说明.md](docs/HJ212报文工具使用说明.md) |
+| **协议解析** | Modbus 报文助手 | `modbus-debugger` | [Modbus报文工具使用说明.md](docs/Modbus报文工具使用说明.md) |
+| **协议解析** | 欧孚 W200P 腕表协议 | `w200p-watch` | [欧孚W200P手表调试使用说明.md](docs/欧孚W200P手表调试使用说明.md) |
+| **服务与数据** | SSH 终端与 SFTP | `ssh-client` | [SSH终端与SFTP工具使用说明.md](docs/SSH终端与SFTP工具使用说明.md) |
+| **服务与数据** | Redis 调试工具 | `redis-client` | [Redis调试工具使用说明.md](docs/Redis调试工具使用说明.md) |
+| **服务与数据** | 数据库管理工具 | `database-client` | [数据库客户端使用说明.md](docs/数据库客户端使用说明.md) |
+| **系统与桌面** | 系统信息 | `sys-info` | [系统信息使用说明.md](docs/系统信息使用说明.md) |
+| **系统与桌面** | 屏幕截图 | `screenshot` | [截图工具使用说明.md](docs/截图工具使用说明.md) |
+| **系统与桌面** | 宠物小窝 | `pet-care` | [宠物小窝使用说明.md](docs/宠物小窝使用说明.md) |
 
 > 各工具的名称 / ID / 分类以 Go 侧 `tools.Info` 为唯一真相；新增或调整工具时请同步本表。
 

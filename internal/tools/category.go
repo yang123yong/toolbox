@@ -1,16 +1,17 @@
 package tools
 
 // 一级分类 key 常量。
-// 经分类归拢：孤立的单工具分类 (format, datetime, image, encoding) 统一并入 CatConvert（转换与格式化）。
+// 按使用场景划分 8 个分类（每类 2-7 个工具）；历史孤立的单工具分类
+// (format, datetime, image, encoding, pdf) 统一并入 CatConvert。
 const (
-	CatConvert       = "convert"       // 转换与格式化 (Hex进制转换 / JSON格式化 / 时间戳转换 / 图片Base64)
-	CatCrypto        = "crypto"        // 加密与安全 (哈希计算 / 授权分发)
-	CatText          = "text"          // 笔记与文本 (随手记 / 文本对比)
-	CatNetwork       = "network"       // 网络工具
-	CatDev           = "dev"           // 开发辅助 (Redis客户端 / 数据库客户端)
-	CatCommunication = "communication" // 通信调试（桌面特有）
-	CatProtocol      = "protocol"      // 协议调试（桌面特有）
-	CatSystem        = "system"        // 本地系统（桌面特有）
+	CatConvert       = "convert"       // 转换与编码 (Hex进制转换 / JSON格式化 / 时间戳转换 / 图片Base64 / 二维码)
+	CatCrypto        = "crypto"        // 安全与校验 (哈希计算 / 授权签发)
+	CatText          = "text"          // 文本与文件 (随手记 / 代码编辑器 / 文本对比 / 压缩与解压)
+	CatNetwork       = "network"       // 网络工具 (网络诊断 / 抓包 / 端口占用 / 本地服务 / 浏览器)
+	CatCommunication = "communication" // 通信调试 (串口 / TCP / WebSocket / HTTP / MQTT)
+	CatProtocol      = "protocol"      // 协议解析 (HJ212 / Modbus / W200P)
+	CatDev           = "dev"           // 服务与数据 (SSH / Redis / 数据库)
+	CatSystem        = "system"        // 系统与桌面 (系统信息 / 截图 / 宠物小窝)
 	CatMisc          = "misc"          // 未分类（兜底）
 
 	// 历史兼容常量（已统一归并至 CatConvert）
@@ -35,20 +36,20 @@ type CategoryMeta struct {
 	Key       string `json:"key"`       // 分类 key，与 Info.Category 对应
 	Name      string `json:"name"`      // 中文展示名
 	Icon      string `json:"icon"`      // 分类默认图标（工具未指定 Icon 时使用）
-	Order     int    `json:"order"`     // 导航排序：通用类 10-110，桌面特有类 200+
-	IsDesktop bool   `json:"isDesktop"` // 是否归入「桌面特有」分组（导航中单独分隔）
+	Order     int    `json:"order"`     // 导航排序：按使用场景 10-80，未分类 900
+	IsDesktop bool   `json:"isDesktop"` // 历史字段：保留用于兼容旧前端分组逻辑，当前分类均为 false
 }
 
 // Categories 是分类注册表，切片顺序即导航渲染顺序。
 var Categories = []CategoryMeta{
-	{Key: CatConvert, Name: "转换与格式化", Icon: "shuffle", Order: 10},
-	{Key: CatCrypto, Name: "加密与安全", Icon: "lock", Order: 20},
-	{Key: CatText, Name: "笔记与文本", Icon: "text", Order: 30},
+	{Key: CatConvert, Name: "转换与编码", Icon: "shuffle", Order: 10},
+	{Key: CatCrypto, Name: "安全与校验", Icon: "lock", Order: 20},
+	{Key: CatText, Name: "文本与文件", Icon: "text", Order: 30},
 	{Key: CatNetwork, Name: "网络工具", Icon: "globe", Order: 40},
-	{Key: CatDev, Name: "开发辅助", Icon: "code", Order: 50},
-	{Key: CatCommunication, Name: "通信调试", Icon: "activity", Order: 190, IsDesktop: true},
-	{Key: CatProtocol, Name: "协议调试", Icon: "plug", Order: 200, IsDesktop: true},
-	{Key: CatSystem, Name: "本地系统", Icon: "monitor", Order: 210, IsDesktop: true},
+	{Key: CatCommunication, Name: "通信调试", Icon: "activity", Order: 50},
+	{Key: CatProtocol, Name: "协议解析", Icon: "plug", Order: 60},
+	{Key: CatDev, Name: "服务与数据", Icon: "code", Order: 70},
+	{Key: CatSystem, Name: "系统与桌面", Icon: "monitor", Order: 80},
 	{Key: CatMisc, Name: "未分类", Icon: "box", Order: 900},
 }
 

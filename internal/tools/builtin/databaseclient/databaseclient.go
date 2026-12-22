@@ -78,7 +78,7 @@ func (t *Tool) Info() tools.Info {
 		Tags:        []string{"Database", "SQL", "MySQL", "SQLite", "DBA"},
 		Keywords:    []string{"db", "database", "mysql", "sqlite", "sql", "navicat", "dbeaver"},
 		Icon:        "database",
-		Order:       106,
+		Order:       30,
 		Runtime:     tools.RuntimeBackend,
 		Stage:       tools.StageStable,
 		Version:     "1.0.0",

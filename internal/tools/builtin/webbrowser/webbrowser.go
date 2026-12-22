@@ -80,7 +80,7 @@ func (t *Tool) Info() tools.Info {
 			"web", "browser", "iframe", "网页", "浏览器", "内嵌", "代理", "书签",
 		},
 		Icon:     "globe",
-		Order:    8,
+		Order:    20,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

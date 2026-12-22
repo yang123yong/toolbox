@@ -29,7 +29,7 @@ func (t *Tool) Info() tools.Info {
 		ID:          ToolID,
 		Name:        "图片 Base64 编码",
 		Description: "图片与 Base64 字符串双向转换工具：支持图片生成 DataURL/HTML/CSS 代码，以及 Base64 还原预览图片与下载",
-		Category:    tools.CatConvert, // 归入「转换与格式化」分类
+		Category:    tools.CatConvert, // 归入「转换与编码」分类
 		Tags:        []string{"图片", "base64", "img", "dataurl", "图片编码", "图片转base64", "base64转图片"},
 		Keywords: []string{
 			"图片base64", "图片转base64", "base64转图片", "dataurl", "img", "css背景",

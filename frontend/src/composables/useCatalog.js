@@ -70,6 +70,8 @@ const navGroups = computed(() => {
     // 仅保留包含工具的分类
     const active = merged.filter((item) => item.count > 0)
 
+    // 当前分类不再区分「通用 / 桌面特有」（isDesktop 恒为 false），
+    // desktop 字段保留为空数组以兼容既有组件（SideBar / WelcomeView / useAppCatalogViews）。
     return {
         general: active.filter((item) => !item.isDesktop),
         desktop: active.filter((item) => item.isDesktop),
@@ -131,45 +133,54 @@ function search(query) {
 }
 
 // 独立浏览器预览模式下的兜底分类（当未连接 Wails 桌面后端时）
+// 独立浏览器预览模式下的兜底分类（当未连接 Wails 桌面后端时）
 const FALLBACK_CATEGORIES = [
-    {key: 'convert', name: '转换与格式化', icon: 'shuffle', order: 10},
-    {key: 'crypto', name: '加密与安全', icon: 'lock', order: 20},
-    {key: 'text', name: '笔记与文本', icon: 'text', order: 30},
+    {key: 'convert', name: '转换与编码', icon: 'shuffle', order: 10},
+    {key: 'crypto', name: '安全与校验', icon: 'lock', order: 20},
+    {key: 'text', name: '文本与文件', icon: 'text', order: 30},
     {key: 'network', name: '网络工具', icon: 'globe', order: 40},
-    {key: 'dev', name: '开发辅助', icon: 'code', order: 50},
-    {key: 'communication', name: '通信调试', icon: 'activity', order: 190, isDesktop: true},
-    {key: 'protocol', name: '协议调试', icon: 'plug', order: 200, isDesktop: true},
-    {key: 'system', name: '本地系统', icon: 'monitor', order: 210, isDesktop: true},
+    {key: 'communication', name: '通信调试', icon: 'activity', order: 50},
+    {key: 'protocol', name: '协议解析', icon: 'plug', order: 60},
+    {key: 'dev', name: '服务与数据', icon: 'code', order: 70},
+    {key: 'system', name: '系统与桌面', icon: 'monitor', order: 80},
     {key: 'misc', name: '未分类', icon: 'box', order: 900},
 ]
 
 // 独立浏览器预览模式下的兜底工具清单
 const FALLBACK_TOOLS = [
-    {id: 'ssh-client', name: 'SSH 远程终端', description: '远程主机连接、终端与 SFTP 文件管理', category: 'communication', icon: 'terminal'},
-    {id: 'pet-care', name: '宠物小窝', description: '悠悠的心情、好感与日常照顾', category: 'system', icon: 'paw', keywords: ['宠物', '好感', '心情', '宠物小屋', '小屋'], docPath: 'docs/宠物小窝使用说明.md'},
-    {id: 'json-formatter', name: 'JSON 格式化', description: 'JSON 缩进美化、压缩与语法校验', category: 'convert', icon: 'braces', docPath: 'docs/JSON格式化使用说明.md'},
     {id: 'hex-convert', name: 'Hex 进制转换', description: '16进制/大小端数值转换、Base64与Hex互转、字符串与Hex编解码及多进制换算', category: 'convert', icon: 'shuffle', docPath: 'docs/Hex进制转换使用说明.md'},
-    {id: 'quick-notepad', name: '随手记', description: '轻量树形笔记与草稿本', category: 'text', icon: 'text'},
-    {id: 'timestamp-conv', name: '时间戳转换', description: 'Unix 时间戳与北京时间双向转换', category: 'convert', icon: 'clock', docPath: 'docs/时间戳转换使用说明.md'},
-    {id: 'net-ip', name: '网络 / IP 工具', description: 'IP 进制转换、Ping 测试与网卡诊断', category: 'network', icon: 'globe'},
-    {id: 'lan-ip-scan', name: '局域网 IP 扫描', description: '内网活跃主机并发探测与端口扫描', category: 'network', icon: 'search'},
-    {id: 'image-base64', name: '图片 / Base64 互转', description: '本地图片与 DataURL 双向编解码', category: 'convert', icon: 'image', docPath: 'docs/图片Base64互转使用说明.md'},
-    {id: 'hj212', name: 'HJ212 报文工具', description: '环保协议报文打包、解析与校验', category: 'protocol', icon: 'file', docPath: 'docs/HJ212报文工具使用说明.md'},
-    {id: 'tcp-debugger', name: 'TCP 调试工具', description: 'TCP Client / Server 连接与报文收发调试', category: 'communication', icon: 'plug'},
-    {id: 'serial-debugger', name: '串口调试工具', description: 'COM 端口通信、十六进制与 ASCII 收发', category: 'communication', icon: 'plug'},
-    {id: 'w200p-watch', name: 'W200P 报文监视', description: 'W200P 工业协议数据包抓包与监视', category: 'protocol', icon: 'monitor'},
-    {id: 'socket-sniffer', name: '网络抓包工具', description: '网络通信报文捕获与嗅探分析', category: 'network', icon: 'shuffle'},
-    {id: 'http-client', name: 'HTTP 接口调试', description: '轻量 REST API 接口测试与调试', category: 'communication', icon: 'globe'},
-    {id: 'web-browser', name: '内嵌网页浏览器', description: '多标签页内嵌极简浏览器', category: 'network', icon: 'globe', docPath: 'docs/内嵌网页浏览器使用说明.md'},
-    {id: 'sys-info', name: '系统信息', description: 'CPU、内存、磁盘与系统网络概况', category: 'system', icon: 'monitor'},
-    {id: 'static-server', name: '静态文件服务器', description: '本地目录一键启动 HTTP 静态资源服务', category: 'network', icon: 'globe'},
+    {id: 'json-formatter', name: 'JSON 格式化', description: '格式化或压缩 JSON 文本，并统计输出字节数', category: 'convert', icon: 'braces', docPath: 'docs/JSON格式化使用说明.md'},
+    {id: 'timestamp-conv', name: '时间戳转换', description: 'Unix 时间戳与日期时间互转，支持多时区', category: 'convert', icon: 'clock', docPath: 'docs/时间戳转换使用说明.md'},
+    {id: 'image-base64', name: '图片 Base64 编码', description: '图片与 Base64 字符串双向转换', category: 'convert', icon: 'image', docPath: 'docs/图片Base64互转使用说明.md'},
+    {id: 'qrcode', name: '二维码工具', description: '二维码生成与解析：文本/链接生成二维码图片，拖拽或粘贴图片识别', category: 'convert', icon: 'qrcode', docPath: 'docs/二维码工具使用说明.md'},
     {id: 'hash-calc', name: 'Hash 计算器', description: '文本与文件哈希摘要计算', category: 'crypto', icon: 'lock', docPath: 'docs/Hash计算器使用说明.md'},
+    {id: 'license-issuer', name: '授权签发工具', description: '离线许可证签发与密钥生成', category: 'crypto', icon: 'shield', docPath: 'docs/授权签发工具使用说明.md'},
+    {id: 'quick-notepad', name: '随手记 / 笔记本', description: '开发者树状随手记，支持 Markdown 预览与全文搜索', category: 'text', icon: 'edit', docPath: 'docs/随手记笔记本使用说明.md'},
+    {id: 'code-editor', name: '代码与文件编辑器', description: '多标签代码与文本编辑器，支持编码与换行符转换', category: 'text', icon: 'code', docPath: 'docs/代码编辑器使用说明.md'},
     {id: 'text-diff', name: '文本对比', description: '文本与代码差异对比工具', category: 'text', icon: 'text', docPath: 'docs/文本对比使用说明.md'},
-    {id: 'mqtt-client', name: 'MQTT 客户端', description: '支持 MQTT Broker 连接调试、多主题订阅管理、消息收发高亮与数据流过滤', category: 'communication', icon: 'mqtt'},
-    {id: 'mqtt-server', name: 'MQTT 服务端', description: '轻量级内嵌 MQTT Broker 调试服务器：支持 MQTT 3.1.1/5.0、TCP/WebSocket 双监听与全量抓包', category: 'communication', icon: 'server'},
-    {id: 'redis-client', name: 'Redis 调试工具', description: '轻量 Redis 数据库客户端与键值监视器', category: 'communication', icon: 'database'},
-    {id: 'database-client', name: '数据库客户端', description: '支持 MySQL, SQLite, PostgreSQL 数据查询与结构管理', category: 'communication', icon: 'database'},
-    {id: 'websocket-debugger', name: 'WebSocket 调试', description: '全能 WebSocket 客户端与 Mock 服务端长连接调试', category: 'communication', icon: 'network', docPath: 'docs/WebSocket调试工具使用说明.md'},
+    {id: 'archiver', name: '压缩与解压', description: 'ZIP/TAR/GZ/BZ2 归档浏览、解压与打包', category: 'text', icon: 'archive', docPath: 'docs/压缩与解压使用说明.md'},
+    {id: 'static-server', name: '静态文件服务器', description: '本地目录一键启动 HTTP 静态资源服务', category: 'network', icon: 'globe', docPath: 'docs/本地静态服务使用说明.md'},
+    {id: 'web-browser', name: '内嵌网页浏览器', description: '多标签页内嵌极简浏览器', category: 'network', icon: 'globe', docPath: 'docs/内嵌网页浏览器使用说明.md'},
+    {id: 'net-ip', name: '网络 / IP', description: '本机网络诊断、公网 IP 与 IP 换算', category: 'network', icon: 'globe', docPath: 'docs/网络IP计算使用说明.md'},
+    {id: 'lan-ip-scan', name: '局域网 IP 扫描', description: '内网活跃主机并发探测', category: 'network', icon: 'globe', docPath: 'docs/局域网设备扫描使用说明.md'},
+    {id: 'socket-sniffer', name: '网络抓包工具', description: '网络通信报文捕获与嗅探分析', category: 'network', icon: 'shuffle', docPath: 'docs/Socket抓包分析使用说明.md'},
+    {id: 'ping-trace', name: 'Ping 与路由追踪', description: '连续 Ping 延迟监测与路由逐跳诊断', category: 'network', icon: 'activity', docPath: 'docs/Ping与路由追踪使用说明.md'},
+    {id: 'port-inspector', name: '端口占用排查', description: '查询本机端口占用与关联进程，支持结束进程', category: 'network', icon: 'cpu', docPath: 'docs/端口占用排查使用说明.md'},
+    {id: 'serial-debugger', name: '串口调试工具', description: 'COM 端口通信、十六进制与 ASCII 收发', category: 'communication', icon: 'plug', docPath: 'docs/串口调试工具使用说明.md'},
+    {id: 'tcp-debugger', name: 'TCP 调试工具', description: 'TCP Client / Server 连接与报文收发调试', category: 'communication', icon: 'network', docPath: 'docs/TCP调试工具使用说明.md'},
+    {id: 'websocket-debugger', name: 'WebSocket 调试', description: 'WebSocket 客户端与 Mock 服务端长连接调试', category: 'communication', icon: 'network', docPath: 'docs/WebSocket调试工具使用说明.md'},
+    {id: 'http-client', name: 'HTTP 调试', description: 'HTTP 接口请求调试，支持多环境与 cURL 导入导出', category: 'communication', icon: 'globe', docPath: 'docs/HTTP接口调试使用说明.md'},
+    {id: 'mqtt-client', name: 'MQTT 客户端', description: 'MQTT Broker 连接调试、多主题订阅与消息收发', category: 'communication', icon: 'mqtt', docPath: 'docs/MQTT调试工具使用说明.md'},
+    {id: 'mqtt-server', name: 'MQTT 服务端', description: '内嵌 MQTT Broker 调试服务器，支持 TCP/WebSocket', category: 'communication', icon: 'server', docPath: 'docs/MQTT服务端使用说明.md'},
+    {id: 'hj212', name: 'HJ212 报文工具', description: '环保协议报文打包、解析与校验', category: 'protocol', icon: 'plug', docPath: 'docs/HJ212报文工具使用说明.md'},
+    {id: 'modbus-debugger', name: 'Modbus 报文助手', description: 'Modbus RTU/TCP 报文解析与 CRC16 校验', category: 'protocol', icon: 'cpu', docPath: 'docs/Modbus报文工具使用说明.md'},
+    {id: 'w200p-watch', name: '欧孚 W200P 腕表协议', description: 'W200P 腕表协议解析与报文构建', category: 'protocol', icon: 'plug', docPath: 'docs/欧孚W200P手表调试使用说明.md'},
+    {id: 'ssh-client', name: 'SSH 终端与 SFTP', description: '远程主机连接、终端与 SFTP 文件管理', category: 'dev', icon: 'terminal', docPath: 'docs/SSH终端与SFTP工具使用说明.md'},
+    {id: 'redis-client', name: 'Redis 调试工具', description: 'Redis 连接调试、键浏览与可视化编辑', category: 'dev', icon: 'database', docPath: 'docs/Redis调试工具使用说明.md'},
+    {id: 'database-client', name: '数据库管理工具', description: 'MySQL / SQLite 连接、表数据浏览与 SQL 控制台', category: 'dev', icon: 'database', docPath: 'docs/数据库客户端使用说明.md'},
+    {id: 'sys-info', name: '系统信息', description: 'CPU、内存、磁盘与系统网络概况', category: 'system', icon: 'monitor', docPath: 'docs/系统信息使用说明.md'},
+    {id: 'screenshot', name: '屏幕截图', description: '框选/长截屏、离线 OCR 与图像标注', category: 'system', icon: 'crop', docPath: 'docs/截图工具使用说明.md'},
+    {id: 'pet-care', name: '宠物小窝', description: '悠悠的心情、好感与日常照顾', category: 'system', icon: 'paw', docPath: 'docs/宠物小窝使用说明.md', keywords: ['宠物', '好感', '心情', '宠物小屋', '小屋']},
 ]
 
 async function load(force = false) {

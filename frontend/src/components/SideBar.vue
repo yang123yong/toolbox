@@ -151,30 +151,11 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <!-- 通用分类 -->
+      <!-- 分类导航（按使用场景划分） -->
       <div v-if="navGroups.general.length" class="nav-group">
-        <p class="nav-group-title">通用工具</p>
+        <p class="nav-group-title">工具分类</p>
         <button
             v-for="cat in navGroups.general"
-            :key="cat.key"
-            :class="['nav-item', {active: mode === 'list' && listMode === 'category' && activeCategory === cat.key}]"
-            type="button"
-            :title="collapsed ? `${cat.name} (${cat.count})` : ''"
-            @mouseenter="showTooltip($event, cat.name, cat.count)"
-            @mouseleave="hideTooltip"
-            @click="emit('select', {mode: 'category', key: cat.key})"
-        >
-          <IconBase :name="cat.icon" :size="15"/>
-          <span class="nav-name">{{ cat.name }}</span>
-          <span class="count">{{ cat.count }}</span>
-        </button>
-      </div>
-
-      <!-- 桌面端特有分类 -->
-      <div v-if="navGroups.desktop.length" class="nav-group">
-        <p class="nav-group-title">桌面端特有</p>
-        <button
-            v-for="cat in navGroups.desktop"
             :key="cat.key"
             :class="['nav-item', {active: mode === 'list' && listMode === 'category' && activeCategory === cat.key}]"
             type="button"

@@ -90,7 +90,7 @@ func (t *Tool) Info() tools.Info {
 			"mock", "心跳", "ping", "pong", "通信调试", "websocket-debugger",
 		},
 		Icon:     "network",
-		Order:    14,
+		Order:    30,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

@@ -66,7 +66,7 @@ func (t *Tool) Info() tools.Info {
 		Tags:        []string{"MQTT", "物联网", "IoT", "PubSub", "发布订阅", "Broker"},
 		Keywords:    []string{"mqtt", "emqx", "mosquitto", "iot", "pubsub", "broker", "qos"},
 		Icon:        "mqtt",
-		Order:       85,
+		Order:       50,
 		Runtime:     tools.RuntimeBackend,
 		Stage:       tools.StageStable,
 		Version:     "1.0.0",

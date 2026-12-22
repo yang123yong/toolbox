@@ -186,8 +186,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("未找到 port-inspector 工具")
 	}
-	if got := tools.CategoryOf(portInfo.Category).Key; got != tools.CatSystem {
-		t.Fatalf("port-inspector 分类应为 %q，实际 %q", tools.CatSystem, got)
+	if got := tools.CategoryOf(portInfo.Category).Key; got != tools.CatNetwork {
+		t.Fatalf("port-inspector 分类应为 %q，实际 %q", tools.CatNetwork, got)
 	}
 
 	modbusInfo, ok := byID["modbus-debugger"]
@@ -234,8 +234,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("未找到 ssh-client 工具")
 	}
-	if got := tools.CategoryOf(sshInfo.Category).Key; got != tools.CatCommunication {
-		t.Fatalf("ssh-client 分类应为 %q，实际 %q", tools.CatCommunication, got)
+	if got := tools.CategoryOf(sshInfo.Category).Key; got != tools.CatDev {
+		t.Fatalf("ssh-client 分类应为 %q，实际 %q", tools.CatDev, got)
 	}
 
 	codeEditorInfo, ok := byID["code-editor"]
@@ -250,8 +250,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("未找到 archiver 工具")
 	}
-	if got := tools.CategoryOf(archiverInfo.Category).Key; got != tools.CatSystem {
-		t.Fatalf("archiver 分类应为 %q，实际 %q", tools.CatSystem, got)
+	if got := tools.CategoryOf(archiverInfo.Category).Key; got != tools.CatText {
+		t.Fatalf("archiver 分类应为 %q，实际 %q", tools.CatText, got)
 	}
 
 	shotInfo, ok := byID["screenshot"]
@@ -274,5 +274,29 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if len(qrInfo.Keywords) == 0 || qrInfo.DocPath == "" {
 		t.Fatalf("qrcode 元数据不完整: %+v", qrInfo)
+	}
+}
+
+// TestCategoryDistribution 约束分类规模：8 个业务分类每类保持 2-7 个工具，且不存在未分类工具，
+// 防止后续新增工具时随意堆放导致导航失衡。
+func TestCategoryDistribution(t *testing.T) {
+	r := tools.NewRegistry()
+	RegisterAll(r)
+
+	counts := make(map[string]int)
+	for _, info := range r.List() {
+		counts[tools.CategoryOf(info.Category).Key]++
+	}
+
+	for _, cat := range tools.Categories {
+		if cat.Key == tools.CatMisc {
+			continue
+		}
+		if n := counts[cat.Key]; n < 2 || n > 7 {
+			t.Errorf("分类 %s（%s）工具数量为 %d，应保持在 2-7 个", cat.Key, cat.Name, n)
+		}
+	}
+	if n := counts[tools.CatMisc]; n > 0 {
+		t.Errorf("存在 %d 个未归类工具，请为它们指定明确分类", n)
 	}
 }

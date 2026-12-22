@@ -80,7 +80,7 @@ func (t *Tool) Info() tools.Info {
 			"临时文本", "代码草稿", "markdown", "notepad", "memo", "note", "todo",
 		},
 		Icon:     "edit",
-		Order:    5,
+		Order:    10,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "2.1.0",

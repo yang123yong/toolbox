@@ -78,7 +78,7 @@ func (t *Tool) Info() tools.Info {
 			"whois", "本机ip", "本机地址", "公网ip", "外网ip", "我的ip", "网卡", "网络诊断", "子网掩码", "适配器",
 		},
 		Icon:     "globe",
-		Order:    10,
+		Order:    30,
 		Runtime:  tools.RuntimeBackend, // 需要执行系统命令与网络请求，统一后端
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

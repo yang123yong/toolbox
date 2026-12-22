@@ -5,6 +5,8 @@ import (
 	"context"
 	"os"
 	"testing"
+
+	"toolbox/internal/tools"
 )
 
 func TestPortInspectorInfo(t *testing.T) {
@@ -13,8 +15,8 @@ func TestPortInspectorInfo(t *testing.T) {
 	if info.ID != ToolID {
 		t.Fatalf("expected ID %s, got %s", ToolID, info.ID)
 	}
-	if info.Category != "system" {
-		t.Fatalf("expected category system, got %s", info.Category)
+	if info.Category != tools.CatNetwork {
+		t.Fatalf("expected category network, got %s", info.Category)
 	}
 	if info.DocPath == "" {
 		t.Fatalf("DocPath should not be empty")

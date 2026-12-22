@@ -43,7 +43,7 @@ func (t *Tool) Info() tools.Info {
 			"端口转发", "跨域", "CORS", "http-server", "serve", "live-server", "spa",
 		},
 		Icon:     "globe",
-		Order:    6,
+		Order:    10,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

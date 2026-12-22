@@ -51,7 +51,7 @@ func (t *Tool) Info() tools.Info {
 		Tags:        []string{"Redis", "NoSQL", "缓存", "KV", "数据库"},
 		Keywords:    []string{"redis", "cache", "kv", "nosql", "rdm", "db"},
 		Icon:        "database",
-		Order:       105,
+		Order:       20,
 		Runtime:     tools.RuntimeBackend,
 		Stage:       tools.StageStable,
 		Version:     "1.1.0",

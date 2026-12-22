@@ -40,7 +40,7 @@ func (t *Tool) Info() tools.Info {
 		Tags:        []string{"截图", "截屏", "长截图", "滚动截屏", "框选", "标注", "马赛克", "OCR", "文字识别", "剪贴板", "screenshot", "capture"},
 		Keywords:    []string{"截图", "截屏", "长图", "长截屏", "滚动", "框选", "屏幕", "取色", "标注", "打码", "马赛克", "OCR", "识别", "提取文字", "screenshot", "capture", "snip"},
 		Icon:        "crop",
-		Order:       30,
+		Order:       20,
 		Runtime:     tools.RuntimeBackend,
 		Stage:       tools.StageStable,
 		Version:     "1.0.0",

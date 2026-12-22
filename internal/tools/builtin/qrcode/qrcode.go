@@ -30,7 +30,7 @@ func (t *Tool) Info() tools.Info {
 			"识别二维码", "解析二维码", "扫码", "条码",
 		},
 		Icon:     "qrcode",
-		Order:    35,
+		Order:    50,
 		Runtime:  tools.RuntimeFrontend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

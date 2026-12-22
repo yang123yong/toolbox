@@ -24,7 +24,7 @@ func (t *Tool) Info() tools.Info {
 			"sos", "定位", "gps", "蓝牙定位", "健康", "心率", "血压", "体温", "计步", "跌落报警",
 		},
 		Icon:     "plug",
-		Order:    20,
+		Order:    30,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

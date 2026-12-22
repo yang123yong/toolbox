@@ -87,7 +87,7 @@ func (t *Tool) Info() tools.Info {
 			"端口过滤", "数据块匹配", "tcp", "udp", "icmp", "hex", "dump", "wireshark",
 		},
 		Icon:     "shuffle",
-		Order:    15,
+		Order:    50,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "2.0.0",

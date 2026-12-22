@@ -19,7 +19,7 @@ func (t *Tool) Info() tools.Info {
 		ID:          ToolID,
 		Name:        "Hex 进制转换",
 		Description: "16进制/大小端数值转换、Base64与Hex互转、字符串与Hex编解码及多进制换算",
-		Category:    tools.CatConvert, // 归入「转换与格式化」分类
+		Category:    tools.CatConvert, // 归入「转换与编码」分类
 		Tags:        []string{"Hex", "16进制", "大小端", "Base64", "进制转换", "浮点数", "字节序", "编解码"},
 		Keywords: []string{
 			"hex", "base64", "byte", "endian", "大小端", "16进制", "二进制", "十进制",

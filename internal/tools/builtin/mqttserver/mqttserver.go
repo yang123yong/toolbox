@@ -42,7 +42,7 @@ func (t *Tool) Info() tools.Info {
 			"mosquitto", "物联网", "服务端", "消息总线", "pubsub",
 		},
 		Icon:     "server",
-		Order:    86,
+		Order:    60,
 		Runtime:  tools.RuntimeBackend,
 		Stage:    tools.StageStable,
 		Version:  "1.0.0",

@@ -61,7 +61,7 @@ type Tool struct{}
 func New() *Tool { return &Tool{} }
 
 // Info 返回工具元信息。
-// 分类取「协议调试」（tools.CatProtocol，桌面特有类），Order 10 表示该类内首位。
+// 分类取「协议解析」（tools.CatProtocol），Order 10 表示该类内首位。
 // 本工具是新增工具模块的元数据样板：新增工具照此填写各字段即可自动进入导航与搜索。
 // DocPath 指向仓库内的使用说明文档（相对项目根目录），前端据此显示「使用说明」按钮。
 func (t *Tool) Info() tools.Info {

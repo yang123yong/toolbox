@@ -37,7 +37,7 @@ func (t *Tool) Info() tools.Info {
 		ID:          ToolID,
 		Name:        "系统信息",
 		Description: "本地系统详细信息统计：操作系统版本、CPU 处理器、内存使用率、磁盘容量与挂载、网络网卡设备及运行时间",
-		Category:    tools.CatSystem, // 归入「本地系统」分类
+		Category:    tools.CatSystem, // 归入「系统与桌面」分类
 		Tags:        []string{"系统", "硬件", "cpu", "内存", "磁盘", "网卡", "操作系统", "uptime"},
 		Keywords: []string{
 			"系统信息", "操作系统", "硬件信息", "cpu", "内存", "ram", "磁盘", "硬盘",

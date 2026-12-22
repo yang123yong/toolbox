@@ -59,7 +59,7 @@ export function useAppCatalogViews({
       return '按最近打开时间排序，最多保留 12 条'
     }
     if (listMode.value === 'category') {
-      return currentCategory.value?.isDesktop ? '桌面端特有分类' : '通用分类'
+      return '该分类下的工具'
     }
     return '点击卡片进入工具页'
   })

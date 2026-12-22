@@ -129,7 +129,7 @@ func TestRegisterKeywordsOnlyIsAllowed(t *testing.T) {
 }
 
 // TestListSortOrder 覆盖跨分类排序与类内 Order 排序：
-// 分类顺序由 CategoryMeta.Order 决定（format 20 < protocol 200 < misc 900），
+// 分类顺序由 CategoryMeta.Order 决定（format 10 < protocol 60 < misc 900），
 // 类内先按 Info.Order，再按 ID 升序。
 func TestListSortOrder(t *testing.T) {
 	r := NewRegistry()
@@ -184,7 +184,7 @@ func TestCategoryOfUnknownKey(t *testing.T) {
 	if got := CategoryOf(""); got.Key != CatMisc {
 		t.Fatalf("空 key 应回落 %q，实际 %q", CatMisc, got.Key)
 	}
-	if got := CategoryOf(CatProtocol); got.Name != "协议调试" || !got.IsDesktop {
+	if got := CategoryOf(CatProtocol); got.Name != "协议解析" || got.IsDesktop {
 		t.Fatalf("已注册分类解析异常: %+v", got)
 	}
 }
