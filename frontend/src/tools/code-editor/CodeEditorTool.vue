@@ -207,28 +207,13 @@ function handleKeyDown(e) {
     return
   }
 
-  const key = e.key.toLowerCase()
-
-  // Alt+End / Alt+Home 快速滚动到底部 / 顶部（不移动光标）
-  if (e.altKey && !e.ctrlKey && !e.metaKey) {
-    if (e.defaultPrevented) return
-    if (key === 'end') {
-      e.preventDefault()
-      cm.scrollToBottom()
-      return
-    }
-    if (key === 'home') {
-      e.preventDefault()
-      cm.scrollToTop()
-      return
-    }
-  }
-
   // 必须按住 Ctrl 或 Meta (Cmd)
   if (!e.ctrlKey && !e.metaKey) return
 
   // 如果事件已经被 CodeMirror 内部 keymap 处理过 (e.defaultPrevented)，避免重复触发
   if (e.defaultPrevented) return
+
+  const key = e.key.toLowerCase()
   if (key === 's') {
     e.preventDefault()
     saveActiveFile()
@@ -423,6 +408,8 @@ onUnmounted(() => {
         @toggle-wrap="cm.toggleLineWrap"
         @toggle-readonly="toggleActiveTabReadOnly"
         @toggle-context-menu="toggleContextMenuRegistration"
+        @scroll-bottom="cm.scrollToBottom"
+        @scroll-top="cm.scrollToTop"
       />
 
       <!-- 3. 文件树侧边栏 + CodeMirror 6 代码编辑主区域 -->

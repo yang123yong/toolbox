@@ -266,8 +266,6 @@ export function useCodeMirror(options = {}) {
         { key: 'Mod-o', run: () => { options.onOpen && options.onOpen(); return true } },
         { key: 'Mod-n', run: () => { options.onNew && options.onNew(); return true } },
         { key: 'Mod-f', run: () => { options.onSearch && options.onSearch(); return true } },
-        { key: 'Alt-End', run: () => { scrollToBottom(); return true } },
-        { key: 'Alt-Home', run: () => { scrollToTop(); return true } },
       ]),
       themeCompartment.of(currentTheme.value === 'dark' ? darkEditorTheme : lightEditorTheme),
       languageCompartment.of([]),

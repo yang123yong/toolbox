@@ -22,6 +22,8 @@ const emit = defineEmits([
   'toggle-wrap',
   'toggle-readonly',
   'toggle-context-menu',
+  'scroll-bottom',
+  'scroll-top',
 ])
 </script>
 
@@ -132,6 +134,22 @@ const emit = defineEmits([
       >
         <IconBase name="search" :size="13" />
         <span>查找替换</span>
+      </button>
+      <button
+        class="toolbar-btn icon-only"
+        type="button"
+        title="滚动到文档底部"
+        @click="emit('scroll-bottom')"
+      >
+        <IconBase name="arrow-down" :size="13" />
+      </button>
+      <button
+        class="toolbar-btn icon-only"
+        type="button"
+        title="滚动到文档顶部"
+        @click="emit('scroll-top')"
+      >
+        <IconBase name="arrow-up" :size="13" />
       </button>
     </div>
 
