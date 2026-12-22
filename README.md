@@ -35,7 +35,7 @@ toolbox/
 │   ├── license/                 # 软件授权（机器码、Ed25519 验签、防时钟回拨）
 │   ├── pet/                     # 桌宠成长、需求、事件与存档
 │   ├── userstore/               # 配置/历史/凭据存储（SQLite + DPAPI 保护）
-│   └── tools/                   # 工具接口、注册中心与 builtin/ 下 32 个内置工具
+│   └── tools/                   # 工具接口、注册中心与 builtin/ 下 33 个内置工具
 │       ├── tool.go / registry.go / categories.go
 │       └── builtin/             # 各工具独立 Go 包（jsonfmt、httpclient、screenshot 等）
 └── frontend/                    # 前端（Vite + Vue 3）
@@ -47,7 +47,7 @@ toolbox/
         ├── components/          # 通用界面：TitleBar、SideBar、ToolLayout、设置弹窗等
         ├── composables/         # 目录检索、工具运行器、偏好、备份、授权、诊断等
         ├── pet/                 # 桌宠组件、状态、动画、样式与工具函数
-        ├── tools/               # 32 个工具页面（按工具 ID 分目录）
+        ├── tools/               # 33 个工具页面（按工具 ID 分目录）
         └── utils/               # Markdown 清洗、存储、模糊匹配、会话状态等
 ```
 
@@ -140,7 +140,7 @@ go test ./...
 
 ## 六、内置工具使用说明文档
 
-当前系统已内置 32 款工具（按后端注册中心 `builtin.RegisterAll` 的实际注册结果与分类顺序列出），点击对应文档可查看详细功能、操作步骤与常见排障指引：
+当前系统已内置 33 款工具（按后端注册中心 `builtin.RegisterAll` 的实际注册结果与分类顺序列出），点击对应文档可查看详细功能、操作步骤与常见排障指引：
 
 | 分类 | 工具名称 | 工具 ID | 文档链接 |
 | :--- | :--- | :--- | :--- |
@@ -148,6 +148,7 @@ go test ./...
 | **转换与格式化** | JSON 格式化 | `json-formatter` | [JSON格式化使用说明.md](docs/JSON格式化使用说明.md) |
 | **转换与格式化** | 时间戳转换 | `timestamp-conv` | [时间戳转换使用说明.md](docs/时间戳转换使用说明.md) |
 | **转换与格式化** | 图片 Base64 编码 | `image-base64` | [图片Base64互转使用说明.md](docs/图片Base64互转使用说明.md) |
+| **转换与格式化** | 二维码工具 | `qrcode` | [二维码工具使用说明.md](docs/二维码工具使用说明.md) |
 | **加密与安全** | Hash 计算器 | `hash-calc` | [Hash计算器使用说明.md](docs/Hash计算器使用说明.md) |
 | **加密与安全** | 授权签发工具 | `license-issuer` | [授权签发工具使用说明.md](docs/授权签发工具使用说明.md) |
 | **笔记与文本** | 随手记 / 笔记本 | `quick-notepad` | [随手记笔记本使用说明.md](docs/随手记笔记本使用说明.md) |

@@ -480,6 +480,20 @@ const ICONS = {
     square: [
         'M4 4h16v16H4z'
     ],
+
+    // qrcode: 二维码生成与解析
+    qrcode: [
+        'M4 4h6v6H4z',
+        'M14 4h6v6h-6z',
+        'M4 14h6v6H4z',
+        'M6 6h2v2H6z',
+        'M16 6h2v2h-2z',
+        'M6 16h2v2H6z',
+        'M14 14h2v2h-2z',
+        'M18 14h2v2h-2z',
+        'M14 18h2v2h-2z',
+        'M18 18h2v2h-2z'
+    ],
 }
 
 // 包含实心高亮填充的图标集合（默认均为线框描边）

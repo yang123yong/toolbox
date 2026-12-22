@@ -29,6 +29,7 @@ import (
 	"toolbox/internal/tools/builtin/petcare"
 	"toolbox/internal/tools/builtin/pingtrace"
 	"toolbox/internal/tools/builtin/portinspector"
+	"toolbox/internal/tools/builtin/qrcode"
 	"toolbox/internal/tools/builtin/quicknotepad"
 	"toolbox/internal/tools/builtin/redisclient"
 	"toolbox/internal/tools/builtin/screenshot"
@@ -68,6 +69,7 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(hashcalc.New())
 	r.Register(textdiff.New())
 	r.Register(portinspector.New())
+	r.Register(qrcode.New())
 	r.Register(pingtrace.New())
 	r.Register(modbusdebugger.New())
 	r.Register(mqttclient.New())

@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 32 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 32", len(list))
+	if len(list) != 33 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 33", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -260,5 +260,19 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if got := tools.CategoryOf(shotInfo.Category).Key; got != tools.CatSystem {
 		t.Fatalf("screenshot 分类应为 %q，实际 %q", tools.CatSystem, got)
+	}
+
+	qrInfo, ok := byID["qrcode"]
+	if !ok {
+		t.Fatal("未找到 qrcode 工具")
+	}
+	if got := tools.CategoryOf(qrInfo.Category).Key; got != tools.CatConvert {
+		t.Fatalf("qrcode 分类应为 %q，实际 %q", tools.CatConvert, got)
+	}
+	if qrInfo.Runtime != tools.RuntimeFrontend {
+		t.Fatalf("qrcode Runtime 应为 %q，实际 %q", tools.RuntimeFrontend, qrInfo.Runtime)
+	}
+	if len(qrInfo.Keywords) == 0 || qrInfo.DocPath == "" {
+		t.Fatalf("qrcode 元数据不完整: %+v", qrInfo)
 	}
 }

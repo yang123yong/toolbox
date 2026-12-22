@@ -13,6 +13,7 @@ export const toolComponents = {
     'sys-info': defineAsyncComponent(() => import('./sys-info/SysInfoTool.vue')),
     'timestamp-conv': defineAsyncComponent(() => import('./timestamp-conv/TimestampConvTool.vue')),
     'image-base64': defineAsyncComponent(() => import('./image-base64/ImageBase64Tool.vue')),
+    'qrcode': defineAsyncComponent(() => import('./qrcode/QrcodeTool.vue')),
     'w200p-watch': defineAsyncComponent(() => import('./w200p-watch/W200PWatchTool.vue')),
     'quick-notepad': defineAsyncComponent(() => import('./quick-notepad/QuickNotepadTool.vue')),
     'static-server': defineAsyncComponent(() => import('./static-server/StaticServerTool.vue')),
