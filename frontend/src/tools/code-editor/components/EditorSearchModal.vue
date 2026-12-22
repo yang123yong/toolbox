@@ -157,6 +157,12 @@ function ensureQueryApplied() {
   }
 }
 
+// 点击「查找」：应用最新输入并统计整份文档的匹配数量（不跳转当前位置）
+function requestSearch() {
+  if (!searchText.value) return
+  emitQuery()
+}
+
 function requestFindNext() {
   if (!searchText.value) return
   ensureQueryApplied()
@@ -201,7 +207,10 @@ function handleKeydown(e) {
     emit('close')
   } else if (e.key === 'Enter' && e.target?.tagName === 'INPUT') {
     e.preventDefault()
-    if (e.shiftKey) {
+    if (searchDirty.value || replaceDirty.value) {
+      // 首次回车先执行查找并统计匹配数量，之后回车再逐个定位
+      requestSearch()
+    } else if (e.shiftKey) {
       requestFindPrev()
     } else {
       requestFindNext()
@@ -302,7 +311,7 @@ function handleKeydown(e) {
       <div class="search-status-bar">
         <div v-if="searchText" class="status-match-info mono">
           <template v-if="searchDirty">
-            <span class="match-current-text">按 Enter 或点击「下一个」开始查找</span>
+            <span class="match-current-text">按 Enter 或点击「查找」开始查找</span>
           </template>
           <template v-else-if="stats.total > 0">
             <span class="match-badge-success">共 {{ stats.total }} 处匹配</span>
@@ -313,15 +322,25 @@ function handleKeydown(e) {
           </template>
         </div>
         <div v-else class="status-match-info idle">
-          <span>输入关键字后按 Enter 或点击「下一个」查找</span>
+          <span>输入关键字后按 Enter 或点击「查找」统计匹配数量</span>
         </div>
       </div>
     </div>
 
     <!-- 卡片底部操作按钮 -->
     <div class="search-modal-footer">
-      <!-- 查找导航组 -->
+      <!-- 查找与导航组 -->
       <div class="footer-btn-group">
+        <button
+          class="modal-action-btn primary"
+          type="button"
+          :disabled="!searchText"
+          title="查找并统计匹配数量 (Enter)"
+          @click="requestSearch"
+        >
+          <IconBase name="search" :size="11" />
+          <span>查找</span>
+        </button>
         <button
           class="modal-action-btn"
           type="button"
@@ -333,7 +352,7 @@ function handleKeydown(e) {
           <span>上一个</span>
         </button>
         <button
-          class="modal-action-btn primary"
+          class="modal-action-btn"
           type="button"
           :disabled="!searchText"
           title="查找下一个 (Enter)"
