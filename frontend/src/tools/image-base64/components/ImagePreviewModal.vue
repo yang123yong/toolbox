@@ -2,6 +2,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { useToolActive } from '@/composables/useToolActive.js'
 
 const props = defineProps({
   visible: {
@@ -121,7 +122,10 @@ function handleWheel(e) {
   else zoomOut()
 }
 
+const isToolActive = useToolActive('image-base64')
+
 function handleKeydown(e) {
+  if (!isToolActive.value) return
   if (!props.visible) return
   if (e.key === 'Escape') {
     emit('close')

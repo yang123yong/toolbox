@@ -2,6 +2,7 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { useToolActive } from '@/composables/useToolActive.js'
 
 const props = defineProps({
   currentReq: {
@@ -17,6 +18,7 @@ const props = defineProps({
 const emit = defineEmits(['prettify-json-body', 'on-param-input', 'remove-table-row', 'add-table-row'])
 
 // 控制 JSON / Raw Body 编辑区是否进入全屏放大弹窗模式
+const isToolActive = useToolActive('http-client')
 const isBodyExpanded = ref(false)
 const expandedTextareaRef = ref(null)
 
@@ -41,6 +43,7 @@ function closeExpandedEditor() {
  * 放大模式下按 Esc 优先关闭编辑浮层，并阻止事件继续冒泡到外层取消请求逻辑
  */
 function handleExpandKeydown(e) {
+  if (!isToolActive.value) return
   if (e.key === 'Escape' && isBodyExpanded.value) {
     e.preventDefault()
     e.stopPropagation()

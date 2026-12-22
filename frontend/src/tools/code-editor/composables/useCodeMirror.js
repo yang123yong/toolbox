@@ -93,6 +93,20 @@ function resolveLanguageKey(lang) {
   return LANGUAGE_ALIASES[String(lang || '').toLowerCase()] || ''
 }
 
+function escapeRegExp(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+const NON_ASCII_WORD_RE = /[\u00df\u0587\u0590-\u05f4\u0600-\u06ff\u3040-\u309f\u30a0-\u30ff\u3400-\u4db5\u4e00-\u9fcc\uac00-\ud7af]/
+
+function isWordCharAt(text, index) {
+  if (index < 0 || index >= text.length) return false
+  const ch = text[index]
+  if (/\w/.test(ch)) return true
+  if (ch.charCodeAt(0) < 0x80) return false
+  return ch.toUpperCase() !== ch.toLowerCase() || NON_ASCII_WORD_RE.test(ch)
+}
+
 function loadLanguageExtension(lang) {
   const key = resolveLanguageKey(lang)
   if (!key) return Promise.resolve([])
@@ -396,22 +410,35 @@ export function useCodeMirror(options = {}) {
   }
 
   function calculateSearchStats(query) {
-    if (!view || !query || !query.search) return { current: 0, total: 0 }
+    if (!view || !query || !query.search || !query.valid) return { current: 0, total: 0 }
     let total = 0
     let current = 0
     const selFrom = view.state.selection.main.from
 
     try {
-      const cursor = query.getCursor(view.state.doc)
-      let match = cursor.next()
-      while (!match.done) {
-        total++
-        if (match.value.from <= selFrom && selFrom <= match.value.to) {
-          current = total
+      // 直接在整份文本字符串上扫描匹配：9 万行日志约 10-25ms，
+      // 远快于 SearchQuery.getCursor 逐段切片统计（约 1s，点击查找会明显卡顿）
+      const text = view.state.doc.toString()
+      const flags = 'g' + (query.regexp ? 'm' : '') + (query.caseSensitive ? '' : 'i')
+      const source = query.regexp ? query.search : escapeRegExp(query.unquoted)
+      const re = new RegExp(source, flags)
+      let match = re.exec(text)
+      while (match) {
+        const from = match.index
+        const to = from + match[0].length
+        if (!query.wholeWord || (!isWordCharAt(text, from - 1) && !isWordCharAt(text, to))) {
+          total++
+          if (from <= selFrom && selFrom <= to) {
+            current = total
+          }
         }
-        match = cursor.next()
+        // 零长度匹配（如 ^、a*）需手动推进，避免死循环
+        if (match[0].length === 0) re.lastIndex++
+        match = re.exec(text)
       }
-    } catch {}
+    } catch {
+      return { current: 0, total: 0 }
+    }
 
     return { current: current || (total > 0 ? 1 : 0), total }
   }

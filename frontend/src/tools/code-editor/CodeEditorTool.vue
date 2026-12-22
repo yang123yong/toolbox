@@ -1,9 +1,10 @@
 <!-- CodeEditorTool.vue: 代码与文件编辑器主组件 -->
 <script setup>
-import { ref, computed, inject, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
+import { useToolActive } from '@/composables/useToolActive.js'
 import { useCodeEditor } from './composables/useCodeEditor.js'
 import { useCodeMirror } from './composables/useCodeMirror.js'
 import { getAndClearPendingOpenFile } from './composables/codeEditorBridge.js'
@@ -26,8 +27,7 @@ const runner = useToolRunner('code-editor')
 const editor = useCodeEditor(runner)
 
 // 主窗口标签用 v-show 保活，非激活时需忽略本工具的全局快捷键
-const hostActiveTabId = inject('activeTabId', ref(''))
-const isToolActive = computed(() => !hostActiveTabId.value || hostActiveTabId.value === (props.tool?.id || 'code-editor'))
+const isToolActive = useToolActive('code-editor')
 const {
   tabs,
   activeTabId,

@@ -417,10 +417,49 @@ test('setDoc rebuilds editor state to isolate per-tab undo history', () => {
 
 test('editor global shortcuts only respond when tool tab is active', () => {
   const toolSource = read('src/tools/code-editor/CodeEditorTool.vue')
-  assert.match(toolSource, /inject\('activeTabId'/)
-  assert.match(toolSource, /isToolActive/)
+  const helperSource = read('src/composables/useToolActive.js')
+  assert.match(toolSource, /useToolActive\('code-editor'\)/)
   assert.match(toolSource, /if \(!isToolActive\.value\) return/)
   assert.match(toolSource, /cm\.refreshSearchStats\(\)/)
+  assert.match(helperSource, /inject\('activeTabId'/)
+})
+
+test('other tools guard global keydown listeners with useToolActive', () => {
+  const guarded = [
+    ['src/tools/http-client/HTTPClientTool.vue', 'http-client'],
+    ['src/tools/http-client/components/editor/TabBody.vue', 'http-client'],
+    ['src/tools/web-browser/WebBrowserTool.vue', 'web-browser'],
+    ['src/tools/screenshot/components/ScreenshotCanvas.vue', 'screenshot'],
+    ['src/tools/archiver/components/ArchivePreviewModal.vue', 'archiver'],
+    ['src/tools/port-inspector/components/KillProcessModal.vue', 'port-inspector'],
+    ['src/tools/image-base64/components/ImagePreviewModal.vue', 'image-base64'],
+  ]
+  for (const [file, id] of guarded) {
+    const source = read(file)
+    assert.match(source, new RegExp(`useToolActive\\('${id}'\\)`), `${file} 缺少 useToolActive`)
+    assert.match(source, /if \(!isToolActive\.value\) return/, `${file} 全局键盘监听缺少激活判断`)
+  }
+})
+
+test('search input does not scan document in real time and applies query on action', () => {
+  const modalSource = read('src/tools/code-editor/components/EditorSearchModal.vue')
+  assert.match(modalSource, /const searchDirty = ref\(false\)/)
+  assert.match(modalSource, /const replaceDirty = ref\(false\)/)
+  assert.doesNotMatch(modalSource, /watch\(\[searchText, replaceText, caseSensitive, regexp, wholeWord\]/)
+  assert.match(modalSource, /function ensureQueryApplied\(\)/)
+  assert.match(modalSource, /function requestFindNext\(\)/)
+  assert.match(modalSource, /@click="requestFindNext"/)
+  assert.match(modalSource, /@click="requestReplaceAll"/)
+  assert.doesNotMatch(modalSource, /:disabled="!searchText \|\| stats\.total === 0"/)
+  assert.match(modalSource, /searchDirty/)
+})
+
+test('search stats scans doc string directly instead of SearchQuery cursor', () => {
+  const cmSource = read('src/tools/code-editor/composables/useCodeMirror.js')
+  assert.doesNotMatch(cmSource, /query\.getCursor\(view\.state\.doc\)/)
+  assert.match(cmSource, /const text = view\.state\.doc\.toString\(\)/)
+  assert.match(cmSource, /const source = query\.regexp \? query\.search : escapeRegExp\(query\.unquoted\)/)
+  assert.match(cmSource, /if \(match\[0\]\.length === 0\) re\.lastIndex\+\+/)
 })
 
 test('detectLanguageByExt supports common config formats and special file names', () => {

@@ -27,6 +27,9 @@ const replaceText = ref('')
 const caseSensitive = ref(false)
 const regexp = ref(false)
 const wholeWord = ref(false)
+// 输入变化后不实时扫描整份文档，按 Enter 或点击查找/替换按钮时再应用查询
+const searchDirty = ref(false)
+const replaceDirty = ref(false)
 
 // 卡片拖拽状态：dragPos 为相对编辑器容器左上角的像素坐标，null 表示使用默认右上角定位
 const dragPos = ref(null)
@@ -127,6 +130,8 @@ onUnmounted(() => {
 })
 
 function emitQuery() {
+  searchDirty.value = false
+  replaceDirty.value = false
   emit('update-query', {
     text: searchText.value,
     replaceText: replaceText.value,
@@ -136,9 +141,45 @@ function emitQuery() {
   })
 }
 
-watch([searchText, replaceText, caseSensitive, regexp, wholeWord], () => {
-  emitQuery()
+// 仅标记待查找，不在每次按键时扫描整份文档（大日志文件输入会卡顿）
+watch([searchText, caseSensitive, regexp, wholeWord], () => {
+  searchDirty.value = true
 })
+
+watch(replaceText, () => {
+  replaceDirty.value = true
+})
+
+// 执行查找/替换前确保最新输入已应用到查询
+function ensureQueryApplied() {
+  if (searchDirty.value || replaceDirty.value) {
+    emitQuery()
+  }
+}
+
+function requestFindNext() {
+  if (!searchText.value) return
+  ensureQueryApplied()
+  emit('find-next')
+}
+
+function requestFindPrev() {
+  if (!searchText.value) return
+  ensureQueryApplied()
+  emit('find-prev')
+}
+
+function requestReplace() {
+  if (!searchText.value) return
+  ensureQueryApplied()
+  emit('replace')
+}
+
+function requestReplaceAll() {
+  if (!searchText.value) return
+  ensureQueryApplied()
+  emit('replace-all')
+}
 
 watch(
   () => props.visible,
@@ -158,12 +199,12 @@ function handleKeydown(e) {
   if (e.key === 'Escape') {
     e.preventDefault()
     emit('close')
-  } else if (e.key === 'Enter') {
+  } else if (e.key === 'Enter' && e.target?.tagName === 'INPUT') {
     e.preventDefault()
     if (e.shiftKey) {
-      emit('find-prev')
+      requestFindPrev()
     } else {
-      emit('find-next')
+      requestFindNext()
     }
   }
 }
@@ -260,7 +301,10 @@ function handleKeydown(e) {
       <!-- 匹配统计状态指示栏 -->
       <div class="search-status-bar">
         <div v-if="searchText" class="status-match-info mono">
-          <template v-if="stats.total > 0">
+          <template v-if="searchDirty">
+            <span class="match-current-text">按 Enter 或点击「下一个」开始查找</span>
+          </template>
+          <template v-else-if="stats.total > 0">
             <span class="match-badge-success">共 {{ stats.total }} 处匹配</span>
             <span class="match-current-text">第 {{ stats.current }} 处</span>
           </template>
@@ -269,7 +313,7 @@ function handleKeydown(e) {
           </template>
         </div>
         <div v-else class="status-match-info idle">
-          <span>输入关键字自动高亮匹配</span>
+          <span>输入关键字后按 Enter 或点击「下一个」查找</span>
         </div>
       </div>
     </div>
@@ -281,9 +325,9 @@ function handleKeydown(e) {
         <button
           class="modal-action-btn"
           type="button"
-          :disabled="!searchText || stats.total === 0"
+          :disabled="!searchText"
           title="查找上一个 (Shift+Enter)"
-          @click="emit('find-prev')"
+          @click="requestFindPrev"
         >
           <IconBase name="arrow-up" :size="11" />
           <span>上一个</span>
@@ -291,9 +335,9 @@ function handleKeydown(e) {
         <button
           class="modal-action-btn primary"
           type="button"
-          :disabled="!searchText || stats.total === 0"
+          :disabled="!searchText"
           title="查找下一个 (Enter)"
-          @click="emit('find-next')"
+          @click="requestFindNext"
         >
           <IconBase name="arrow-down" :size="11" />
           <span>下一个</span>
@@ -305,18 +349,18 @@ function handleKeydown(e) {
         <button
           class="modal-action-btn"
           type="button"
-          :disabled="!searchText || stats.total === 0"
+          :disabled="!searchText"
           title="替换当前匹配项"
-          @click="emit('replace')"
+          @click="requestReplace"
         >
           <span>替换</span>
         </button>
         <button
           class="modal-action-btn danger-hover"
           type="button"
-          :disabled="!searchText || stats.total === 0"
+          :disabled="!searchText"
           title="替换文档中所有匹配项"
-          @click="emit('replace-all')"
+          @click="requestReplaceAll"
         >
           <span>全部替换</span>
         </button>

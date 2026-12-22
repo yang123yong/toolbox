@@ -2,6 +2,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { useToolActive } from '@/composables/useToolActive.js'
 import { formatBytes } from '../composables/useArchiver.js'
 
 const props = defineProps({
@@ -14,10 +15,12 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'open-in-editor'])
 
+const isToolActive = useToolActive('archiver')
 const copied = ref(false)
 let copyTimer = null
 
 function handleKeydown(e) {
+  if (!isToolActive.value) return
   if (e.key === 'Escape' && props.visible) {
     e.stopPropagation()
     emit('close')

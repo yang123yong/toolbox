@@ -8,6 +8,7 @@ import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
 import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
+import { useToolActive } from '@/composables/useToolActive.js'
 
 import './styles/web-browser.css'
 import { STORAGE_KEY_LAST_URL, useBrowserNavigation } from './composables/useBrowserNavigation.js'
@@ -31,6 +32,7 @@ defineProps({
 const emit = defineEmits(['back', 'open-doc'])
 
 const isStandalone = inject('isStandalone', ref(false))
+const isToolActive = useToolActive('web-browser')
 
 const { state: runner, silentRun } = useToolRunner('web-browser')
 const { copy } = useClipboard()
@@ -110,6 +112,7 @@ function onIframeLoad() {
 }
 
 function handleKeydown(e) {
+  if (!isToolActive.value) return
   if (e.key === 'Escape') {
     if (modeState.showMoreMenu) modeState.showMoreMenu = false
     if (bookmarkState.showBookmarks) bookmarkState.showBookmarks = false

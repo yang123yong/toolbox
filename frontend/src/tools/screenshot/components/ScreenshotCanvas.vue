@@ -2,6 +2,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { useToolActive } from '@/composables/useToolActive.js'
 import { getTextFontSize } from '../composables/useAnnotationCanvas.js'
 import { useCanvasTextEditor } from '../composables/useCanvasTextEditor.js'
 
@@ -16,6 +17,7 @@ const props = defineProps({
 
 const emit = defineEmits(['capture-region', 'capture-scroll', 'capture-fullscreen', 'copy-image'])
 
+const isToolActive = useToolActive('screenshot')
 const scrollContainerRef = ref(null)
 const canvasRef = ref(null)
 const textInputRef = ref(null)
@@ -385,6 +387,7 @@ function handleDoubleClick(e) {
 }
 
 function handleKeydown(e) {
+  if (!isToolActive.value) return
   if (!props.capture) return
   if (props.annotation.textEditor.value.visible) return
   const tag = document.activeElement?.tagName

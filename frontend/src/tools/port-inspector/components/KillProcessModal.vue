@@ -2,6 +2,7 @@
 <script setup>
 import { onMounted, onUnmounted } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { useToolActive } from '@/composables/useToolActive.js'
 
 const props = defineProps({
   open: {
@@ -20,7 +21,10 @@ const props = defineProps({
 
 const emit = defineEmits(['cancel', 'confirm'])
 
+const isToolActive = useToolActive('port-inspector')
+
 function handleKeydown(e) {
+  if (!isToolActive.value) return
   if (e.key === 'Escape' && props.open && !props.killing) {
     emit('cancel')
   }

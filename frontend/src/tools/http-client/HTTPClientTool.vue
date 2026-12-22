@@ -6,6 +6,7 @@ import { useClipboard } from '@/composables/useClipboard.js'
 import { usePreferences } from '@/composables/usePreferences.js'
 import { useToast } from '@/composables/useToast.js'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useToolActive } from '@/composables/useToolActive.js'
 
 // 样式与领域组合式逻辑
 import './styles/http-client.css'
@@ -39,6 +40,7 @@ const { copy } = useClipboard()
 const { showToast } = useToast()
 const { theme } = usePreferences()
 const { state: runner, run, reset } = useToolRunner('http-client')
+const isToolActive = useToolActive('http-client')
 
 // 确认弹窗统一状态
 const confirmModal = reactive({
@@ -322,6 +324,7 @@ function resetVerticalResize() {
 
 // 全局快捷键与生命周期绑定
 function handleGlobalKeydown(e) {
+  if (!isToolActive.value) return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault()
     handleSave()
