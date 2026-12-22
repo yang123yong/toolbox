@@ -135,14 +135,20 @@ const cm = useCodeMirror({
   },
 })
 
-// 监听活动标签页切换，同步刷新 CodeMirror 文档与只读状态
+// 监听活动标签页切换，同步刷新 CodeMirror 文档与只读状态，并记住每个标签各自的滚动位置
 watch(
   () => activeTabId.value,
-  (newId) => {
+  (newId, oldId) => {
+    if (oldId) {
+      const prevTab = tabs.value.find((t) => t.id === oldId)
+      if (prevTab) {
+        prevTab.scrollState = cm.captureScrollState()
+      }
+    }
     const tab = tabs.value.find((t) => t.id === newId)
     if (tab) {
       nextTick(() => {
-        cm.setDoc(tab.content || '', tab.language)
+        cm.setDoc(tab.content || '', tab.language, { scrollState: tab.scrollState || null })
         cm.setReadOnly(Boolean(tab.readOnly))
         searchStats.value = cm.refreshSearchStats()
         cm.focus()
@@ -166,7 +172,8 @@ watch(
     const tab = activeTab.value
     if (!tab) return
     nextTick(() => {
-      cm.setDoc(tab.content || '', tab.language)
+      // 重载保持当前滚动位置（位于底部时继续贴底）
+      cm.setDoc(tab.content || '', tab.language, { preserveScroll: true })
       cm.setReadOnly(Boolean(tab.readOnly))
       searchStats.value = cm.refreshSearchStats()
       cm.focus()

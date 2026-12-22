@@ -589,7 +589,20 @@ test('reloadActiveFile refreshes tab content, totals and reloadVersion for edito
 
   const toolSource = read('src/tools/code-editor/CodeEditorTool.vue')
   assert.match(toolSource, /activeTab\.value\?\.reloadVersion/)
-  assert.match(toolSource, /cm\.setDoc\(tab\.content \|\| '', tab\.language\)/)
+  assert.match(toolSource, /cm\.setDoc\(tab\.content \|\| '', tab\.language, \{ preserveScroll: true \}\)/)
+})
+
+test('setDoc preserves scroll position across reload and per-tab switches', () => {
+  const cmSource = read('src/tools/code-editor/composables/useCodeMirror.js')
+  const toolSource = read('src/tools/code-editor/CodeEditorTool.vue')
+  assert.match(cmSource, /function captureScrollState\(\)/)
+  assert.match(cmSource, /function restoreScrollState\(scrollState\)/)
+  assert.match(cmSource, /EditorView\.scrollIntoView\(view\.state\.doc\.length, \{ y: 'end', yMargin: 0 \}\)/)
+  assert.match(cmSource, /EditorView\.scrollIntoView\(pos, \{ y: 'start', yMargin: 0 \}\)/)
+  assert.match(cmSource, /options\.preserveScroll/)
+  assert.match(cmSource, /options\.scrollState !== undefined/)
+  assert.match(toolSource, /prevTab\.scrollState = cm\.captureScrollState\(\)/)
+  assert.match(toolSource, /\{ scrollState: tab\.scrollState \|\| null \}/)
 })
 
 test('saving snapshot keeps edits made while save is in flight dirty', async () => {

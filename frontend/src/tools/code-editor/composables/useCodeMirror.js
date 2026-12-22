@@ -309,12 +309,51 @@ export function useCodeMirror(options = {}) {
     }
   }
 
+  // 记录当前滚动位置（可见首行行号或是否位于底部），供重建状态后恢复
+  function captureScrollState() {
+    if (!view) return null
+    const scroller = view.scrollDOM
+    if (!scroller) return null
+    const { scrollTop, scrollLeft } = scroller
+    const atBottom = scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4
+    let line = 1
+    if (!atBottom) {
+      const block = view.lineBlockAtHeight(scrollTop)
+      line = view.state.doc.lineAt(block.from).number
+    }
+    return { line, atBottom, scrollLeft }
+  }
+
+  // 恢复滚动位置：位于底部时保持贴底（重载追加日志后仍显示最新内容），否则定位到原首行
+  function restoreScrollState(scrollState) {
+    if (!view) return
+    const state = scrollState || { line: 1, atBottom: false }
+    if (state.atBottom) {
+      view.dispatch({
+        effects: EditorView.scrollIntoView(view.state.doc.length, { y: 'end', yMargin: 0 }),
+      })
+      return
+    }
+    const lineNo = Math.max(1, Math.min(state.line || 1, view.state.doc.lines))
+    const pos = view.state.doc.line(lineNo).from
+    view.dispatch({
+      effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin: 0 }),
+    })
+  }
+
   // 切换文档内容：重建 EditorState 以隔离各标签的撤销历史与查找状态，
-  // 避免切换标签/重载后 Ctrl+Z 把上一个文档的编辑撤回到当前文档
-  function setDoc(newDoc = '', lang = null) {
+  // 避免切换标签/重载后 Ctrl+Z 把上一个文档的编辑撤回到当前文档。
+  // options.scrollState 传入指定标签的滚动位置；options.preserveScroll 保留当前滚动位置
+  function setDoc(newDoc = '', lang = null, options = {}) {
     if (!view) return
     const normalizedDoc = newDoc.indexOf('\r') === -1 ? newDoc : normalizeEditorLineEndings(newDoc)
     const targetLang = lang || currentLanguage.value
+    const scrollState =
+      options.scrollState !== undefined
+        ? options.scrollState
+        : options.preserveScroll
+          ? captureScrollState()
+          : null
 
     view.setState(EditorState.create({
       doc: normalizedDoc,
@@ -327,6 +366,8 @@ export function useCodeMirror(options = {}) {
     if (lastQuery) {
       view.dispatch({ effects: setSearchQuery.of(lastQuery) })
     }
+    // 重建状态不会自动校正滚动位置，需按行号或底部重新定位，避免大文件重载后跳到中间
+    restoreScrollState(scrollState)
   }
 
   // 动态修改语言语法高亮
@@ -496,6 +537,7 @@ export function useCodeMirror(options = {}) {
     init,
     destroy,
     setDoc,
+    captureScrollState,
     setLanguage,
     setTheme,
     toggleLineWrap,
