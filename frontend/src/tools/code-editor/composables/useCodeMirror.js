@@ -324,10 +324,20 @@ export function useCodeMirror(options = {}) {
     return { line, atBottom, scrollLeft }
   }
 
+  // 记录光标与选区位置，供切换标签后恢复
+  function captureCursorState() {
+    if (!view) return null
+    const sel = view.state.selection.main
+    return { anchor: sel.anchor, head: sel.head }
+  }
+
   // 恢复滚动位置：位于底部时保持贴底（重载追加日志后仍显示最新内容），否则定位到原首行
   function restoreScrollState(scrollState) {
     if (!view) return
     const state = scrollState || { line: 1, atBottom: false }
+    if (view.scrollDOM && state.scrollLeft) {
+      view.scrollDOM.scrollLeft = state.scrollLeft
+    }
     if (state.atBottom) {
       view.dispatch({
         effects: EditorView.scrollIntoView(view.state.doc.length, { y: 'end', yMargin: 0 }),
@@ -359,6 +369,18 @@ export function useCodeMirror(options = {}) {
       doc: normalizedDoc,
       extensions: buildExtensions(),
     }))
+
+    // 恢复该标签上次的光标/选区位置；不触发自动滚动，滚动由 restoreScrollState 统一处理
+    if (options.cursor && options.cursor.anchor != null && options.cursor.head != null) {
+      const max = view.state.doc.length
+      view.dispatch({
+        selection: {
+          anchor: Math.max(0, Math.min(options.cursor.anchor, max)),
+          head: Math.max(0, Math.min(options.cursor.head, max)),
+        },
+        scrollIntoView: false,
+      })
+    }
 
     // 新状态的语言隔间为空，需重新应用当前语言
     applyLanguage(targetLang)
@@ -473,9 +495,11 @@ export function useCodeMirror(options = {}) {
 
     try {
       // 直接在整份文本字符串上扫描匹配：9 万行日志约 10-25ms，
-      // 远快于 SearchQuery.getCursor 逐段切片统计（约 1s，点击查找会明显卡顿）
+      // 远快于 SearchQuery.getCursor 逐段切片统计（约 1s，点击查找会明显卡顿）。
+      // flags 与 CodeMirror SearchQuery/RegExpCursor 的 baseFlags（gm + u）保持一致：
+      // 含 \p{...} 等 Unicode 属性的正则在缺少 u 标志时会构造失败，导致统计误报为 0
       const text = view.state.doc.toString()
-      const flags = 'g' + (query.regexp ? 'm' : '') + (query.caseSensitive ? '' : 'i')
+      const flags = 'gmu' + (query.caseSensitive ? '' : 'i')
       const source = query.regexp ? query.search : escapeRegExp(query.unquoted)
       const re = new RegExp(source, flags)
       let match = re.exec(text)
@@ -553,6 +577,7 @@ export function useCodeMirror(options = {}) {
     destroy,
     setDoc,
     captureScrollState,
+    captureCursorState,
     setLanguage,
     setTheme,
     toggleLineWrap,

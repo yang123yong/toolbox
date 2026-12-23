@@ -143,12 +143,16 @@ watch(
       const prevTab = tabs.value.find((t) => t.id === oldId)
       if (prevTab) {
         prevTab.scrollState = cm.captureScrollState()
+        prevTab.cursorState = cm.captureCursorState()
       }
     }
     const tab = tabs.value.find((t) => t.id === newId)
     if (tab) {
       nextTick(() => {
-        cm.setDoc(tab.content || '', tab.language, { scrollState: tab.scrollState || null })
+        cm.setDoc(tab.content || '', tab.language, {
+          scrollState: tab.scrollState || null,
+          cursor: tab.cursorState || null,
+        })
         cm.setReadOnly(Boolean(tab.readOnly))
         searchStats.value = cm.refreshSearchStats()
         cm.focus()
@@ -176,6 +180,8 @@ watch(
       cm.setDoc(tab.content || '', tab.language, { preserveScroll: true })
       cm.setReadOnly(Boolean(tab.readOnly))
       searchStats.value = cm.refreshSearchStats()
+      // 重建状态后光标回到文档开头，同步状态栏显示
+      tab.cursor = { line: 1, col: 1, selectedLength: 0 }
       cm.focus()
     })
   }

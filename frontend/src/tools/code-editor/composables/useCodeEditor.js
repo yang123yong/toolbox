@@ -289,11 +289,15 @@ export function useCodeEditor(runner) {
     const lineEndingToSave = tab.lineEnding
     try {
       setStatus('请在弹出的系统对话框中选择保存位置...', 'running')
+      // 已打开的文件默认定位到当前文件所在目录，新建文件交给系统默认目录
+      const currentPath = tab.filePath || ''
+      const sepIdx = Math.max(currentPath.lastIndexOf('\\'), currentPath.lastIndexOf('/'))
+      const defaultDir = sepIdx > 0 ? currentPath.slice(0, sepIdx) : ''
       const selRaw = await callRunTool(
         'code-editor',
         JSON.stringify({
           action: 'select-save-path',
-          defaultDir: '',
+          defaultDir,
           defaultName: tab.name,
         })
       )

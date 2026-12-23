@@ -309,9 +309,18 @@ test('code editor opens folder, lazily expands subdirectories and opens file fro
   assert.equal(tab.name, 'app.go')
   assert.equal(editor.activeFilePath.value, 'C:/project/src/app.go')
 
-  // 刷新文件夹后恢复根节点列表
+  // 刷新文件夹后保留已展开目录的展开状态并重新读取其子项
+  const srcCallsBeforeRefresh = calls.filter(
+    (c) => c.action === 'list-directory' && c.dirPath === 'C:/project/src'
+  ).length
   await editor.refreshFolder()
-  assert.equal(editor.visibleFolderNodes.value.length, 2)
+  assert.equal(editor.visibleFolderNodes.value.length, 3)
+  assert.equal(editor.visibleFolderNodes.value[0].expanded, true)
+  assert.equal(editor.visibleFolderNodes.value[1].name, 'app.go')
+  const srcCallsAfterRefresh = calls.filter(
+    (c) => c.action === 'list-directory' && c.dirPath === 'C:/project/src'
+  ).length
+  assert.equal(srcCallsAfterRefresh, srcCallsBeforeRefresh + 1)
 
   // 关闭文件夹清空侧边栏状态
   editor.closeFolder()
@@ -602,7 +611,7 @@ test('setDoc preserves scroll position across reload and per-tab switches', () =
   assert.match(cmSource, /options\.preserveScroll/)
   assert.match(cmSource, /options\.scrollState !== undefined/)
   assert.match(toolSource, /prevTab\.scrollState = cm\.captureScrollState\(\)/)
-  assert.match(toolSource, /\{ scrollState: tab\.scrollState \|\| null \}/)
+  assert.match(toolSource, /scrollState: tab\.scrollState \|\| null,/)
 })
 
 test('saving snapshot keeps edits made while save is in flight dirty', async () => {
@@ -718,4 +727,91 @@ test('toolbar provides scroll-to-bottom/top buttons', () => {
   assert.match(toolSource, /@scroll-bottom="cm\.scrollToBottom"/)
   assert.match(toolSource, /@scroll-top="cm\.scrollToTop"/)
   assert.doesNotMatch(toolSource, /key === 'end'/)
+})
+
+test('refreshing folder collapses expanded directories that fail to reload', async () => {
+  let failSubdir = false
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'list-directory') {
+      if (payload.dirPath === 'C:/proj') {
+        return {
+          path: 'C:/proj',
+          name: 'proj',
+          truncated: false,
+          entries: [{ name: 'src', path: 'C:/proj/src', isDir: true }],
+        }
+      }
+      if (failSubdir) throw new Error('目录不存在')
+      return {
+        path: 'C:/proj/src',
+        name: 'src',
+        truncated: false,
+        entries: [{ name: 'a.go', path: 'C:/proj/src/a.go', isDir: false, size: 1 }],
+      }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  await editor.openFolder('C:/proj')
+  await editor.toggleFolder('C:/proj/src')
+  assert.equal(editor.visibleFolderNodes.value.length, 2)
+
+  failSubdir = true
+  const refreshed = await editor.refreshFolder()
+  assert.equal(refreshed, true)
+  assert.equal(editor.visibleFolderNodes.value.length, 1)
+  assert.equal(editor.visibleFolderNodes.value[0].expanded, false)
+  assert.equal(editor.visibleFolderNodes.value[0].error, '目录不存在')
+})
+
+test('search stats uses same regex flags as CodeMirror (gm + u)', () => {
+  const cmSource = read('src/tools/code-editor/composables/useCodeMirror.js')
+  assert.match(cmSource, /const flags = 'gmu' \+ \(query\.caseSensitive \? '' : 'i'\)/)
+  assert.doesNotMatch(cmSource, /'g' \+ \(query\.regexp \? 'm' : ''\)/)
+})
+
+test('switching tabs restores cursor and reload resets status bar cursor', () => {
+  const cmSource = read('src/tools/code-editor/composables/useCodeMirror.js')
+  const toolSource = read('src/tools/code-editor/CodeEditorTool.vue')
+  assert.match(cmSource, /function captureCursorState\(\)/)
+  assert.match(cmSource, /options\.cursor && options\.cursor\.anchor != null/)
+  assert.match(cmSource, /scrollIntoView: false/)
+  assert.match(cmSource, /captureCursorState,/)
+  assert.match(toolSource, /prevTab\.cursorState = cm\.captureCursorState\(\)/)
+  assert.match(toolSource, /cursor: tab\.cursorState \|\| null/)
+  assert.match(toolSource, /tab\.cursor = \{ line: 1, col: 1, selectedLength: 0 \}/)
+})
+
+test('save-as dialog defaults to the directory of the current file', async () => {
+  const saveDialogCalls = []
+  window.go.main.App.RunTool = async (id, payloadStr) => {
+    const payload = JSON.parse(payloadStr)
+    if (payload.action === 'open-file') {
+      return {
+        path: 'C:/work/proj/main.go',
+        name: 'main.go',
+        ext: '.go',
+        content: 'package main',
+        encoding: 'UTF-8',
+        lineEnding: 'LF',
+        size: 12,
+      }
+    }
+    if (payload.action === 'select-save-path') {
+      saveDialogCalls.push(payload)
+      return { filePath: 'C:/work/proj/main_copy.go' }
+    }
+    if (payload.action === 'save-file') {
+      return { path: payload.filePath, size: payload.content.length, modTime: '2026-12-23 10:00:00' }
+    }
+  }
+
+  const editor = useCodeEditor(mockRunner)
+  await editor.openFile('C:/work/proj/main.go')
+  const ok = await editor.saveActiveFileAs()
+  assert.equal(ok, true)
+  assert.equal(saveDialogCalls.length, 1)
+  assert.equal(saveDialogCalls[0].defaultDir, 'C:/work/proj')
+  assert.equal(saveDialogCalls[0].defaultName, 'main.go')
 })

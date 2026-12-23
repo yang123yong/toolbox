@@ -32,6 +32,19 @@ function findNodeByPath(nodes, path) {
   return null
 }
 
+// 收集当前已展开的目录路径，刷新后据此恢复展开状态
+function collectExpandedPaths(nodes, result = new Set()) {
+  for (const node of nodes) {
+    if (node.isDir && node.expanded) {
+      result.add(normalizePath(node.path))
+      if (node.children.length > 0) {
+        collectExpandedPaths(node.children, result)
+      }
+    }
+  }
+  return result
+}
+
 export function useCodeEditorFolder({ activeTab, setStatus }) {
   const folderRoot = ref('')
   const folderName = ref('')
@@ -72,7 +85,8 @@ export function useCodeEditorFolder({ activeTab, setStatus }) {
     return res
   }
 
-  async function loadRoot(dirPath) {
+  async function loadRoot(dirPath, { preserveExpanded = false } = {}) {
+    const expandedPaths = preserveExpanded ? collectExpandedPaths(folderTree.value) : null
     folderLoading.value = true
     try {
       setStatus(`正在读取文件夹 ${dirPath}...`, 'running')
@@ -82,6 +96,9 @@ export function useCodeEditorFolder({ activeTab, setStatus }) {
       folderName.value = res.name || rootPath
       folderTree.value = res.entries.map(makeNode)
       folderTruncated.value = Boolean(res.truncated)
+      if (expandedPaths && expandedPaths.size > 0) {
+        await restoreExpandedNodes(folderTree.value, expandedPaths)
+      }
       if (folderTruncated.value) {
         setStatus(`已打开文件夹 ${folderName.value}（目录项过多，仅显示前 ${res.entries.length} 项）`, 'warn')
       } else {
@@ -151,9 +168,34 @@ export function useCodeEditorFolder({ activeTab, setStatus }) {
     }
   }
 
+  // 刷新后按原展开路径重新读取已展开目录，保持用户浏览到的层级不丢失
+  async function restoreExpandedNodes(nodes, expandedPaths) {
+    for (const node of nodes) {
+      if (!node.isDir || !expandedPaths.has(normalizePath(node.path))) continue
+      node.expanded = true
+      node.loading = true
+      node.error = ''
+      try {
+        const res = await listDir(node.path)
+        node.children = res.entries.map(makeNode)
+        node.loaded = true
+        if (res.truncated) {
+          node.error = `目录项过多，仅显示前 ${res.entries.length} 项`
+        }
+        await restoreExpandedNodes(node.children, expandedPaths)
+      } catch (err) {
+        node.expanded = false
+        node.error = err.message || '读取文件夹失败'
+        setStatus(`${node.name}：${node.error}`, 'warn')
+      } finally {
+        node.loading = false
+      }
+    }
+  }
+
   async function refreshFolder() {
     if (!folderRoot.value) return false
-    return loadRoot(folderRoot.value)
+    return loadRoot(folderRoot.value, { preserveExpanded: true })
   }
 
   function closeFolder() {
