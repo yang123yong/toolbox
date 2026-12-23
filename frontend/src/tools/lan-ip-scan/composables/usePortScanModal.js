@@ -1,7 +1,8 @@
 // usePortScanModal.js: 端口扫描弹窗多模式调度、后台轮询进度与终端日志流式输出
-import { reactive, watch } from 'vue'
+import { onUnmounted, reactive, watch } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 import { loadLanIpScanPrefs, saveLanIpScanPrefs } from '../utils/lanIpScanPrefs.js'
+import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
 export function usePortScanModal({ defaultPrefix }) {
   const initialPrefs = loadLanIpScanPrefs()
@@ -42,6 +43,7 @@ export function usePortScanModal({ defaultPrefix }) {
 
   let portScanPollTimer = null
   let portScanPollToken = 0
+  const visibilityGate = createVisibilityGate()
 
   function openPortScanModal(ip) {
     const target = ip || (defaultPrefix.value ? defaultPrefix.value + '.1' : '192.168.11.1')
@@ -69,6 +71,7 @@ export function usePortScanModal({ defaultPrefix }) {
 
   function clearPortScanPoll() {
     portScanPollToken += 1
+    visibilityGate.dispose()
     if (portScanPollTimer) {
       clearTimeout(portScanPollTimer)
       portScanPollTimer = null
@@ -77,6 +80,7 @@ export function usePortScanModal({ defaultPrefix }) {
 
   async function startPortScan(mode) {
     clearPortScanPoll()
+    const token = ++portScanPollToken
     portScanModal.isScanning = true
     portScanModal.activeMode = mode
     portScanModal.resultsText = `[${new Date().toLocaleTimeString()}] 开始端口扫描...\n`
@@ -111,15 +115,29 @@ export function usePortScanModal({ defaultPrefix }) {
 
     try {
       await RunTool('lan-ip-scan', JSON.stringify(payload))
+      // 启动请求返回前若已关闭弹窗/停止扫描/组件卸载，则不再建立轮询
+      if (token !== portScanPollToken) return
 
-      const token = ++portScanPollToken
       const scheduleNext = () => {
         if (token !== portScanPollToken) return
+        if (isPageHidden()) {
+          // 窗口最小化/切后台时暂停 100ms 轮询，恢复可见后立即补拉并继续轮询
+          visibilityGate.pause(() => {
+            if (token !== portScanPollToken) return
+            pollOnce()
+          })
+          return
+        }
+        visibilityGate.dispose()
         portScanPollTimer = setTimeout(pollOnce, 100)
       }
 
       const pollOnce = async () => {
         if (token !== portScanPollToken) return
+        if (isPageHidden()) {
+          scheduleNext()
+          return
+        }
         try {
           const res = await RunTool('lan-ip-scan', JSON.stringify({ action: 'get-port-progress' }))
           if (token !== portScanPollToken) return
@@ -162,6 +180,10 @@ export function usePortScanModal({ defaultPrefix }) {
     portScanModal.isScanning = false
     portScanModal.resultsText += `[${new Date().toLocaleTimeString()}] 已停止扫描。\n`
   }
+
+  onUnmounted(() => {
+    clearPortScanPoll()
+  })
 
   return {
     portScanModal,

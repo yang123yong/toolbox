@@ -1,5 +1,5 @@
 // useSFTP.js: 管理远程 SFTP 文件浏览、上传下载、目录跳转与在线编辑
-import { computed, ref, reactive, watch } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, reactive, ref, watch } from 'vue'
 import { RunTool } from '@wailsjs/go/main/App'
 import { EventsOff, EventsOn } from '@wailsjs/runtime/runtime'
 import { loadSshClientPrefs, saveSshClientPrefs } from '../utils/sshClientPrefs.js'
@@ -57,11 +57,32 @@ export function useSFTP({ showToast }) {
     percent: 0,
   })
 
+  // 已订阅的 SFTP 进度事件通道，切换会话或作用域销毁时统一 EventsOff，避免监听累积
+  const progressChannels = new Set()
+  let uploadProgressChannel = ''
+  let downloadProgressChannel = ''
+
+  function subscribeProgress(channel, handler) {
+    EventsOff(channel)
+    EventsOn(channel, handler)
+    progressChannels.add(channel)
+  }
+
+  function releaseProgressChannel(channel) {
+    if (!channel || !progressChannels.has(channel)) return
+    EventsOff(channel)
+    progressChannels.delete(channel)
+  }
+
   // 监听 Go 后台流式上传事件
   function subscribeUploadProgress(sessionId) {
     if (!sessionId) return
-    EventsOff(`sftp:upload-progress:${sessionId}`)
-    EventsOn(`sftp:upload-progress:${sessionId}`, (data) => {
+    const channel = `sftp:upload-progress:${sessionId}`
+    if (uploadProgressChannel && uploadProgressChannel !== channel) {
+      releaseProgressChannel(uploadProgressChannel)
+    }
+    uploadProgressChannel = channel
+    subscribeProgress(channel, (data) => {
       if (!data) return
       uploadProgress.active = !!data.active
       uploadProgress.current = data.current || 0
@@ -91,8 +112,12 @@ export function useSFTP({ showToast }) {
   // 监听 Go 后台流式下载事件
   function subscribeDownloadProgress(sessionId) {
     if (!sessionId) return
-    EventsOff(`sftp:download-progress:${sessionId}`)
-    EventsOn(`sftp:download-progress:${sessionId}`, (data) => {
+    const channel = `sftp:download-progress:${sessionId}`
+    if (downloadProgressChannel && downloadProgressChannel !== channel) {
+      releaseProgressChannel(downloadProgressChannel)
+    }
+    downloadProgressChannel = channel
+    subscribeProgress(channel, (data) => {
       if (!data) return
       downloadProgress.active = !!data.active
       downloadProgress.filename = data.filename || ''
@@ -545,6 +570,15 @@ export function useSFTP({ showToast }) {
     } catch (err) {
       showToast?.(`重命名失败: ${err?.message || err}`, 'error')
     }
+  }
+
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      for (const channel of progressChannels) EventsOff(channel)
+      progressChannels.clear()
+      uploadProgressChannel = ''
+      downloadProgressChannel = ''
+    })
   }
 
   return reactive({

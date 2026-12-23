@@ -61,6 +61,10 @@ func sanitizeHostAndPort(rawHost string, existingPort int) (string, int, error) 
 	if strings.ContainsAny(clean, " \t\r\n\\;&|`$<>\"'") {
 		return "", existingPort, fmt.Errorf("目标主机包含非法字符：%q", rawHost)
 	}
+	// 防止以 '-' 开头的主机被系统 ping / traceroute 当作命令行选项（如 -t 会持续 ping 不退出）
+	if strings.HasPrefix(clean, "-") {
+		return "", existingPort, fmt.Errorf("目标主机不能以 '-' 开头：%q", rawHost)
+	}
 
 	port := existingPort
 	// 若不是裸 IP（如 IPv6 字面量 2001:db8::1），尝试按 host:port 或 [ipv6]:port 拆出端口

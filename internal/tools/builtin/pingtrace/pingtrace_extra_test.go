@@ -32,6 +32,9 @@ func TestSanitizeHostAndPortMore(t *testing.T) {
 		{"illegal semicolon", "example.com;whoami", 0, "", 0, true},
 		{"illegal backslash", "example.com\\x", 0, "", 0, true},
 		{"illegal quote", "example.com'", 0, "", 0, true},
+		{"leading dash option", "-t", 0, "", 0, true},
+		{"leading dash option with port", "-t:80", 0, "", 0, true},
+		{"leading dash after scheme", "https://-t", 0, "", 0, true},
 		{"empty brackets", "[]", 0, "", 0, true},
 	}
 	for _, c := range cases {

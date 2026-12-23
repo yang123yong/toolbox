@@ -7,6 +7,7 @@ import { usePreferences } from '@/composables/usePreferences.js'
 import { useToast } from '@/composables/useToast.js'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useToolActive } from '@/composables/useToolActive.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 
 // 样式与领域组合式逻辑
 import './styles/http-client.css'
@@ -41,6 +42,9 @@ const { showToast } = useToast()
 const { theme } = usePreferences()
 const { state: runner, run, reset } = useToolRunner('http-client')
 const isToolActive = useToolActive('http-client')
+
+// 请求进行中禁止后台冷标签卸载，避免丢失响应并遗留后端请求
+useTabDiscardGuard('http-client', () => Boolean(runner.running))
 
 // 确认弹窗统一状态
 const confirmModal = reactive({

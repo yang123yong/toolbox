@@ -9,6 +9,7 @@ import { useClipboard } from '@/composables/useClipboard.js'
 import { useToast } from '@/composables/useToast.js'
 import { useStandaloneLauncher } from '@/composables/useStandaloneLauncher.js'
 import { useToolActive } from '@/composables/useToolActive.js'
+import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 
 import './styles/web-browser.css'
 import { STORAGE_KEY_LAST_URL, useBrowserNavigation } from './composables/useBrowserNavigation.js'
@@ -41,6 +42,9 @@ const { launchTool: launchStandaloneTool } = useStandaloneLauncher()
 
 const { navState, pushHistory, navigateTo, goBack, goForward } = useBrowserNavigation()
 const { bookmarkState, openAddBookmarkModal, saveNewBookmark, removeBookmark, resetBookmarks } = useBrowserBookmarks()
+
+// 卸载会停止后端代理并丢失当前网页状态，存在浏览页面时禁止后台冷标签卸载
+useTabDiscardGuard('web-browser', () => Boolean(navState.currentUrl))
 
 const viewportRef = ref(null)
 const iframeRef = computed(() => viewportRef.value?.iframeRef || null)
