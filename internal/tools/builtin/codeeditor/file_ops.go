@@ -64,7 +64,8 @@ func (t *Tool) openFile(filePath string) (*OpenFileResult, error) {
 
 	isBin := isBinaryContent(raw)
 	content, detectedEncoding, _ := detectEncodingAndDecode(raw)
-	lineEnding := detectLineEnding(raw)
+	// 换行符基于解码后的 UTF-8 文本统计，避免 UTF-16 的 0x00 字节导致 CRLF 被误判为 LF
+	lineEnding := detectLineEnding([]byte(content))
 
 	// 计算行数
 	lineCount := strings.Count(content, "\n") + 1

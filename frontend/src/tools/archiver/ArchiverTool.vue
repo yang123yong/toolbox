@@ -4,6 +4,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
+import { useToolActive } from '@/composables/useToolActive.js'
 import { useArchiver } from './composables/useArchiver.js'
 import { isSupportedArchiveFilename } from './utils/archiverPrefs.js'
 
@@ -33,6 +34,9 @@ const props = defineProps({
 defineEmits(['back', 'open-doc'])
 
 const runner = useToolRunner('archiver')
+// 主窗口标签用 v-show 保活，非激活时忽略全局拖放与快捷键
+const isToolActive = useToolActive('archiver')
+let offIncomingFile = null
 
 const {
   archivePath,
@@ -126,7 +130,7 @@ onMounted(async () => {
 
   // 3. 实时监听并发或后续传入的 IPC 文件
   if (window.runtime?.EventsOn) {
-    window.runtime.EventsOn('toolbox:incoming-file', (payload) => {
+    offIncomingFile = window.runtime.EventsOn('toolbox:incoming-file', (payload) => {
       if (!payload || payload.tool !== 'archiver') return
       const file = payload.file
       if (!file) return
@@ -144,11 +148,33 @@ onMounted(async () => {
       }
     })
   }
+
+  // 4. Wails 文件拖放（WebView2 的 HTML5 drop 拿不到绝对路径）
+  window.addEventListener('toolbox:file-drop', handleWailsFileDrop)
 })
 
 onUnmounted(() => {
-  window.runtime?.EventsOff?.('toolbox:incoming-file')
+  window.removeEventListener('toolbox:file-drop', handleWailsFileDrop)
+  if (typeof offIncomingFile === 'function') {
+    offIncomingFile()
+    offIncomingFile = null
+  } else {
+    window.runtime?.EventsOff?.('toolbox:incoming-file')
+  }
 })
+
+// Wails 拖放回调：拖入归档文件直接打开，拖入多个/非归档文件进入压缩队列
+function handleWailsFileDrop(e) {
+  if (!isToolActive.value) return
+  const paths = Array.isArray(e.detail?.paths) ? e.detail.paths : []
+  if (paths.length === 0) return
+  isDragging.value = false
+  if (paths.length === 1 && isSupportedArchiveFilename(paths[0])) {
+    openArchive(paths[0])
+    return
+  }
+  promptCompress(paths)
+}
 
 // 拖拽归档文件直接打开，或拖入多个/非归档文件进入压缩队列
 const isDragging = ref(false)

@@ -31,6 +31,10 @@ const (
 
 // isBinaryContent 检查字节序列前缀是否包含不可见或控制二进制字节 (NUL)
 func isBinaryContent(data []byte) bool {
+	// UTF-16 文本带 BOM 时字符高位字节天然包含 0x00，不应按二进制处理
+	if bytes.HasPrefix(data, []byte{0xFF, 0xFE}) || bytes.HasPrefix(data, []byte{0xFE, 0xFF}) {
+		return false
+	}
 	checkLen := len(data)
 	if checkLen > 8192 {
 		checkLen = 8192

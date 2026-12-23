@@ -287,6 +287,16 @@ async function handleDrop(e) {
   }
 }
 
+// Wails 文件拖放回调（WebView2 的 HTML5 drop 拿不到绝对路径，由全局 toolbox:file-drop 事件提供）
+function handleWailsFileDrop(e) {
+  if (!isToolActive.value) return
+  const paths = Array.isArray(e.detail?.paths) ? e.detail.paths : []
+  if (paths.length === 0) return
+  isDragging.value = false
+  dragCounter = 0
+  openFiles(paths)
+}
+
 onMounted(() => {
   // 1. 初始化 CodeMirror 编辑器
   nextTick(() => {
@@ -338,6 +348,7 @@ onMounted(() => {
 
   // 6. 监听跨工具即时打开文件通知及 IPC 并发转发文件
   window.addEventListener('toolbox:code-editor-open-file', handleExternalOpenFile)
+  window.addEventListener('toolbox:file-drop', handleWailsFileDrop)
   if (window.runtime?.EventsOn) {
     offIncomingFile = window.runtime.EventsOn('toolbox:incoming-file', (payload) => {
       if (payload && payload.tool === 'code-editor' && payload.file) {
@@ -356,6 +367,7 @@ function handleExternalOpenFile(e) {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
   window.removeEventListener('toolbox:code-editor-open-file', handleExternalOpenFile)
+  window.removeEventListener('toolbox:file-drop', handleWailsFileDrop)
   if (typeof offIncomingFile === 'function') {
     offIncomingFile()
     offIncomingFile = null

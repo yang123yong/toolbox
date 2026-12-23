@@ -255,6 +255,8 @@ func main() {
 		MinHeight:        minHeight,
 		WindowStartState: windowStartState,
 		AlwaysOnTop:      alwaysOnTop,
+		// 启用 Wails 文件拖放：WebView2 的 HTML5 drop 拿不到文件绝对路径，需由 Wails 转发
+		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

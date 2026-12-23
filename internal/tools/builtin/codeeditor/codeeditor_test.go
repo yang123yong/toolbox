@@ -179,8 +179,40 @@ func TestCodeEditor_SaveAndOpen_UTF16LE_And_UTF8BOM(t *testing.T) {
 	if opened.Encoding != EncodingUTF16LE {
 		t.Errorf("expected encoding %q, got %q", EncodingUTF16LE, opened.Encoding)
 	}
+	if opened.IsBinary {
+		t.Errorf("UTF-16 LE 文本文件不应被判定为二进制文件")
+	}
 	if opened.Content != "Hello\n世界" {
 		t.Errorf("content mismatch: got %q", opened.Content)
+	}
+
+	// 3. UTF-16 LE + CRLF：解码后应正确识别换行符（而非被 0x00 字节误判为 LF）
+	utf16CrlfPath := filepath.Join(tmpDir, "utf16le_crlf.txt")
+	saveCrlfPayload, _ := json.Marshal(Payload{
+		Action:     ActionSaveFile,
+		FilePath:   utf16CrlfPath,
+		Content:    "第一行\n第二行",
+		Encoding:   EncodingUTF16LE,
+		LineEnding: LineEndingCRLF,
+		Create:     true,
+	})
+	if _, err := tool.Run(context.Background(), string(saveCrlfPayload)); err != nil {
+		t.Fatalf("save UTF-16LE CRLF failed: %v", err)
+	}
+	openCrlfPayload, _ := json.Marshal(Payload{Action: ActionOpenFile, FilePath: utf16CrlfPath})
+	resCrlf, err := tool.Run(context.Background(), string(openCrlfPayload))
+	if err != nil {
+		t.Fatalf("open UTF-16LE CRLF failed: %v", err)
+	}
+	openedCrlf := resCrlf.(*OpenFileResult)
+	if openedCrlf.IsBinary {
+		t.Errorf("UTF-16 LE CRLF 文件不应被判定为二进制文件")
+	}
+	if openedCrlf.LineEnding != LineEndingCRLF {
+		t.Errorf("expected line ending %q, got %q", LineEndingCRLF, openedCrlf.LineEnding)
+	}
+	if openedCrlf.TotalLines != 2 {
+		t.Errorf("expected 2 lines, got %d", openedCrlf.TotalLines)
 	}
 
 	// 2. UTF-8 BOM

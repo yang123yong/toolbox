@@ -26,6 +26,7 @@ import {useAppCatalogViews} from '@/composables/useAppCatalogViews.js'
 import {createAppKeydownHandler} from '@/composables/useAppHotkeys.js'
 import {useAppSystemEvents} from '@/composables/useAppSystemEvents.js'
 import {useShortcutPrompt} from '@/composables/useShortcutPrompt.js'
+import {useGlobalFileDrop} from '@/composables/useGlobalFileDrop.js'
 
 // 工具目录与用户偏好都是模块级单例，各组件共享同一份数据
 const {allCatalog, catalog, navGroups, byId, error, load, search} = useCatalog()
@@ -204,6 +205,9 @@ useAppSystemEvents({
     cleanupSessionTimers,
     handleDataRestored,
 })
+
+// 统一注册 Wails 文件拖放（全局单例），由需要文件绝对路径的工具监听 toolbox:file-drop 事件
+useGlobalFileDrop()
 
 // 工具列表由后端注册中心统一下发，前端只负责渲染与检索
 onMounted(() => {

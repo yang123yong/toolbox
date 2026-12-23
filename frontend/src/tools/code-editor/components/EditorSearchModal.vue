@@ -143,6 +143,11 @@ function emitQuery() {
 
 // 仅标记待查找，不在每次按键时扫描整份文档（大日志文件输入会卡顿）
 watch([searchText, caseSensitive, regexp, wholeWord], () => {
+  if (!searchText.value) {
+    // 清空关键字时立即清除编辑器里的匹配高亮（空查询无需扫描文档）
+    emitQuery()
+    return
+  }
   searchDirty.value = true
 })
 
