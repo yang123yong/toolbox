@@ -2,6 +2,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import IconBase from '@/components/IconBase.vue'
+import { useToolActive } from '@/composables/useToolActive.js'
 import ImagePreviewModal from './ImagePreviewModal.vue'
 
 const props = defineProps({
@@ -52,6 +53,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['file-drop', 'file-select', 'paste', 'clear', 'copy'])
+const isToolActive = useToolActive('image-base64')
 
 const fileInput = ref(null)
 const dragDepth = ref(0)
@@ -87,6 +89,8 @@ function onDrop(e) {
 }
 
 function onWindowPaste(e) {
+  // 后台保活标签不响应粘贴，避免抢走当前激活工具的剪贴板图片
+  if (!isToolActive.value) return
   emit('paste', e)
 }
 

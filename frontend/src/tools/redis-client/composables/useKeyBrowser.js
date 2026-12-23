@@ -54,6 +54,7 @@ export function useKeyBrowser({
   const isTreeView = ref(initialPrefs.isTreeView) // 复选框: true 树状模式, false 平铺模式
   const expandedNodes = reactive(new Set())
   const visibleLimit = ref(VISIBLE_PAGE_SIZE)
+  let scanSeq = 0
 
   watch([scanPattern, scanCount, isTreeView], ([pattern, count, tree]) => {
     saveRedisClientPrefs({
@@ -94,7 +95,10 @@ export function useKeyBrowser({
 
   // 检索 Keys (基于 SCAN)
   async function refreshKeys(resetCursor = true) {
-    if (!isConnected.value || isLoadingKeys.value) return
+    if (!isConnected.value) return
+    // 重置扫描允许打断进行中的旧扫描（如切换 DB/重连后），追加加载需等待当前扫描结束
+    if (!resetCursor && isLoadingKeys.value) return
+    const seq = ++scanSeq
     isLoadingKeys.value = true
 
     if (resetCursor) {
@@ -110,6 +114,7 @@ export function useKeyBrowser({
         pattern: scanPattern.value || '*',
         count: scanCount.value || 200,
       })
+      if (seq !== scanSeq || !isConnected.value) return
 
       if (res) {
         currentCursor.value = res.cursor || 0
@@ -129,9 +134,9 @@ export function useKeyBrowser({
         showToast(`检索 Key 失败: ${runner.error}`, 'error')
       }
     } catch (err) {
-      showToast(`检索 Key 失败: ${err?.message || err}`, 'error')
+      if (seq === scanSeq) showToast(`检索 Key 失败: ${err?.message || err}`, 'error')
     } finally {
-      isLoadingKeys.value = false
+      if (seq === scanSeq) isLoadingKeys.value = false
     }
   }
 
@@ -144,6 +149,7 @@ export function useKeyBrowser({
   // 全部加载 (Load All)
   async function loadAllKeys() {
     if (isLoadingKeys.value || !isConnected.value) return
+    const seq = ++scanSeq
     isLoadingKeys.value = true
     try {
       // 维护去重集合，避免循环内反复重建 Set 导致大 Key 量时的 O(n²) 开销
@@ -157,6 +163,7 @@ export function useKeyBrowser({
           pattern: scanPattern.value || '*',
           count: 500,
         })
+        if (seq !== scanSeq || !isConnected.value) return
         if (!res) break
         currentCursor.value = res.cursor || 0
         hasMoreKeys.value = res.cursor !== 0
@@ -171,9 +178,9 @@ export function useKeyBrowser({
       resetVisibleLimit()
       showToast(`已加载完成 (共 ${keyList.value.length} 个 Key)`, 'success')
     } catch (err) {
-      showToast(`加载全部 Key 失败: ${err?.message || err}`, 'error')
+      if (seq === scanSeq) showToast(`加载全部 Key 失败: ${err?.message || err}`, 'error')
     } finally {
-      isLoadingKeys.value = false
+      if (seq === scanSeq) isLoadingKeys.value = false
     }
   }
 

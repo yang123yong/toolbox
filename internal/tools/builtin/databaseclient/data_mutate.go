@@ -267,7 +267,7 @@ func (t *Tool) handleBatchCommit(ctx context.Context, req RequestPayload) (any, 
 	}, nil
 }
 
-// handleDeleteRows 依据传入的一组主键集合批量或单条删除数据行
+// handleDeleteRows 依据传入的一组主键集合批量或单条删除数据行（整批在同一事务中执行，任一失败整体回滚）
 func (t *Tool) handleDeleteRows(ctx context.Context, req RequestPayload) (any, error) {
 	c, err := t.getConn(req.ConnID)
 	if err != nil {
@@ -282,36 +282,43 @@ func (t *Tool) handleDeleteRows(ctx context.Context, req RequestPayload) (any, e
 		return nil, errors.New("未指定要删除的行主键")
 	}
 
-	var tableName string
-	if c.dbType == "sqlite" {
-		tableName = fmt.Sprintf("`%s`", req.Table)
-	} else {
-		tableName = fmt.Sprintf("`%s`.`%s`", req.Database, req.Table)
-	}
-
+	tableName := resolveTableIdent(c.dbType, req.Database, req.Table)
 	colTypes := t.getTableColumnDataTypes(ctx, c, req.Database, req.Table)
+
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("开启删除事务失败: %w", err)
+	}
+	rollbackWith := func(msg string, cause error) (any, error) {
+		_ = tx.Rollback()
+		return nil, fmt.Errorf("%s（事务已整体回滚）: %w", msg, cause)
+	}
 
 	var totalAffected int64
 	for _, pkMap := range targets {
 		var whereClauses []string
 		var args []any
-		for k, v := range pkMap {
-			whereClauses = append(whereClauses, fmt.Sprintf("`%s` = ?", k))
-			args = append(args, normalizeColumnValue(v, colTypes[k]))
+		for _, k := range sortedMapKeys(pkMap) {
+			whereClauses = append(whereClauses, fmt.Sprintf("`%s` = ?", escapeIdent(k)))
+			args = append(args, normalizeColumnValue(pkMap[k], colTypes[k]))
 		}
 		if len(whereClauses) == 0 {
 			continue
 		}
 		sqlText := fmt.Sprintf("DELETE FROM %s WHERE %s LIMIT 1;", tableName, strings.Join(whereClauses, " AND "))
-		if c.dbType == "sqlite" {
+		if isSQLiteType(c.dbType) {
 			sqlText = fmt.Sprintf("DELETE FROM %s WHERE %s;", tableName, strings.Join(whereClauses, " AND "))
 		}
-		res, err := c.db.ExecContext(ctx, sqlText, args...)
+		res, err := tx.ExecContext(ctx, sqlText, args...)
 		if err != nil {
-			return nil, fmt.Errorf("删除失败: %w", err)
+			return rollbackWith("删除失败", err)
 		}
 		aff, _ := res.RowsAffected()
 		totalAffected += aff
+	}
+
+	if err := tx.Commit(); err != nil {
+		return rollbackWith("提交删除事务失败", err)
 	}
 
 	return map[string]any{"ok": true, "affectedRows": totalAffected, "deletedCount": totalAffected}, nil

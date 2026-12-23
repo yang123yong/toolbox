@@ -43,3 +43,27 @@ test('DatabaseClientTool 从控制器解构的字段都能在返回对象中找�
   const missing = destructured.filter((key) => !returnKeys.has(key))
   assert.deepEqual(missing, [], `数据库工具解构了控制器未返回的字段: ${missing.join(', ')}`)
 })
+
+test('数据库客户端异步守卫与错误提示保持接入', () => {
+  const readTool = (rel) => read(`src/tools/database-client/${rel}`)
+
+  // 弹窗调用 silentRun 时需开启 throwOnError，避免后端 ok=false / 返回 error 时真实错误被吞掉
+  assert.ok(readTool('components/modals/ConnectionModal.vue').includes('{ throwOnError: true }'))
+  assert.ok(readTool('components/modals/ExportSqlModal.vue').includes('{ throwOnError: true }'))
+  const execScriptSource = readTool('components/modals/ExecSqlScriptModal.vue')
+  assert.ok(execScriptSource.includes('{ throwOnError: true }'))
+  assert.ok(execScriptSource.includes('stopOnError: modal.stopOnError'))
+
+  // 表格请求序号、列宽拖拽卸载清理、Esc 关闭筛选浮层、连接树定时器与卸载守卫
+  assert.ok(readTool('composables/useTableData.js').includes('fetchSeqMap'))
+  assert.ok(readTool('composables/useSqlConsole.js').includes('activeColResizeCleanup'))
+  assert.ok(readTool('composables/useSqlConsole.js').includes('sqlExecSeqMap'))
+  assert.ok(readTool('composables/tableKeyboard.js').includes('showFilterPopover'))
+  assert.ok(readTool('composables/useConnectionTree.js').includes('searchPreloadRunId++'))
+  assert.ok(readTool('composables/useConnectionTree.js').includes('删除连接失败'))
+  assert.ok(readTool('composables/databaseClientLifecycle.js').includes('if (unmounted) return'))
+  assert.ok(readTool('composables/databaseClientHandlers.js').includes('保存连接失败'))
+  assert.ok(readTool('composables/tableRowActions.js').includes('escapeSqlIdent'))
+  assert.ok(readTool('composables/tableContextMenus.js').includes('escapeSqlIdent'))
+  assert.ok(readTool('composables/useWorkspaceTabs.js').includes('escapeSqlIdent'))
+})

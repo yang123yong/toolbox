@@ -183,10 +183,10 @@ func parseBDPacket(data []byte, start int) (ParsePacketResult, int, error) {
 			payloadLen = 27
 		}
 	case 0x32: // 健康数据 (18 Bytes 或动态 payload)
-		if start+3 <= len(data) && data[start+2] == 0x00 { // 动态健康数据
-			if start+6 <= len(data) {
-				contentLen := binary.LittleEndian.Uint16(data[start+4 : start+6])
-				payloadLen = 5 + int(contentLen)
+		if start+3 <= len(data) && data[start+2] == 0x00 { // 动态健康数据: [type 1B][ts 4B][contentLen 2B LE][TLV...]
+			if start+9 <= len(data) {
+				contentLen := int(binary.LittleEndian.Uint16(data[start+7 : start+9]))
+				payloadLen = 7 + contentLen
 			} else {
 				payloadLen = 18
 			}

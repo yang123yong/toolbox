@@ -179,6 +179,22 @@ func TestBuildValidationAndFC15(t *testing.T) {
 		t.Fatalf("FC 15 unexpected hex: %q", b15.HexStr)
 	}
 
+	// FC 06 写入值：带前导 0 的输入按十进制解析（010 -> 0x000A），显式 0x 前缀才按十六进制（0x0010 -> 0x0010）
+	res06Dec, err := tool.Run(ctx, `{"action":"build","protocol":"rtu","slaveId":1,"functionCode":6,"startAddress":0,"writeValues":"010"}`)
+	if err != nil {
+		t.Fatalf("FC 06 decimal with leading zero failed: %v", err)
+	}
+	if got := res06Dec.(*BuildResult).HexStr; !strings.HasPrefix(got, "01 06 00 00 00 0A ") {
+		t.Fatalf("FC 06 leading-zero decimal should be 0x000A, got %q", got)
+	}
+	res06Hex, err := tool.Run(ctx, `{"action":"build","protocol":"rtu","slaveId":1,"functionCode":6,"startAddress":0,"writeValues":"0x0010"}`)
+	if err != nil {
+		t.Fatalf("FC 06 hex prefix failed: %v", err)
+	}
+	if got := res06Hex.(*BuildResult).HexStr; !strings.HasPrefix(got, "01 06 00 00 00 10 ") {
+		t.Fatalf("FC 06 0x0010 should be 0x0010, got %q", got)
+	}
+
 	// TCP TransID=0 不得被强行篡改为 1
 	resTCP, err := tool.Run(ctx, `{"action":"build","protocol":"tcp","slaveId":1,"functionCode":3,"startAddress":0,"count":2,"transId":0}`)
 	if err != nil {

@@ -22,6 +22,18 @@ func escapeIdent(name string) string {
 	return strings.ReplaceAll(name, "`", "``")
 }
 
+// escapeSQLString 按方言转义 SQL 字符串字面量内容：MySQL 使用反斜杠转义，SQLite/标准 SQL 使用双单引号
+func escapeSQLString(s string, mysql bool) string {
+	if mysql {
+		s = strings.ReplaceAll(s, "\\", "\\\\")
+		s = strings.ReplaceAll(s, "'", "\\'")
+		s = strings.ReplaceAll(s, "\r", "\\r")
+		s = strings.ReplaceAll(s, "\n", "\\n")
+		return s
+	}
+	return strings.ReplaceAll(s, "'", "''")
+}
+
 // handleDumpTableSQL 导出指定单表的 SQL 脚本（结构、数据或兼顾，保留旧接口兼容性）
 func (t *Tool) handleDumpTableSQL(ctx context.Context, connID, database, table, dumpType string) (any, error) {
 	return t.handleDumpSQL(ctx, RequestPayload{
@@ -46,10 +58,6 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 	}
 
 	database := strings.TrimSpace(req.Database)
-	if c.dbType == "mysql" && database != "" {
-		_, _ = c.db.ExecContext(ctx, fmt.Sprintf("USE `%s`;", database))
-	}
-
 	// 全局默认 dumpType 模式分析
 	globalDumpType := strings.ToLower(strings.TrimSpace(req.DumpType))
 	if globalDumpType == "" || globalDumpType == "all" {
@@ -141,11 +149,14 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 					})
 				}
 			}
+			if err := rows.Err(); err != nil {
+				return nil, fmt.Errorf("读取 SQLite 数据表失败: %w", err)
+			}
 		} else {
 			rows, err := c.db.QueryContext(ctx, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME;", database)
 			if err != nil {
 				// 回退使用 SHOW TABLES
-				qFallback := fmt.Sprintf("SHOW TABLES FROM `%s`;", database)
+				qFallback := fmt.Sprintf("SHOW TABLES FROM `%s`;", escapeIdent(database))
 				fbRows, fbErr := c.db.QueryContext(ctx, qFallback)
 				if fbErr != nil {
 					return nil, fmt.Errorf("读取 MySQL 数据表失败: %w", fbErr)
@@ -162,6 +173,9 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 						})
 					}
 				}
+				if err := fbRows.Err(); err != nil {
+					return nil, fmt.Errorf("读取 MySQL 数据表失败: %w", err)
+				}
 			} else {
 				defer rows.Close()
 				for rows.Next() {
@@ -174,6 +188,9 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 							includeData:      globalIncludeData,
 						})
 					}
+				}
+				if err := rows.Err(); err != nil {
+					return nil, fmt.Errorf("读取 MySQL 数据表失败: %w", err)
 				}
 			}
 		}
@@ -415,21 +432,12 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 							valStrs[i] = fmt.Sprintf("%v", v)
 						}
 					} else {
+						isMySQL := c.dbType == "mysql"
 						switch val := v.(type) {
 						case []byte:
-							s := string(val)
-							s = strings.ReplaceAll(s, "\\", "\\\\")
-							s = strings.ReplaceAll(s, "'", "\\'")
-							s = strings.ReplaceAll(s, "\r", "\\r")
-							s = strings.ReplaceAll(s, "\n", "\\n")
-							valStrs[i] = fmt.Sprintf("'%s'", s)
+							valStrs[i] = fmt.Sprintf("'%s'", escapeSQLString(string(val), isMySQL))
 						case string:
-							s := val
-							s = strings.ReplaceAll(s, "\\", "\\\\")
-							s = strings.ReplaceAll(s, "'", "\\'")
-							s = strings.ReplaceAll(s, "\r", "\\r")
-							s = strings.ReplaceAll(s, "\n", "\\n")
-							valStrs[i] = fmt.Sprintf("'%s'", s)
+							valStrs[i] = fmt.Sprintf("'%s'", escapeSQLString(val, isMySQL))
 						case time.Time:
 							valStrs[i] = fmt.Sprintf("'%s'", val.Format("2006-01-02 15:04:05"))
 						case bool:
@@ -443,7 +451,7 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 						case float32, float64:
 							valStrs[i] = fmt.Sprintf("%v", val)
 						default:
-							valStrs[i] = fmt.Sprintf("'%v'", val)
+							valStrs[i] = fmt.Sprintf("'%s'", escapeSQLString(fmt.Sprintf("%v", val), isMySQL))
 						}
 					}
 				}
@@ -457,6 +465,10 @@ func (t *Tool) handleDumpSQL(ctx context.Context, req RequestPayload) (any, erro
 					}
 					currentBatchValues = currentBatchValues[:0]
 				}
+			}
+			if err := rows.Err(); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("读取表 %s 数据失败: %w", table, err)
 			}
 			rows.Close()
 

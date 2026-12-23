@@ -42,6 +42,7 @@ type RequestPayload struct {
 	SortDir         string            `json:"sortDir"`                   // 排序方向: "ASC" 或 "DESC"
 	Filter          string            `json:"filter"`                    // 快速过滤关键字或高级自定义 WHERE 表达式
 	SQL             string            `json:"sql"`                       // 任意待执行的 SQL 语句文本
+	StopOnError     bool              `json:"stopOnError,omitempty"`     // 运行 SQL 脚本时遇错立即中断
 	RowData         map[string]any    `json:"rowData"`                   // 用于插入 (insert-row) 或更新 (update-row) 的行数据
 	PKValues        map[string]any    `json:"pkValues"`                  // 用于唯一定位行的主键键值对 (update-row / delete-row)
 	PKList          []map[string]any  `json:"pkList"`                    // 批量删除时传入的多行主键集合

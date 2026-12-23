@@ -226,10 +226,17 @@ func (t *Tool) closeSession(sessionID string) (map[string]any, error) {
 	if hasUpload {
 		delete(t.uploadCancels, sessionID)
 	}
+	cancelDownload, hasDownload := t.downloadCancels[sessionID]
+	if hasDownload {
+		delete(t.downloadCancels, sessionID)
+	}
 	t.mu.Unlock()
 
 	if hasUpload && cancel != nil {
 		cancel()
+	}
+	if hasDownload && cancelDownload != nil {
+		cancelDownload()
 	}
 
 	if !ok || sess == nil {
@@ -275,12 +282,18 @@ func (t *Tool) Close() error {
 
 	t.mu.Lock()
 	t.closed = true
-	cancels := make([]context.CancelFunc, 0, len(t.uploadCancels))
+	cancels := make([]context.CancelFunc, 0, len(t.uploadCancels)+len(t.downloadCancels))
 	for id, cancel := range t.uploadCancels {
 		if cancel != nil {
 			cancels = append(cancels, cancel)
 		}
 		delete(t.uploadCancels, id)
+	}
+	for id, cancel := range t.downloadCancels {
+		if cancel != nil {
+			cancels = append(cancels, cancel)
+		}
+		delete(t.downloadCancels, id)
 	}
 	sessionIDs := make([]string, 0, len(t.sessions))
 	for id := range t.sessions {

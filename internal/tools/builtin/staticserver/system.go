@@ -4,6 +4,7 @@ package staticserver
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,6 +62,14 @@ func (t *Tool) openBrowser(targetURL string) (any, error) {
 	lower := strings.ToLower(u)
 	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
 		return nil, fmt.Errorf("仅支持打开 http:// 或 https:// 链接")
+	}
+	// 交给 cmd /c start 前拒绝空白、引号与 shell 元字符，避免命令注入
+	if strings.ContainsAny(u, " \t\r\n\x00\"'`&|<>^;$()") {
+		return nil, fmt.Errorf("链接包含非法或危险字符")
+	}
+	parsed, err := url.Parse(u)
+	if err != nil || parsed.Hostname() == "" {
+		return nil, fmt.Errorf("无效的链接格式")
 	}
 
 	cmd := exec.Command("cmd", "/c", "start", "", u)

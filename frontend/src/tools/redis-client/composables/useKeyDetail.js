@@ -24,6 +24,7 @@ export function useKeyDetail({
   const activeKeyDetail = ref(null)
   const isLoadingDetail = ref(false)
   const isSaving = ref(false)
+  let detailReqSeq = 0
 
   // 编辑 Key 名称暂存与重命名
   const editingKeyName = ref('')
@@ -121,6 +122,12 @@ export function useKeyDetail({
   // 查看指定 Key 详情并打开 Tab (同一个连接下复用单个 Key 标签单例)
   async function selectKey(keyName) {
     if (!keyName) return
+    const seq = ++detailReqSeq
+    if (keyName !== activeKeyName.value) {
+      // 切换 Key 时先清空旧详情，避免加载期间把旧 Key 的编辑内容误保存到新 Key
+      activeKeyDetail.value = null
+      ttlCountdown.reset()
+    }
     activeKeyName.value = keyName
     editingKeyName.value = keyName
     isLoadingDetail.value = true
@@ -149,7 +156,12 @@ export function useKeyDetail({
 
     try {
       const res = await silentRun({ action: 'get-key', key: keyName })
-      if (res && res.exists) {
+      if (seq !== detailReqSeq) return
+      if (!res) {
+        showToast(`读取 Key 详情失败: ${runner?.error || '未知错误'}`, 'error')
+        return
+      }
+      if (res.exists) {
         activeKeyDetail.value = res
         editTtlVal.value = res.ttl
         ttlCountdown.sync(res.ttl)
@@ -164,9 +176,9 @@ export function useKeyDetail({
         closeTab(tabId)
       }
     } catch (err) {
-      showToast(`读取 Key 详情失败: ${err?.message || err}`, 'error')
+      if (seq === detailReqSeq) showToast(`读取 Key 详情失败: ${err?.message || err}`, 'error')
     } finally {
-      isLoadingDetail.value = false
+      if (seq === detailReqSeq) isLoadingDetail.value = false
     }
   }
 
@@ -183,16 +195,18 @@ export function useKeyDetail({
   // 刷新当前正在查看的 Key 数据 (提供旋转动效与明确 Toast 反馈)
   async function refreshActiveKey(keyName) {
     const kName = keyName || activeKeyName.value
-    if (!kName || isReloading.value) return
+    if (!kName || isReloading.value || isLoadingDetail.value) return
+    const seq = ++detailReqSeq
     isReloading.value = true
 
     try {
       const res = await silentRun({ action: 'get-key', key: kName })
-      if (!res && runner?.error) {
-        showToast(`重新加载失败: ${runner.error}`, 'error')
+      if (seq !== detailReqSeq) return
+      if (!res) {
+        showToast(`重新加载失败: ${runner?.error || '未知错误'}`, 'error')
         return
       }
-      if (res && res.exists) {
+      if (res.exists) {
         activeKeyDetail.value = res
         editTtlVal.value = res.ttl
         ttlCountdown.sync(res.ttl)
@@ -213,7 +227,7 @@ export function useKeyDetail({
         closeTab(tabId)
       }
     } catch (err) {
-      showToast(`重新加载失败: ${err?.message || err}`, 'error')
+      if (seq === detailReqSeq) showToast(`重新加载失败: ${err?.message || err}`, 'error')
     } finally {
       if (reloadTimer) clearTimeout(reloadTimer)
       reloadTimer = setTimeout(() => {
@@ -227,6 +241,10 @@ export function useKeyDetail({
   async function saveActiveKey(force = false) {
     const isForce = force === true
     if (!activeKeyDetail.value || isSaving.value) return
+    if (isLoadingDetail.value) {
+      showToast('Key 数据加载中，请稍候再保存', 'warn')
+      return
+    }
 
     if (activeKeyDetail.value.truncated && !isForce) {
       showConfirm({
@@ -297,15 +315,25 @@ export function useKeyDetail({
       showToast('请输入有效的 TTL 数值', 'warn')
       return
     }
+    if (nextTtl === 0) {
+      showToast('TTL 不能为 0（会导致 Key 立即过期），如需永久请设为 -1', 'warn')
+      return
+    }
     try {
       const res = await run({ action: 'set-ttl', key: activeKeyName.value, ttl: nextTtl }, 'TTL 设置成功')
       if (!res) {
         showToast(`设置 TTL 失败: ${runner?.error || '未知错误'}`, 'error')
         return
       }
-      if (activeKeyDetail.value) activeKeyDetail.value.ttl = nextTtl
-      ttlCountdown.sync(nextTtl)
-      showToast(`TTL 已更新为: ${nextTtl < 0 ? '永久' : `${nextTtl}s`}`, 'success')
+      if (res.success === false) {
+        showToast('设置 TTL 失败: Key 不存在或已过期', 'error')
+        return
+      }
+      const appliedTtl = typeof res.ttl === 'number' ? res.ttl : nextTtl
+      if (activeKeyDetail.value) activeKeyDetail.value.ttl = appliedTtl
+      editTtlVal.value = appliedTtl
+      ttlCountdown.sync(appliedTtl)
+      showToast(`TTL 已更新为: ${appliedTtl < 0 ? '永久' : `${appliedTtl}s`}`, 'success')
     } catch (err) {
       showToast(`设置 TTL 失败: ${err?.message || err}`, 'error')
     }

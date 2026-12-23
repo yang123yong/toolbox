@@ -6,7 +6,7 @@
  * - 512×640 统一宽高比与足底基线锁定 (Y=634)
  * - 毫秒级位移/时长计算，完美分流：单击(戳戳)、双击(开工具箱)、右键(开菜单)、长按拖拽(移动窗口)
  */
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { ANIMATION_STATES, MOOD_STATES, CANVAS_SPEC } from '../config/petConfig.js'
 
 const props = defineProps({
@@ -170,6 +170,15 @@ function handleContextMenu(e) {
   e.stopPropagation()
   emit('contextmenu', e)
 }
+
+onUnmounted(() => {
+  window.removeEventListener('mousemove', onWindowMouseMove)
+  window.removeEventListener('mouseup', onWindowMouseUp)
+  if (clickTimer) {
+    clearTimeout(clickTimer)
+    clickTimer = null
+  }
+})
 </script>
 
 <template>

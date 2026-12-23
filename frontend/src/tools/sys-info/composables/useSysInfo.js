@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
 import { useClipboard } from '@/composables/useClipboard.js'
+import { useToolActive } from '@/composables/useToolActive.js'
 import {
   buildSystemTextReport,
   loadSysInfoPrefs,
@@ -12,6 +13,7 @@ import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibilit
 export function useSysInfo() {
   const { state: runner, run, silentRun } = useToolRunner('sys-info')
   const { copied, copy } = useClipboard()
+  const isActive = useToolActive('sys-info')
   const initialPrefs = loadSysInfoPrefs()
 
   const sysData = ref(null)
@@ -43,11 +45,11 @@ export function useSysInfo() {
 
   function syncAutoRefreshTimer() {
     stopAutoRefreshTimer()
-    if (!autoRefresh.value || unmounted) return
+    if (!autoRefresh.value || unmounted || !isActive.value) return
     if (isPageHidden()) {
       // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
       visibilityGate.pause(() => {
-        if (!autoRefresh.value || unmounted) return
+        if (!autoRefresh.value || unmounted || !isActive.value) return
         syncAutoRefreshTimer()
         fetchSysInfo({ silent: true })
       })
@@ -62,6 +64,16 @@ export function useSysInfo() {
       fetchSysInfo({ silent: true })
     }, 5000)
   }
+
+  // 后台标签失活时停止轮询，切回本工具后恢复并立即补拉一次
+  watch(isActive, (active) => {
+    if (active) {
+      syncAutoRefreshTimer()
+      if (autoRefresh.value) fetchSysInfo({ silent: true })
+    } else {
+      stopAutoRefreshTimer()
+    }
+  })
 
   async function fetchSysInfo({ silent = false } = {}) {
     const seq = ++fetchSeq

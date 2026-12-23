@@ -4,11 +4,12 @@ import ToolLayout from '@/components/ToolLayout.vue'
 import PortFilterToolbar from './components/PortFilterToolbar.vue'
 import PortTable from './components/PortTable.vue'
 import KillProcessModal from './components/KillProcessModal.vue'
+import { useToolActive } from '@/composables/useToolActive.js'
 import { usePortInspectorState } from './composables/usePortInspectorState.js'
 import { usePortActions } from './composables/usePortActions.js'
 import './styles/port-inspector.css'
 
-defineProps({
+const props = defineProps({
   tool: {
     type: Object,
     default: () => ({}),
@@ -16,6 +17,8 @@ defineProps({
 })
 
 defineEmits(['back', 'open-doc'])
+
+const isActive = useToolActive(props.tool?.id || 'port-inspector')
 
 // 核心状态管理与数据过滤
 const {
@@ -39,7 +42,7 @@ const {
   handlePageSizeChange,
   fetchPorts,
   exportCSV,
-} = usePortInspectorState()
+} = usePortInspectorState({ isActive })
 
 // 行内操作与进程查杀弹窗逻辑
 const {

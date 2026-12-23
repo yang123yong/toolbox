@@ -42,6 +42,7 @@ export function useSSHMonitor({ showToast }) {
   let pollToken = 0
   let currentPollingSessionId = ''
   let isFetching = false
+  let fetchSeq = 0
   let consecutiveFailures = 0
   const visibilityGate = createVisibilityGate()
 
@@ -50,14 +51,25 @@ export function useSSHMonitor({ showToast }) {
     isDrawerOpen.value = !isDrawerOpen.value
   }
 
+  // 判断一次采集结果是否已过期：轮询请求需同时匹配 token 与会话；
+  // 手动刷新（expectedToken 为 null）在轮询暂停后仍应被接受，但不得覆盖正在轮询的其他会话
+  function isStaleFetch(sessionId, expectedToken) {
+    if (!isDrawerOpen.value) return true
+    if (expectedToken !== null) {
+      return expectedToken !== pollToken || currentPollingSessionId !== sessionId
+    }
+    return Boolean(currentPollingSessionId) && currentPollingSessionId !== sessionId
+  }
+
   // 手动拉取一次指标数据 (带防重入锁与 Token 防过期污染)
-  async function fetchMonitorData(sessionId, expectedToken = pollToken) {
+  async function fetchMonitorData(sessionId, expectedToken = null) {
     if (!sessionId) return
     if (isFetching) {
       return
     }
 
     isFetching = true
+    const seq = ++fetchSeq
     try {
       const respStr = await RunTool(
         'ssh-client',
@@ -68,11 +80,7 @@ export function useSSHMonitor({ showToast }) {
       )
 
       // 若在异步采集过程中已切换会话、关闭抽屉或停止轮询，丢弃过期结果
-      if (
-        expectedToken !== pollToken ||
-        currentPollingSessionId !== sessionId ||
-        !isDrawerOpen.value
-      ) {
+      if (isStaleFetch(sessionId, expectedToken)) {
         return
       }
 
@@ -87,8 +95,13 @@ export function useSSHMonitor({ showToast }) {
 
       // 更新选中网卡的收发速率并入队
       updateTrafficSample(data)
+
+      // 因连续失败自动暂停轮询后，手动刷新成功时恢复定时轮询（下一次采集延后 2 秒，避免重复请求）
+      if (expectedToken === null && !currentPollingSessionId && isDrawerOpen.value) {
+        startPolling(sessionId, { skipInitialFetch: true })
+      }
     } catch (err) {
-      if (expectedToken !== pollToken || currentPollingSessionId !== sessionId) {
+      if (isStaleFetch(sessionId, expectedToken)) {
         return
       }
       const errMsg = (err?.message || String(err)).replace(/^错误:\s*/, '')
@@ -106,8 +119,11 @@ export function useSSHMonitor({ showToast }) {
         error.value = `${errMsg} (已自动暂停轮询，请检查连接)`
       }
     } finally {
-      isFetching = false
-      loading.value = false
+      // 仅由最新一次采集负责复位状态，避免旧请求的 finally 误清新请求的防重入标记
+      if (seq === fetchSeq) {
+        isFetching = false
+        loading.value = false
+      }
     }
   }
 
@@ -142,13 +158,15 @@ export function useSSHMonitor({ showToast }) {
   }
 
   // 启动轮询（串行 setTimeout 防重入重叠）
-  function startPolling(sessionId) {
+  function startPolling(sessionId, { skipInitialFetch = false } = {}) {
     stopPolling()
     if (!sessionId || !isDrawerOpen.value) return
 
     const token = ++pollToken
     currentPollingSessionId = sessionId
-    loading.value = !monitorData.value
+    if (!skipInitialFetch) {
+      loading.value = !monitorData.value
+    }
 
     const runCycle = async () => {
       if (token !== pollToken || currentPollingSessionId !== sessionId || !isDrawerOpen.value) return
@@ -166,12 +184,17 @@ export function useSSHMonitor({ showToast }) {
       pollTimer = setTimeout(runCycle, 2000)
     }
 
-    runCycle()
+    if (skipInitialFetch) {
+      pollTimer = setTimeout(runCycle, 2000)
+    } else {
+      runCycle()
+    }
   }
 
   // 停止轮询
   function stopPolling() {
     pollToken++
+    fetchSeq++
     visibilityGate.dispose()
     if (pollTimer) {
       clearTimeout(pollTimer)

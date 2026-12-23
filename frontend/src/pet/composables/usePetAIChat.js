@@ -21,6 +21,7 @@ export function usePetAIChat({ props, emit }) {
   const isMemoryBusy = ref(false)
   const historyReady = ref(false)
   let disposed = false
+  let copyToastTimer = null
 
   function memoryAPI() {
     const api = window?.go?.main?.App
@@ -216,7 +217,9 @@ export function usePetAIChat({ props, emit }) {
 
   function showCopyFeedback(msg) {
     copyToast.value = msg
-    setTimeout(() => {
+    if (copyToastTimer) clearTimeout(copyToastTimer)
+    copyToastTimer = setTimeout(() => {
+      copyToastTimer = null
       copyToast.value = ''
     }, 2000)
   }
@@ -335,6 +338,10 @@ export function usePetAIChat({ props, emit }) {
   onUnmounted(() => {
     disposed = true
     stopTypewriter()
+    if (copyToastTimer) {
+      clearTimeout(copyToastTimer)
+      copyToastTimer = null
+    }
     window.removeEventListener('paste', handlePaste)
   })
 

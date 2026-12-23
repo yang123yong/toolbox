@@ -19,7 +19,7 @@ func (t *Tool) getSFTPClient(sessionID string) (*sftp.Client, error) {
 	sess, ok := t.sessions[sessionID]
 	t.mu.RUnlock()
 
-	if !ok || sess == nil || sess.isClosed {
+	if !ok || sess == nil || sess.isSessionClosed() {
 		return nil, errors.New("SSH 会话不存在或已断开")
 	}
 

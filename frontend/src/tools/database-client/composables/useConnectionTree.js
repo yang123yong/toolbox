@@ -53,12 +53,14 @@ function getConnState(connId) {
 async function loadConnections() {
   try {
     const raw = await readProfiles(STORAGE_KEY, null)
+    if (isUnmounted) return
     loaded = true
     if (raw) {
       connections.value = raw
     }
   } catch (e) {
-    showToast('读取连接配置失败：' + e.message, 'error'); return
+    if (!isUnmounted) showToast('读取连接配置失败：' + e.message, 'error')
+    return
   }
   if (!connections.value.length) {
     // 默认提供一个本地 MySQL 和 SQLite 示例
@@ -111,12 +113,17 @@ async function confirmDeleteConn() {
     deleteConnModal.visible = false
     return
   }
-  // 断开
-  disconnectConn(conn.id)
   const previous = connections.value
   connections.value = connections.value.filter(c => c.id !== conn.id)
-  try { await saveConnections() } catch { connections.value = previous; return }
-  // 关闭属于该连接的所有 Tabs
+  try {
+    await saveConnections()
+  } catch (err) {
+    connections.value = previous
+    showToast(`删除连接失败：${err?.message || err}`, 'error')
+    return
+  }
+  // 断开并关闭属于该连接的所有 Tabs
+  disconnectConn(conn.id)
   openTabs.value = openTabs.value.filter(t => t.connId !== conn.id)
   showToast('已移除连接', 'info')
   deleteConnModal.visible = false
@@ -161,6 +168,7 @@ async function connectConn(conn) {
       activeConnId.value = conn.id
       // 加载数据库列表
       await loadDatabases(conn.id)
+      if (isUnmounted) return
       showToast(`已成功连接至 ${conn.name}`, 'success')
     } else {
       state.isConnected = false
@@ -168,6 +176,7 @@ async function connectConn(conn) {
       showToast(`连接失败: ${state.error}`, 'error')
     }
   } catch (err) {
+    if (isUnmounted) return
     state.isConnected = false
     state.error = err?.message || '连接异常'
     showToast(`连接异常: ${state.error}`, 'error')
@@ -203,6 +212,7 @@ async function loadDatabases(connId) {
   const conn = getConnectionById(connId)
   try {
     const res = await silentRun({ action: 'list-databases', connId }, { throwOnError: true })
+    if (isUnmounted || !state.isConnected) return
     const list = Array.isArray(res) ? res : (res?.databases || [])
     state.databases = list
     // 若配置了特定 database 或只有一个数据库(如 SQLite)，默认展开并预加载 tables
@@ -227,10 +237,11 @@ async function loadTables(connId, dbName) {
   loadingTablesKeys.add(key)
   try {
     const res = await silentRun({ action: 'list-tables', connId, database: dbName }, { throwOnError: true })
+    if (isUnmounted || !state.isConnected) return
     const tables = Array.isArray(res) ? res : (res?.tables || [])
     state.tablesMap[dbName] = tables
   } catch (e) {
-    console.error('加载表失败', e)
+    if (!isUnmounted) console.error('加载表失败', e)
   } finally {
     loadingTablesKeys.delete(key)
   }
@@ -294,6 +305,16 @@ watch(connectionFilter, (val) => {
     )
   }, 220)
 })
+
+if (getCurrentScope()) {
+  onScopeDispose(() => {
+    if (searchPreloadTimer) {
+      clearTimeout(searchPreloadTimer)
+      searchPreloadTimer = null
+    }
+    searchPreloadRunId++
+  })
+}
 
 // 判定连接本身是否匹配
 function connSelfMatches(conn, q) {

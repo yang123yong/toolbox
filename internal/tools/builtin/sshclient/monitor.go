@@ -16,7 +16,7 @@ func (t *Tool) getSysMonitor(sessionID string) (*SysMonitorData, error) {
 	sess, ok := t.sessions[sessionID]
 	t.mu.RUnlock()
 
-	if !ok || sess == nil || sess.isClosed {
+	if !ok || sess == nil || sess.isSessionClosed() {
 		return nil, fmt.Errorf("会话不存在或已断开")
 	}
 

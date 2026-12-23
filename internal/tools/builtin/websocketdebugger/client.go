@@ -250,14 +250,17 @@ func (t *Tool) sendClientData(data string, dataType string, isPing bool) (Overal
 func (t *Tool) clientReadPump(conn *websocket.Conn, stopChan chan struct{}) {
 	defer func() {
 		t.mu.Lock()
-		if t.clientConn == conn {
+		// 只有当前活跃连接异常退出才触发自动重连；若已被手动断开或被新连接取代，
+		// 不应再为旧连接启动重连协程（否则会误用新配置或重复建连）
+		wasCurrent := t.clientConn == conn
+		if wasCurrent {
 			t.closeClientLocked()
 		}
 		manualClose := t.clientManualClose
 		cfg := t.clientLastConfig
 		t.mu.Unlock()
 
-		if !manualClose && cfg.AutoReconnect {
+		if wasCurrent && !manualClose && cfg.AutoReconnect {
 			go t.clientAutoReconnect(cfg)
 		}
 	}()

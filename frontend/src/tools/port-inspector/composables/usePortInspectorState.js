@@ -5,9 +5,10 @@ import { useToast } from '@/composables/useToast.js'
 import { loadPortInspectorPrefs, savePortInspectorPrefs } from '../utils/portInspectorPrefs.js'
 import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
-export function usePortInspectorState() {
+export function usePortInspectorState({ isActive } = {}) {
   const { showToast } = useToast()
   const initialPrefs = loadPortInspectorPrefs()
+  const active = isActive || ref(true)
 
   const loading = ref(false)
   const errorMsg = ref('')
@@ -258,11 +259,11 @@ export function usePortInspectorState() {
 
   function startAutoRefreshTimer() {
     stopAutoRefreshTimer()
-    if (!isMounted || !autoRefresh.value) return
+    if (!isMounted || !autoRefresh.value || !active.value) return
     if (isPageHidden()) {
       // 窗口最小化/切后台时暂停定时器，恢复可见后立即补拉并继续轮询
       visibilityGate.pause(() => {
-        if (!isMounted || !autoRefresh.value) return
+        if (!isMounted || !autoRefresh.value || !active.value) return
         startAutoRefreshTimer()
         fetchPorts(true)
       })
@@ -286,6 +287,19 @@ export function usePortInspectorState() {
       showToast('已开启 3 秒自动刷新', 'info')
     } else {
       showToast('已停止自动刷新', 'info')
+    }
+  })
+
+  // 工具标签失活时暂停自动刷新，切回本工具标签后立即补拉一次并继续轮询
+  watch(active, (act) => {
+    if (!isMounted) return
+    if (act) {
+      if (autoRefresh.value) {
+        startAutoRefreshTimer()
+        fetchPorts(true)
+      }
+    } else {
+      stopAutoRefreshTimer()
     }
   })
 

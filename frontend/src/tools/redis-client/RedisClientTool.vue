@@ -39,6 +39,7 @@ const emit = defineEmits(['back', 'open-doc'])
 
 const activeTabId = inject('activeTabId', ref(''))
 const isActive = computed(() => !activeTabId.value || activeTabId.value === (props.tool?.id || 'redis-client'))
+let isUnmounted = false
 
 const { state: runner, run, silentRun } = useToolRunner('redis-client')
 const { copy } = useClipboard()
@@ -186,7 +187,9 @@ function startTtlTicker() {
 
 onMounted(async () => {
   await connections.loadConnections()
+  if (isUnmounted) return
   await connections.fetchStatus()
+  if (isUnmounted) return
   startTtlTicker()
   window.addEventListener('pointerdown', handleGlobalPointerDown)
   window.addEventListener('contextmenu', handleGlobalPointerDown)
@@ -194,6 +197,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  isUnmounted = true
   stopTtlTicker()
   connections.cleanupOnClose()
   window.removeEventListener('pointerdown', handleGlobalPointerDown)

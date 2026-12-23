@@ -23,6 +23,18 @@ func isSQLiteType(dbType string) bool {
 	return t == "sqlite" || t == "sqlite3"
 }
 
+// normalizeDBType 将驱动别名归一化为标准类型（sqlite / mysql），便于各分支统一判断
+func normalizeDBType(dbType string) string {
+	switch strings.ToLower(strings.TrimSpace(dbType)) {
+	case "sqlite", "sqlite3":
+		return "sqlite"
+	case "", "mysql", "mariadb":
+		return "mysql"
+	default:
+		return strings.ToLower(strings.TrimSpace(dbType))
+	}
+}
+
 const tableMetaCacheTTL = 60 * time.Second
 
 type tableMetaCacheEntry struct {
@@ -121,17 +133,14 @@ func (c *activeConnection) invalidateAllMeta() {
 
 // openDB 根据连接配置初始化驱动并打开底层 *sql.DB 连接池
 func openDB(opts ConnectOptions) (*sql.DB, error) {
-	dbType := strings.ToLower(strings.TrimSpace(opts.Type))
-	if dbType == "" {
-		dbType = "mysql"
-	}
+	dbType := normalizeDBType(opts.Type)
 	timeoutSec := opts.Timeout / 1000
 	if timeoutSec <= 0 {
 		timeoutSec = 5
 	}
 
 	switch dbType {
-	case "sqlite", "sqlite3":
+	case "sqlite":
 		path := strings.TrimSpace(opts.FilePath)
 		if path == "" {
 			return nil, errors.New("SQLite 文件路径不能为空")
@@ -154,7 +163,7 @@ func openDB(opts ConnectOptions) (*sql.DB, error) {
 		_, _ = db.Exec("PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")
 		return db, nil
 
-	case "mysql", "mariadb":
+	case "mysql":
 		host := strings.TrimSpace(opts.Host)
 		if host == "" {
 			host = "127.0.0.1"
@@ -240,14 +249,6 @@ func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, err
 		opts.ID = connID
 	}
 
-	t.mu.Lock()
-	// 如果已存在同名旧连接则先释放关闭
-	if old, exists := t.connections[connID]; exists && old.db != nil {
-		_ = old.db.Close()
-		delete(t.connections, connID)
-	}
-	t.mu.Unlock()
-
 	db, err := openDB(opts)
 	if err != nil {
 		return map[string]any{"ok": false, "connected": false, "error": err.Error()}, nil
@@ -265,9 +266,13 @@ func (t *Tool) handleConnect(ctx context.Context, opts ConnectOptions) (any, err
 	}
 
 	t.mu.Lock()
+	// 新连接就绪后再关闭并替换旧连接，避免新配置连接失败时把原本可用的旧连接也释放掉
+	if old, exists := t.connections[connID]; exists && old != nil && old.db != nil {
+		_ = old.db.Close()
+	}
 	t.connections[connID] = &activeConnection{
 		id:       connID,
-		dbType:   opts.Type,
+		dbType:   normalizeDBType(opts.Type),
 		db:       db,
 		options:  opts,
 		lastUsed: time.Now(),
@@ -300,6 +305,10 @@ func (t *Tool) handleDisconnect(connID string) (any, error) {
 func (t *Tool) getConn(connID string) (*activeConnection, error) {
 	t.mu.RLock()
 	c, exists := t.connections[connID]
+	var lastUsed time.Time
+	if exists && c != nil {
+		lastUsed = c.lastUsed
+	}
 	t.mu.RUnlock()
 
 	if !exists || c == nil || c.db == nil {
@@ -309,7 +318,7 @@ func (t *Tool) getConn(connID string) (*activeConnection, error) {
 	// 如果距离上次使用超过 30 秒，先进行静默 Ping 检测连接有效性
 	// 防止由于 MySQL wait_timeout 或远程网络波动导致查询直接报 broken pipe / invalid connection
 	now := time.Now()
-	if now.Sub(c.lastUsed) > 30*time.Second {
+	if now.Sub(lastUsed) > 30*time.Second {
 		pingCtx, pingCancel := context.WithTimeout(context.Background(), 2*time.Second)
 		err := c.db.PingContext(pingCtx)
 		pingCancel()
@@ -317,25 +326,37 @@ func (t *Tool) getConn(connID string) (*activeConnection, error) {
 		// 若 Ping 失败，则尝试自动静默重连
 		if err != nil {
 			t.mu.Lock()
-			// 再次双重检查，避免并发重复重连
-			if cur, curExists := t.connections[connID]; curExists && cur.db != nil {
-				// 关闭旧失效连接
-				_ = cur.db.Close()
-				// 根据原连接 options 重新建立连接
-				newDB, openErr := openDB(cur.options)
-				if openErr == nil {
-					testCtx, testCancel := context.WithTimeout(context.Background(), 3*time.Second)
-					if pingErr := newDB.PingContext(testCtx); pingErr == nil {
-						cur.db = newDB
-						cur.lastUsed = time.Now()
-						cur.invalidateAllMeta()
-						testCancel()
-						t.mu.Unlock()
-						return cur, nil
-					}
+			cur, curExists := t.connections[connID]
+			if !curExists || cur == nil || cur.db == nil {
+				t.mu.Unlock()
+				return nil, fmt.Errorf("未找到连接实例或连接已释放: %s", connID)
+			}
+			// 其他并发请求已完成重连时直接复用新连接，避免重复关闭重连
+			if time.Since(cur.lastUsed) <= 30*time.Second {
+				t.mu.Unlock()
+				return cur, nil
+			}
+			// 关闭旧失效连接并根据原连接 options 重新建立连接
+			_ = cur.db.Close()
+			newDB, openErr := openDB(cur.options)
+			if openErr == nil {
+				testCtx, testCancel := context.WithTimeout(context.Background(), 3*time.Second)
+				if pingErr := newDB.PingContext(testCtx); pingErr == nil {
 					testCancel()
-					_ = newDB.Close()
+					// 用新结构体替换连接表条目，避免并发读取旧结构体 db 字段产生数据竞争
+					reconnected := &activeConnection{
+						id:       cur.id,
+						dbType:   cur.dbType,
+						db:       newDB,
+						options:  cur.options,
+						lastUsed: time.Now(),
+					}
+					t.connections[connID] = reconnected
+					t.mu.Unlock()
+					return reconnected, nil
 				}
+				testCancel()
+				_ = newDB.Close()
 			}
 			t.mu.Unlock()
 			// 如果静默重连依然失败，返回原始连接检测异常
@@ -343,7 +364,11 @@ func (t *Tool) getConn(connID string) (*activeConnection, error) {
 		}
 	}
 
-	c.lastUsed = now
+	t.mu.Lock()
+	if cur, curExists := t.connections[connID]; curExists && cur == c {
+		c.lastUsed = now
+	}
+	t.mu.Unlock()
 	return c, nil
 }
 

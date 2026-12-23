@@ -3,6 +3,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import ToolLayout from '@/components/ToolLayout.vue'
 import { useToolRunner } from '@/composables/useToolRunner.js'
+import { useToolActive } from '@/composables/useToolActive.js'
 import { useTabDiscardGuard } from '@/composables/useTabDiscardGuard.js'
 import { useClipboard } from '@/composables/useClipboard.js'
 import './styles/lan-ip-scan.css'
@@ -30,6 +31,7 @@ const emit = defineEmits(['back', 'open-doc'])
 
 const { state: runner, silentRun } = useToolRunner('lan-ip-scan')
 const { copy } = useClipboard()
+const isActive = useToolActive(props.tool?.id || 'lan-ip-scan')
 const copyKey = ref('')
 let copyResetTimer = null
 
@@ -89,6 +91,7 @@ const {
   runner,
   silentRun,
   onOpenPortScan: openPortScanModal,
+  isActive,
 })
 
 // 扫描/监测/端口扫描进行中时保留实例，避免冷标签卸载中断任务

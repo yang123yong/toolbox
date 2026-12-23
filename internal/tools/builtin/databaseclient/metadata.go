@@ -174,7 +174,7 @@ func (t *Tool) handleListTables(ctx context.Context, connID, database string) (a
 
 // fallbackMySQLTables 兜底方法：当无法访问 information_schema 时使用 SHOW FULL TABLES 获取基础表名和类型
 func (t *Tool) fallbackMySQLTables(ctx context.Context, db *sql.DB, database string) (any, error) {
-	query := fmt.Sprintf("SHOW FULL TABLES FROM `%s`;", database)
+	query := fmt.Sprintf("SHOW FULL TABLES FROM `%s`;", escapeIdent(database))
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		return map[string]any{"tables": []TableMeta{}, "database": database, "error": err.Error()}, nil
@@ -211,7 +211,7 @@ func (t *Tool) handleGetTableSchema(ctx context.Context, connID, database, table
 
 	if dbType == "sqlite" || dbType == "sqlite3" {
 		// SQLite 获取列定义
-		colRows, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", table))
+		colRows, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA table_info(`%s`);", escapeIdent(table)))
 		if err == nil {
 			defer colRows.Close()
 			for colRows.Next() {
@@ -243,7 +243,7 @@ func (t *Tool) handleGetTableSchema(ctx context.Context, connID, database, table
 		_ = c.db.QueryRowContext(ctx, "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&schema.DDL)
 
 		// SQLite 获取所有索引
-		idxRows, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA index_list(`%s`);", table))
+		idxRows, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA index_list(`%s`);", escapeIdent(table)))
 		if err == nil {
 			type rawIdx struct {
 				name   string
@@ -266,7 +266,7 @@ func (t *Tool) handleGetTableSchema(ctx context.Context, connID, database, table
 					Name:     ri.name,
 					IsUnique: ri.unique,
 				}
-				if colR, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA index_info(`%s`);", ri.name)); err == nil {
+				if colR, err := c.db.QueryContext(ctx, fmt.Sprintf("PRAGMA index_info(`%s`);", escapeIdent(ri.name))); err == nil {
 					for colR.Next() {
 						var seqno, cid int
 						var colName string
@@ -280,12 +280,7 @@ func (t *Tool) handleGetTableSchema(ctx context.Context, connID, database, table
 			}
 		}
 	} else {
-		// MySQL: 切换目标上下文库
-		if database != "" {
-			_, _ = c.db.ExecContext(ctx, fmt.Sprintf("USE `%s`;", database))
-		}
-
-		// 列信息 (使用 IFNULL 防范 NULL 导致的 Scan 异常)
+		// 列信息 (使用 IFNULL 防范 NULL 导致的 Scan 异常；所有查询均已显式限定库名，无需在连接池上执行 USE)
 		colQuery := `
 			SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, IFNULL(COLUMN_DEFAULT, ''), IFNULL(EXTRA, ''), IFNULL(COLUMN_COMMENT, '')
 			FROM information_schema.COLUMNS

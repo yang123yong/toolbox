@@ -68,6 +68,13 @@ type SSHSession struct {
 	prevNetTime   time.Time
 }
 
+// isSessionClosed 在锁内读取会话关闭状态，避免与 closeSession 并发读写 isClosed 产生数据竞争
+func (s *SSHSession) isSessionClosed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.isClosed
+}
+
 // RequestPayload 前端请求载荷
 type RequestPayload struct {
 	Action    string `json:"action"`

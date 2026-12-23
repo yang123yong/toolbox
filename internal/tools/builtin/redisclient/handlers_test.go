@@ -32,6 +32,19 @@ func asMap(t *testing.T, res any) map[string]any {
 	return m
 }
 
+// hasCommandAfter 判断从 from 索引开始记录的命令中是否存在指定命令（firstArg 非空时需匹配首个参数）。
+func hasCommandAfter(cmds [][]string, from int, name, firstArg string) bool {
+	for _, c := range cmds[from:] {
+		if len(c) == 0 || !strings.EqualFold(c[0], name) {
+			continue
+		}
+		if firstArg == "" || (len(c) > 1 && c[1] == firstArg) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestConnectStatusListDBsSelectFlushDisconnect(t *testing.T) {
 	srv := startFakeRedis(t)
 	tool := New()
@@ -295,6 +308,29 @@ func TestKeyOperations(t *testing.T) {
 		}
 	}
 
+	// set-key TTL 语义：0 继承原 TTL，负数显式设为永久（Hash 需 PERSIST，重建类型不再补 EXPIRE）
+	mark := len(srv.Commands())
+	if _, err := runAction(t, tool, map[string]any{"action": ActionSetKey, "key": "hash1", "type": "hash", "value": map[string]any{"f1": "v1"}, "ttl": -1}); err != nil {
+		t.Fatalf("set-key hash 永久保存失败: %v", err)
+	}
+	if cmds := srv.Commands(); !hasCommandAfter(cmds, mark, "PERSIST", "hash1") || hasCommandAfter(cmds, mark, "EXPIRE", "hash1") {
+		t.Fatalf("hash 显式 TTL=-1 应 PERSIST 且不 EXPIRE: %v", cmds[mark:])
+	}
+	mark = len(srv.Commands())
+	if _, err := runAction(t, tool, map[string]any{"action": ActionSetKey, "key": "list1", "type": "list", "value": []string{"a", "b"}, "ttl": -1}); err != nil {
+		t.Fatalf("set-key list 永久保存失败: %v", err)
+	}
+	if cmds := srv.Commands(); hasCommandAfter(cmds, mark, "EXPIRE", "list1") {
+		t.Fatalf("list 显式 TTL=-1 不应继承旧 TTL: %v", cmds[mark:])
+	}
+	mark = len(srv.Commands())
+	if _, err := runAction(t, tool, map[string]any{"action": ActionSetKey, "key": "list1", "type": "list", "value": []string{"a", "b"}, "ttl": 0}); err != nil {
+		t.Fatalf("set-key list TTL=0 失败: %v", err)
+	}
+	if cmds := srv.Commands(); !hasCommandAfter(cmds, mark, "EXPIRE", "list1") {
+		t.Fatalf("list TTL=0 应继承原 TTL: %v", cmds[mark:])
+	}
+
 	// del-keys
 	res, err = runAction(t, tool, map[string]any{"action": ActionDelKeys, "keys": []string{"a", "b"}})
 	if err != nil || asMap(t, res)["deleted"] != int64(2) {
@@ -316,6 +352,19 @@ func TestKeyOperations(t *testing.T) {
 	}
 	if _, err := runAction(t, tool, map[string]any{"action": ActionSetTTL, "key": "", "ttl": 10}); err == nil {
 		t.Fatal("set-ttl 空 key 应报错")
+	}
+	if _, err := runAction(t, tool, map[string]any{"action": ActionSetTTL, "key": "str1", "ttl": 0}); err == nil {
+		t.Fatal("set-ttl ttl=0 应报错（EXPIRE 0 会立即删除 Key）")
+	}
+	// 已永久 Key 再设永久应视为成功（PERSIST 返回 0 但 EXISTS 为 1）
+	res, err = runAction(t, tool, map[string]any{"action": ActionSetTTL, "key": "persist1", "ttl": -1})
+	if err != nil || asMap(t, res)["success"] != true || asMap(t, res)["ttl"] != -1 {
+		t.Fatalf("已永久 Key 再设永久应成功: %+v / %v", res, err)
+	}
+	// 不存在的 Key 设置 TTL 应返回 success=false
+	res, err = runAction(t, tool, map[string]any{"action": ActionSetTTL, "key": "missing", "ttl": 60})
+	if err != nil || asMap(t, res)["success"] != false {
+		t.Fatalf("不存在的 Key 设置 TTL 应返回 success=false: %+v / %v", res, err)
 	}
 
 	// rename-key

@@ -118,6 +118,7 @@ func TestToolCloseReleasesResources(t *testing.T) {
 	tool := New()
 
 	uploadCancelled := false
+	downloadCancelled := false
 	confirmCh := make(chan bool, 1)
 	tool.pendingConfirmMu.Lock()
 	tool.pendingConfirms["req_close_1"] = confirmCh
@@ -125,6 +126,7 @@ func TestToolCloseReleasesResources(t *testing.T) {
 
 	tool.mu.Lock()
 	tool.uploadCancels["sess_1"] = func() { uploadCancelled = true }
+	tool.downloadCancels["sess_1"] = func() { downloadCancelled = true }
 	tool.sessions["sess_1"] = &SSHSession{ID: "sess_1"}
 	tool.mu.Unlock()
 
@@ -133,6 +135,9 @@ func TestToolCloseReleasesResources(t *testing.T) {
 	}
 	if !uploadCancelled {
 		t.Fatal("expected Close to cancel active upload")
+	}
+	if !downloadCancelled {
+		t.Fatal("expected Close to cancel active download")
 	}
 	select {
 	case approved := <-confirmCh:
@@ -145,8 +150,35 @@ func TestToolCloseReleasesResources(t *testing.T) {
 	tool.mu.RLock()
 	closed := tool.closed
 	sessCount := len(tool.sessions)
+	uploadLeft := len(tool.uploadCancels)
+	downloadLeft := len(tool.downloadCancels)
 	tool.mu.RUnlock()
 	if !closed || sessCount != 0 {
 		t.Fatalf("expected tool closed with 0 sessions, got closed=%v sessions=%d", closed, sessCount)
+	}
+	if uploadLeft != 0 || downloadLeft != 0 {
+		t.Fatalf("expected cancel maps cleared, got upload=%d download=%d", uploadLeft, downloadLeft)
+	}
+}
+
+func TestCloseSessionCancelsActiveDownload(t *testing.T) {
+	tool := New()
+	downloadCancelled := false
+	tool.mu.Lock()
+	tool.downloadCancels["sess_dl"] = func() { downloadCancelled = true }
+	tool.sessions["sess_dl"] = &SSHSession{ID: "sess_dl"}
+	tool.mu.Unlock()
+
+	if _, err := tool.closeSession("sess_dl"); err != nil {
+		t.Fatalf("closeSession returned error: %v", err)
+	}
+	if !downloadCancelled {
+		t.Fatal("expected closeSession to cancel active download")
+	}
+	tool.mu.RLock()
+	_, stillThere := tool.downloadCancels["sess_dl"]
+	tool.mu.RUnlock()
+	if stillThere {
+		t.Fatal("expected downloadCancels entry removed after closeSession")
 	}
 }

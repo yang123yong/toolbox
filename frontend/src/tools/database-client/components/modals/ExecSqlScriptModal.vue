@@ -80,9 +80,14 @@ async function submitExecSqlScript() {
       connId: modal.conn.id,
       database: modal.database,
       sql: modal.fileContent,
-    })
+      stopOnError: modal.stopOnError,
+    }, { throwOnError: true })
     if (res?.error) {
       showToast(`执行脚本失败: ${res.error}`, 'error')
+      return
+    }
+    if (!res) {
+      showToast('执行脚本未返回结果，请检查连接状态', 'error')
       return
     }
     modal.report = res
@@ -93,10 +98,11 @@ async function submitExecSqlScript() {
       }
       emit('success', modal.database)
     } else {
-      showToast(`脚本执行有报错：成功 ${res?.success || 0} 条，失败 ${res?.failed || 0} 条`, 'warning')
+      const skippedText = res?.skipped > 0 ? `，剩余 ${res.skipped} 条未执行` : ''
+      showToast(`脚本执行有报错：成功 ${res?.success || 0} 条，失败 ${res?.failed || 0} 条${skippedText}`, 'warning')
     }
   } catch (err) {
-    showToast(`运行 SQL 脚本异常: ${err?.message || err}`, 'error')
+    showToast(`运行 SQL 脚本失败: ${err?.message || err}`, 'error')
   } finally {
     modal.running = false
   }
@@ -167,6 +173,7 @@ defineExpose({
             <div class="stat-pill total">总语句: {{ modal.report.total }}</div>
             <div class="stat-pill success">成功: {{ modal.report.success }}</div>
             <div class="stat-pill error" v-if="modal.report.failed > 0">失败: {{ modal.report.failed }}</div>
+            <div class="stat-pill total" v-if="modal.report.skipped > 0">未执行: {{ modal.report.skipped }}</div>
           </div>
           <div v-if="modal.report.errors && modal.report.errors.length" class="report-error-list">
             <div v-for="(err, eIdx) in modal.report.errors" :key="eIdx" class="report-err-item">

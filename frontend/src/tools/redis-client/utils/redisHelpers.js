@@ -22,6 +22,15 @@ export function utf8HexToString(hex) {
   return textDecoder.decode(bytes.subarray(0, outLen))
 }
 
+function decodeUriPartSafe(value) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    // 未做百分号转义的原始密码（如含单独的 %）解析失败时按原文保留，避免整个 URI 解析报错
+    return value
+  }
+}
+
 export function parseRedisUri(rawUri) {
   const uri = String(rawUri ?? '').trim()
   if (!uri) {
@@ -40,10 +49,10 @@ export function parseRedisUri(rawUri) {
     rest = rest.slice(atIdx + 1)
     const colonIdx = authPart.indexOf(':')
     if (colonIdx !== -1) {
-      username = decodeURIComponent(authPart.slice(0, colonIdx))
-      password = decodeURIComponent(authPart.slice(colonIdx + 1))
+      username = decodeUriPartSafe(authPart.slice(0, colonIdx))
+      password = decodeUriPartSafe(authPart.slice(colonIdx + 1))
     } else {
-      password = decodeURIComponent(authPart)
+      password = decodeUriPartSafe(authPart)
     }
   }
 

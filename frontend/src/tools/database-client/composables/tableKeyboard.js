@@ -76,8 +76,8 @@ export function createTableKeyboard({
         closeContextMenu()
       } else if (rowContextMenu.visible) {
         closeRowContextMenu()
-      } else if (currentTab.value?.filterPopover?.visible) {
-        currentTab.value.filterPopover.visible = false
+      } else if (currentTab.value?.showFilterPopover) {
+        currentTab.value.showFilterPopover = false
       } else if (deleteRowModal.visible) {
         deleteRowModal.visible = false
       } else if (dropModal.visible) {

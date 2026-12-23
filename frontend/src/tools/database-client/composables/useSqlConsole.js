@@ -1,5 +1,5 @@
 import { ref, reactive, markRaw, getCurrentInstance, onMounted, onUnmounted } from 'vue'
-import { formatSqlDateTimeString } from './useTableData.js'
+import { formatSqlDateTimeString, escapeSqlIdent } from './useTableData.js'
 import { loadDatabaseClientPrefs, saveDatabaseClientPrefs } from '../utils/databaseClientPrefs.js'
 import { findStatementAtCursor, getExplainDiagnostic, formatSqlText } from '../utils/sqlConsoleHelpers.js'
 import { useSqlConsoleHistory } from './useSqlConsoleHistory.js'
@@ -56,6 +56,7 @@ function prettifySql(tab) {
 const initialPrefs = loadDatabaseClientPrefs()
 const tableColWidths = reactive({ ...initialPrefs.tableColWidths })
 let isResizingCol = false
+let activeColResizeCleanup = null
 
 function startColResize(e, tab, col) {
   const th = e.target.closest('th')
@@ -84,21 +85,28 @@ function startColResize(e, tab, col) {
     }
   }
 
-  function onMouseUp(upEvent) {
-    isResizingCol = false
+  function cleanup() {
     if (rafId && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(rafId)
       rafId = 0
     }
+    window.removeEventListener('mousemove', onMouseMove)
+    window.removeEventListener('mouseup', onMouseUp)
+    if (activeColResizeCleanup === cleanup) activeColResizeCleanup = null
+  }
+
+  function onMouseUp(upEvent) {
+    isResizingCol = false
     if (upEvent && typeof upEvent.clientX === 'number') {
       const delta = upEvent.clientX - startX
       tableColWidths[widthKey] = Math.max(60, Math.round(startW + delta))
     }
     saveDatabaseClientPrefs({ tableColWidths: { ...tableColWidths } })
-    window.removeEventListener('mousemove', onMouseMove)
-    window.removeEventListener('mouseup', onMouseUp)
+    cleanup()
   }
 
+  if (activeColResizeCleanup) activeColResizeCleanup()
+  activeColResizeCleanup = cleanup
   window.addEventListener('mousemove', onMouseMove)
   window.addEventListener('mouseup', onMouseUp)
 }
@@ -163,6 +171,7 @@ function hideAllOptionalColumns(tab) {
 }
 
 // 执行 SQL（支持划选局部执行与全局执行）
+const sqlExecSeqMap = new WeakMap()
 async function executeSql(tab) {
   if (!tab || tab.loading) return
   const el = sqlEditorRefs.value[tab.id]
@@ -182,6 +191,8 @@ async function executeSql(tab) {
     return
   }
 
+  const seq = (sqlExecSeqMap.get(tab) || 0) + 1
+  sqlExecSeqMap.set(tab, seq)
   tab.loading = true
   tab.result = null
   try {
@@ -191,6 +202,7 @@ async function executeSql(tab) {
       database: tab.database,
       sql: sqlToRun,
     })
+    if (sqlExecSeqMap.get(tab) !== seq) return
     if (!res) {
       const errMsg = runner?.error || '执行未返回有效结果或服务连接断开'
       tab.result = { error: errMsg }
@@ -230,16 +242,19 @@ async function executeSql(tab) {
       showToast(`执行${isSelectedPart ? '选中' : ''}完成 (${res?.executionMs ?? 0} ms)`, 'success')
     }
   } catch (err) {
+    if (sqlExecSeqMap.get(tab) !== seq) return
     tab.result = { error: err?.message || String(err) }
     showToast(`执行异常: ${err?.message || err}`, 'error')
   } finally {
-    tab.loading = false
+    if (sqlExecSeqMap.get(tab) === seq) {
+      tab.loading = false
+    }
   }
 }
 
 function insertTemplate(tab, tplType) {
   const tbl = tab?.table || currentTab?.value?.table || ''
-  const tblName = tbl ? `\`${tbl}\`` : '`table_name`'
+  const tblName = tbl ? escapeSqlIdent(tbl) : '`table_name`'
   if (tplType === 'select') {
     tab.sqlText = `SELECT * FROM ${tblName} LIMIT 100;`
   } else if (tplType === 'count') {
@@ -358,7 +373,7 @@ function exportQueryResult(tab, format = 'csv', includePk = true) {
         val = formatSqlDateTimeString(val)
         return `'${String(val).replace(/'/g, "''")}'`
       })
-      return `INSERT INTO \`${tableName}\` (\`${exportCols.join('`, `')}\`) VALUES (${vals.join(', ')});`
+      return `INSERT INTO ${escapeSqlIdent(tableName)} (${exportCols.map(c => escapeSqlIdent(c)).join(', ')}) VALUES (${vals.join(', ')});`
     })
     const sqlContent = lines.join('\n')
     copy(sqlContent)
@@ -395,6 +410,7 @@ function closeAllDropdowns() {
     })
     onUnmounted(() => {
       window.removeEventListener('toolbox:data-restored', handleDataRestored)
+      if (activeColResizeCleanup) activeColResizeCleanup()
     })
   }
 

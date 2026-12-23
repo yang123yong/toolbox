@@ -207,7 +207,7 @@ async function submitExportSql() {
       createDb,
       saveToFile: true,
       defaultFilename,
-    })
+    }, { throwOnError: true })
     if (res?.canceled) {
       showToast('已取消 SQL 导出', 'info')
       return
@@ -243,7 +243,7 @@ async function submitExportSql() {
     showToast(`已成功导出 ${selectedTables.length} 张表${rowCountText}为 .sql 文件！`, 'success')
     modal.visible = false
   } catch (err) {
-    showToast(`导出 SQL 异常: ${err?.message || err}`, 'error')
+    showToast(`导出 SQL 失败: ${err?.message || err}`, 'error')
   } finally {
     modal.exporting = false
   }

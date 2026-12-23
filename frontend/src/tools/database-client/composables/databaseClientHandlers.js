@@ -61,7 +61,15 @@ export function createDatabaseClientHandlers({
     } else {
       connections.value.push(payload)
     }
-    try { await saveConnections() } catch { connections.value = previous; return } finally { savingConnection = false }
+    try {
+      await saveConnections()
+    } catch (err) {
+      connections.value = previous
+      showToast(`保存连接失败：${err?.message || err}`, 'error')
+      return
+    } finally {
+      savingConnection = false
+    }
     connModalRef.value?.close()
     showToast('连接已保存，正在尝试连接...', 'info')
     connectConn(payload)

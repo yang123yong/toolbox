@@ -5,6 +5,8 @@ import { writeStorage } from '../../../utils/storage.js'
 import {
   FILTER_OPERATORS,
   formatSqlDateTimeString,
+  escapeSqlIdent,
+  escapeSqlLiteral,
   isTimeField,
   createDefaultRule,
   onRuleColumnChange,
@@ -23,12 +25,16 @@ import { createTableEditing } from './tableEditing.js'
 import { createTableSelection } from './tableSelection.js'
 import { createTableRowActions } from './tableRowActions.js'
 
-export { FILTER_OPERATORS, formatSqlDateTimeString }
+export { FILTER_OPERATORS, formatSqlDateTimeString, escapeSqlIdent, escapeSqlLiteral }
 
 export function useTableData({ silentRun, executeToolAction, showToast, copy }) {
   const runAction = executeToolAction || silentRun
+  // 每个数据表 Tab 独立的请求序号，避免快速翻页/排序/筛选时旧请求晚到覆盖新结果
+  const fetchSeqMap = new WeakMap()
 
   async function fetchTableData(tab) {
+    const seq = (fetchSeqMap.get(tab) || 0) + 1
+    fetchSeqMap.set(tab, seq)
     tab.loading = true
     tab.selectedRows = []
     tab.lastSelectedRowIdx = null
@@ -39,7 +45,7 @@ export function useTableData({ silentRun, executeToolAction, showToast, copy }) 
     tab.newDraftRows = []
     tab.dirtyCells = {}
     try {
-      const res = await silentRun({
+      const res = await runAction({
         action: 'get-table-data',
         connId: tab.connId,
         database: tab.database,
@@ -50,6 +56,7 @@ export function useTableData({ silentRun, executeToolAction, showToast, copy }) 
         sortDir: tab.sortDir,
         filter: tab.filter,
       })
+      if (fetchSeqMap.get(tab) !== seq) return
       if (res) {
         tab.columns = res.columns || res.result?.columns || []
         tab.columnTypes = res.columnTypes || res.result?.columnTypes || []
@@ -92,9 +99,12 @@ export function useTableData({ silentRun, executeToolAction, showToast, copy }) 
         }
       }
     } catch (err) {
+      if (fetchSeqMap.get(tab) !== seq) return
       showToast(`加载数据失败: ${err?.message || err}`, 'error')
     } finally {
-      tab.loading = false
+      if (fetchSeqMap.get(tab) === seq) {
+        tab.loading = false
+      }
     }
   }
 

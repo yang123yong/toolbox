@@ -5,7 +5,7 @@ import { useToast } from '@/composables/useToast.js'
 import { loadLanIpScanPrefs, saveLanIpScanPrefs } from '../utils/lanIpScanPrefs.js'
 import { createVisibilityGate, isPageHidden } from '../../../utils/pageVisibility.js'
 
-export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
+export function useLanScanner({ runner, silentRun, onOpenPortScan, isActive }) {
   const initialPrefs = loadLanIpScanPrefs()
   const initialPrefix = initialPrefs.prefix || '192.168.11'
   const { showToast } = useToast()
@@ -38,8 +38,20 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
 
   let pollTimer = null
   let pollToken = 0
+  let activePollResume = null
   const changedTimers = new Map()
   const visibilityGate = createVisibilityGate()
+
+  // 标签失活时暂停进度轮询，切回本工具标签后立即补拉一次
+  if (isActive) {
+    watch(isActive, (active) => {
+      if (active && activePollResume) {
+        const resume = activePollResume
+        activePollResume = null
+        resume()
+      }
+    })
+  }
 
   // 初始化 1~254 网格节点
   const items = ref(
@@ -105,6 +117,7 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
   function clearPoll() {
     visibilityGate.dispose()
     pollToken += 1
+    activePollResume = null
     if (pollTimer) {
       clearTimeout(pollTimer)
       pollTimer = null
@@ -154,6 +167,7 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
     runner.status = 'running'
     runner.statusText = isContinuous ? '正在开启实时持续监测...' : '正在进行单次极速扫描...'
 
+    const token = ++pollToken
     const startRes = await silentRun({
       action: 'start-scan',
       prefix: cleanPrefix,
@@ -169,7 +183,15 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
       return
     }
 
-    const token = ++pollToken
+    // 启动请求返回前若已停止扫描/组件卸载/被新任务取代，则不再建立轮询；
+    // 若当前没有新的扫描任务在运行，顺带确保后端扫描已停止，避免后台空转。
+    if (token !== pollToken) {
+      if (!runner.running && !scanState.isMonitoring) {
+        silentRun({ action: 'stop-scan' }).catch(() => {})
+      }
+      return
+    }
+
     const scheduleNext = () => {
       if (token !== pollToken) return
       if (isPageHidden()) {
@@ -180,6 +202,16 @@ export function useLanScanner({ runner, silentRun, onOpenPortScan }) {
         })
         return
       }
+      if (isActive && !isActive.value) {
+        // 工具标签失活时暂停进度轮询，切回后由 isActive 监听立即补拉
+        activePollResume = () => {
+          activePollResume = null
+          if (token !== pollToken) return
+          pollOnce()
+        }
+        return
+      }
+      activePollResume = null
       visibilityGate.dispose()
       pollTimer = setTimeout(pollOnce, 60)
     }

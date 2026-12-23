@@ -38,7 +38,7 @@ func (t *Tool) writeInput(sessionID string, data string) (map[string]any, error)
 	sess, ok := t.sessions[sessionID]
 	t.mu.RUnlock()
 
-	if !ok || sess == nil || sess.isClosed {
+	if !ok || sess == nil || sess.isSessionClosed() {
 		return nil, errors.New("会话不存在或已断开")
 	}
 
@@ -68,7 +68,7 @@ func (t *Tool) resizePTY(sessionID string, cols, rows int) (map[string]any, erro
 	sess, ok := t.sessions[sessionID]
 	t.mu.RUnlock()
 
-	if !ok || sess == nil || sess.isClosed {
+	if !ok || sess == nil || sess.isSessionClosed() {
 		return nil, errors.New("会话不存在或已断开")
 	}
 

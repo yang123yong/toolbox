@@ -148,13 +148,21 @@ func splitSQLStatementsDialect(script string, allowBackslashEscape bool) []strin
 }
 
 // handleExecSQLScript 运行多条 SQL 脚本（如本地 .sql 还原脚本），按语句逐条执行并返回成功/失败行数与失败摘要
-func (t *Tool) handleExecSQLScript(ctx context.Context, connID, database, scriptText string) (any, error) {
+// stopOnError 为 true 时遇到第一条失败语句立即停止执行剩余语句
+func (t *Tool) handleExecSQLScript(ctx context.Context, connID, database, scriptText string, stopOnError bool) (any, error) {
 	c, err := t.getConn(connID)
 	if err != nil {
 		return nil, err
 	}
-	if !isSQLiteType(c.dbType) && database != "" {
-		_, _ = c.db.ExecContext(ctx, fmt.Sprintf("USE `%s`;", escapeIdent(database)))
+
+	// 固定同一条物理连接执行 USE 与全部脚本语句，避免连接池导致 USE 失效或语句分散到不同会话
+	conn, err := c.db.Conn(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("获取数据库连接失败: %w", err)
+	}
+	defer conn.Close()
+	if err := execUseDatabase(ctx, c, conn, database); err != nil {
+		return nil, err
 	}
 
 	statements := splitSQLStatementsDialect(scriptText, !isSQLiteType(c.dbType))
@@ -165,28 +173,40 @@ func (t *Tool) handleExecSQLScript(ctx context.Context, connID, database, script
 	start := time.Now()
 	successCount := 0
 	errorCount := 0
+	stopped := false
+	const maxErrorDetails = 100
 	var errorDetails []string
 
 	for idx, stmt := range statements {
-		_, err := c.db.ExecContext(ctx, stmt)
+		_, err := conn.ExecContext(ctx, stmt)
 		if err != nil {
 			errorCount++
-			preview := stmt
-			if len(preview) > 60 {
-				preview = preview[:60] + "..."
+			if len(errorDetails) < maxErrorDetails {
+				preview := stmt
+				if len(preview) > 60 {
+					preview = preview[:60] + "..."
+				}
+				errorDetails = append(errorDetails, fmt.Sprintf("第 %d 条语句执行失败 [%s]: %v", idx+1, preview, err))
 			}
-			errorDetails = append(errorDetails, fmt.Sprintf("第 %d 条语句执行失败 [%s]: %v", idx+1, preview, err))
+			if stopOnError {
+				stopped = true
+				break
+			}
 		} else {
 			successCount++
 		}
 	}
 	c.invalidateAllMeta()
 
+	skippedCount := len(statements) - successCount - errorCount
 	return map[string]any{
-		"ok":          errorCount == 0,
+		"ok":          true,
+		"allSuccess":  errorCount == 0,
 		"total":       len(statements),
 		"success":     successCount,
 		"failed":      errorCount,
+		"skipped":     skippedCount,
+		"stopped":     stopped,
 		"errors":      errorDetails,
 		"executionMs": time.Since(start).Milliseconds(),
 	}, nil

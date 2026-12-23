@@ -1,6 +1,6 @@
 // 表/行/库右键菜单状态与菜单项操作：负责三类菜单的定位、打开/关闭、行级复制与单元格快捷设置
 import { reactive } from 'vue'
-import { formatSqlDateTimeString } from './useTableData.js'
+import { formatSqlDateTimeString, escapeSqlIdent } from './tableFilter.js'
 
 export function createTableContextMenus({
   showToast,
@@ -197,7 +197,7 @@ export function createTableContextMenus({
       return `'${String(val).replace(/'/g, "''")}'`
     })
 
-    const sql = `INSERT INTO \`${tab.table}\` (\`${cols.join('`, `')}\`) VALUES (${vals.join(', ')});`
+    const sql = `INSERT INTO ${escapeSqlIdent(tab.table)} (${cols.map(c => escapeSqlIdent(c)).join(', ')}) VALUES (${vals.join(', ')});`
     copy(sql)
     const pkTag = includePk ? ' (含主键)' : (pks.length ? ` (不含主键: ${pks.join(', ')})` : ' (不含主键)')
     showToast(`已复制第 ${rowIdx + 1} 行 INSERT 语句${pkTag}到剪贴板！`, 'success')
@@ -231,17 +231,17 @@ export function createTableContextMenus({
       return getCellDisplayVal ? getCellDisplayVal(tab, rowIdx, c) : (tab.dirtyCells?.[rowIdx]?.[c] !== undefined ? tab.dirtyCells[rowIdx][c] : row[c])
     }
 
-    const setClauses = setCols.map(c => `\`${c}\` = ${formatVal(getColVal(c))}`)
+    const setClauses = setCols.map(c => `${escapeSqlIdent(c)} = ${formatVal(getColVal(c))}`)
 
     // WHERE 条件：基于主键，若无主键则使用全部字段
     const whereCols = pks.length ? pks : tab.columns
     const whereClauses = whereCols.map(c => {
       const v = row[c]
-      if (v === null || v === undefined) return `\`${c}\` IS NULL`
-      return `\`${c}\` = ${formatVal(v)}`
+      if (v === null || v === undefined) return `${escapeSqlIdent(c)} IS NULL`
+      return `${escapeSqlIdent(c)} = ${formatVal(v)}`
     })
 
-    const sql = `UPDATE \`${tab.table}\` SET ${setClauses.join(', ')} WHERE ${whereClauses.join(' AND ')};`
+    const sql = `UPDATE ${escapeSqlIdent(tab.table)} SET ${setClauses.join(', ')} WHERE ${whereClauses.join(' AND ')};`
     copy(sql)
     showToast(`已复制第 ${rowIdx + 1} 行 UPDATE 语句到剪贴板！`, 'success')
   }

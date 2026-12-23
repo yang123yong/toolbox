@@ -1,6 +1,7 @@
 // useWorkspaceTabs.js: 数据库客户端工作区多标签页生命周期、切换滚动与右键菜单管理
 import { computed, getCurrentInstance, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { writeStorage } from '../../../utils/storage.js'
+import { escapeSqlIdent } from './tableFilter.js'
 
 const STORAGE_KEY_PAGE_SIZE = 'toolbox_db_table_page_size'
 const STORAGE_KEY_SQL_DRAFTS = 'toolbox_db_sql_drafts_v1'
@@ -164,6 +165,7 @@ export function useWorkspaceTabs({
       id: tabId,
       connId: conn.id,
       connName: conn.name,
+      dbType: conn.type || '',
       type: 'table-data',
       title: `${tableName}`,
       database: dbName,
@@ -299,7 +301,7 @@ export function useWorkspaceTabs({
   function openQueryForTable(tab) {
     if (!tab) return
     const conn = { id: tab.connId, name: tab.connName, database: tab.database }
-    const tblName = tab.table ? `\`${tab.table}\`` : ''
+    const tblName = tab.table ? escapeSqlIdent(tab.table) : ''
     const where = tab.filter ? tab.filter.trim() : ''
 
     let sql = ''
@@ -311,7 +313,7 @@ export function useWorkspaceTabs({
     }
 
     if (tab.sortCol) {
-      sql += `\nORDER BY \`${tab.sortCol}\` ${tab.sortDir || 'ASC'}`
+      sql += `\nORDER BY ${escapeSqlIdent(tab.sortCol)} ${tab.sortDir || 'ASC'}`
     }
 
     sql += ';'

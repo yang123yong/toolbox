@@ -146,6 +146,9 @@ export function useHashCalcState() {
     if (!file) return
     activeTab.value = 'file'
     fileState.error = ''
+    // 先递增序号并复位 loading，避免上一次计算的结果覆盖本次校验错误
+    const seq = ++fileReqSeq
+    fileState.loading = false
     // 拖拽文件走 Base64 内存通道，限制 50 MB；更大的文件请用「选择文件」流式计算
     const MAX_DROP_SIZE = 50 * 1024 * 1024
     if (file.size > MAX_DROP_SIZE) {
@@ -153,7 +156,6 @@ export function useHashCalcState() {
       fileState.error = `文件超过 50 MB（${(file.size / 1024 / 1024).toFixed(1)} MB），请点击「选择文件」进行流式计算`
       return
     }
-    const seq = ++fileReqSeq
     fileState.filePath = ''
     fileState.loading = true
     fileState.result = null

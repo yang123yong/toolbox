@@ -55,7 +55,7 @@ export function useDatabaseClientController(props) {
   // ==========================================
   // 表结构与 DDL 查询
   // ==========================================
-  const { fetchTableSchema } = useTableSchema({ silentRun, showToast })
+  const { fetchTableSchema } = useTableSchema({ silentRun: executeToolAction, showToast })
 
   // ==========================================
   // 1. 多 Tab 工作区状态管理
@@ -323,7 +323,7 @@ export function useDatabaseClientController(props) {
     handleGlobalPointerDown,
     handleTableKeyDown,
   } = useTableActions({
-    silentRun,
+    silentRun: executeToolAction,
     closeAllDropdowns,
     currentTab,
     showToast,

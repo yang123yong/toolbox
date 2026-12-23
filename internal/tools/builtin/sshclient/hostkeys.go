@@ -14,20 +14,8 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 )
 
-func (t *Tool) verifyHostKey(hostname string, remote net.Addr, key ssh.PublicKey) error {
-	dir, err := userstore.Dir()
-	if err != nil {
-		return err
-	}
-	if err = os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	path := filepath.Join(dir, "ssh_known_hosts")
-	unlock, err := userstore.Lock(path + ".lock")
-	if err != nil {
-		return err
-	}
-	defer unlock()
+// verifyKnownHostLocked 在调用方已持有 known_hosts 锁时确保文件存在并校验主机密钥
+func verifyKnownHostLocked(path, hostname string, remote net.Addr, key ssh.PublicKey) error {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
 		return err
@@ -39,7 +27,27 @@ func (t *Tool) verifyHostKey(hostname string, remote net.Addr, key ssh.PublicKey
 	if err != nil {
 		return fmt.Errorf("读取主机信任记录失败: %w", err)
 	}
-	err = verify(hostname, remote, key)
+	return verify(hostname, remote, key)
+}
+
+func (t *Tool) verifyHostKey(hostname string, remote net.Addr, key ssh.PublicKey) error {
+	dir, err := userstore.Dir()
+	if err != nil {
+		return err
+	}
+	if err = os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	path := filepath.Join(dir, "ssh_known_hosts")
+
+	// 校验阶段只在短临界区内持锁：首次连接等待用户确认指纹最长可达 120 秒，
+	// 期间若一直占锁会阻塞其他 SSH 连接的 known_hosts 读取与校验。
+	unlock, err := userstore.Lock(path + ".lock")
+	if err != nil {
+		return err
+	}
+	err = verifyKnownHostLocked(path, hostname, remote, key)
+	unlock()
 	if err == nil {
 		return nil
 	}
@@ -90,6 +98,12 @@ func (t *Tool) verifyHostKey(hostname string, remote net.Addr, key ssh.PublicKey
 		return errors.New("连接已取消")
 	}
 
+	// 写入阶段重新加锁并重读文件：确认期间其他连接可能已追加新的主机记录
+	unlock, err = userstore.Lock(path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	old, err := os.ReadFile(path)
 	if err != nil {
 		return err

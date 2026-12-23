@@ -72,6 +72,7 @@ export function useScreenshot() {
   const ocrMeta = ref({ engine: '', durationMs: 0, lineCount: 0 })
 
   let countdownTimer = null
+  let countdownCancel = null
   let isMounted = true
   let captureSeq = 0
   let dataLoadToken = 0
@@ -156,6 +157,9 @@ export function useScreenshot() {
       countdownTimer = null
     }
     countdown.value = 0
+    const cancel = countdownCancel
+    countdownCancel = null
+    if (cancel) cancel()
   }
 
   async function waitDelayIfNeeded() {
@@ -165,18 +169,33 @@ export function useScreenshot() {
 
     countdown.value = totalSec
     return new Promise((resolve) => {
+      const deadline = Date.now() + totalSec * 1000
+      let settled = false
+      const finish = (ok) => {
+        if (settled) return
+        settled = true
+        if (countdownTimer) {
+          clearInterval(countdownTimer)
+          countdownTimer = null
+        }
+        countdownCancel = null
+        countdown.value = 0
+        resolve(ok)
+      }
+      // 取消延迟或组件卸载时立刻结束挂起的 Promise，避免 runCapture 永久悬挂
+      countdownCancel = () => finish(false)
       countdownTimer = setInterval(() => {
         if (!isMounted) {
-          clearCountdown()
-          resolve(false)
+          finish(false)
           return
         }
-        countdown.value -= 1
-        if (countdown.value <= 0) {
-          clearCountdown()
-          resolve(true)
+        const remainingMs = deadline - Date.now()
+        if (remainingMs <= 0) {
+          finish(true)
+          return
         }
-      }, 1000)
+        countdown.value = Math.max(1, Math.ceil(remainingMs / 1000))
+      }, 200)
     })
   }
 

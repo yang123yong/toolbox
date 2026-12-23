@@ -9,8 +9,10 @@ export function setupDatabaseClientLifecycle({
   handleTableKeyDown,
   cleanupAllConnections,
 }) {
+  let unmounted = false
   onMounted(async () => {
     await loadConnections()
+    if (unmounted) return
     loadSqlHistory()
     window.addEventListener('pointerdown', handleGlobalClickForTabs)
     window.addEventListener('pointerdown', handleGlobalPointerDown)
@@ -21,6 +23,7 @@ export function setupDatabaseClientLifecycle({
   })
 
   onUnmounted(() => {
+    unmounted = true
     window.removeEventListener('pointerdown', handleGlobalClickForTabs)
     window.removeEventListener('pointerdown', handleGlobalPointerDown)
     window.removeEventListener('click', handleGlobalPointerDown)

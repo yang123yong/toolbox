@@ -174,7 +174,7 @@ func TestDatabaseClient_SQLiteFlow(t *testing.T) {
 		t.Fatalf("Expected 3 statements from script, got %d: %+v", len(stmts), stmts)
 	}
 
-	scriptRes, err := tool.handleExecSQLScript(ctx, opts.ID, "main", script)
+	scriptRes, err := tool.handleExecSQLScript(ctx, opts.ID, "main", script, false)
 	if err != nil {
 		t.Fatalf("handleExecSQLScript failed: %v", err)
 	}
@@ -505,5 +505,124 @@ func TestIsReadQuerySQLAndScriptSplit(t *testing.T) {
 	// 端口范围校验
 	if _, err := openDB(ConnectOptions{Type: "mysql", Host: "127.0.0.1", Port: 70000}); err == nil {
 		t.Fatal("超范围 MySQL 端口应报错")
+	}
+}
+
+// TestDatabaseClient_SQLiteDumpEscapingAndDelete 验证 sqlite3 类型归一化、含反引号标识符删除与 SQLite 转储字符串转义可正确回放
+func TestDatabaseClient_SQLiteDumpEscapingAndDelete(t *testing.T) {
+	ctx := context.Background()
+	tool := New()
+	defer tool.Close()
+
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "dump_src.db")
+	if _, err := tool.handleConnect(ctx, ConnectOptions{ID: "src", Type: "sqlite3", FilePath: dbPath}); err != nil {
+		t.Fatalf("connect failed: %v", err)
+	}
+	tool.mu.RLock()
+	src := tool.connections["src"]
+	tool.mu.RUnlock()
+	if src == nil || src.dbType != "sqlite" {
+		t.Fatalf("sqlite3 类型应归一化为 sqlite: %+v", src)
+	}
+
+	weirdTable := "we`ird"
+	if _, err := tool.handleExecSQL(ctx, "src", "", "CREATE TABLE \"we`ird\" (id INTEGER PRIMARY KEY, \"val`ue\" TEXT);"); err != nil {
+		t.Fatalf("create table failed: %v", err)
+	}
+	if _, err := tool.handleExecSQL(ctx, "src", "", `INSERT INTO "we`+"`"+`ird" (id, "val`+"`"+`ue") VALUES (1, 'O''Brien \ path'), (2, 'line1' || char(10) || 'line2');`); err != nil {
+		t.Fatalf("insert failed: %v", err)
+	}
+
+	// 删除单行：表名与列名含反引号需正确转义，且 SQLite 不应拼接 LIMIT 1
+	delRes, err := tool.handleDeleteRows(ctx, RequestPayload{ConnID: "src", Table: weirdTable, PKList: []map[string]any{{"id": 2}}})
+	if err != nil {
+		t.Fatalf("delete rows failed: %v", err)
+	}
+	if m := delRes.(map[string]any); m["deletedCount"] != int64(1) {
+		t.Fatalf("unexpected delete result: %+v", m)
+	}
+
+	outPath := filepath.Join(dir, "dump.sql")
+	if _, err := tool.handleDumpSQL(ctx, RequestPayload{
+		ConnID: "src", Database: "main", Tables: []string{weirdTable}, DumpType: "both", SaveToFile: true, FilePath: outPath,
+	}); err != nil {
+		t.Fatalf("dump failed: %v", err)
+	}
+	raw, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read dump failed: %v", err)
+	}
+	if !strings.Contains(string(raw), "'O''Brien \\ path'") {
+		t.Fatalf("SQLite 转储应按双单引号转义且保留反斜杠: %s", string(raw))
+	}
+
+	// 将转储脚本回放到新库，验证语法与数据完全一致
+	dstPath := filepath.Join(dir, "dump_dst.db")
+	if _, err := tool.handleConnect(ctx, ConnectOptions{ID: "dst", Type: "sqlite", FilePath: dstPath}); err != nil {
+		t.Fatalf("connect dst failed: %v", err)
+	}
+	scriptRes, err := tool.handleExecSQLScript(ctx, "dst", "main", string(raw), false)
+	if err != nil {
+		t.Fatalf("exec dump script failed: %v", err)
+	}
+	if m := scriptRes.(map[string]any); !m["ok"].(bool) || m["failed"].(int) != 0 {
+		t.Fatalf("转储脚本回放失败: %+v", m)
+	}
+	queryRes, err := tool.handleExecSQL(ctx, "dst", "main", `SELECT id, "val`+"`"+`ue" AS v FROM "we`+"`"+`ird" ORDER BY id;`)
+	if err != nil {
+		t.Fatalf("query dst failed: %v", err)
+	}
+	q := queryRes.(*QueryResult)
+	if len(q.Rows) != 1 || q.Rows[0]["v"] != `O'Brien \ path` {
+		t.Fatalf("回放数据不一致: %+v", q.Rows)
+	}
+}
+
+func TestDatabaseClient_ExecSQLScriptStopOnError(t *testing.T) {
+	ctx := context.Background()
+	tool := New()
+	defer tool.Close()
+	dbPath := filepath.Join(t.TempDir(), "script_stop.db")
+	if _, err := tool.handleConnect(ctx, ConnectOptions{ID: "script_stop", Type: "sqlite", FilePath: dbPath}); err != nil {
+		t.Fatalf("connect failed: %v", err)
+	}
+
+	script := `
+		CREATE TABLE items (id INTEGER PRIMARY KEY);
+		INSERT INTO items (id) VALUES (1);
+		INSERT INTO missing_table (id) VALUES (1);
+		INSERT INTO items (id) VALUES (2);
+	`
+
+	stopRes, err := tool.handleExecSQLScript(ctx, "script_stop", "main", script, true)
+	if err != nil {
+		t.Fatalf("exec script stop failed: %v", err)
+	}
+	mStop := stopRes.(map[string]any)
+	if !mStop["ok"].(bool) || mStop["allSuccess"].(bool) {
+		t.Fatalf("script report should be ok=true allSuccess=false: %+v", mStop)
+	}
+	if mStop["success"].(int) != 2 || mStop["failed"].(int) != 1 || mStop["skipped"].(int) != 1 || !mStop["stopped"].(bool) {
+		t.Fatalf("unexpected stop-on-error report: %+v", mStop)
+	}
+
+	// 继续执行模式：出错后仍执行后续语句
+	continueRes, err := tool.handleExecSQLScript(ctx, "script_stop", "main", "INSERT INTO missing_table (id) VALUES (2); INSERT INTO items (id) VALUES (3);", false)
+	if err != nil {
+		t.Fatalf("exec script continue failed: %v", err)
+	}
+	mContinue := continueRes.(map[string]any)
+	if mContinue["success"].(int) != 1 || mContinue["failed"].(int) != 1 || mContinue["skipped"].(int) != 0 || mContinue["stopped"].(bool) {
+		t.Fatalf("unexpected continue report: %+v", mContinue)
+	}
+
+	qRes, err := tool.handleExecSQL(ctx, "script_stop", "main", "SELECT COUNT(*) AS cnt FROM items;")
+	if err != nil {
+		t.Fatalf("count items failed: %v", err)
+	}
+	q := qRes.(*QueryResult)
+	if len(q.Rows) != 1 || q.Rows[0]["cnt"] != int64(2) {
+		t.Fatalf("expected 2 rows (ids 1 and 3), got %+v", q.Rows)
 	}
 }

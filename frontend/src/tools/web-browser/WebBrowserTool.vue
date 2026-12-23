@@ -130,6 +130,8 @@ function handleDocumentClick(e) {
 }
 
 function handleWindowMessage(e) {
+  // 仅接受来自内嵌视口 iframe 的导航同步消息，拒绝其他窗口/iframe 伪造
+  if (!iframeRef.value || e.source !== iframeRef.value.contentWindow) return
   if (e.data && e.data.type === 'toolbox_web_nav' && e.data.url) {
     navState.inputUrl = e.data.url
     navState.currentUrl = e.data.url

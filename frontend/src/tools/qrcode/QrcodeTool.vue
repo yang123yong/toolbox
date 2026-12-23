@@ -5,6 +5,7 @@ import ToolLayout from '@/components/ToolLayout.vue'
 import IconBase from '@/components/IconBase.vue'
 import SendToMenu from '@/components/SendToMenu.vue'
 import { sendToTool } from '@/composables/useToolLink.js'
+import { useToolActive } from '@/composables/useToolActive.js'
 import { useQrcode } from './composables/useQrcode.js'
 import { QR_ECC_OPTIONS, QR_SIZE_OPTIONS } from './utils/qrHelpers.js'
 import './styles/qrcode.css'
@@ -19,6 +20,7 @@ defineProps({
 const emit = defineEmits(['back', 'open-doc'])
 
 const openTool = inject('openTool', null)
+const isToolActive = useToolActive('qrcode')
 const {
   runner,
   activeTab,
@@ -72,7 +74,7 @@ function handleDrop(e) {
 }
 
 function handlePaste(e) {
-  if (activeTab.value !== 'decode') return
+  if (!isToolActive.value || activeTab.value !== 'decode') return
   const items = e.clipboardData?.items
   if (!items) return
   for (const item of items) {

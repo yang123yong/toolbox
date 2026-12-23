@@ -238,6 +238,24 @@ func isReadQuerySQL(sqlText string) bool {
 	return false
 }
 
+// execUseDatabase 在已固定的物理连接上切换到目标数据库（MySQL 的 USE 仅对当前会话连接生效，必须在连接池外固定连接执行）
+func execUseDatabase(ctx context.Context, c *activeConnection, conn *sql.Conn, database string) error {
+	if isSQLiteType(c.dbType) {
+		return nil
+	}
+	target := strings.TrimSpace(database)
+	if target == "" {
+		target = strings.TrimSpace(c.options.Database)
+	}
+	if target == "" {
+		return nil
+	}
+	if _, err := conn.ExecContext(ctx, fmt.Sprintf("USE `%s`;", escapeIdent(target))); err != nil {
+		return fmt.Errorf("切换数据库 %s 失败: %w", target, err)
+	}
+	return nil
+}
+
 // handleExecSQL 执行任意自定义单条或组合 SQL 语句（自动识别 Query 与 Exec）
 func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText string) (any, error) {
 	c, err := t.getConn(connID)
@@ -250,8 +268,15 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 		return nil, errors.New("SQL 语句不能为空")
 	}
 
-	if !isSQLiteType(c.dbType) && database != "" {
-		_, _ = c.db.ExecContext(ctx, fmt.Sprintf("USE `%s`;", escapeIdent(database)))
+	// 固定一条物理连接执行 USE 与目标 SQL，避免连接池把 USE 与后续查询分配到不同连接
+	conn, err := c.db.Conn(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("获取数据库连接失败: %w", err)
+	}
+	defer conn.Close()
+
+	if err := execUseDatabase(ctx, c, conn, database); err != nil {
+		return nil, err
 	}
 
 	start := time.Now()
@@ -262,7 +287,7 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 	const maxSQLConsoleRows = 2000
 
 	if isQuery {
-		rows, err := c.db.QueryContext(ctx, sqlText)
+		rows, err := conn.QueryContext(ctx, sqlText)
 		if err != nil {
 			return &QueryResult{
 				ExecutionMs: time.Since(start).Milliseconds(),
@@ -287,7 +312,7 @@ func (t *Tool) handleExecSQL(ctx context.Context, connID, database, sqlText stri
 	}
 
 	// 否则作为 DML / DDL 执行，清理元数据缓存防 DDL 后脏读
-	execRes, err := c.db.ExecContext(ctx, sqlText)
+	execRes, err := conn.ExecContext(ctx, sqlText)
 	if err != nil {
 		return &QueryResult{
 			ExecutionMs: time.Since(start).Milliseconds(),
@@ -384,6 +409,9 @@ func scanRowsToResultLimited(rows *sql.Rows, maxRows int) (*QueryResult, error) 
 			}
 		}
 		resultRows = append(resultRows, rowMap)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	return &QueryResult{

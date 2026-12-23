@@ -15,6 +15,21 @@ export const FILTER_OPERATORS = [
   { value: 'IN', label: '在列表 (IN)' },
 ]
 
+// 转义 SQL 标识符（反引号包裹，内部反引号双写），兼容 MySQL 与 SQLite
+export function escapeSqlIdent(name) {
+  return '`' + String(name ?? '').replace(/`/g, '``') + '`'
+}
+
+// 按数据库方言转义 SQL 字符串字面量内容：
+// SQLite / 标准 SQL 使用双单引号；MySQL / MariaDB 默认启用反斜杠转义，需同时转义反斜杠与单引号
+export function escapeSqlLiteral(val, dbType = '') {
+  const s = String(val ?? '')
+  if (/^sqlite/i.test(String(dbType))) {
+    return s.replace(/'/g, "''")
+  }
+  return s.replace(/\\/g, '\\\\').replace(/'/g, "''")
+}
+
 // 将各种格式的日期时间字符串规范化为标准 SQL 格式 'YYYY-MM-DD HH:mm:ss' 或 'YYYY-MM-DD'
 export function formatSqlDateTimeString(val) {
   if (val === null || val === undefined || val === '') return val
@@ -137,10 +152,13 @@ export function buildWhereSql(tab) {
   const activeRules = tab.filterRules.filter(r => r.enabled && r.column)
   if (!activeRules.length) return ''
 
+  const dbType = tab?.dbType || ''
+  const escapeLit = (v) => escapeSqlLiteral(v, dbType)
+  const simpleOps = new Set(['=', '!=', '>', '>=', '<', '<='])
   const parts = []
   for (const r of activeRules) {
     const colName = r.column
-    const colRef = `\`${colName.replace(/`/g, '``')}\``
+    const colRef = escapeSqlIdent(colName)
     const op = r.operator
     let val = (r.value ?? '').toString().trim()
     let valTo = (r.valueTo ?? '').toString().trim()
@@ -156,41 +174,36 @@ export function buildWhereSql(tab) {
       parts.push(`${colRef} IS NOT NULL`)
     } else if (op === 'BETWEEN') {
       if (val !== '' && valTo !== '') {
-        const esc1 = val.replace(/'/g, "\\'")
-        const esc2 = valTo.replace(/'/g, "\\'")
-        parts.push(`${colRef} BETWEEN '${esc1}' AND '${esc2}'`)
+        parts.push(`${colRef} BETWEEN '${escapeLit(val)}' AND '${escapeLit(valTo)}'`)
       } else if (val !== '') {
-        parts.push(`${colRef} >= '${val.replace(/'/g, "\\'")}'`)
+        parts.push(`${colRef} >= '${escapeLit(val)}'`)
       } else if (valTo !== '') {
-        parts.push(`${colRef} <= '${valTo.replace(/'/g, "\\'")}'`)
+        parts.push(`${colRef} <= '${escapeLit(valTo)}'`)
       }
     } else if (op === 'LIKE') {
       if (val !== '') {
-        const escaped = val.replace(/'/g, "\\'")
-        parts.push(`${colRef} LIKE '%${escaped}%'`)
+        parts.push(`${colRef} LIKE '%${escapeLit(val)}%'`)
       }
     } else if (op === 'START_WITH') {
       if (val !== '') {
-        const escaped = val.replace(/'/g, "\\'")
-        parts.push(`${colRef} LIKE '${escaped}%'`)
+        parts.push(`${colRef} LIKE '${escapeLit(val)}%'`)
       }
     } else if (op === 'END_WITH') {
       if (val !== '') {
-        const escaped = val.replace(/'/g, "\\'")
-        parts.push(`${colRef} LIKE '%${escaped}'`)
+        parts.push(`${colRef} LIKE '%${escapeLit(val)}'`)
       }
     } else if (op === 'IN') {
       if (val !== '') {
         const items = val.split(',').map(s => s.trim()).filter(Boolean)
         const inVals = items.map(item => {
           if (!r.useDateComponent && /^-?\d+(\.\d+)?$/.test(item)) return item
-          return `'${item.replace(/'/g, "\\'")}'`
+          return `'${escapeLit(item)}'`
         }).join(', ')
         if (inVals) {
           parts.push(`${colRef} IN (${inVals})`)
         }
       }
-    } else {
+    } else if (simpleOps.has(op)) {
       // =, !=, >, >=, <, <=
       if (val !== '') {
         const colType = (tab.columnTypesMap?.[colName] || '').toUpperCase()
@@ -201,14 +214,13 @@ export function buildWhereSql(tab) {
             parts.push(`${colRef} ${op} 1`)
           } else if (lowerVal === '0' || lowerVal === 'false' || lowerVal === "b'0'") {
             parts.push(`${colRef} ${op} 0`)
-          } else {
+          } else if (/^\d+$/.test(val)) {
             parts.push(`${colRef} ${op} ${val}`)
           }
         } else if (!r.useDateComponent && /^-?\d+(\.\d+)?$/.test(val)) {
           parts.push(`${colRef} ${op} ${val}`)
         } else {
-          const escaped = val.replace(/'/g, "\\'")
-          parts.push(`${colRef} ${op} '${escaped}'`)
+          parts.push(`${colRef} ${op} '${escapeLit(val)}'`)
         }
       }
     }

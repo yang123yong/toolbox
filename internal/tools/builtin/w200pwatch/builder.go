@@ -168,6 +168,9 @@ func buildPacket(req *BuildMsgRequest) (*BuildResult, error) {
 		if err != nil {
 			return nil, fmt.Errorf("综合设置扩展 Hex 格式无效: %w", err)
 		}
+		if len(extraBytes) > 0xFFFF {
+			return nil, fmt.Errorf("综合设置扩展 Hex 长度 %d 字节，超出 2 字节长度字段上限 65535", len(extraBytes))
+		}
 		_ = binary.Write(&payloadBuf, binary.LittleEndian, uint16(len(extraBytes)))
 		payloadBuf.Write(extraBytes)
 

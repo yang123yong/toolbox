@@ -70,16 +70,34 @@ func (t *Tool) handleCopyTable(ctx context.Context, connID, database, sourceTabl
 			return nil, fmt.Errorf("读取源表建表语句失败: %w", err)
 		}
 		quotedTarget := fmt.Sprintf("`%s`", escapeIdent(targetTable))
-		newDDL := strings.Replace(ddl, fmt.Sprintf("`%s`", sourceTable), quotedTarget, 1)
+		doubleQuotedTarget := fmt.Sprintf("\"%s\"", strings.ReplaceAll(targetTable, "\"", "\"\""))
+		newDDL := ddl
+		for _, cand := range []struct{ old, new string }{
+			{fmt.Sprintf("`%s`", escapeIdent(sourceTable)), quotedTarget},
+			{fmt.Sprintf("\"%s\"", strings.ReplaceAll(sourceTable, "\"", "\"\"")), doubleQuotedTarget},
+			{fmt.Sprintf("[%s]", sourceTable), fmt.Sprintf("[%s]", targetTable)},
+		} {
+			if strings.Contains(ddl, cand.old) {
+				newDDL = strings.Replace(ddl, cand.old, cand.new, 1)
+				break
+			}
+		}
 		if newDDL == ddl {
 			newDDL = strings.Replace(ddl, sourceTable, escapeIdent(targetTable), 1)
+		}
+		if newDDL == ddl {
+			return nil, fmt.Errorf("无法从源表 DDL 中定位表名 %s，创建副本表失败", sourceTable)
 		}
 		if _, err := c.db.ExecContext(ctx, newDDL); err != nil {
 			return nil, fmt.Errorf("创建副本表失败: %w", err)
 		}
 		if withData {
 			copySQL := fmt.Sprintf("INSERT INTO `%s` SELECT * FROM `%s`;", escapeIdent(targetTable), escapeIdent(sourceTable))
-			_, _ = c.db.ExecContext(ctx, copySQL)
+			if _, err := c.db.ExecContext(ctx, copySQL); err != nil {
+				// 数据复制失败时清理已创建的空副本表，避免遗留半成品
+				_, _ = c.db.ExecContext(ctx, fmt.Sprintf("DROP TABLE IF EXISTS `%s`;", escapeIdent(targetTable)))
+				return nil, fmt.Errorf("复制表数据失败: %w", err)
+			}
 		}
 	} else {
 		var createSQL, insertSQL string

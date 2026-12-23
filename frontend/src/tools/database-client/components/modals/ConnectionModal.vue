@@ -193,7 +193,7 @@ async function handleTest() {
         filePath: connForm.filePath.trim(),
         timeout: Number(connForm.timeout) || 5000,
       },
-    })
+    }, { throwOnError: true })
     const isOk = res && (res.ok === true || res.connected === true)
     if (isOk) {
       props.showToast(`连接测试成功(${res.message || '凭证有效'})`, 'success')
@@ -202,7 +202,7 @@ async function handleTest() {
       props.showToast(`连接测试失败: ${errMsg}`, 'error')
     }
   } catch (err) {
-    props.showToast(`连接测试发生异常: ${err?.message || err}`, 'error')
+    props.showToast(`连接测试失败: ${err?.message || err}`, 'error')
   } finally {
     isTesting.value = false
   }

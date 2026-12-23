@@ -72,7 +72,15 @@ func parseSingleRegisterValue(raw string) (uint16, error) {
 		}
 		return uint16(int16(signedVal)), nil
 	}
-	val, err := strconv.ParseUint(trimmed, 0, 16)
+	// 仅显式带 0x/0X 前缀时按十六进制解析，其余按十进制，
+	// 避免 "010" 这类带前导 0 的十进制输入被 ParseUint 的 base=0 误当作八进制。
+	base := 10
+	digits := trimmed
+	if strings.HasPrefix(trimmed, "0x") || strings.HasPrefix(trimmed, "0X") {
+		base = 16
+		digits = trimmed[2:]
+	}
+	val, err := strconv.ParseUint(digits, base, 16)
 	if err != nil {
 		return 0, fmt.Errorf("写单个寄存器数值 %q 无效（请输入 0~65535 或 0x0000~0xFFFF）", raw)
 	}

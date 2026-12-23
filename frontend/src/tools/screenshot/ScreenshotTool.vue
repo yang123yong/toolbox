@@ -129,6 +129,8 @@ function handleHotkeyCaptureEvent() {
   startRegionCapture(true)
 }
 
+let isUnmounted = false
+
 onMounted(async () => {
   window.addEventListener('toolbox:screenshot-hotkey', handleHotkeyCaptureEvent)
   const pendingAt = Number(window.__pendingScreenshotHotkeyAt || 0)
@@ -138,6 +140,7 @@ onMounted(async () => {
   }
   try {
     const status = await window.go?.main?.App?.GetScreenshotHotkeyStatus?.()
+    if (isUnmounted) return
     if (status && status.registered === false && status.error) {
       runner.statusText = `${status.error}（应用窗口聚焦时仍支持 Alt+Q）`
     }
@@ -147,6 +150,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  isUnmounted = true
   window.removeEventListener('toolbox:screenshot-hotkey', handleHotkeyCaptureEvent)
 })
 

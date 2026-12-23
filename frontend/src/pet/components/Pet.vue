@@ -132,6 +132,8 @@ async function closeAIChat() {
 let aiPollTimer = null
 let greetingTimer = null
 let toolboxWatcherStartTimer = null
+let isUnmounted = false
+const redrawTimers = []
 
 watch(isAIEnabled, (enabled) => {
   if (!enabled && isAIChatOpen.value) {
@@ -210,9 +212,10 @@ onMounted(async () => {
   if (typeof window !== 'undefined' && window?.go?.main?.App?.ForceRedrawPetWindow) {
     const redrawSchedule = [100, 300, 800]
     redrawSchedule.forEach(delay => {
-      setTimeout(() => {
+      redrawTimers.push(setTimeout(() => {
+        if (isUnmounted) return
         try { window.go.main.App.ForceRedrawPetWindow() } catch (_) {}
-      }, delay)
+      }, delay))
     })
   }
 
@@ -220,6 +223,7 @@ onMounted(async () => {
   try {
     await loadConfig()
   } catch (e) {}
+  if (isUnmounted) return
   aiPollTimer = setInterval(() => {
     loadConfig()
   }, 2000)
@@ -227,6 +231,7 @@ onMounted(async () => {
 
   // 1. 恢复上次记忆的桌面坐标
   await petState.loadAndApplyPosition()
+  if (isUnmounted) return
 
   // 2. 启动智能昼夜问候 (唤起后立即向主人打招呼)
   greetingTimer = setTimeout(() => {
@@ -243,6 +248,9 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  isUnmounted = true
+  redrawTimers.forEach((timer) => clearTimeout(timer))
+  redrawTimers.length = 0
   if (greetingTimer) {
     clearTimeout(greetingTimer)
     greetingTimer = null

@@ -224,8 +224,11 @@ func (t *Tool) handleSetKey(ctx context.Context, req RequestPayload) (any, error
 		pipe.HSet(ctx, key, hashData)
 		if req.TTL > 0 {
 			pipe.Expire(ctx, key, time.Duration(req.TTL)*time.Second)
-		} else if preservedTTL > 0 {
+		} else if req.TTL == 0 && preservedTTL > 0 {
 			pipe.Expire(ctx, key, preservedTTL)
+		} else if req.TTL < 0 && preservedTTL > 0 {
+			// 显式传入负数表示设为永久：Hash 增量写入不会清除旧过期时间，需主动 PERSIST
+			pipe.Persist(ctx, key)
 		}
 		if _, err := pipe.Exec(ctx); err != nil {
 			return nil, fmt.Errorf("写入 Hash 失败: %w", err)
@@ -252,7 +255,7 @@ func (t *Tool) handleSetKey(ctx context.Context, req RequestPayload) (any, error
 		}
 		if req.TTL > 0 {
 			pipe.Expire(ctx, key, time.Duration(req.TTL)*time.Second)
-		} else if preservedTTL > 0 {
+		} else if req.TTL == 0 && preservedTTL > 0 {
 			pipe.Expire(ctx, key, preservedTTL)
 		}
 		if _, err := pipe.Exec(ctx); err != nil {
@@ -278,7 +281,7 @@ func (t *Tool) handleSetKey(ctx context.Context, req RequestPayload) (any, error
 		}
 		if req.TTL > 0 {
 			pipe.Expire(ctx, key, time.Duration(req.TTL)*time.Second)
-		} else if preservedTTL > 0 {
+		} else if req.TTL == 0 && preservedTTL > 0 {
 			pipe.Expire(ctx, key, preservedTTL)
 		}
 		if _, err := pipe.Exec(ctx); err != nil {
@@ -311,7 +314,7 @@ func (t *Tool) handleSetKey(ctx context.Context, req RequestPayload) (any, error
 		}
 		if req.TTL > 0 {
 			pipe.Expire(ctx, key, time.Duration(req.TTL)*time.Second)
-		} else if preservedTTL > 0 {
+		} else if req.TTL == 0 && preservedTTL > 0 {
 			pipe.Expire(ctx, key, preservedTTL)
 		}
 		if _, err := pipe.Exec(ctx); err != nil {
@@ -359,11 +362,22 @@ func (t *Tool) handleSetTTL(ctx context.Context, key string, ttl int64) (any, er
 		return nil, errors.New("Key 不能为空")
 	}
 
+	if ttl == 0 {
+		// Redis 的 EXPIRE key 0 会立即删除 Key，必须拦截避免误操作
+		return nil, errors.New("TTL 不能为 0（EXPIRE 0 会立即删除 Key）；如需设为永久请使用 -1")
+	}
+
 	if ttl < 0 {
 		// 取消过期时间，设为持久化
 		ok, err := client.Persist(ctx, key).Result()
 		if err != nil {
 			return nil, fmt.Errorf("持久化 Key 失败: %w", err)
+		}
+		if !ok {
+			// PERSIST 对「已永久」和「Key 不存在」均返回 0，用 EXISTS 区分，避免已永久 Key 被误报失败
+			if exists, existErr := client.Exists(ctx, key).Result(); existErr == nil && exists > 0 {
+				ok = true
+			}
 		}
 		return map[string]any{"success": ok, "ttl": -1}, nil
 	}

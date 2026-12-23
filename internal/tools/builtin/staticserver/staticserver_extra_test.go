@@ -169,6 +169,12 @@ func TestStaticServer_Helpers(t *testing.T) {
 	if _, err := tool.openBrowser("javascript:alert(1)"); err == nil {
 		t.Fatal("javascript 链接应报错")
 	}
+	if _, err := tool.openBrowser("http://example.com/&calc"); err == nil {
+		t.Fatal("包含 shell 元字符的链接应报错")
+	}
+	if _, err := tool.openBrowser("http://"); err == nil {
+		t.Fatal("缺少主机名的链接应报错")
+	}
 	if _, err := tool.openExplorer(filepath.Join(t.TempDir(), "missing-dir")); err == nil || !strings.Contains(err.Error(), "目录不存在") {
 		t.Fatalf("不存在目录应报错，实际: %v", err)
 	}

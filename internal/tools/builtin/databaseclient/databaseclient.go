@@ -159,7 +159,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 
 	// 6. 批次脚本流式执行 (script_runner.go)
 	case ActionExecSQLScript:
-		return t.handleExecSQLScript(ctx, req.ConnID, req.Database, req.SQL)
+		return t.handleExecSQLScript(ctx, req.ConnID, req.Database, req.SQL, req.StopOnError)
 
 	default:
 		return nil, fmt.Errorf("未知操作: %s", req.Action)

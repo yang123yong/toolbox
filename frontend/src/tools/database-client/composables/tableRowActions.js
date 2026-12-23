@@ -1,6 +1,6 @@
 // tableRowActions.js: 选中行批量删除与 CSV / JSON / SQL INSERT 数据导出
 import { reactive } from 'vue'
-import { formatSqlDateTimeString } from './tableFilter.js'
+import { formatSqlDateTimeString, escapeSqlIdent } from './tableFilter.js'
 
 export function createTableRowActions({ runAction, showToast, fetchTableData, copy }) {
   // 行批量删除状态
@@ -176,7 +176,7 @@ export function createTableRowActions({ runAction, showToast, fetchTableData, co
           val = formatSqlDateTimeString(val)
           return `'${String(val).replace(/'/g, "''")}'`
         })
-        return `INSERT INTO \`${tab.table}\` (\`${cols.join('`, `')}\`) VALUES (${vals.join(', ')});`
+        return `INSERT INTO ${escapeSqlIdent(tab.table)} (${cols.map(c => escapeSqlIdent(c)).join(', ')}) VALUES (${vals.join(', ')});`
       })
       const sqlContent = lines.join('\n')
       copy(sqlContent)

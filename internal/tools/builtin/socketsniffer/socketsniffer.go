@@ -53,6 +53,8 @@ type Tool struct {
 	// 过滤配置
 	filter FilterConfig
 
+	// 网卡列表缓存（由独立锁保护：getStatusLocked 在持有 t.mu 读锁时也会读取并回填缓存）
+	ifaceMu          sync.Mutex
 	cachedInterfaces []InterfaceInfo
 }
 
@@ -114,7 +116,7 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 		return t.getStatus(), nil
 
 	case ActionListInterfaces:
-		t.cachedInterfaces = nil
+		t.invalidateInterfaces()
 		return t.listInterfaces(), nil
 
 	case ActionStart:
@@ -146,7 +148,16 @@ func (t *Tool) Run(ctx context.Context, payload string) (any, error) {
 	}
 }
 
+// invalidateInterfaces 清空网卡列表缓存，下次调用时重新枚举。
+func (t *Tool) invalidateInterfaces() {
+	t.ifaceMu.Lock()
+	t.cachedInterfaces = nil
+	t.ifaceMu.Unlock()
+}
+
 func (t *Tool) listInterfaces() []InterfaceInfo {
+	t.ifaceMu.Lock()
+	defer t.ifaceMu.Unlock()
 	if len(t.cachedInterfaces) > 0 {
 		return t.cachedInterfaces
 	}

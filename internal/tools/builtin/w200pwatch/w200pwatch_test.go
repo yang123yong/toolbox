@@ -185,3 +185,40 @@ func TestW200PWatchD6CERoundTripAndValidation(t *testing.T) {
 		t.Fatalf("expected ErrorMsg on truncated BD packet, got: %+v", pkts)
 	}
 }
+
+func TestW200PWatchDynamicHealthConcatenated(t *testing.T) {
+	tool := New()
+	ctx := context.Background()
+
+	// 动态 TLV 健康报文（0x32）后紧跟一帧 0xF9 电量报文：应按各自长度拆成两帧，
+	// 不能因为 TLV 长度字段偏移错误而把后一帧吞进第一帧。
+	tlvHealthHex := "BD3200EC65926A11000A00001159314E39711A6501220C014163C2"
+	f9Hex := "bdf9010300006400009404000028f2cd5f03"
+	res, err := tool.Run(ctx, `{"action":"parse","hex":"`+tlvHealthHex+f9Hex+`"}`)
+	if err != nil {
+		t.Fatalf("parse concatenated dynamic health failed: %v", err)
+	}
+	pkts := res.([]ParsePacketResult)
+	if len(pkts) != 2 {
+		t.Fatalf("expected 2 packets, got %d: %+v", len(pkts), pkts)
+	}
+	if pkts[0].MsgID != "32" || !pkts[0].CheckValid {
+		t.Fatalf("first packet should be valid 0x32, got: %+v", pkts[0])
+	}
+	if hrs, ok := pkts[0].ParsedJSON["hrs"]; !ok || hrs != uint32(89) {
+		t.Fatalf("first packet hrs mismatch: %v", pkts[0].ParsedJSON)
+	}
+	if pkts[1].MsgID != "F9" || !pkts[1].CheckValid {
+		t.Fatalf("second packet should be valid 0xF9, got: %+v", pkts[1])
+	}
+}
+
+func TestW200PWatchCEBodyLengthOverflow(t *testing.T) {
+	tool := New()
+	// 65536 字节扩展正文超出 2 字节长度字段可表示范围，必须报错而不是回绕
+	body := strings.Repeat("AB", 65536)
+	payload := `{"action":"build","build":{"msgType":"CE","ceType":2,"ceValid":0,"ceBody":"` + body + `"}}`
+	if _, err := tool.Run(context.Background(), payload); err == nil {
+		t.Fatal("expected error when CE body exceeds 65535 bytes")
+	}
+}

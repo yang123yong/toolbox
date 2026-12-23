@@ -253,7 +253,20 @@ func (f *fakeRedis) dispatch(args []string) any {
 			return respInt(0)
 		}
 		return respInt(int64(len(rest)))
-	case "EXPIRE", "PERSIST":
+	case "EXPIRE":
+		if arg(0) == "missing" {
+			return respInt(0)
+		}
+		return respInt(1)
+	case "PERSIST":
+		if strings.HasPrefix(arg(0), "persist") {
+			return respInt(0)
+		}
+		return respInt(1)
+	case "EXISTS":
+		if arg(0) == "missing" {
+			return respInt(0)
+		}
 		return respInt(1)
 	case "RENAME":
 		return respSimple("OK")
