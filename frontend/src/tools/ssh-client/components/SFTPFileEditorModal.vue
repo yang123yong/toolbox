@@ -1,5 +1,6 @@
 <!-- SFTPFileEditorModal.vue: 远程文本与配置文件就地在线查看与保存编辑弹窗 -->
 <script setup>
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import IconBase from '@/components/IconBase.vue'
 
 const props = defineProps({
@@ -11,6 +12,22 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'save', 'download'])
 
+// 自定义滚动条参数：滑块最小 48px 便于长文件抓取拖动，轨道上下各留 8px 边距
+const MIN_THUMB_HEIGHT = 48
+const TRACK_VERTICAL_INSET = 16
+
+const textareaRef = ref(null)
+const scrollbarRef = ref(null)
+const scrollMetrics = ref({ scrollable: false, thumbHeight: 0, thumbTop: 0 })
+const isDragging = ref(false)
+
+let resizeObserver = null
+let observedTextarea = null
+let rafId = 0
+let dragging = false
+let dragStartY = 0
+let dragStartScrollTop = 0
+
 // 字节数格式化，用于截断提示条展示文件总大小与预览上限
 function formatSize(bytes) {
   const n = Number(bytes) || 0
@@ -19,6 +36,130 @@ function formatSize(bytes) {
   if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`
   return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`
 }
+
+// 根据文本域滚动状态计算自定义滚动条滑块高度与位置
+function measureScroll() {
+  const ta = textareaRef.value
+  if (!ta) {
+    scrollMetrics.value = { scrollable: false, thumbHeight: 0, thumbTop: 0 }
+    return
+  }
+  const { scrollTop, scrollHeight, clientHeight } = ta
+  const trackHeight = Math.max(0, scrollbarRef.value?.clientHeight || clientHeight - TRACK_VERTICAL_INSET)
+  if (clientHeight <= 0 || scrollHeight <= clientHeight + 1 || trackHeight <= 0) {
+    scrollMetrics.value = { scrollable: false, thumbHeight: 0, thumbTop: 0 }
+    return
+  }
+  const thumbHeight = Math.min(
+    trackHeight,
+    Math.max(MIN_THUMB_HEIGHT, (clientHeight / scrollHeight) * trackHeight)
+  )
+  const maxScrollTop = scrollHeight - clientHeight
+  const maxThumbTop = Math.max(0, trackHeight - thumbHeight)
+  const thumbTop = maxScrollTop > 0 ? (scrollTop / maxScrollTop) * maxThumbTop : 0
+  scrollMetrics.value = { scrollable: true, thumbHeight, thumbTop }
+}
+
+// 合并同一帧内的多次测量（输入换行、窗口缩放等场景）
+function scheduleMeasure() {
+  if (rafId) return
+  rafId = requestAnimationFrame(() => {
+    rafId = 0
+    measureScroll()
+  })
+}
+
+function observeTextarea() {
+  if (typeof ResizeObserver === 'undefined') return
+  const ta = textareaRef.value
+  if (observedTextarea === ta) return
+  if (resizeObserver) resizeObserver.disconnect()
+  observedTextarea = ta
+  if (!ta) return
+  if (!resizeObserver) {
+    resizeObserver = new ResizeObserver(() => measureScroll())
+  }
+  resizeObserver.observe(ta)
+}
+
+function syncTextarea() {
+  observeTextarea()
+  nextTick(measureScroll)
+}
+
+// 拖动滑块：按滑块可移动距离映射到文本域可滚动距离
+function startThumbDrag(e) {
+  const ta = textareaRef.value
+  if (!ta || !scrollMetrics.value.scrollable || e.button !== 0) return
+  e.preventDefault()
+  dragging = true
+  isDragging.value = true
+  dragStartY = e.clientY
+  dragStartScrollTop = ta.scrollTop
+  window.addEventListener('pointermove', handleDragMove)
+  window.addEventListener('pointerup', stopThumbDrag)
+  window.addEventListener('pointercancel', stopThumbDrag)
+}
+
+function handleDragMove(e) {
+  if (!dragging) return
+  const ta = textareaRef.value
+  if (!ta) return
+  const { scrollHeight, clientHeight } = ta
+  const trackHeight = Math.max(0, scrollbarRef.value?.clientHeight || clientHeight - TRACK_VERTICAL_INSET)
+  const maxThumbTop = Math.max(1, trackHeight - scrollMetrics.value.thumbHeight)
+  const maxScrollTop = Math.max(0, scrollHeight - clientHeight)
+  const deltaScroll = ((e.clientY - dragStartY) / maxThumbTop) * maxScrollTop
+  ta.scrollTop = Math.min(maxScrollTop, Math.max(0, dragStartScrollTop + deltaScroll))
+  measureScroll()
+}
+
+function stopThumbDrag() {
+  if (!dragging) return
+  dragging = false
+  isDragging.value = false
+  window.removeEventListener('pointermove', handleDragMove)
+  window.removeEventListener('pointerup', stopThumbDrag)
+  window.removeEventListener('pointercancel', stopThumbDrag)
+}
+
+// 点击轨道空白处：让滑块中心跳到点击位置并同步滚动
+function handleTrackPointerDown(e) {
+  const ta = textareaRef.value
+  const track = scrollbarRef.value
+  if (!ta || !track || !scrollMetrics.value.scrollable || e.button !== 0) return
+  e.preventDefault()
+  const rect = track.getBoundingClientRect()
+  const thumbHeight = scrollMetrics.value.thumbHeight
+  const maxThumbTop = Math.max(1, rect.height - thumbHeight)
+  const maxScrollTop = Math.max(0, ta.scrollHeight - ta.clientHeight)
+  const targetThumbTop = Math.min(maxThumbTop, Math.max(0, e.clientY - rect.top - thumbHeight / 2))
+  ta.scrollTop = (targetThumbTop / maxThumbTop) * maxScrollTop
+  measureScroll()
+}
+
+watch(
+  () => [props.modal.visible, props.modal.isBinary, props.modal.truncated, props.modal.path],
+  () => syncTextarea(),
+  { flush: 'post' }
+)
+
+watch(
+  () => props.modal.content,
+  () => scheduleMeasure(),
+  { flush: 'post' }
+)
+
+onBeforeUnmount(() => {
+  stopThumbDrag()
+  if (resizeObserver) resizeObserver.disconnect()
+  resizeObserver = null
+  observedTextarea = null
+  if (rafId) {
+    cancelAnimationFrame(rafId)
+    rafId = 0
+  }
+})
 </script>
 
 <template>
@@ -58,15 +199,35 @@ function formatSize(bytes) {
           </button>
         </div>
 
-        <textarea
-          v-if="!modal.isBinary"
-          v-model="modal.content"
-          class="remote-file-textarea"
-          :class="{ 'truncated-preview': modal.truncated }"
-          :readonly="modal.truncated"
-          spellcheck="false"
-          placeholder="文件内容为空"
-        ></textarea>
+        <div v-if="!modal.isBinary" class="editor-textarea-wrap">
+          <textarea
+            ref="textareaRef"
+            v-model="modal.content"
+            class="remote-file-textarea"
+            :class="{ 'truncated-preview': modal.truncated }"
+            :readonly="modal.truncated"
+            spellcheck="false"
+            placeholder="文件内容为空"
+            @scroll="measureScroll"
+          ></textarea>
+
+          <!-- 自定义滚动条：长文件也保持至少 48px 可抓滑块，支持按住拖动与点击轨道定位 -->
+          <div
+            ref="scrollbarRef"
+            class="editor-scrollbar"
+            :class="{ 'is-scrollable': scrollMetrics.scrollable, 'is-dragging': isDragging }"
+            @pointerdown="handleTrackPointerDown"
+          >
+            <div
+              class="editor-scrollbar-thumb"
+              :style="{
+                height: scrollMetrics.thumbHeight + 'px',
+                transform: `translateY(${scrollMetrics.thumbTop}px)`,
+              }"
+              @pointerdown.stop="startThumbDrag"
+            ></div>
+          </div>
+        </div>
       </div>
 
       <!-- 底栏 -->
@@ -137,9 +298,17 @@ function formatSize(bytes) {
   background: #0d1117;
 }
 
+.editor-textarea-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
 .remote-file-textarea {
   flex: 1;
-  width: 100%;
+  min-width: 0;
   height: 100%;
   padding: 14px 16px;
   border: none;
@@ -153,6 +322,70 @@ function formatSize(bytes) {
   white-space: pre;
   tab-size: 4;
   box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* 隐藏原生纵向滚动条（width: 0），改用右侧自定义滚动条，长文件也保证滑块可抓取；横向滚动条保留 10px 并适配深色背景 */
+.remote-file-textarea::-webkit-scrollbar {
+  width: 0;
+  height: 10px;
+}
+
+.remote-file-textarea::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 5px;
+}
+
+.remote-file-textarea::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.72);
+  border-radius: 5px;
+}
+
+.remote-file-textarea::-webkit-scrollbar-thumb:hover {
+  background: rgba(203, 213, 225, 0.92);
+}
+
+/* 自定义纵向滚动条：12px 轨道，滑块高度由 JS 计算（最小 48px），支持拖动与点击轨道定位 */
+.editor-scrollbar {
+  position: relative;
+  flex-shrink: 0;
+  width: 12px;
+  margin: 8px 6px 8px 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.09);
+  cursor: pointer;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.editor-scrollbar.is-scrollable {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.editor-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.72);
+  cursor: grab;
+  touch-action: none;
+  transition: background-color 0.15s ease;
+}
+
+.editor-scrollbar-thumb:hover {
+  background: rgba(203, 213, 225, 0.92);
+}
+
+.editor-scrollbar.is-dragging .editor-scrollbar-thumb,
+.editor-scrollbar-thumb:active {
+  background: #60a5fa;
+  cursor: grabbing;
 }
 
 .binary-warning-box {

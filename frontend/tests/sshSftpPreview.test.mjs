@@ -57,6 +57,24 @@ test('SFTP 预览截断：下载入口复用流式下载并已在父组件接线
   assert.match(toolVue, /@download="sftp\.downloadEditorFile"/)
 })
 
+test('SFTP 预览弹窗：长文件使用可拖拽的自定义滚动条', () => {
+  assert.match(modalVue, /const MIN_THUMB_HEIGHT = 48/)
+  assert.match(modalVue, /function measureScroll\(\)/)
+  assert.match(modalVue, /function startThumbDrag\(e\)/)
+  assert.match(modalVue, /function handleDragMove\(e\)/)
+  assert.match(modalVue, /function handleTrackPointerDown\(e\)/)
+  assert.match(modalVue, /class="editor-scrollbar"/)
+  assert.match(modalVue, /class="editor-scrollbar-thumb"/)
+  assert.match(modalVue, /@pointerdown\.stop="startThumbDrag"/)
+  assert.match(modalVue, /@scroll="measureScroll"/)
+  assert.match(modalVue, /::-webkit-scrollbar \{\s*width: 0;\s*height: 10px;/)
+  assert.match(modalVue, /new ResizeObserver\(\(\) => measureScroll\(\)\)/)
+  assert.match(modalVue, /window\.addEventListener\('pointermove', handleDragMove\)/)
+  assert.match(modalVue, /window\.removeEventListener\('pointermove', handleDragMove\)/)
+  assert.match(modalVue, /onBeforeUnmount\(\(\) => \{/)
+  assert.match(modalVue, /is-scrollable/)
+})
+
 test('SFTP 大文件说明已写入使用文档', () => {
   assert.match(docMd, /在线预览最多只读取前 3MB/)
   assert.match(docMd, /下载到本地/)
