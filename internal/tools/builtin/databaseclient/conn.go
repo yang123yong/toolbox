@@ -35,7 +35,33 @@ func normalizeDBType(dbType string) string {
 	}
 }
 
-const tableMetaCacheTTL = 60 * time.Second
+const (
+	tableMetaCacheTTL        = 60 * time.Second
+	maxTableMetaCacheEntries = 500
+)
+
+// pruneMetaCacheLocked 在持有 metaMu 写锁时清理过期及超限的元数据缓存条目，防止长期运行中内存无限膨胀
+func (c *activeConnection) pruneMetaCacheLocked(now time.Time) {
+	for k, entry := range c.metaCache {
+		if entry == nil || now.Sub(entry.fetchedAt) > tableMetaCacheTTL {
+			delete(c.metaCache, k)
+		}
+	}
+	for len(c.metaCache) > maxTableMetaCacheEntries {
+		var oldestKey string
+		var oldestTime time.Time
+		for k, entry := range c.metaCache {
+			if oldestKey == "" || entry.fetchedAt.Before(oldestTime) {
+				oldestKey = k
+				oldestTime = entry.fetchedAt
+			}
+		}
+		if oldestKey == "" {
+			break
+		}
+		delete(c.metaCache, oldestKey)
+	}
+}
 
 type tableMetaCacheEntry struct {
 	primaryKeys    []string
@@ -93,7 +119,9 @@ func (c *activeConnection) setGridMetaCache(database, table string, pks []string
 	}
 	entry.columnComments = cpComments
 	entry.hasGridMeta = true
-	entry.fetchedAt = time.Now()
+	now := time.Now()
+	entry.fetchedAt = now
+	c.pruneMetaCacheLocked(now)
 }
 
 func (c *activeConnection) setColTypesCache(database, table string, colTypes map[string]string) {
@@ -114,7 +142,9 @@ func (c *activeConnection) setColTypesCache(database, table string, colTypes map
 	}
 	entry.colTypes = cpTypes
 	entry.hasColTypes = true
-	entry.fetchedAt = time.Now()
+	now := time.Now()
+	entry.fetchedAt = now
+	c.pruneMetaCacheLocked(now)
 }
 
 func (c *activeConnection) invalidateTableMeta(database, table string) {

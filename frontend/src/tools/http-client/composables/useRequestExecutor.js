@@ -15,8 +15,10 @@ export function useRequestExecutor({
   ensureTrailingEmptyRows,
 }) {
   const prefs = loadHttpClientPrefs()
-  // 按接口 ID 在内存中隔离每个请求的响应结果，避免切换接口时串台，同时不污染持久化存储
+  // 按接口 ID 在内存中隔离每个请求的响应结果，并限制 LRU 容量上限，避免长时间调试大响应导致内存只增不减
+  const MAX_RESPONSE_CACHE_ENTRIES = 20
   const responseCacheByApiId = reactive({})
+  const responseCacheOrder = []
   const responseTab = ref(prefs.responseTab) // 'body' | 'headers' | 'cookies' | 'timeline'
   const responseBodyView = ref(prefs.responseBodyView) // 'pretty' | 'raw' | 'preview'
   const copySuccessMsg = ref('')
@@ -27,10 +29,49 @@ export function useRequestExecutor({
     return apiId || '__draft__'
   }
 
+  /**
+   * 刷新某接口在 LRU 队列中的位置；仅在已存在缓存或准备写入缓存时调用
+   */
+  function touchCacheKey(key) {
+    const idx = responseCacheOrder.indexOf(key)
+    if (idx !== -1) {
+      responseCacheOrder.splice(idx, 1)
+    }
+    responseCacheOrder.push(key)
+  }
+
+  /**
+   * 写入指定接口的响应缓存，超过上限时按 LRU 淘汰最久未使用的响应体
+   */
+  function setResponseCache(key, val) {
+    if (val == null) {
+      delete responseCacheByApiId[key]
+      const idx = responseCacheOrder.indexOf(key)
+      if (idx !== -1) responseCacheOrder.splice(idx, 1)
+      return
+    }
+    responseCacheByApiId[key] = val
+    touchCacheKey(key)
+    while (responseCacheOrder.length > MAX_RESPONSE_CACHE_ENTRIES) {
+      const oldestKey = responseCacheOrder.shift()
+      if (oldestKey && oldestKey !== key) {
+        delete responseCacheByApiId[oldestKey]
+      }
+    }
+  }
+
+  // 切换接口时若命中缓存则刷新其活跃顺序
+  watch(() => currentReq.id, (id) => {
+    const key = getApiCacheKey(id)
+    if (responseCacheByApiId[key] != null) {
+      touchCacheKey(key)
+    }
+  })
+
   const responseResult = computed({
     get: () => responseCacheByApiId[getApiCacheKey(currentReq.id)] ?? null,
     set: (val) => {
-      responseCacheByApiId[getApiCacheKey(currentReq.id)] = val
+      setResponseCache(getApiCacheKey(currentReq.id), val)
     },
   })
 
@@ -74,7 +115,7 @@ export function useRequestExecutor({
   async function sendRequest() {
     if (runner.running) return
     const targetApiKey = getApiCacheKey(currentReq.id)
-    responseCacheByApiId[targetApiKey] = null
+    setResponseCache(targetApiKey, null)
 
     const eff = buildEffectiveRequestData()
     const targetUrl = eff.targetUrl
@@ -118,14 +159,14 @@ export function useRequestExecutor({
     if (!res) {
       const errMsg = runner.error || '请求发送失败，请检查网络或配置'
       // 写回发起请求时的接口缓存槽位，防止等待期间切换接口导致响应串台
-      responseCacheByApiId[targetApiKey] = {
+      setResponseCache(targetApiKey, {
         success: false,
         errorMessage: errMsg,
         statusCode: 0,
         statusText: 'Error',
         timing: { totalDurationMs: runner.elapsed || 0 },
         resolvedUrl: targetUrl,
-      }
+      })
       showToast(errMsg, 'error')
       return
     }
@@ -133,7 +174,7 @@ export function useRequestExecutor({
     if (res.bodyTruncated) {
       showToast('响应体超过 20MB 限制，已自动截断预览', 'info')
     }
-    responseCacheByApiId[targetApiKey] = res
+    setResponseCache(targetApiKey, res)
 
       const snap = JSON.parse(JSON.stringify(currentReq))
       if (snap.rawBody && snap.rawBody.length > 32768) {
@@ -198,13 +239,13 @@ export function useRequestExecutor({
       console.warn('通知后端取消请求失败:', err)
     }
 
-    responseCacheByApiId[cancelApiKey] = {
+    setResponseCache(cancelApiKey, {
       success: false,
       errorMessage: '请求已由用户手动取消',
       statusCode: 0,
       statusText: 'Canceled',
       timing: { totalDurationMs: 0 },
-    }
+    })
     showToast('已取消请求', 'info')
   }
 

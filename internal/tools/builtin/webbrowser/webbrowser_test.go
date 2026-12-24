@@ -42,7 +42,15 @@ func TestWebBrowserProxyHeaderStripping(t *testing.T) {
 	tool := New()
 	defer tool.stopServer()
 
-	// 等待服务启动
+	// 刚注册时应处于未监听状态（懒启动）
+	if initStatus := tool.getStatus(); initStatus.Running {
+		t.Fatalf("proxy server should be lazy-started, got running on port %d", initStatus.Port)
+	}
+
+	// 按需启动代理服务
+	if err := tool.startServer(); err != nil {
+		t.Fatalf("failed to start proxy server: %v", err)
+	}
 	status := tool.getStatus()
 	if !status.Running || status.Port <= 0 {
 		t.Fatalf("proxy server failed to start: %+v", status)
@@ -79,7 +87,7 @@ func TestWebBrowserRunTool(t *testing.T) {
 	tool := New()
 	defer tool.stopServer()
 
-	// 测试 status
+	// 初始 status 应为未运行（懒启动）
 	res, err := tool.Run(context.Background(), `{"action":"status"}`)
 	if err != nil {
 		t.Fatalf("Run status failed: %v", err)
@@ -88,8 +96,17 @@ func TestWebBrowserRunTool(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected ProxyStatus result, got %T", res)
 	}
-	if !st.Running {
-		t.Errorf("expected server to be running")
+	if st.Running {
+		t.Errorf("expected server to be lazy-started (not running initially)")
+	}
+
+	// 按需 start 后应处于运行态
+	startRes, err := tool.Run(context.Background(), `{"action":"start"}`)
+	if err != nil {
+		t.Fatalf("Run start failed: %v", err)
+	}
+	if !startRes.(ProxyStatus).Running {
+		t.Errorf("expected server to be running after start")
 	}
 }
 
@@ -103,6 +120,9 @@ func TestWebBrowserDarkModeInjection(t *testing.T) {
 
 	tool := New()
 	defer tool.stopServer()
+	if err := tool.startServer(); err != nil {
+		t.Fatalf("failed to start proxy server: %v", err)
+	}
 
 	status := tool.getStatus()
 
@@ -140,6 +160,9 @@ func TestWebBrowserDarkModeInjection(t *testing.T) {
 func TestWebBrowserBlocksSelfProxyLoop(t *testing.T) {
 	tool := New()
 	defer tool.stopServer()
+	if err := tool.startServer(); err != nil {
+		t.Fatalf("failed to start proxy server: %v", err)
+	}
 
 	status := tool.getStatus()
 	selfTarget := fmt.Sprintf("http://127.0.0.1:%d/proxy?url=https://example.com", status.Port)
@@ -157,8 +180,11 @@ func TestWebBrowserBlocksSelfProxyLoop(t *testing.T) {
 
 func TestWebBrowserCloseStopsProxy(t *testing.T) {
 	tool := New()
+	if err := tool.startServer(); err != nil {
+		t.Fatalf("failed to start proxy server: %v", err)
+	}
 	if !tool.getStatus().Running {
-		t.Fatal("expected proxy server running initially")
+		t.Fatal("expected proxy server running after startServer")
 	}
 	if err := tool.Close(); err != nil {
 		t.Fatalf("Close returned error: %v", err)

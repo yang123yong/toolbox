@@ -63,8 +63,7 @@ func New() *Tool {
 		httpClient: client,
 	}
 
-	// 自动启动本地代理网关
-	_ = t.startServer()
+	// 代理服务按需在前端进入内嵌浏览器（ActionStart）时再启动，避免工具箱常驻时无谓占用本地监听端口
 	return t
 }
 

@@ -3,6 +3,7 @@ package databaseclient
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -670,5 +671,31 @@ func TestDatabaseClient_MetadataAndGridQueries(t *testing.T) {
 	// 查询不存在表返回错误
 	if _, err := tool.handleGetTableData(ctx, RequestPayload{ConnID: connID, Table: "missing"}); err == nil {
 		t.Fatal("expected error for missing table query")
+	}
+}
+
+func TestDatabaseClient_MetaCachePrune(t *testing.T) {
+	conn := &activeConnection{}
+	conn.setGridMetaCache("db", "expired", []string{"id"}, nil)
+	conn.metaMu.Lock()
+	conn.metaCache[makeMetaCacheKey("db", "expired")].fetchedAt = time.Now().Add(-2 * time.Minute)
+	conn.metaMu.Unlock()
+	conn.setGridMetaCache("db", "fresh", []string{"id"}, nil)
+	if _, ok := conn.getCachedMeta("db", "expired"); ok {
+		t.Fatal("expired cache entry should be pruned on write")
+	}
+	if _, ok := conn.getCachedMeta("db", "fresh"); !ok {
+		t.Fatal("fresh cache entry should remain")
+	}
+
+	conn = &activeConnection{}
+	for i := 0; i < maxTableMetaCacheEntries+10; i++ {
+		conn.setColTypesCache("db", fmt.Sprintf("t%04d", i), map[string]string{"id": "int"})
+	}
+	conn.metaMu.RLock()
+	size := len(conn.metaCache)
+	conn.metaMu.RUnlock()
+	if size > maxTableMetaCacheEntries {
+		t.Fatalf("meta cache size = %d, want <= %d", size, maxTableMetaCacheEntries)
 	}
 }
