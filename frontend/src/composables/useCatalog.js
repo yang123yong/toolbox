@@ -157,6 +157,7 @@ const FALLBACK_TOOLS = [
     {id: 'license-issuer', name: '授权签发工具', description: '离线许可证签发与密钥生成', category: 'crypto', icon: 'shield', docPath: 'docs/授权签发工具使用说明.md'},
     {id: 'quick-notepad', name: '随手记 / 笔记本', description: '开发者树状随手记，支持 Markdown 预览与全文搜索', category: 'text', icon: 'edit', docPath: 'docs/随手记笔记本使用说明.md'},
     {id: 'code-editor', name: '代码与文件编辑器', description: '多标签代码与文本编辑器，支持打开文件夹文件树、日志/配置语法高亮与编码转换', category: 'text', icon: 'code', docPath: 'docs/代码编辑器使用说明.md'},
+    {id: 'log-viewer', name: '大文件日志查看器', description: 'GB 级日志流式查看，支持搜索、实时跟踪与 UTF-8/GBK 编码识别', category: 'text', icon: 'file', docPath: 'docs/大文件日志查看器使用说明.md'},
     {id: 'text-diff', name: '文本对比', description: '文本与代码差异对比工具', category: 'text', icon: 'text', docPath: 'docs/文本对比使用说明.md'},
     {id: 'archiver', name: '压缩与解压', description: 'ZIP/TAR/GZ/BZ2 归档浏览、解压与打包', category: 'text', icon: 'archive', docPath: 'docs/压缩与解压使用说明.md'},
     {id: 'static-server', name: '静态文件服务器', description: '本地目录一键启动 HTTP 静态资源服务', category: 'network', icon: 'globe', docPath: 'docs/本地静态服务使用说明.md'},

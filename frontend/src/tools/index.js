@@ -36,6 +36,7 @@ export const toolComponents = {
     'ssh-client': defineAsyncComponent(() => import('./ssh-client/SSHClientTool.vue')),
     'websocket-debugger': defineAsyncComponent(() => import('./websocket-debugger/WebSocketDebuggerTool.vue')),
     'code-editor': defineAsyncComponent(() => import('./code-editor/CodeEditorTool.vue')),
+    'log-viewer': defineAsyncComponent(() => import('./log-viewer/LogViewerTool.vue')),
     'archiver': defineAsyncComponent(() => import('./archiver/ArchiverTool.vue')),
     'screenshot': defineAsyncComponent(() => import('./screenshot/ScreenshotTool.vue')),
 }

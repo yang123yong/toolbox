@@ -35,7 +35,7 @@ toolbox/
 │   ├── license/                 # 软件授权（机器码、Ed25519 验签、防时钟回拨）
 │   ├── pet/                     # 桌宠成长、需求、事件与存档
 │   ├── userstore/               # 配置/历史/凭据存储（SQLite + DPAPI 保护）
-│   └── tools/                   # 工具接口、注册中心与 builtin/ 下 33 个内置工具
+│   └── tools/                   # 工具接口、注册中心与 builtin/ 下 34 个内置工具
 │       ├── tool.go / registry.go / categories.go
 │       └── builtin/             # 各工具独立 Go 包（jsonfmt、httpclient、screenshot 等）
 └── frontend/                    # 前端（Vite + Vue 3）
@@ -47,7 +47,7 @@ toolbox/
         ├── components/          # 通用界面：TitleBar、SideBar、ToolLayout、设置弹窗等
         ├── composables/         # 目录检索、工具运行器、偏好、备份、授权、诊断等
         ├── pet/                 # 桌宠组件、状态、动画、样式与工具函数
-        ├── tools/               # 33 个工具页面（按工具 ID 分目录）
+        ├── tools/               # 34 个工具页面（按工具 ID 分目录）
         └── utils/               # Markdown 清洗、存储、模糊匹配、会话状态等
 ```
 
@@ -140,7 +140,7 @@ go test ./...
 
 ## 六、内置工具使用说明文档
 
-当前系统已内置 33 款工具（按后端注册中心 `builtin.RegisterAll` 的实际注册结果与分类顺序列出），点击对应文档可查看详细功能、操作步骤与常见排障指引：
+当前系统已内置 34 款工具（按后端注册中心 `builtin.RegisterAll` 的实际注册结果与分类顺序列出），点击对应文档可查看详细功能、操作步骤与常见排障指引：
 
 | 分类 | 工具名称 | 工具 ID | 文档链接 |
 | :--- | :--- | :--- | :--- |
@@ -153,6 +153,7 @@ go test ./...
 | **安全与校验** | 授权签发工具 | `license-issuer` | [授权签发工具使用说明.md](docs/授权签发工具使用说明.md) |
 | **文本与文件** | 随手记 / 笔记本 | `quick-notepad` | [随手记笔记本使用说明.md](docs/随手记笔记本使用说明.md) |
 | **文本与文件** | 代码与文件编辑器 | `code-editor` | [代码编辑器使用说明.md](docs/代码编辑器使用说明.md) |
+| **文本与文件** | 大文件日志查看器 | `log-viewer` | [大文件日志查看器使用说明.md](docs/大文件日志查看器使用说明.md) |
 | **文本与文件** | 文本对比 | `text-diff` | [文本对比使用说明.md](docs/文本对比使用说明.md) |
 | **文本与文件** | 压缩与解压 | `archiver` | [压缩与解压使用说明.md](docs/压缩与解压使用说明.md) |
 | **网络工具** | 静态文件服务器 | `static-server` | [本地静态服务使用说明.md](docs/本地静态服务使用说明.md) |

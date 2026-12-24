@@ -22,6 +22,7 @@ import (
 	"toolbox/internal/tools/builtin/jsonfmt"
 	"toolbox/internal/tools/builtin/lanipscan"
 	"toolbox/internal/tools/builtin/licenseissuer"
+	"toolbox/internal/tools/builtin/logviewer"
 	"toolbox/internal/tools/builtin/modbusdebugger"
 	"toolbox/internal/tools/builtin/mqttclient"
 	"toolbox/internal/tools/builtin/mqttserver"
@@ -58,6 +59,7 @@ func RegisterAll(r *tools.Registry) {
 	r.Register(w200pwatch.New())
 	r.Register(quicknotepad.New())
 	r.Register(codeeditor.New())
+	r.Register(logviewer.New())
 	r.Register(archiver.New())
 	r.Register(staticserver.New())
 	r.Register(tcpdebugger.New())

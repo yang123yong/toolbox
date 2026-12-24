@@ -13,8 +13,8 @@ func TestRegisterAllMetadata(t *testing.T) {
 	RegisterAll(r)
 
 	list := r.List()
-	if len(list) != 33 {
-		t.Fatalf("内置工具数量异常：实际 %d，期望 33", len(list))
+	if len(list) != 34 {
+		t.Fatalf("内置工具数量异常：实际 %d，期望 34", len(list))
 	}
 
 	byID := make(map[string]tools.Info, len(list))
@@ -274,6 +274,20 @@ func TestRegisterAllMetadata(t *testing.T) {
 	}
 	if len(qrInfo.Keywords) == 0 || qrInfo.DocPath == "" {
 		t.Fatalf("qrcode 元数据不完整: %+v", qrInfo)
+	}
+
+	logViewerInfo, ok := byID["log-viewer"]
+	if !ok {
+		t.Fatal("未找到 log-viewer 工具")
+	}
+	if got := tools.CategoryOf(logViewerInfo.Category).Key; got != tools.CatText {
+		t.Fatalf("log-viewer 分类应为 %q，实际 %q", tools.CatText, got)
+	}
+	if logViewerInfo.Runtime != tools.RuntimeBackend {
+		t.Fatalf("log-viewer Runtime 应为 %q，实际 %q", tools.RuntimeBackend, logViewerInfo.Runtime)
+	}
+	if len(logViewerInfo.Keywords) == 0 || logViewerInfo.DocPath == "" {
+		t.Fatalf("log-viewer 元数据不完整: %+v", logViewerInfo)
 	}
 }
 

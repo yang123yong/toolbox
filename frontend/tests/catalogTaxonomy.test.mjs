@@ -33,12 +33,12 @@ test('兜底分类与后端 8 类方案一致', () => {
     assert.ok(!/isDesktop:\s*true/.test(block), '分类不应再标记为桌面特有')
 })
 
-test('兜底工具清单覆盖 33 个工具且分类分布符合约束', () => {
+test('兜底工具清单覆盖 34 个工具且分类分布符合约束', () => {
     const block = extractBlock('FALLBACK_TOOLS')
     const entries = [...block.matchAll(/\{id: '([^']+)',[^\n]*?category: '([^']+)'/g)]
         .map((m) => ({id: m[1], category: m[2]}))
-    assert.equal(entries.length, 33)
-    assert.equal(new Set(entries.map((entry) => entry.id)).size, 33)
+    assert.equal(entries.length, 34)
+    assert.equal(new Set(entries.map((entry) => entry.id)).size, 34)
 
     const counts = {}
     for (const {category} of entries) {
