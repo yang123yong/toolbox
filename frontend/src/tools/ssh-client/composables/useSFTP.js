@@ -35,6 +35,8 @@ export function useSFTP({ showToast }) {
     content: '',
     isBinary: false,
     truncated: false,
+    size: 0,
+    maxBytes: 0,
     saving: false,
   })
 
@@ -250,6 +252,8 @@ export function useSFTP({ showToast }) {
       content: '正在加载内容...',
       isBinary: false,
       truncated: false,
+      size: 0,
+      maxBytes: 0,
       saving: false,
     }
 
@@ -260,7 +264,7 @@ export function useSFTP({ showToast }) {
           action: 'sftp_read',
           sessionId,
           path: filePath,
-          maxBytes: 3 * 1024 * 1024, // 最大 3MB
+          maxBytes: 3 * 1024 * 1024, // 最大 3MB，与后端默认预览上限一致
         })
       )
       let data = res
@@ -270,6 +274,8 @@ export function useSFTP({ showToast }) {
         } catch {}
       }
       editorModal.value.truncated = Boolean(data?.truncated)
+      editorModal.value.size = Number(data?.size || 0)
+      editorModal.value.maxBytes = Number(data?.maxBytes || 3 * 1024 * 1024)
       if (data?.isBinary) {
         editorModal.value.isBinary = true
         editorModal.value.content = '[ 二进制文件暂不支持在线文本编辑，请下载到本地查看 ]'
@@ -284,6 +290,18 @@ export function useSFTP({ showToast }) {
       editorModal.value.content = `加载文件失败: ${err?.message || err}`
       showToast?.(`读取文件异常: ${err?.message || err}`, 'error')
     }
+  }
+
+  // 预览被截断时，从编辑弹窗直接触发流式下载到本地
+  async function downloadEditorFile() {
+    const modal = editorModal.value
+    if (!modal.sessionId || !modal.path) return
+    return downloadEntry(modal.sessionId, {
+      path: modal.path,
+      name: modal.filename || modal.path.split('/').pop(),
+      size: modal.size || 0,
+      isDir: false,
+    })
   }
 
   // 保存远程文件修改
@@ -596,6 +614,7 @@ export function useSFTP({ showToast }) {
     goUp,
     handleEntryClick,
     openFileEditor,
+    downloadEditorFile,
     saveFileEditor,
     downloadEntry,
     uploadFiles,

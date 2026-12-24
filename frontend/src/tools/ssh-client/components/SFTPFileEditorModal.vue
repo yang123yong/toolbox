@@ -9,7 +9,16 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['close', 'save'])
+const emit = defineEmits(['close', 'save', 'download'])
+
+// 字节数格式化，用于截断提示条展示文件总大小与预览上限
+function formatSize(bytes) {
+  const n = Number(bytes) || 0
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`
+}
 </script>
 
 <template>
@@ -39,10 +48,22 @@ const emit = defineEmits(['close', 'save'])
           <span>该文件为二进制数据（或包含不可视控制字符），为保护远程文件完整性，不支持在线文本修改。请点击右键「下载到本地」进行查看。</span>
         </div>
 
+        <div v-else-if="modal.truncated" class="truncated-warning-box">
+          <IconBase name="alert" :size="16" class="truncated-warning-icon" />
+          <span class="truncated-warning-text">
+            文件共 {{ formatSize(modal.size) }}，仅预览前 {{ formatSize(modal.maxBytes || 3 * 1024 * 1024) }} 内容，已禁用编辑与保存以免截断覆盖。可下载到本地后用「大文件日志查看器」打开，或在 SSH 终端执行 tail / less 查看。
+          </span>
+          <button class="ssh-btn cancel-btn truncated-download-btn" type="button" @click="emit('download')">
+            下载到本地
+          </button>
+        </div>
+
         <textarea
-          v-else
+          v-if="!modal.isBinary"
           v-model="modal.content"
           class="remote-file-textarea"
+          :class="{ 'truncated-preview': modal.truncated }"
+          :readonly="modal.truncated"
           spellcheck="false"
           placeholder="文件内容为空"
         ></textarea>
@@ -51,17 +72,18 @@ const emit = defineEmits(['close', 'save'])
       <!-- 底栏 -->
       <div class="ssh-modal-footer">
         <div class="editor-tips">
-          <span>提示: 修改后点击保存将直接覆盖远程服务器该文件</span>
+          <span v-if="modal.truncated && !modal.isBinary">提示: 仅预览模式，不可保存；请下载到本地编辑后上传</span>
+          <span v-else>提示: 修改后点击保存将直接覆盖远程服务器该文件</span>
         </div>
 
         <div class="footer-right-btns">
           <button class="ssh-btn cancel-btn" type="button" @click="emit('close')">
-            取消
+            {{ modal.truncated && !modal.isBinary ? '关闭' : '取消' }}
           </button>
           <button
             class="ssh-btn primary-btn"
             type="button"
-            :disabled="modal.isBinary || modal.saving"
+            :disabled="modal.isBinary || modal.truncated || modal.saving"
             @click="emit('save')"
           >
             <IconBase v-if="modal.saving" name="refresh" :size="13" class="spin-icon" />
@@ -144,6 +166,41 @@ const emit = defineEmits(['close', 'save'])
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.truncated-warning-box {
+  margin: 12px 16px 0;
+  padding: 10px 14px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: 8px;
+  color: #fbbf24;
+  font-size: 12.5px;
+  line-height: 1.6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.truncated-warning-icon {
+  flex-shrink: 0;
+}
+
+.truncated-warning-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.truncated-download-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.remote-file-textarea.truncated-preview {
+  cursor: default;
 }
 
 .editor-tips {

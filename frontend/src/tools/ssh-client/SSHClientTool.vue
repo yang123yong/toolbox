@@ -257,7 +257,12 @@ watch(() => activeSession.value?.hostId, newHostId => { if (newHostId) selectedH
     <SSHSnippetParamModal :visible="paramModalVisible" :snippet="paramModalSnippet" @close="paramModalVisible = false" @paste="handlePasteCommand" @run="handleRunCommand" />
     <SSHSessionLogModal :visible="isLogModalOpen" :session="activeSession" :logger="sessionLogger" @close="isLogModalOpen = false" />
     <HostEditModal :visible="hostModalVisible" :host="editingHost" :existing-groups="groups" @close="hostModalVisible = false" @save="handleSaveHost" />
-    <SFTPFileEditorModal :modal="sftp.editorModal" @close="sftp.editorModal.visible = false" @save="sftp.saveFileEditor" />
+    <SFTPFileEditorModal
+      :modal="sftp.editorModal"
+      @close="sftp.editorModal.visible = false"
+      @save="sftp.saveFileEditor"
+      @download="sftp.downloadEditorFile"
+    />
     <SSHSystemInfoModal :visible="monitor.isSysInfoModalOpen.value" :monitor-data="monitor.monitorData.value" @close="monitor.isSysInfoModalOpen.value = false" />
     <SSHDeleteConfirmModal :target="deleteHostTarget" @cancel="deleteHostTarget = null" @confirm="confirmDeleteHost" />
     <SSHHostKeyModal :visible="!!hostKeyConfirmRequest" :request="hostKeyConfirmRequest" @confirm="handleConfirmHostKey" @close="handleConfirmHostKey(false)" />

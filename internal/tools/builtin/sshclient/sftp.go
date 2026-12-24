@@ -9,9 +9,13 @@ import (
 	"os"
 	posixpath "path"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/pkg/sftp"
 )
+
+// defaultPreviewMaxBytes 远程文件在线预览的默认字节上限（超过即截断并禁用保存）
+const defaultPreviewMaxBytes = 3 * 1024 * 1024
 
 // getSFTPClient 获取或复用当前 SSH 会话上的 SFTP 客户端
 func (t *Tool) getSFTPClient(sessionID string) (*sftp.Client, error) {
@@ -108,7 +112,7 @@ func (t *Tool) sftpRead(sessionID string, path string, maxBytes int64) (map[stri
 	}
 
 	if maxBytes <= 0 {
-		maxBytes = 2 * 1024 * 1024 // 默认最大 2MB 预览
+		maxBytes = defaultPreviewMaxBytes // 默认最大 3MB 预览（与前端请求值一致）
 	}
 
 	stat, err := client.Stat(cleanPath)
@@ -137,6 +141,9 @@ func (t *Tool) sftpRead(sessionID string, path string, maxBytes int64) (map[stri
 	}
 
 	isBinary := isBinaryData(data)
+	if truncated && !isBinary {
+		data = trimIncompleteUTF8Tail(data)
+	}
 	var content string
 	if isBinary {
 		content = base64.StdEncoding.EncodeToString(data)
@@ -147,10 +154,37 @@ func (t *Tool) sftpRead(sessionID string, path string, maxBytes int64) (map[stri
 	return map[string]any{
 		"path":      cleanPath,
 		"size":      stat.Size(),
+		"maxBytes":  maxBytes,
 		"isBinary":  isBinary,
 		"content":   content,
 		"truncated": truncated,
 	}, nil
+}
+
+// trimIncompleteUTF8Tail 截断预览时回收末尾被切断的 UTF-8 多字节字符，避免末尾出现乱码
+func trimIncompleteUTF8Tail(data []byte) []byte {
+	if len(data) == 0 || utf8.Valid(data) {
+		return data
+	}
+	// UTF-8 单字符最长 4 字节，末尾最多回看 3 个字节寻找起始字节
+	limit := len(data) - 3
+	if limit < 0 {
+		limit = 0
+	}
+	for i := len(data) - 1; i >= limit; i-- {
+		b := data[i]
+		if b < utf8.RuneSelf {
+			// 末尾是完整 ASCII，说明不存在被切断的尾部字符
+			return data
+		}
+		if utf8.RuneStart(b) {
+			if utf8.FullRune(data[i:]) {
+				return data
+			}
+			return data[:i]
+		}
+	}
+	return data
 }
 
 // sftpWrite 写入保存远程文本或二进制文件 (自动递归确保父目录存在)
